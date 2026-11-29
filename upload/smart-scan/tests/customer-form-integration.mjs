@@ -65,6 +65,10 @@ try{
   await page.locator('#loginForm button[type="submit"]').click();
   await page.locator("#newCustomer").waitFor({state:"visible",timeout:30000});
   await page.waitForFunction(()=>window.__smartScanMock?.calls.some(x=>x.path==="/api/upload-portal/settings"));
+  const smartScanHost=page.locator("#ndcSmartScanCustomerHost");
+  if(await smartScanHost.evaluate(el=>getComputedStyle(el).display!=="none"))throw new Error("Smart Scan should remain hidden in the production customer form.");
+  // Reveal only inside this integration test so hidden feature behavior remains covered.
+  await page.addStyleTag({content:"#ndcSmartScanCustomerHost { display: block !important; }"});
   const makePng=async lines=>{
     const bytes=await page.evaluate(async rows=>{
       const c=document.createElement("canvas");c.width=1600;c.height=Math.max(300,rows.length*72+40);
@@ -268,6 +272,9 @@ try{
   await mobilePage.locator('#loginForm button[type="submit"]').click();
   await mobilePage.locator("#newCustomer").waitFor({state:"visible",timeout:30000});
   await mobilePage.locator("#newCustomer").click();
+  const mobileScanHost=mobilePage.locator("#ndcSmartScanCustomerHost");
+  if(await mobileScanHost.evaluate(el=>getComputedStyle(el).display!=="none"))throw new Error("Smart Scan should remain hidden in the production mobile form.");
+  await mobilePage.addStyleTag({content:"#ndcSmartScanCustomerHost { display: block !important; }"});
   await mobilePage.locator("#ndcSmartScanSection > summary").click();
   const cols=await mobilePage.locator(".ndc-ss-files").first().evaluate(el=>getComputedStyle(el).gridTemplateColumns);
   if(cols.split(" ").length!==1)throw new Error("Smart Scan file cards do not collapse to a single mobile column: "+cols);
