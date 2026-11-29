@@ -37,7 +37,7 @@ export function parseAddress(text){
     ["villageTown",/(?:village|town|city|post office|post)\s*[:#\-]?\s*([A-Z][A-Z .'-]{2,40})/i],
     ["landmark",/(?:street|locality|colony|area|landmark)\s*[:#\-]?\s*([A-Z0-9][A-Z0-9 .,'/-]{2,60})/i]
   ];
-  for(const [field,re] of rules){const match=addressText.match(re);if(match)add(out,field,match[1],.68);}
+  for(const [field,re] of rules){const match=addressText.match(re)||(field==="houseNumber"?all.match(re):null);if(match)add(out,field,match[1],.68);}
   const state=STATES.find(name=>new RegExp("\\b"+name.replaceAll(" ","\\s+")+"\\b","i").test(addressText));
   if(state)add(out,"stateName",state,.78);
   if(addressLines.length){
