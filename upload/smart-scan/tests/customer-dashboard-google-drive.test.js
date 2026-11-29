@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
+import { chromium } from "playwright";
 
 const panel = await readFile(new URL("../../../customer-panel.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../../../customer-panel.html", import.meta.url), "utf8");
@@ -52,4 +53,33 @@ test("Drive card actions and active-storage notice remain scoped to Cloud Dashbo
   assert.match(css, /@media\(max-width:700px\)/);
   assert.match(html, /customer-dashboard-refinements\.css\?v=20261129-google-drive-dashboard/);
   assert.match(html, /customer-panel\.js\?v=20261129-google-drive-dashboard/);
+});
+
+test("Drive card uses compact desktop and mobile layouts in Chromium", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.setContent('<body class="ndc-dashboard-v2"><section class="ndc-google-drive-card"><div class="ndc-drive-details"><div class="ndc-drive-detail-row">Account</div><div class="ndc-drive-detail-row">Folder</div><div class="ndc-drive-detail-row">Date</div><div class="ndc-drive-detail-row">Sync</div></div><div class="ndc-drive-actions"><button class="ndc-drive-button">Connect</button></div></section></body>');
+    await page.addStyleTag({ content: css });
+
+    const desktop = await page.evaluate(() => ({
+      columns: getComputedStyle(document.querySelector(".ndc-drive-details")).gridTemplateColumns.trim().split(/\s+/).length,
+      actions: getComputedStyle(document.querySelector(".ndc-drive-actions")).display
+    }));
+    assert.equal(desktop.columns, 2);
+    assert.equal(desktop.actions, "flex");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobile = await page.evaluate(() => ({
+      columns: getComputedStyle(document.querySelector(".ndc-drive-details")).gridTemplateColumns.trim().split(/\s+/).length,
+      actions: getComputedStyle(document.querySelector(".ndc-drive-actions")).display,
+      buttonWidth: parseFloat(getComputedStyle(document.querySelector(".ndc-drive-button")).width),
+      actionsWidth: document.querySelector(".ndc-drive-actions").getBoundingClientRect().width
+    }));
+    assert.equal(mobile.columns, 1);
+    assert.equal(mobile.actions, "grid");
+    assert.ok(mobile.buttonWidth >= mobile.actionsWidth - 2);
+  } finally {
+    await browser.close();
+  }
 });
