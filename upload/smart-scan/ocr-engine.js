@@ -89,7 +89,7 @@ async function imageText(file,worker,kind){
   let bitmap;
   try{
     bitmap=await createImageBitmap(file,{imageOrientation:"from-image"});
-    const candidates=[await recognizeSource(bitmap,worker,{enhance:false})],base=candidates[0];
+    const candidates=[await recognizeSource(bitmap,worker,{enhance:kind!=="aadhaar"})],base=candidates[0];
     if(kind==="aadhaar"){
       let best=base;
       if(!hasImportantAadhaarFields(best.text)){const enhanced=await recognizeSource(bitmap,worker,{enhance:true});candidates.push(enhanced);if(fieldScore(assess(parse(enhanced.text,kind),kind),enhanced)>fieldScore(assess(parse(best.text,kind),kind),best))best=enhanced;}
