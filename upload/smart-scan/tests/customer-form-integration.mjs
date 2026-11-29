@@ -162,13 +162,14 @@ try{
   await page.locator("#specialNumberSelection").selectOption("No");
   await page.locator("#ownerCategory").selectOption({index:1});
   await page.locator("#insuranceType").selectOption("4");
+  await page.locator("#landmark").fill("Example School");
   if(await page.evaluate(()=>window.__smartScanMock.uploads.length))throw new Error("Documents uploaded before employee saved the customer.");
   await page.locator('#customerForm button[type="submit"]').click();
   await page.getByText(/Customer was created, but attachments failed/i).waitFor({timeout:30000});
   const createsBeforeRetry=await page.evaluate(()=>window.__smartScanMock.creates.length);
   if(createsBeforeRetry!==1)throw new Error("Expected exactly one customer creation before retry.");
   const savedFields=await page.evaluate(()=>window.__smartScanMock.creates[0]);
-  for(const [key,value] of Object.entries({dateOfBirth:"2006-06-08",gender:"Male",relationshipType:"S/O",buildingName:"",colony:"Example Colony",postOffice:"NIZAMABAD",invoiceNumber:"INV-123",exShowroomPrice:"100000"})){
+  for(const [key,value] of Object.entries({dateOfBirth:"2006-06-08",gender:"Male",relationshipType:"S/O",buildingName:"",landmark:"Example School",colony:"Example Colony",postOffice:"NIZAMABAD",invoiceNumber:"INV-123",exShowroomPrice:"100000"})){
     if(savedFields[key]!==value)throw new Error("Customer save request omitted or changed "+key+": "+JSON.stringify(savedFields[key]));
   }
   if(!savedFields.locality.includes("Chandra Nagar")||!savedFields.locality.includes("Example School"))throw new Error("Customer save request omitted recognized address lines: "+savedFields.locality);
