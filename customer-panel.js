@@ -85,6 +85,11 @@
         '<div class="ndc-panel-actions"><button type="button" class="ndc-home-button" data-drive-connect ' + (!status.configured ? "disabled" : "") + '>' + (hasSavedConnection ? "Reconnect Google Drive" : "Connect Google Drive") + '</button>' +
         (hasSavedConnection ? '<button type="button" class="ndc-text-button" data-drive-disconnect>Disconnect</button>' : "") + '</div>' +
         '<p data-drive-action-status role="status" aria-live="polite"></p>';
+      if (driveReturn) {
+        const returnUrl = new URL(window.location.href);
+        returnUrl.searchParams.delete("googleDrive");
+        window.history.replaceState({}, "", returnUrl.toString());
+      }
       root.querySelector("[data-drive-connect]")?.addEventListener("click", async event => {
         const button = event.currentTarget, message = root.querySelector("[data-drive-action-status]");
         button.disabled = true;
