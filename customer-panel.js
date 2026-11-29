@@ -1141,6 +1141,13 @@
       sectionHTML = `
         <div id="ndcCloudDashboardSections">
         <div class="ndc-page-heading"><span class="ndc-eyebrow">CUSTOMER CLOUD</span><h1>Cloud Dashboard</h1><p>Buy a cloud record allowance once. Upload access pauses if your paid subscription expires, but the allowance remains on your account and is available again after renewal. Uploaded documents auto-delete after 30 days; customer records remain as usage history.</p></div>
+        <section class="ndc-panel-card ndc-tr-dashboard-card" aria-labelledby="ndcTrDashboardTitle">
+          <div class="ndc-tr-dashboard-heading"><span class="ndc-tr-exclusive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.3 5.1 5.6.6-4.2 3.8 1.2 5.5-4.9-2.8-4.9 2.8 1.2-5.5-4.2-3.8 5.6-.6L12 3Z"/></svg>Cloud Exclusive</span><span class="ndc-tr-eyebrow">TR ENTRY AUTOFILLER</span></div>
+          <h2 id="ndcTrDashboardTitle">A simpler way to complete TR entry</h2>
+          <p class="ndc-tr-dashboard-copy">Use saved customer details from the NDC Cloud Workspace to reduce repeated typing. Guided field selection, checks, and dependent dropdown handling help your dealership process TR entries with less effort, while live status keeps your team informed.</p>
+          <div class="ndc-tr-dashboard-points"><span><b aria-hidden="true">✓</b> Fewer manual entries and typing errors</span><span><b aria-hidden="true">✓</b> Faster processing and improved productivity</span><span><b aria-hidden="true">✓</b> OTP entry and final confirmation stay under your control</span></div>
+          <p class="ndc-tr-dashboard-requirement"><strong>Active Cloud subscription required</strong> to use the TR Entry Autofiller.</p>
+        </section>
         <div class="ndc-stat-grid">
           <article class="ndc-stat"><span>Cloud plan</span><strong>${esc(cloud.active ? cloud.planName || "Cloud Storage" : "No cloud records yet")}</strong><small>${cloud.active ? "Purchased once · allowance persists across paid-plan renewals" : "Cloud record allowance: 0"}</small></article>
           <article class="ndc-stat"><span>Customer records used</span><strong>${recordsUsed.toLocaleString("en-IN")} / ${recordLimit.toLocaleString("en-IN")}</strong><small>Total records used from your allowance</small></article>
