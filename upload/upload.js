@@ -652,6 +652,11 @@
   function syncCustomerPurpose() {
     void syncNdcSmartScanCustomer();
     const documentOnly = $("customerPurpose").value === "document-upload";
+    const exShowroomPrice = $("exShowroomPrice");
+    const exShowroomPriceRequirement = $("exShowroomPriceRequirement");
+    exShowroomPrice.setCustomValidity("");
+    exShowroomPriceRequirement.textContent = documentOnly ? "Optional" : "Required";
+    exShowroomPriceRequirement.className = documentOnly ? "optional" : "required";
     const keepVisible = new Set(["customerName", "chassisNumber", "customerPurpose"]);
     const fields = [...$("customerForm").querySelectorAll(".customer-field")];
     const canUpgradePurpose = Boolean(editingCustomerId) && editingCustomerPurpose === "document-upload";
@@ -673,6 +678,7 @@
     fields.forEach(label => { label.hidden = false; });
     $("customerPurpose").closest(".customer-field").hidden = Boolean(editingCustomerId) && !canUpgradePurpose;
     restorePurposeFieldStates();
+    exShowroomPrice.required = true;
     syncFinancerField();
     syncAddressFields();
     syncDistrictOptions($("districtCode").value);
@@ -682,6 +688,17 @@
   $("paymentMode").addEventListener("change", syncFinancerField);
   $("addressFillType").addEventListener("change", syncAddressFields);
   $("customerPurpose").addEventListener("change", syncCustomerPurpose);
+  function validateExShowroomPrice() {
+    const field = $("exShowroomPrice");
+    const value = field.value.trim();
+    const valid = $("customerPurpose").value === "document-upload" || (value !== "" && Number.isFinite(Number(value)) && Number(value) > 0);
+    field.setCustomValidity(valid ? "" : "Enter a valid Ex-showroom price greater than zero.");
+    return valid;
+  }
+  $("exShowroomPrice").addEventListener("input", validateExShowroomPrice);
+  $("exShowroomPrice").addEventListener("invalid", () => {
+    if ($("customerPurpose").value !== "document-upload") status($("createStatus"), "Enter a valid Ex-showroom price greater than zero.", "error");
+  });
   $("newCustomer").addEventListener("click", async () => { if (!(await ensureActiveSession())) return; if (customerSmartScan?.pendingCustomerId) { status($("createStatus"), "Retry the pending customer document attachments before starting another customer.", "error"); return; } customerSmartScan?.reset(); restorePurposeFieldStates(); editingCustomerId = null; editingCustomerPurpose = null; $("customerForm").reset(); syncFinancerField(); syncAddressFields(); syncDistrictOptions(); syncCustomerPurpose(); $("dialogEyebrow").textContent = "NEW CUSTOMER"; $("dialogTitle").textContent = "Create customer"; $("customerForm").querySelector("button[type=submit]").textContent = "Create customer"; status($("createStatus"), ""); $("customerDialog").showModal(); void syncNdcSmartScanCustomer(); });
   $("closeDialog").addEventListener("click", () => { if (customerSmartScan?.pendingCustomerId && !customerSmartScan.attachmentsComplete) { status($("createStatus"), "Finish retrying the saved customer's document attachments before closing.", "error"); return; } if (!customerSmartScan?.pendingCustomerId) customerSmartScan?.clear(); $("customerDialog").close(); });
   $("customerDialog").addEventListener("cancel", event => { if (customerSmartScan?.pendingCustomerId && !customerSmartScan.attachmentsComplete) { event.preventDefault(); status($("createStatus"), "Finish retrying the saved customer's document attachments before closing.", "error"); } });
@@ -708,6 +725,11 @@
   $("customerForm").addEventListener("submit", async event => {
     event.preventDefault();
     const id = editingCustomerId;
+    if (!validateExShowroomPrice()) {
+      status($("createStatus"), "Enter a valid Ex-showroom price greater than zero.", "error");
+      $("exShowroomPrice").focus();
+      return;
+    }
     if (!id && customerSmartScan?.hasFiles() && !customerSmartScan.isReviewComplete()) {
       status($("createStatus"), "Review the extracted details and select Review & Autofill before saving.", "error");
       $("ndcSmartScanCustomerHost").scrollIntoView({ behavior: "smooth", block: "center" });
