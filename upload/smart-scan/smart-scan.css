@@ -68,7 +68,7 @@ dialog.customer-dialog .customer-form-grid [data-smart-scan-status="invalid"]{ou
   .ndc-ss-actions{gap:6px}
   .ndc-ss-file-actions button{min-height:40px;padding:8px 9px}
   .ndc-ss-main-actions [data-extract-all]{flex-basis:100%;min-height:44px}
-  .ndc-ss-main-actions [data-cancel],.ndc-ss-main-actions [data-autofill],.ndc-ss-main-actions [data-retry]{flex:1 1 calc(50% - 6px);min-height:42px}
+  .ndc-ss-main-actions [data-cancel],.ndc-ss-main-actions [data-retry]{flex:1 1 calc(50% - 6px);min-height:42px}
   .ndc-ss-field{grid-template-columns:minmax(0,1fr);gap:2px;padding:7px 9px}
   .ndc-ss-preview{width:calc(100vw - 20px);height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);padding:10px}
 }
