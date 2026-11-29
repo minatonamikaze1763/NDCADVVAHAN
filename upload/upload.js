@@ -686,6 +686,7 @@
     const button = event.currentTarget.querySelector("button[type=submit]");
     button.disabled = true;
     status($("createStatus"), id ? "Saving customer…" : "Creating customer…");
+    const createCustomer = async () => {
     try {
       if (!id && customerSmartScan?.pendingCustomerId) { const pendingId = customerSmartScan.pendingCustomerId; if (!customerSmartScan.attachmentsComplete) { const retry = await customerSmartScan.retryAttachments(); if (!retry.success) { status($("createStatus"), "Customer exists. Retry the pending document attachments above; do not submit again.", "error"); return; } } customerSmartScan.clear(); $("customerDialog").close(); await openCustomer(pendingId); await searchCustomers($("search").value); return; }
       const customerPurpose = $("customerPurpose").value || "tr-and-documents-upload";
@@ -699,6 +700,9 @@
       $("customerDialog").close(); if (id) await openCustomer(id); else await openCustomer(data.customer._id); await searchCustomers($("search").value);
     } catch (error) { status($("createStatus"), error.message, "error"); }
     finally { button.disabled = false; }
+    };
+    if (id) await createCustomer();
+    else await withLoadingBarrier("Creating customer...", "Please wait while your customer record is being created.", createCustomer);
   });
   const defaultRecordDate = localDateInputValue();
   $("customerFromDate").value = defaultRecordDate;
