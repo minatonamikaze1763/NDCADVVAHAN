@@ -109,6 +109,7 @@
     const button = host?.querySelector(".save-bar .primary");
     if (button) button.disabled = !hasPendingDocumentChanges(host);
   }
+  let loadingBarrierDepth = 0;
   function setSaveBarrier(active, title = "Preparing your documents", description = "Please wait. Documents are being renamed, compressed, and saved to the cloud.") {
     const barrier = $("saveBarrier");
     if (!barrier) return;
@@ -117,15 +118,23 @@
       $("saveBarrierDescription").textContent = description;
       const eyebrow = barrier.querySelector(".eyebrow");
       if (eyebrow) eyebrow.textContent = title === "Preparing your documents" ? "VAHAN CLOUD · SAVE IN PROGRESS" : "VAHAN CLOUD · PLEASE WAIT";
+      barrier.hidden = false;
+      if (!barrier.open) barrier.showModal();
+    } else {
+      if (barrier.open) barrier.close();
+      barrier.hidden = true;
     }
-    barrier.hidden = !active;
     document.body.classList.toggle("save-active", active);
     if (active) barrier.focus({preventScroll:true});
   }
   async function withLoadingBarrier(title, description, action) {
-    setSaveBarrier(true, title, description);
+    loadingBarrierDepth += 1;
+    if (loadingBarrierDepth === 1) setSaveBarrier(true, title, description);
     try { return await action(); }
-    finally { setSaveBarrier(false); }
+    finally {
+      loadingBarrierDepth = Math.max(0, loadingBarrierDepth - 1);
+      if (loadingBarrierDepth === 0) setSaveBarrier(false);
+    }
   }
   function hasCloudSubscription(user) { return user?.cloudAddon?.active === true; }
   async function rejectCloudSubscription() {

@@ -257,7 +257,8 @@ input:focus,textarea:focus,select:focus{outline:2px solid #d9a91d77;border-color
 
 /* Full-page, lightweight upload barrier */
 .save-active { overflow:hidden; }
-.save-barrier { position:fixed;inset:0;z-index:20000;display:grid;place-items:center;padding:20px;background:rgba(4,5,4,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);cursor:progress; }
+.save-barrier { box-sizing:border-box;position:fixed;inset:0;z-index:999;display:grid;place-items:center;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:20px;border:0;background:rgba(4,5,4,.76);color:var(--text);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);cursor:progress; }
+.save-barrier::backdrop { background:transparent; }
 .save-barrier-card { width:min(460px,100%);padding:30px;border:1px solid rgba(215,189,85,.32);border-radius:20px;background:linear-gradient(145deg,#171715,#10100f);box-shadow:0 24px 80px #000b;text-align:center; }
 .save-spinner { display:block;width:42px;height:42px;margin:0 auto 22px;border:3px solid rgba(215,189,85,.18);border-top-color:var(--gold2);border-right-color:var(--gold);border-radius:50%;animation:ndc-save-spin .85s linear infinite; }
 .save-barrier-card .eyebrow { margin-bottom:8px; }

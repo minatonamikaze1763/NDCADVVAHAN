@@ -13,14 +13,14 @@
 </head>
 <body>
   <header class="topbar"><a class="brand" href="/" aria-label="Next Dimension Customs, VAHAN Cloud"><img src="/logo.png" alt="Next Dimension Customs"><span class="brand-copy"><strong>VAHAN CLOUD</strong><small>NEXT DIMENSION CUSTOMS</small></span></a><nav class="topbar-actions" aria-label="Account"><button id="settingsToggle" class="quiet" type="button" hidden>Settings</button><button id="logout" class="quiet" hidden>Log out</button></nav></header>
-  <div id="saveBarrier" class="save-barrier" hidden role="alertdialog" aria-modal="true" aria-labelledby="saveBarrierTitle" aria-describedby="saveBarrierDescription" tabindex="-1">
+  <dialog id="saveBarrier" class="save-barrier" hidden role="alertdialog" aria-modal="true" aria-labelledby="saveBarrierTitle" aria-describedby="saveBarrierDescription" tabindex="-1">
     <div class="save-barrier-card">
       <span class="save-spinner" aria-hidden="true"></span>
       <p class="eyebrow">VAHAN CLOUD · SAVE IN PROGRESS</p>
       <h2 id="saveBarrierTitle">Preparing your documents</h2>
       <p id="saveBarrierDescription">Please wait. Documents are being renamed, compressed, and saved to the cloud.</p>
     </div>
-  </div>
+  </dialog>
   <div id="sessionBarrier" class="session-barrier" hidden role="status" aria-live="polite" aria-busy="true">
     <div class="session-loading-card"><span class="session-spinner" aria-hidden="true"></span><span>Checking your session…</span></div>
   </div>
