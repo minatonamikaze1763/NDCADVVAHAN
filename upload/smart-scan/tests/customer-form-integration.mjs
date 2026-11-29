@@ -124,10 +124,10 @@ try{
   if(!pdfDiagnostics.results.some(field=>field.key==="Date of Birth"&&field.value==="2006-06-08")||!pdfDiagnostics.results.some(field=>field.key==="Gender"&&field.value==="Male"))throw new Error("Synthetic Aadhaar did not extract detachable-card DOB and gender: "+JSON.stringify(pdfDiagnostics));
   if(pdfDiagnostics.results.some(field=>field.key==="Address"&&/Government|Enrolment|Signature|VID|Aadhaar is proof/i.test(field.value)))throw new Error("Aadhaar address summary contains non-address document text: "+JSON.stringify(pdfDiagnostics));
   await page.waitForFunction(()=>document.getElementById("customerName")?.value==="SAMPLE PERSON");
-  const extractedForm=await page.evaluate(()=>Object.fromEntries(["customerName","careOfName","dateOfBirth","gender","relationshipType","mobileNumber","houseNumber","buildingName","street","villageTown","landmark","locality","colony","postOffice","districtCode","pincode","stateName","ownerCategory"].map(id=>[id,document.getElementById(id)?.value])));
-  if(extractedForm.careOfName!=="FATHER SAMPLE"||extractedForm.relationshipType!=="S/O"||extractedForm.dateOfBirth!=="2006-06-08"||extractedForm.gender!=="Male"||extractedForm.mobileNumber!=="9876543210"||extractedForm.houseNumber!=="12-34-567"||!extractedForm.villageTown.includes("NIZAMABAD")||!(extractedForm.landmark==="Example School"||extractedForm.locality.includes("Example School"))||!extractedForm.locality.includes("Chandra Nagar")||extractedForm.colony!=="Example Colony"||extractedForm.postOffice!=="NIZAMABAD"||extractedForm.districtCode!=="533"||extractedForm.pincode!=="503001"||extractedForm.stateName!=="Telangana")throw new Error("Full-page Aadhaar values did not reach the existing customer form controls: "+JSON.stringify(extractedForm));
-  const cleanAddress={landmark:await page.locator("#landmark").inputValue(),locality:await page.locator("#locality").inputValue(),colony:await page.locator("#colony").inputValue()};if(!(cleanAddress.landmark==="Example School"||cleanAddress.locality.includes("Example School"))||!cleanAddress.locality.includes("Chandra Nagar")||cleanAddress.colony!=="Example Colony")throw new Error("Address components were not mapped into editable form inputs: "+JSON.stringify(cleanAddress));
-  if(extractedForm.ownerCategory!=="7")throw new Error("Extracted gender was incorrectly mapped into the unrelated vehicle owner-category field.");
+  const extractedForm=await page.evaluate(()=>Object.fromEntries(["customerName","careOfName","dateOfBirth","gender","relationshipType","mobileNumber","houseNumber","villageTown","landmark","districtCode","talukaCode","pincode","stateName","ownerCategory"].map(id=>[id,document.getElementById(id)?.value])));
+  const combinedAddress=[extractedForm.houseNumber,extractedForm.villageTown,extractedForm.landmark].join(" ");if(extractedForm.careOfName!=="FATHER SAMPLE"||extractedForm.relationshipType!=="S/O"||extractedForm.dateOfBirth!=="2006-06-08"||extractedForm.gender!=="Male"||extractedForm.mobileNumber!=="9876543210"||!extractedForm.houseNumber.includes("12-34-567")||!combinedAddress.includes("NIZAMABAD")||!combinedAddress.includes("Example School")||!combinedAddress.includes("Chandra Nagar")||!combinedAddress.includes("Example Colony")||extractedForm.districtCode!=="533"||extractedForm.talukaCode!==""||extractedForm.pincode!=="503001"||extractedForm.stateName!=="Telangana")throw new Error("Full-page Aadhaar values did not reach the original three customer address controls: "+JSON.stringify(extractedForm));
+  if(await page.evaluate(()=>["buildingName","street","locality","colony","postOffice"].some(id=>document.getElementById(id))))throw new Error("Removed duplicate address inputs remain in the form.");
+  if(await page.evaluate(()=>["houseNumber","villageTown","landmark"].some(id=>document.getElementById(id).maxLength!==35)))throw new Error("Original VAHAN address length restrictions were not preserved.");
   if(await page.evaluate(()=>window.__smartScanMock.creates.length||window.__smartScanMock.uploads.length))throw new Error("OCR autofill saved customer data or uploaded documents before Save.");
 
   const addressLinesForSeparate=["Address:","Door No: 1-2-3","Street: MAIN ROAD","Village: NIZAMABAD","Mandal: Nizamabad","District: Nizamabad","Telangana","PIN: 503001"];
@@ -151,13 +151,13 @@ try{
   if(!(await page.locator(".ndc-ss-progress").textContent()).includes("Form filled. Please review details before saving."))throw new Error("Smart Scan did not show the common form-filled message.");
   const resultText=await page.locator("[data-results]").innerText();
   if(/\b(?:Confident|Review required|Review Required)\b|\d+% OCR confidence/i.test(resultText))throw new Error("Extraction results still show confidence/status labels.");
-  const actual=await page.evaluate(()=>Object.fromEntries(["customerName","chassisNumber","engineNumber","mobileNumber","panNumber","aadhaarNumber","dateOfBirth","gender","relationshipType","houseNumber","buildingName","street","villageTown","landmark","locality","colony","postOffice","districtCode","talukaCode","pincode","stateName","paymentMode","financerName","invoiceNumber","exShowroomPrice"].map(id=>[id,document.getElementById(id)?.value])));
+  const actual=await page.evaluate(()=>Object.fromEntries(["customerName","chassisNumber","engineNumber","mobileNumber","panNumber","aadhaarNumber","dateOfBirth","gender","relationshipType","houseNumber","villageTown","landmark","districtCode","talukaCode","pincode","stateName","paymentMode","financerName","invoiceNumber","exShowroomPrice"].map(id=>[id,document.getElementById(id)?.value])));
   if(actual.customerName!=="SAMPLE PERSON"||actual.chassisNumber!=="1HGCM82633A004352"||actual.engineNumber!=="EN123456")throw new Error("Smart Scan did not map identity/vehicle data to actual form controls: "+JSON.stringify(actual));
   if(actual.mobileNumber!=="9999999999")throw new Error("Smart Scan overwrote a manually entered mobile value.");
   if(actual.panNumber!=="ABCDE1234F"||actual.aadhaarNumber.replace(/\s/g,"")!==validNumber)throw new Error("PAN or Aadhaar field mapping failed.");
   if(actual.districtCode!=="533"||actual.talukaCode!=="217"||actual.pincode!=="503001"||actual.stateName!=="Telangana")throw new Error("Dependent state/district/mandal mapping failed: "+JSON.stringify(actual));
   if(actual.paymentMode!=="Finance"||actual.financerName!=="HDFC Bank")throw new Error("Financier dropdown was not matched after payment mode selection.");
-  if(actual.dateOfBirth!=="2006-06-08"||actual.gender!=="Male"||actual.relationshipType!=="S/O"||!actual.locality.includes("Chandra Nagar")||actual.colony!=="Example Colony"||actual.postOffice!=="NIZAMABAD"||actual.invoiceNumber!=="INV-123"||actual.exShowroomPrice!=="100000")throw new Error("Additional Aadhaar or Sale Card fields did not map to the new form inputs: "+JSON.stringify(actual));
+  if(actual.dateOfBirth!=="2006-06-08"||actual.gender!=="Male"||actual.relationshipType!=="S/O"||![actual.houseNumber,actual.villageTown,actual.landmark].join(" ").includes("Chandra Nagar")||![actual.houseNumber,actual.villageTown,actual.landmark].join(" ").includes("Example School")||actual.invoiceNumber!=="INV-123"||actual.exShowroomPrice!=="100000")throw new Error("Aadhaar or Sale Card details did not map to the original editable customer fields: "+JSON.stringify(actual));
 
   await page.locator("#specialNumberSelection").selectOption("No");
   await page.locator("#ownerCategory").selectOption({index:1});
@@ -169,10 +169,10 @@ try{
   const createsBeforeRetry=await page.evaluate(()=>window.__smartScanMock.creates.length);
   if(createsBeforeRetry!==1)throw new Error("Expected exactly one customer creation before retry.");
   const savedFields=await page.evaluate(()=>window.__smartScanMock.creates[0]);
-  for(const [key,value] of Object.entries({dateOfBirth:"2006-06-08",gender:"Male",relationshipType:"S/O",buildingName:"",landmark:"Example School",colony:"Example Colony",postOffice:"NIZAMABAD",invoiceNumber:"INV-123",exShowroomPrice:"100000"})){
+  for(const [key,value] of Object.entries({dateOfBirth:"2006-06-08",gender:"Male",relationshipType:"S/O",houseNumber:"12-34-567",invoiceNumber:"INV-123",exShowroomPrice:"100000"})){
     if(savedFields[key]!==value)throw new Error("Customer save request omitted or changed "+key+": "+JSON.stringify(savedFields[key]));
   }
-  if(!savedFields.locality.includes("Chandra Nagar")||!savedFields.locality.includes("Example School"))throw new Error("Customer save request omitted recognized address lines: "+savedFields.locality);
+  const savedAddress=[savedFields.houseNumber,savedFields.villageTown,savedFields.landmark].join(" ");if(!savedAddress.includes("Chandra Nagar")||!savedAddress.includes("Example School")||["buildingName","street","locality","colony","postOffice"].some(key=>Object.hasOwn(savedFields,key)))throw new Error("Customer save request did not use only the original address fields: "+JSON.stringify(savedFields));
   await page.locator('[data-retry]').click();
   await page.getByText(/Customer created and selected Aadhaar\/PAN documents attached/i).waitFor({timeout:30000});
   await page.locator('#customerForm button[type="submit"]').click();
@@ -186,8 +186,8 @@ try{
 
   await page.locator('[aria-label="Edit details"]').click();
   await page.waitForFunction(()=>document.getElementById("customerDialog")?.open);
-  const restored=await page.evaluate(()=>Object.fromEntries(["dateOfBirth","gender","relationshipType","locality","colony","postOffice","invoiceNumber","exShowroomPrice"].map(id=>[id,document.getElementById(id)?.value])));
-  if(restored.dateOfBirth!=="2006-06-08"||restored.gender!=="Male"||restored.relationshipType!=="S/O"||!restored.locality.includes("Chandra Nagar")||restored.colony!=="Example Colony"||restored.postOffice!=="NIZAMABAD"||restored.invoiceNumber!=="INV-123"||restored.exShowroomPrice!=="100000")throw new Error("Saved extracted values were not restored when editing: "+JSON.stringify(restored));
+  const restored=await page.evaluate(()=>Object.fromEntries(["dateOfBirth","gender","relationshipType","houseNumber","villageTown","landmark","invoiceNumber","exShowroomPrice"].map(id=>[id,document.getElementById(id)?.value])));
+  if(restored.dateOfBirth!=="2006-06-08"||restored.gender!=="Male"||restored.relationshipType!=="S/O"||![restored.houseNumber,restored.villageTown,restored.landmark].join(" ").includes("Chandra Nagar")||restored.invoiceNumber!=="INV-123"||restored.exShowroomPrice!=="100000")throw new Error("Saved extracted values were not restored when editing: "+JSON.stringify(restored));
   await page.locator("#closeDialog").click();
 
   // Exercise the pre-existing customer document upload and cropper in this same browser session.

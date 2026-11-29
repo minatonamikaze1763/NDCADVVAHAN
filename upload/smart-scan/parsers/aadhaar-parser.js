@@ -5,9 +5,17 @@ const normalize=value=>String(value||"").replace(/\s+/g," ").trim();
 const NOISE=/^(?:uidai|unique identification authority|government of india|aadhaar(?: card)?|my aadhaar|download|instructions?|visit|help@|www\.|signature|digitally signed|your aadhaar|enrol(?:ment|lment)|vid\b|virtual id\b|scan\b)/i;
 const RELATION=/^\s*(S\s*\/\s*O|D\s*\/\s*O|W\s*\/\s*O|C\s*\/\s*O|son\s+of|daughter\s+of|wife\s+of|care\s+of)\s*[:\-]?\s*(.*)$/i;
 function cleanPerson(value){
-  const text=normalize(value).replace(/^(?:english\s*[:\-]?\s*)/i,"").replace(/\s+(?:date of birth|dob|gender|address|aadhaar|uidai|house|door|street|locality|village|town|city|mandal|taluk|district|state|pin|mobile|vid)\b.*$/i,"").trim();
-  if(text.length<2||text.length>70||NOISE.test(text)||RELATION.test(text)||/[\d@#$%_<>|{}\[\]\\]/.test(text))return "";
-  const words=text.split(/\s+/);if(words.length>6||words.some(w=>w.length>25)||!/[A-Za-z]/.test(text))return "";
+  const raw=normalize(value).replace(/\s+(?:date of birth|dob|gender|address|aadhaar|uidai|house|door|street|locality|village|town|city|mandal|taluk|district|state|pin|mobile|vid)\b.*$/i,"");if(/[0-9@#$%_<>|{}\[\]\\]/.test(raw))return "";
+  const text=raw
+    .replace(/^(?:english\s*[:\-]?\s*)/i,"")
+    .replace(/[\u0900-\u097F\u0C00-\u0C7F]+/g," ")
+    .replace(/\s+(?:date of birth|dob|gender|address|aadhaar|uidai|house|door|street|locality|village|town|city|mandal|taluk|district|state|pin|mobile|vid)\b.*$/i,"")
+    .replace(/[^A-Za-z.'’\- ]/g," ")
+    .replace(/\s+/g," ").trim();
+  if(text.length<4||text.length>60||NOISE.test(text)||RELATION.test(text))return "";
+  const words=text.split(/\s+/);
+  if(words.length<2||words.length>5||words.some(w=>w.length<2||w.length>24||!/^[A-Za-z][A-Za-z.'’\-]*$/.test(w)))return "";
+  if(/\b(?:government|india|unique|identification|authority|aadhaar|uidai|male|female|dob|date|birth|address|signature|enrolment|enrollment|name)\b/i.test(text))return "";
   return text.replace(/^[,;:.\-]+|[,;:.\-]+$/g,"").trim();
 }
 function extractRelation(lines){
@@ -25,30 +33,41 @@ function extractRelation(lines){
 }
 function namedCandidates(lines){
   const candidates=[];
+  const addCandidate=(value,confidence,source)=>{const clean=cleanPerson(value);if(clean)candidates.push({value:clean,confidence,source});};
   for(let i=0;i<lines.length;i++){
-    const line=lines[i],label=line.match(/^\s*(?:name(?:\s+of\s+(?:resident|holder|cardholder))?|resident\s+name)\s*[:\-]?\s*(.*)$/i);
-    if(label){const value=cleanPerson(label[1])||(lines[i+1]?cleanPerson(lines[i+1]):"");if(value)candidates.push({value,confidence:.93,source:"explicit-name"});}
+    const label=lines[i].match(/^\s*(?:name(?:\s+of\s+(?:resident|holder|cardholder))?|resident\s+name)\s*[:\-]?\s*(.*)$/i);
+    if(label)addCandidate(label[1]||(lines[i+1]||""),.94,"explicit-name");
   }
   const to=lines.findIndex(x=>/^to\s*:?$/i.test(x));
   if(to>=0){
-    for(let i=to+1;i<Math.min(lines.length,to+8);i++){
-      const line=lines[i];if(/^(?:address|aadhaar|uidai|enrol(?:ment|lment)|government of india|unique identification)/i.test(line))break;
+    for(let i=to+1;i<Math.min(lines.length,to+10);i++){
+      const line=lines[i];
+      if(/^(?:address|aadhaar|uidai|enrol(?:ment|lment)|government of india|unique identification|h\s*no|house|door|flat|vtc|district|state|pin|mobile)\b/i.test(line))break;
       if(RELATION.test(line))break;
-      const value=cleanPerson(line);if(value){candidates.push({value,confidence:.88,source:"recipient"});break;}
+      addCandidate(line,.9,"recipient");
     }
   }
   const dobIndex=lines.findIndex(x=>/(?:DOB|Date\s+of\s+Birth|जन्म\s*तिथि|పుట్టిన\s*తేది)/i.test(x));
   if(dobIndex>=0){
-    for(let i=dobIndex-1;i>=Math.max(0,dobIndex-4);i--){
-      const value=cleanPerson(lines[i]);if(value){candidates.push({value,confidence:.85,source:"card"});break;}
+    for(let i=dobIndex-1;i>=Math.max(0,dobIndex-5);i--){
+      const before=candidates.length;addCandidate(lines[i],.88,"card");
+      if(candidates.length>before)break;
     }
   }
   return candidates;
 }
 function bestName(lines){
   const candidates=namedCandidates(lines);if(!candidates.length)return null;
-  const groups=new Map();for(const item of candidates){const key=item.value.toLowerCase();const found=groups.get(key)||{...item,count:0};found.count++;found.confidence=Math.max(found.confidence,item.confidence);groups.set(key,found);}
-  return [...groups.values()].sort((a,b)=>(b.confidence+(b.count>1?.06:0))-(a.confidence+(a.count>1?.06:0)))[0];
+  const groups=new Map();
+  for(const item of candidates){
+    const key=item.value.toLowerCase().replace(/[^a-z]/g,"");
+    const found=groups.get(key)||{...item,count:0,sources:new Set()};
+    found.count++;found.confidence=Math.max(found.confidence,item.confidence);found.sources.add(item.source);groups.set(key,found);
+  }
+  return [...groups.values()].sort((a,b)=>{
+    const score=x=>x.confidence+(x.count>1?.08:0)+(x.sources.has("recipient")&&x.sources.has("card")?.12:0)+(x.value.split(/\s+/).length>=2?.04:0);
+    return score(b)-score(a);
+  })[0];
 }
 function validDateValue(all){
   const found=all.match(/(?:DOB|Date\s+of\s+Birth|जन्म\s*तिथि|పుట్టిన\s*తేది)\s*[:\-]?\s*(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4})/i);if(!found)return "";

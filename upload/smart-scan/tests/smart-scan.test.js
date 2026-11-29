@@ -51,6 +51,22 @@ test("parses labeled values and does not invent a full birth date",()=>{
   assert.equal(address.pincode.value,"503001");
 });
 
+test("Aadhaar name selection compares recipient and detachable-card English names and rejects OCR noise",()=>{
+  const text=["Government of India","To","అదేపు నందు కుమార్","R@nd0m Ch@racters","Adepu Nandu Kumar","S/O Adepu Srinivas","Government of India","Adepu Nandu Kumar","పుట్టిన తేదీ/DOB: 08/06/2006","MALE"].join("\n");
+  const parsed=parseAadhaar(text);
+  assert.equal(parsed.customerName.value,"Adepu Nandu Kumar");
+  assert.equal(parsed.fatherName.value,"Adepu Srinivas");
+  const uncertain=parseAadhaar("To\n@@@ ###\nS/O Adepu Srinivas\nGovernment of India\nDOB: 01/01/1990");
+  assert.equal(uncertain.customerName,undefined);
+});
+
+test("VTC and post office are not inferred as Mandal",()=>{
+  const parsed=parseAddress("Address:\nH No: 12-34\nVTC: Example Town\nPO: Example Post Office\nDistrict: Example District\nState: Telangana\nPIN Code: 500001");
+  assert.equal(parsed.villageTown.value,"Example Town");
+  assert.equal(parsed.postOffice.value,"Example Post Office");
+  assert.equal(parsed.talukaName,undefined);
+});
+
 test("Aadhaar address cleanup removes duplicate/noise lines and extracts relationship names",()=>{
   const text="UIDAI Aadhaar\nC/O: SAMPLE RELATIVE\nAddress:\nDoor No: 1-2-3\nMain Road\nMain Road\nDownload the Aadhaar app\n@@@ ###\nNizamabad 503001\nGovernment of India";
   const parsed=parseAadhaar(text),addressDetails=parseAddress(text);
