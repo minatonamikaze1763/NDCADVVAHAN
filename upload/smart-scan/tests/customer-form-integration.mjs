@@ -18,7 +18,7 @@ const base="http://127.0.0.1:"+server.address().port;
 const api="https://server.nextdimensioncustoms.in";
 async function waitForStructuredField(page,key,expected){
   await page.waitForFunction(({key,expected})=>[...document.querySelectorAll("[data-results] .ndc-ss-field")].some(row=>
-    row.querySelector(".ndc-ss-field-heading strong")?.textContent?.trim()===key&&row.querySelector("p")?.textContent?.trim()===expected
+    row.querySelector("strong")?.textContent?.trim()===key&&row.querySelector("p")?.textContent?.trim()===expected
   ),{key,expected},{timeout:120000});
 }
 const launchOptions={headless:true};if(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH)launchOptions.executablePath=process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
@@ -106,18 +106,20 @@ try{
   await page.locator('[data-slot="combinedAadhaar"] [data-extract]').click();
   await page.waitForFunction(()=>{
     const progress=document.querySelector(".ndc-ss-progress")?.textContent||"";
-    return progress.includes("Extraction finished")||progress.includes("OCR failed")||progress.includes("PDF could not")||progress.includes("password-protected");
+    return progress.includes("Form filled. Please review details before saving.")||progress.includes("No usable values were extracted")||progress.includes("OCR failed")||progress.includes("PDF could not")||progress.includes("password-protected");
   },null,{timeout:120000});
   const pdfDiagnostics=await page.evaluate(()=>({
     progress:document.querySelector(".ndc-ss-progress")?.textContent,
     summary:document.querySelector("[data-summary]")?.textContent,
     results:[...document.querySelectorAll("[data-results] .ndc-ss-field")].map(row=>({
-      key:row.querySelector(".ndc-ss-field-heading strong")?.textContent?.trim(),
+      key:row.querySelector("strong")?.textContent?.trim(),
       value:row.querySelector("p")?.textContent?.trim()
     }))
   }));
-  if(!pdfDiagnostics.results.some(field=>field.key==="customerName"&&field.value==="SAMPLE PERSON"))throw new Error("Synthetic PDF did not extract the expected structured customer name: "+JSON.stringify(pdfDiagnostics));
-  if(!pdfDiagnostics.results.some(field=>field.key==="pincode"&&field.value==="503001"))throw new Error("Synthetic PDF did not extract the expected PIN: "+JSON.stringify(pdfDiagnostics));
+  if(!pdfDiagnostics.results.some(field=>field.key==="Customer Name"&&field.value==="SAMPLE PERSON"))throw new Error("Synthetic PDF did not extract the expected structured customer name: "+JSON.stringify(pdfDiagnostics));
+  if(!pdfDiagnostics.results.some(field=>field.key==="Pincode"&&field.value==="503001"))throw new Error("Synthetic PDF did not extract the expected PIN: "+JSON.stringify(pdfDiagnostics));
+  await page.waitForFunction(()=>document.getElementById("customerName")?.value==="SAMPLE PERSON");
+  if(await page.evaluate(()=>window.__smartScanMock.creates.length||window.__smartScanMock.uploads.length))throw new Error("OCR autofill saved customer data or uploaded documents before Save.");
 
 
   // Test separate Aadhaar sides, PAN, Sale Card, conflicts, real field mapping, and manual-value preservation.
@@ -129,12 +131,16 @@ try{
   await page.locator('[data-slot="pan"] [data-file]').setInputFiles(await makePng(["INCOME TAX DEPARTMENT","Name","OTHER PERSON","Father's Name","GUARDIAN SAMPLE","ABCDE1234F","01/02/1990"]));
   await page.locator('[data-slot="salecard"] [data-file]').setInputFiles(await makePng(["Chassis No: 1HGCM82633A004352","Engine No: EN123456","Mobile: 9052691719","Invoice No: INV-123","Financier: HDFC Bank","Ex-showroom price: 100000"]));
   await page.locator("#mobileNumber").fill("9999999999");
-  await page.locator('[data-extract-all]').click();
-  await page.getByText(/Conflicting customerName/i).waitFor({timeout:120000});
-  await page.locator('[data-conflict="customerName"][value="0"]').check();
   page.on("dialog",dialog=>dialog.dismiss());
-  await page.locator('[data-autofill]').click();
+  await page.locator('[data-extract-all]').click();
+  await page.getByText(/Conflicting Customer Name/i).waitFor({timeout:120000});
+  await page.waitForFunction(()=>document.querySelector(".ndc-ss-progress")?.textContent==="Form filled. Please review details before saving.");
+  await page.locator('[data-conflict="customerName"][value="0"]').check();
   await page.waitForFunction(()=>document.getElementById("customerName")?.value==="SAMPLE PERSON");
+  if(await page.locator("[data-autofill]").count())throw new Error("The removed Review & Autofill control is still present.");
+  if(!(await page.locator(".ndc-ss-progress").textContent()).includes("Form filled. Please review details before saving."))throw new Error("Smart Scan did not show the common form-filled message.");
+  const resultText=await page.locator("[data-results]").innerText();
+  if(/\b(?:Confident|Review required|Review Required)\b|\d+% OCR confidence/i.test(resultText))throw new Error("Extraction results still show confidence/status labels.");
   const actual=await page.evaluate(()=>Object.fromEntries(["customerName","chassisNumber","engineNumber","mobileNumber","panNumber","aadhaarNumber","houseNumber","villageTown","landmark","districtCode","talukaCode","pincode","stateName","paymentMode","financerName"].map(id=>[id,document.getElementById(id)?.value])));
   if(actual.customerName!=="SAMPLE PERSON"||actual.chassisNumber!=="1HGCM82633A004352"||actual.engineNumber!=="EN123456")throw new Error("Smart Scan did not map identity/vehicle data to actual form controls: "+JSON.stringify(actual));
   if(actual.mobileNumber!=="9999999999")throw new Error("Smart Scan overwrote a manually entered mobile value.");
@@ -257,7 +263,7 @@ try{
   if(await mobilePage.locator('[data-slot="combinedAadhaar"] [data-name]').textContent()!=="No file selected")throw new Error("Mobile document removal did not clear the selected preview.");
   await mobilePage.locator('[data-slot="combinedAadhaar"] [data-file]').setInputFiles({name:"synthetic-camera.png",mimeType:"image/png",buffer:Buffer.from(mobileBytes)});
   await mobilePage.locator('[data-extract-all]').click();
-  await waitForStructuredField(mobilePage,"customerName","MOBILE SAMPLE");
+  await waitForStructuredField(mobilePage,"Customer Name","MOBILE SAMPLE");
   await mobilePage.locator("#closeDialog").click();
   if(await mobilePage.evaluate(()=>window.__smartScanMock.creates.length||window.__smartScanMock.uploads.length))throw new Error("Mobile scan persisted customer data before Save.");
   console.log("Mobile viewport/touch emulation passed file selection, camera-picker handoff, preview/removal, OCR, and cancellation. Physical camera hardware was not used.");

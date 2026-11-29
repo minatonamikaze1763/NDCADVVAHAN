@@ -23,7 +23,7 @@ test("parses labeled values and does not invent a full birth date",()=>{
   const aadhaar=parseAadhaar("Name: Sample Person\nYear of Birth: 1990\nC/O: Example Person\nPIN: 503001");
   assert.equal(aadhaar.birthYear.value,"1990");
   assert.equal(aadhaar.dateOfBirth,undefined);
-  assert.equal(aadhaar.careOfName,undefined);
+  assert.equal(aadhaar.careOfName.value,"Example Person");
   const labeledGuardian=parseAadhaar("Guardian Name: Example Person");
   assert.equal(labeledGuardian.careOfName.value,"Example Person");
   const pan=parsePan("Name\nSample Person\nFather's Name\nExample Person\nABCDE1234F\n01/01/1990");
@@ -39,6 +39,18 @@ test("parses labeled values and does not invent a full birth date",()=>{
   assert.equal(address.houseNumber.value,"3-10-449");
   assert.equal(address.talukaName.value,"Nizamabad");
   assert.equal(address.pincode.value,"503001");
+});
+
+test("Aadhaar address cleanup removes duplicate/noise lines and extracts relationship names",()=>{
+  const parsed=parseAadhaar("UIDAI Aadhaar\nC/O: SAMPLE RELATIVE\nAddress:\nDoor No: 1-2-3\nMain Road\nMain Road\nDownload the Aadhaar app\n@@@ ###\nNizamabad 503001\nGovernment of India");
+  assert.equal(parsed.careOfName.value,"SAMPLE RELATIVE");
+  assert.match(parsed.completeAddress.value,/Door No: 1-2-3/);
+  assert.match(parsed.completeAddress.value,/Main Road/);
+  assert.equal((parsed.completeAddress.value.match(/Main Road/g)||[]).length,1);
+  assert.doesNotMatch(parsed.completeAddress.value,/UIDAI|Government of India|Download|@@@/i);
+  const address=parseAddress("Address:\nDoor No: 3-10-449\nNizamabad\nNizamabad\nwww.uidai.gov.in\n###\nTelangana 503001");
+  assert.equal((address.completeAddress.value.match(/Nizamabad/g)||[]).length,1);
+  assert.doesNotMatch(address.completeAddress.value,/uidai|###/i);
 });
 
 test("Aadhaar number requires Aadhaar context and never uses mobile, VID or PIN digits",()=>{

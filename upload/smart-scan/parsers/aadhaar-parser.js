@@ -2,7 +2,7 @@ import {validAadhaar} from "../validators.js";
 
 const add=(out,key,value,confidence=.72,label=true)=>{if(value)out[key]={value:String(value).trim(),source:"Aadhaar",confidence,labeled:label};};
 const NAME_LABEL=/^\s*name(?:\s+of\s+(?:resident|holder|cardholder))?\s*[:\-]?\s*(.*)$/i;
-const GUARDIAN_LABEL=/^\s*(?:(?:father(?:'s)?|guardian(?:'s)?)\s+name)\s*[:\-]?\s*(.*)$/i;
+const GUARDIAN_LABEL=/^\s*(?:(?:father(?:'s)?|guardian(?:'s)?)\s+name|(?:c\/?o|s\/?o|d\/?o|w\/?o|care\s+of|son\s+of|daughter\s+of|wife\s+of|relationship(?:\s+name)?))\s*[:\-]?\s*(.*)$/i;
 function nextLabeledValue(lines,label){
   for(let i=0;i<lines.length;i++){
     const match=lines[i].match(label);if(!match)continue;
@@ -16,6 +16,22 @@ function nextLabeledValue(lines,label){
 function aadhaarDigits(value){
   const normalized=String(value||"").replace(/\D/g,"");
   return /^\d{12}$/.test(normalized)?normalized:"";
+}
+function cleanAddressLines(lines){
+  const seen=new Set(),clean=[];
+  for(const raw of lines){
+    const line=String(raw||"").replace(/\s+/g," ").trim();
+    if(!line||/^(?:uidai|unique identification authority|government of india|aadhaar(?: card)?|my aadhaar|download|instructions?|visit|help@|www\.)\b/i.test(line))continue;
+    if(/(?:www\.|help@|download|scan (?:this|the)|verify online|government of india|unique identification authority|uidai|aadhaar|update your details|helpline|toll.?free|do not share|not a proof|instructions?)/i.test(line))continue;
+    if(/(?:\d[\s-]*){12}/.test(line)||/(?:\d[\s-]*){16}/.test(line))continue;
+    const useful=[...line].filter(char=>/[\p{L}\p{N}]/u.test(char)).length;
+    const allowed=[...line].filter(char=>/[\p{L}\p{N}\s.,/#()'’&:-]/u.test(char)).length;
+    if(useful<3||allowed/line.length<.82)continue;
+    const key=line.toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+    if(!key||seen.has(key))continue;
+    seen.add(key);clean.push(line);
+  }
+  return clean;
 }
 export function parseAadhaar(text){
   const out={},lines=String(text||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean),all=lines.join("\n");
@@ -64,7 +80,8 @@ export function parseAadhaar(text){
 
   const addressStart=lines.findIndex(x=>/\b(address|ಪೂರ್ಣ ವಿಳಾಸ|पता|పూర్తి చిరునామా)\b/i.test(x));
   if(addressStart>=0){
-    const address=lines.slice(addressStart+1,addressStart+9).filter(x=>!/(?:uidai|aadhaar|government of india|www\.|help@|download)/i.test(x)).join(", ").replace(/\b\d{4}\s?\d{4}\s?\d{4}\b/g,"").trim();
+    const section=lines.slice(addressStart+1,addressStart+13).filter(line=>!/^\s*(?:name|date of birth|dob|gender|aadhaar number|aadhaar no|uidai|instructions?)\b/i.test(line));
+    const address=cleanAddressLines(section).join(", ").replace(/\b\d{4}\s?\d{4}\s?\d{4}\b/g,"").trim();
     if(address)add(out,"completeAddress",address,.68);
   }
   return out;

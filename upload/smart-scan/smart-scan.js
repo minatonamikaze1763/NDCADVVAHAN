@@ -25,7 +25,7 @@ function fileItem(slot,label,kind){
 }
 function render(host){
   const slotHtml=()=>state.mode==="combined"?fileItem("combinedAadhaar","Combined Aadhaar · front/back, single or multi-page PDF","aadhaar"):`${fileItem("aadhaarFront","Aadhaar Card Front","aadhaar")}${fileItem("aadhaarBack","Aadhaar Card Back","aadhaar")}`;
-  host.innerHTML=`<details class="ndc-smart-scan" id="ndcSmartScanSection"><summary><span>NDC Smart Scan — Scan, Extract &amp; Autofill</span></summary><div class="ndc-ss-body"><p class="ndc-ss-notice">With the customer’s consent, select documents to prepare a draft. OCR runs in this browser. Review every value before saving; extraction is not official identity verification.</p><fieldset class="ndc-ss-mode"><legend>Aadhaar upload mode</legend><label><input type="radio" name="ndcSmartScanMode" value="combined" ${state.mode==="combined"?"checked":""}><span>Combined Aadhaar</span></label><label><input type="radio" name="ndcSmartScanMode" value="separate" ${state.mode==="separate"?"checked":""}><span>Separate Front &amp; Back</span></label></fieldset><div class="ndc-ss-files ndc-ss-aadhaar" data-aadhaar>${slotHtml()}</div><div class="ndc-ss-files ndc-ss-other-docs">${fileItem("pan","PAN Card","pan")}${fileItem("salecard","Sale Card","salecard")}</div><div class="ndc-ss-progress-wrap"><div class="ndc-ss-progress" data-progress role="status" aria-live="polite"></div><progress class="ndc-ss-progress-bar" data-bar max="100" value="0" aria-label="OCR processing progress" hidden></progress></div><div class="ndc-ss-actions ndc-ss-main-actions"><button type="button" class="primary" data-extract-all>${icon("scan")}<span>Extract Customer Details</span></button><button type="button" class="secondary" data-cancel hidden>${icon("cancel")}<span>Cancel processing</span></button><button type="button" class="secondary" data-autofill hidden>${icon("review")}<span>Review &amp; Autofill</span></button><button type="button" class="secondary" data-retry hidden>${icon("retry")}<span>Retry document attachments</span></button></div><div data-summary class="ndc-ss-summary" aria-live="polite"></div><div data-results class="ndc-ss-results"></div></div></details>`;
+  host.innerHTML=`<details class="ndc-smart-scan" id="ndcSmartScanSection"><summary><span>NDC Smart Scan — Scan, Extract &amp; Autofill</span></summary><div class="ndc-ss-body"><p class="ndc-ss-notice">With the customer’s consent, select documents to prepare a draft. OCR runs in this browser. Review every value before saving; extraction is not official identity verification.</p><fieldset class="ndc-ss-mode"><legend>Aadhaar upload mode</legend><label><input type="radio" name="ndcSmartScanMode" value="combined" ${state.mode==="combined"?"checked":""}><span>Combined Aadhaar</span></label><label><input type="radio" name="ndcSmartScanMode" value="separate" ${state.mode==="separate"?"checked":""}><span>Separate Front &amp; Back</span></label></fieldset><div class="ndc-ss-files ndc-ss-aadhaar" data-aadhaar>${slotHtml()}</div><div class="ndc-ss-files ndc-ss-other-docs">${fileItem("pan","PAN Card","pan")}${fileItem("salecard","Sale Card","salecard")}</div><div class="ndc-ss-progress-wrap"><div class="ndc-ss-progress" data-progress role="status" aria-live="polite"></div><progress class="ndc-ss-progress-bar" data-bar max="100" value="0" aria-label="OCR processing progress" hidden></progress></div><div class="ndc-ss-actions ndc-ss-main-actions"><button type="button" class="primary" data-extract-all>${icon("scan")}<span>Extract Customer Details</span></button><button type="button" class="secondary" data-cancel hidden>${icon("cancel")}<span>Cancel processing</span></button><button type="button" class="secondary" data-retry hidden>${icon("retry")}<span>Retry document attachments</span></button></div><div data-summary class="ndc-ss-summary" aria-live="polite"></div><div data-results class="ndc-ss-results"></div></div></details>`;
   host.querySelectorAll("[data-file]").forEach(input=>input.addEventListener("change",()=>setSelected(input.closest("[data-slot]"),input.files?.[0])));
   host.querySelectorAll("[data-select]").forEach(btn=>btn.addEventListener("click",()=>btn.closest("[data-slot]").querySelector("[data-file]").click()));
   host.querySelectorAll("[data-camera]").forEach(btn=>btn.addEventListener("click",()=>{const input=btn.closest("[data-slot]").querySelector("[data-file]");input.setAttribute("capture","environment");input.click();}));
@@ -35,9 +35,8 @@ function render(host){
   host.querySelectorAll('input[name="ndcSmartScanMode"]').forEach(input=>input.addEventListener("change",e=>{state.mode=e.target.value;if(state.mode==="combined"){removeFile("aadhaarFront",false);removeFile("aadhaarBack",false);}else removeFile("combinedAadhaar",false);render(host);}));
   host.querySelector("[data-extract-all]").addEventListener("click",()=>runExtraction(Object.keys(state.files)));
   host.querySelector("[data-cancel]").addEventListener("click",()=>cancelCurrent("OCR cancelled. You can continue with manual entry."));
-  host.querySelector("[data-autofill]").addEventListener("click",applyResults);
   host.querySelector("[data-retry]").addEventListener("click",retryAttachments);
-  host.addEventListener("change",event=>{if(event.target.matches("[data-conflict]")){const key=event.target.dataset.conflict;state.conflictChoices[key]=Number(event.target.value);}});
+  host.addEventListener("change",event=>{if(event.target.matches("[data-conflict]")){const key=event.target.dataset.conflict;state.conflictChoices[key]=Number(event.target.value);void applyResults({conflictKey:key});}});
 }
 function cancelCurrent(message="OCR cancelled."){if(state.running){state.sequence++;cancelOCR();}state.running=false;state.results=[];state.fields={};state.conflicts={};state.conflictChoices={};const button=state.host?.querySelector("[data-extract-all]");if(button)button.disabled=false;const cancel=state.host?.querySelector("[data-cancel]");if(cancel)cancel.hidden=true;renderResults();if(message)setProgress(message);}
 function setSelected(row,file){
@@ -79,41 +78,53 @@ async function runExtraction(slots){
   try{
     state.results=await extractDocuments(docs,{onProgress:p=>{if(seq!==state.sequence)return;setProgress(`${p.phase}: ${p.name} (${p.index} of ${p.total})`,Math.round(p.index/p.total*100));}});
     if(seq!==state.sequence)return;
-    const merged=mergeDocuments(state.results.filter(x=>x.success));state.fields=merged.fields;state.conflicts=merged.conflicts;state.conflictChoices={};renderResults();setProgress("Extraction finished. Review values and sources before autofilling.",100);
+    const merged=mergeDocuments(state.results.filter(x=>x.success));state.fields=merged.fields;state.conflicts=merged.conflicts;state.conflictChoices={};state.populatedFields=[];renderResults();await applyResults();
   }catch(error){if(error.name!=="AbortError")setProgress(error.message||"OCR failed. You can continue with manual entry.");}
   finally{if(seq===state.sequence){state.running=false;button.disabled=false;state.host.querySelector("[data-cancel]").hidden=true;await releaseWorker();}}
 }
+function fieldLabel(key){
+  const labels={dateOfBirth:"Date of Birth",birthYear:"Year of Birth",aadhaarNumber:"Aadhaar Number",aadhaarLast4:"Aadhaar Last 4",districtCode:"District",stateName:"State",houseNumber:"House Number",completeAddress:"Address",talukaName:"Mandal / Taluka",villageTown:"Village / Town",careOfName:"Care Of",panNumber:"PAN Number",chassisNumber:"Chassis Number",engineNumber:"Engine Number",mobileNumber:"Mobile Number",pincode:"Pincode",financerName:"Financier",gender:"Gender"};
+  return labels[key]||key.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/^./,letter=>letter.toUpperCase());
+}
 function renderResults(){
   const root=state.host?.querySelector("[data-results]");if(!root)return;root.replaceChildren();
-  const failed=state.results.filter(r=>!r.success),successful=state.results.filter(r=>r.success);
-  const fields=state.fields||{},keys=Object.keys(fields),review=keys.filter(k=>fields[k].review).length;
-  state.host.querySelector("[data-summary]").textContent=state.results.length?`Documents processed: ${successful.length}/${state.results.length} · Fields extracted: ${keys.length} · Fields populated: ${state.populated} · Review required: ${review+Object.keys(state.conflicts).length} · Conflicts: ${Object.keys(state.conflicts).length} · Failed: ${failed.length}`:"";
+  const failed=state.results.filter(result=>!result.success),fields=state.fields||{};
+  state.host.querySelector("[data-summary]").textContent="";
   for(const fail of failed){const p=document.createElement("p");p.className="ndc-ss-error";p.textContent=`${fail.name}: ${fail.error}`;root.append(p);}
-  for(const key of Object.keys(state.conflicts)){
-    const entries=state.conflicts[key],wrap=document.createElement("fieldset");wrap.className="ndc-ss-conflict";const legend=document.createElement("legend");legend.textContent=`Conflicting ${key} — choose a source`;wrap.append(legend);
-    entries.forEach((entry,index)=>{const label=document.createElement("label");label.innerHTML=`<input type="radio" name="conflict-${escape(key)}" data-conflict="${escape(key)}" value="${index}" ${state.conflictChoices[key]===index?"checked":""}><span>${escape(entry.value)}</span><small>${escape(entry.source||"Document")} · ${Math.round((entry.confidence||0)*100)}% OCR</small>`;wrap.append(label);});
+  for(const [key,entries] of Object.entries(state.conflicts||{})){
+    const wrap=document.createElement("fieldset");wrap.className="ndc-ss-conflict";const legend=document.createElement("legend");legend.textContent=`Conflicting ${fieldLabel(key)} — choose a value`;wrap.append(legend);
+    entries.forEach((entry,index)=>{const label=document.createElement("label");label.innerHTML=`<input type="radio" name="conflict-${escape(key)}" data-conflict="${escape(key)}" value="${index}" ${state.conflictChoices[key]===index?"checked":""}><span>${escape(entry.value)}</span><small>${escape(entry.source||"Document")}</small>`;wrap.append(label);});
     root.append(wrap);
   }
   for(const [key,entry] of Object.entries(fields)){
-    const status=["confident","review","invalid"].includes(entry.status)?entry.status:"review";
-    const row=document.createElement("div");row.className="ndc-ss-field ndc-ss-field--"+status;
-    const heading=document.createElement("div");heading.className="ndc-ss-field-heading";
-    const keyLabel=document.createElement("strong");keyLabel.textContent=key;
-    const statusLabel=document.createElement("span");statusLabel.className="ndc-ss-field-status";statusLabel.textContent=status==="confident"?"Confident · review before saving":status==="invalid"?"Invalid · check value":"Review required";
+    if(Object.prototype.hasOwnProperty.call(state.conflicts||{},key))continue;
+    const row=document.createElement("div");row.className="ndc-ss-field";
+    const heading=document.createElement("strong");heading.textContent=fieldLabel(key);
     const value=document.createElement("p");value.textContent=entry.value;
-    const source=document.createElement("small");source.textContent=(entry.source||"Document")+" · "+Math.round((entry.confidence||0)*100)+"% OCR confidence";
-    heading.append(keyLabel,statusLabel);row.append(heading,value,source);root.append(row);
+    row.append(heading,value);root.append(row);
   }
-  state.host.querySelector("[data-autofill]").hidden=!keys.length;
+  if(!Object.keys(fields).length&&!Object.keys(state.conflicts||{}).length&&!failed.length&&state.results.length){
+    const message=document.createElement("p");message.className="ndc-ss-error";message.textContent="No usable values were extracted. Please enter the details manually.";root.append(message);
+  }
 }
-async function applyResults(){
-  if(Object.keys(state.conflicts).some(key=>!Number.isInteger(state.conflictChoices[key]))){setProgress("Choose a value and source for each conflict before autofilling.");return;}
-  const fields={...(state.fields||{})};
-  for(const [key,entries] of Object.entries(state.conflicts)){const chosen=entries[state.conflictChoices[key]];if(chosen)fields[key]=chosen;}
-  const res=await mapFields(fields,{conflicts:state.conflicts,confirmOverwrite:ctx=>window.confirm(`Replace existing ${ctx.key} value with ${ctx.extracted} from ${ctx.source}?`)});
-  state.populated=res.populated.length;state.reviewAccepted=true;renderResults();
-  setProgress(`Populated ${res.populated.length} fields. ${res.review.length} need review. Extracted values remain editable; review before saving.`);
-  state.host.querySelectorAll("[data-field]")?.forEach(()=>{});
+async function applyResults({conflictKey=null}={}){
+  const conflicts=state.conflicts||{},fields={...(state.fields||{})};
+  if(conflictKey){
+    const index=state.conflictChoices[conflictKey],chosen=conflicts[conflictKey]?.[index];
+    if(!chosen)return;
+    for(const key of Object.keys(fields))if(key!==conflictKey)delete fields[key];
+    fields[conflictKey]=chosen;
+  }else{
+    for(const key of Object.keys(conflicts)){
+      const chosen=conflicts[key]?.[state.conflictChoices[key]];
+      if(chosen)fields[key]=chosen;else delete fields[key];
+    }
+  }
+  const res=await mapFields(fields,{conflicts:conflictKey?{}:conflicts,confirmOverwrite:ctx=>window.confirm(`Replace existing ${fieldLabel(ctx.key)} value with ${ctx.extracted} from ${ctx.source}?`)});
+  state.populatedFields=[...new Set([...(state.populatedFields||[]),...res.populated])];
+  state.populated=state.populatedFields.length;state.reviewAccepted=true;renderResults();
+  if(state.populated)setProgress("Form filled. Please review details before saving.",100);
+  else if(!Object.keys(conflicts).length)setProgress("No usable values were extracted. Please enter the details manually.",100);
 }
 async function afterCreate(customerId,bridge){
   state.pendingCustomerId=customerId;state.attachmentsComplete=false;state.bridge=bridge;return retryAttachments();
