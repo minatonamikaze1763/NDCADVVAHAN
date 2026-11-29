@@ -1084,7 +1084,7 @@
       headers:{"Content-Type":"application/octet-stream","X-NDC-Original-Type":"application/pdf","X-NDC-Upload-Type":preparedFile.type || file.type,"X-NDC-Original-Filename":file.name,"X-NDC-Original-Size":String(file.size),"X-NDC-Original-Last-Modified":String(file.lastModified || Date.now())},
       body:preparedFile
     });
-    const saved = {...result,contentType:"application/pdf",subcategory:null,uploadedAt:new Date().toISOString(),modifiedAt:result.originalLastModified || new Date().toISOString()};
+    const saved = {...result,contentType:"application/pdf",subcategory:null,uploadedAt:new Date().toISOString(),modifiedAt:result.modifiedAt || result.uploadedAt};
     let inspectionCopyError = "";
     let inspectionSaved = null;
     if (autoForm20AsInspection) {
@@ -1261,10 +1261,10 @@
   }
   function readableSize(value) { const n = Number(value); if (!Number.isFinite(n) || n < 0) return "—"; if (n < 1024) return `${n} B`; if (n < 1024*1024) return `${(n/1024).toFixed(1)} KB`; return `${(n/1024/1024).toFixed(2)} MB`; }
   function formatModifiedDate(saved) {
-    const value = saved?.originalLastModified ?? saved?.modifiedAt ?? saved?.uploadedAt;
+    const value = saved?.modifiedAt ?? saved?.uploadedAt ?? saved?.originalLastModified;
     if (value === undefined || value === null || value === "") return "Date unavailable";
     const date = value instanceof Date ? value : typeof value === "number" || /^\d+$/.test(String(value)) ? new Date(Number(value)) : new Date(value);
-    return Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString();
+    return Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
   }
   function formatRecordCreatedAt(value) {
     if (!value) return "Date unavailable";
