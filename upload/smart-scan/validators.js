@@ -10,7 +10,18 @@ const p = [[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,
 export function validAadhaar(value) { const digits = String(value || "").replace(/\D/g, ""); if (!/^\d{12}$/.test(digits)) return false; let c = 0; const a = digits.split("").reverse().map(Number); for (let i = 0; i < a.length; i++) c = d[c][p[i % 8][a[i]]]; return c === 0; }
 export function validate(field, value) {
   const v = String(value || "").trim();
-  const fn = ({panNumber:validPan,chassisNumber:validChassis,pincode:validPin,mobileNumber:validMobile,email:validEmail,aadhaarNumber:validAadhaar})[field];
-  if (!v || !fn) return {valid:!!v, status:v ? "review" : "empty"};
+  const validRelationship = item => ["S/O", "D/O", "W/O", "C/O", "Father's Name", "Guardian's Name"].includes(item);
+  const validGender = item => ["Male", "Female", "Other", "Transgender"].includes(item);
+  const validBirthYear = item => /^(?:19|20)\d{2}$/.test(item);
+  const fn = ({
+    panNumber:validPan,chassisNumber:validChassis,pincode:validPin,mobileNumber:validMobile,
+    alternateMobileNumber:validMobile,email:validEmail,aadhaarNumber:validAadhaar,
+    dateOfBirth:validDate,invoiceDate:validDate,saleDate:validDate,
+    purchaseAmount:validAmount,exShowroomPrice:validAmount,invoiceAmount:validAmount,
+    onRoadPrice:validAmount,insuranceAmount:validAmount,roadTax:validAmount,registrationCharges:validAmount,
+    gender:validGender,relationshipType:validRelationship,birthYear:validBirthYear
+  })[field];
+  if (!v) return {valid:false, status:"empty"};
+  if (!fn) return {valid:!/[\u0000-\u001F\u007F]/.test(v), status:!/[\u0000-\u001F\u007F]/.test(v)?"valid":"invalid"};
   return {valid:fn(v), status:fn(v) ? "valid" : "invalid"};
 }

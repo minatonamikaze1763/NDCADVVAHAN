@@ -101,7 +101,7 @@ try{
   await page.locator("#newCustomer").click();
   await page.locator("#ndcSmartScanSection > summary").click();
   const recipientLines=["Government of India","Unique Identification Authority of India","Enrolment No: 2081/30039/18766","To","SAMPLE PERSON","S/O FATHER SAMPLE"];
-  const addressLines=["H No 12-34-567","Near Example School","Example Colony","VTC: NIZAMABAD","PO: NIZAMABAD","District: Nizamabad","State: Telangana","PIN Code: 503001","Mobile: 9876543210","Signature Not Verified","Your Aadhaar No: "+validNumber,"VID: 1234 5678 9012 3456","SAMPLE PERSON","Date of Birth: 08/06/2006","Gender: MALE","Aadhaar is proof of identity, not of citizenship"];
+  const addressLines=["H No 12-34-567","Near Example School","Chandra Nagar","Example Colony","VTC: NIZAMABAD","PO: NIZAMABAD","District: Nizamabad","State: Telangana","PIN Code: 503001","Mobile: 9876543210","Signature Not Verified","Your Aadhaar No: "+validNumber,"VID: 1234 5678 9012 3456","SAMPLE PERSON","Date of Birth: 08/06/2006","Gender: MALE","Aadhaar is proof of identity, not of citizenship"];
   await page.locator('[data-slot="combinedAadhaar"] [data-file]').setInputFiles(await makePdf(recipientLines,addressLines));
   await page.locator('[data-slot="combinedAadhaar"] [data-extract]').click();
   await page.waitForFunction(()=>{
@@ -124,9 +124,9 @@ try{
   if(!pdfDiagnostics.results.some(field=>field.key==="Date of Birth"&&field.value==="2006-06-08")||!pdfDiagnostics.results.some(field=>field.key==="Gender"&&field.value==="Male"))throw new Error("Synthetic Aadhaar did not extract detachable-card DOB and gender: "+JSON.stringify(pdfDiagnostics));
   if(pdfDiagnostics.results.some(field=>field.key==="Address"&&/Government|Enrolment|Signature|VID|Aadhaar is proof/i.test(field.value)))throw new Error("Aadhaar address summary contains non-address document text: "+JSON.stringify(pdfDiagnostics));
   await page.waitForFunction(()=>document.getElementById("customerName")?.value==="SAMPLE PERSON");
-  const extractedForm=await page.evaluate(()=>Object.fromEntries(["customerName","careOfName","mobileNumber","houseNumber","villageTown","landmark","districtCode","pincode","stateName","ownerCategory"].map(id=>[id,document.getElementById(id)?.value])));
-  if(extractedForm.careOfName!=="FATHER SAMPLE"||extractedForm.mobileNumber!=="9876543210"||extractedForm.houseNumber!=="12-34-567"||!extractedForm.villageTown.includes("NIZAMABAD")||extractedForm.districtCode!=="533"||extractedForm.pincode!=="503001"||extractedForm.stateName!=="Telangana")throw new Error("Full-page Aadhaar values did not reach the existing customer form controls: "+JSON.stringify(extractedForm));
-  const cleanAddress=await page.locator("#landmark").inputValue();if(!cleanAddress.includes("Example School")||!cleanAddress.includes("Example Colony"))throw new Error("Valid address components were dropped when mapping the three address inputs: "+cleanAddress);
+  const extractedForm=await page.evaluate(()=>Object.fromEntries(["customerName","careOfName","dateOfBirth","gender","relationshipType","mobileNumber","houseNumber","buildingName","street","villageTown","landmark","locality","colony","postOffice","districtCode","pincode","stateName","ownerCategory"].map(id=>[id,document.getElementById(id)?.value])));
+  if(extractedForm.careOfName!=="FATHER SAMPLE"||extractedForm.relationshipType!=="S/O"||extractedForm.dateOfBirth!=="2006-06-08"||extractedForm.gender!=="Male"||extractedForm.mobileNumber!=="9876543210"||extractedForm.houseNumber!=="12-34-567"||!extractedForm.villageTown.includes("NIZAMABAD")||extractedForm.landmark!=="Near Example School"||extractedForm.colony!=="Example Colony"||extractedForm.postOffice!=="NIZAMABAD"||extractedForm.districtCode!=="533"||extractedForm.pincode!=="503001"||extractedForm.stateName!=="Telangana")throw new Error("Full-page Aadhaar values did not reach the existing customer form controls: "+JSON.stringify(extractedForm));
+  const cleanAddress=await page.locator("#landmark").inputValue();if(cleanAddress!=="Near Example School"||await page.locator("#colony").inputValue()!=="Example Colony")throw new Error("Address components were not mapped into their separate editable form inputs: "+cleanAddress);
   if(extractedForm.ownerCategory!=="7")throw new Error("Extracted gender was incorrectly mapped into the unrelated vehicle owner-category field.");
   if(await page.evaluate(()=>window.__smartScanMock.creates.length||window.__smartScanMock.uploads.length))throw new Error("OCR autofill saved customer data or uploaded documents before Save.");
 
@@ -151,12 +151,13 @@ try{
   if(!(await page.locator(".ndc-ss-progress").textContent()).includes("Form filled. Please review details before saving."))throw new Error("Smart Scan did not show the common form-filled message.");
   const resultText=await page.locator("[data-results]").innerText();
   if(/\b(?:Confident|Review required|Review Required)\b|\d+% OCR confidence/i.test(resultText))throw new Error("Extraction results still show confidence/status labels.");
-  const actual=await page.evaluate(()=>Object.fromEntries(["customerName","chassisNumber","engineNumber","mobileNumber","panNumber","aadhaarNumber","houseNumber","villageTown","landmark","districtCode","talukaCode","pincode","stateName","paymentMode","financerName"].map(id=>[id,document.getElementById(id)?.value])));
+  const actual=await page.evaluate(()=>Object.fromEntries(["customerName","chassisNumber","engineNumber","mobileNumber","panNumber","aadhaarNumber","dateOfBirth","gender","relationshipType","houseNumber","buildingName","street","villageTown","landmark","locality","colony","postOffice","districtCode","talukaCode","pincode","stateName","paymentMode","financerName","invoiceNumber","exShowroomPrice"].map(id=>[id,document.getElementById(id)?.value])));
   if(actual.customerName!=="SAMPLE PERSON"||actual.chassisNumber!=="1HGCM82633A004352"||actual.engineNumber!=="EN123456")throw new Error("Smart Scan did not map identity/vehicle data to actual form controls: "+JSON.stringify(actual));
   if(actual.mobileNumber!=="9999999999")throw new Error("Smart Scan overwrote a manually entered mobile value.");
   if(actual.panNumber!=="ABCDE1234F"||actual.aadhaarNumber.replace(/\s/g,"")!==validNumber)throw new Error("PAN or Aadhaar field mapping failed.");
   if(actual.districtCode!=="533"||actual.talukaCode!=="217"||actual.pincode!=="503001"||actual.stateName!=="Telangana")throw new Error("Dependent state/district/mandal mapping failed: "+JSON.stringify(actual));
   if(actual.paymentMode!=="Finance"||actual.financerName!=="HDFC Bank")throw new Error("Financier dropdown was not matched after payment mode selection.");
+  if(actual.dateOfBirth!=="2006-06-08"||actual.gender!=="Male"||actual.relationshipType!=="S/O"||actual.locality!=="Chandra Nagar"||actual.colony!=="Example Colony"||actual.postOffice!=="NIZAMABAD"||actual.invoiceNumber!=="INV-123"||actual.exShowroomPrice!=="100000")throw new Error("Additional Aadhaar or Sale Card fields did not map to the new form inputs: "+JSON.stringify(actual));
 
   await page.locator("#specialNumberSelection").selectOption("No");
   await page.locator("#ownerCategory").selectOption({index:1});
@@ -166,6 +167,10 @@ try{
   await page.getByText(/Customer was created, but attachments failed/i).waitFor({timeout:30000});
   const createsBeforeRetry=await page.evaluate(()=>window.__smartScanMock.creates.length);
   if(createsBeforeRetry!==1)throw new Error("Expected exactly one customer creation before retry.");
+  const savedFields=await page.evaluate(()=>window.__smartScanMock.creates[0]);
+  for(const [key,value] of Object.entries({dateOfBirth:"2006-06-08",gender:"Male",relationshipType:"S/O",buildingName:"",landmark:"Near Example School",locality:"Chandra Nagar",colony:"Example Colony",postOffice:"NIZAMABAD",invoiceNumber:"INV-123",exShowroomPrice:"100000"})){
+    if(savedFields[key]!==value)throw new Error("Customer save request omitted or changed "+key+": "+JSON.stringify(savedFields[key]));
+  }
   await page.locator('[data-retry]').click();
   await page.getByText(/Customer created and selected Aadhaar\/PAN documents attached/i).waitFor({timeout:30000});
   await page.locator('#customerForm button[type="submit"]').click();
@@ -176,6 +181,12 @@ try{
   if(finalState.uploads.some(x=>x.category==="dealer-invoice"))throw new Error("Sale Card was incorrectly attached as a Dealer Invoice.");
   if(!finalState.uploads.some(x=>x.category==="address-proof"&&x.subcategory==="Aadhaar")||!finalState.uploads.some(x=>x.category==="pan-card"))throw new Error("Aadhaar/PAN document attachment slots or Aadhaar category were not used.");
   if(finalState.uploads.some(x=>x.bytes<=0||x.bytes>400000))throw new Error("Smart Scan attachment preparation did not preserve the 400 KB ceiling: "+JSON.stringify(finalState.uploads.map(x=>({category:x.category,bytes:x.bytes}))));
+
+  await page.locator('[aria-label="Edit details"]').click();
+  await page.waitForFunction(()=>document.getElementById("customerDialog")?.open);
+  const restored=await page.evaluate(()=>Object.fromEntries(["dateOfBirth","gender","relationshipType","locality","colony","postOffice","invoiceNumber","exShowroomPrice"].map(id=>[id,document.getElementById(id)?.value])));
+  if(restored.dateOfBirth!=="2006-06-08"||restored.gender!=="Male"||restored.relationshipType!=="S/O"||restored.locality!=="Chandra Nagar"||restored.colony!=="Example Colony"||restored.postOffice!=="NIZAMABAD"||restored.invoiceNumber!=="INV-123"||restored.exShowroomPrice!=="100000")throw new Error("Saved extracted values were not restored when editing: "+JSON.stringify(restored));
+  await page.locator("#closeDialog").click();
 
   // Exercise the pre-existing customer document upload and cropper in this same browser session.
   const addressRow=page.locator('.doc-row[data-doc="address-proof"]');

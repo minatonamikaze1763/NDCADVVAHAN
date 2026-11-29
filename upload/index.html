@@ -170,8 +170,24 @@
         <input id="customerName" maxlength="120" required autocomplete="name" placeholder="Enter customer name">
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Father / C/O / S/O name</span><span class="optional">Optional</span></span>
-        <input id="careOfName" maxlength="35" autocomplete="off" placeholder="Enter father / care of name">
+        <span class="customer-field-heading"><span>Father / guardian / relationship name</span><span class="optional">Optional</span></span>
+        <input id="careOfName" maxlength="70" autocomplete="off" placeholder="Enter father / care of name">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Date of birth</span><span class="optional">Optional</span></span>
+        <input id="dateOfBirth" type="date">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Birth year</span><span class="optional">Optional</span></span>
+        <input id="birthYear" inputmode="numeric" maxlength="4" pattern="(?:19|20)[0-9]{2}" placeholder="YYYY">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Gender</span><span class="optional">Optional</span></span>
+        <select id="gender"><option value="">Select gender</option><option>Male</option><option>Female</option><option>Other</option><option>Transgender</option></select>
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Relationship type</span><span class="optional">Optional</span></span>
+        <select id="relationshipType"><option value="">Select relationship</option><option value="S/O">S/O</option><option value="D/O">D/O</option><option value="W/O">W/O</option><option value="C/O">C/O</option><option value="Father's Name">Father's Name</option><option value="Guardian's Name">Guardian's Name</option></select>
       </label>
       <label class="customer-field">
         <span class="customer-field-heading"><span>Ownership type</span><span class="required">Required</span></span>
@@ -210,13 +226,33 @@
         <span class="customer-field-heading"><span>House number / address line 1</span><span class="required">Required</span></span>
         <input id="houseNumber" maxlength="35" required autocapitalize="characters" placeholder="Enter house number">
       </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Building name</span><span class="optional">Optional</span></span>
+        <input id="buildingName" maxlength="80" placeholder="Building or apartment">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Street / road</span><span class="optional">Optional</span></span>
+        <input id="street" maxlength="80" placeholder="Street or road">
+      </label>
       <label class="customer-field" data-address-manual-field>
         <span class="customer-field-heading"><span>Village / town</span><span class="required">Required</span></span>
-        <input id="villageTown" maxlength="35" required autocapitalize="characters" placeholder="Enter village or town">
+        <input id="villageTown" maxlength="80" required autocapitalize="characters" placeholder="Enter village or town">
       </label>
       <label class="customer-field" data-address-manual-field>
         <span class="customer-field-heading"><span>Landmark</span><span class="required">Required</span></span>
-        <input id="landmark" maxlength="35" required autocapitalize="characters" placeholder="Enter landmark">
+        <input id="landmark" maxlength="80" required autocapitalize="characters" placeholder="Enter landmark">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Locality</span><span class="optional">Optional</span></span>
+        <input id="locality" maxlength="80" placeholder="Enter locality">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Colony</span><span class="optional">Optional</span></span>
+        <input id="colony" maxlength="80" placeholder="Enter colony">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Post office</span><span class="optional">Optional</span></span>
+        <input id="postOffice" maxlength="80" placeholder="Enter post office">
       </label>
       <label class="customer-field">
         <span class="customer-field-heading"><span>State</span><span class="required">Required</span></span>
@@ -904,6 +940,78 @@
       <label class="customer-field">
         <span class="customer-field-heading"><span>Application number</span><span class="optional">Optional</span></span>
         <input id="applicationNumber" maxlength="100" placeholder="Enter application number">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Alternate mobile number</span><span class="optional">Optional</span></span>
+        <input id="alternateMobileNumber" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Email</span><span class="optional">Optional</span></span>
+        <input id="email" type="email" maxlength="254" placeholder="Email address">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Invoice number</span><span class="optional">Optional</span></span>
+        <input id="invoiceNumber" maxlength="30" placeholder="Invoice number">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Invoice date</span><span class="optional">Optional</span></span>
+        <input id="invoiceDate" type="date">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Sale date</span><span class="optional">Optional</span></span>
+        <input id="saleDate" type="date">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Vehicle model</span><span class="optional">Optional</span></span>
+        <input id="vehicleModel" maxlength="60" placeholder="Vehicle model">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Variant</span><span class="optional">Optional</span></span>
+        <input id="variant" maxlength="50" placeholder="Vehicle variant">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Manufacturer</span><span class="optional">Optional</span></span>
+        <input id="manufacturer" maxlength="40" placeholder="Manufacturer">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Vehicle colour</span><span class="optional">Optional</span></span>
+        <input id="vehicleColor" maxlength="25" placeholder="Vehicle colour">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Manufacturing month / year</span><span class="optional">Optional</span></span>
+        <input id="manufacturingMonthYear" maxlength="20" placeholder="e.g. Mar 2026">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Hypothecation status</span><span class="optional">Optional</span></span>
+        <input id="hypothecationStatus" maxlength="25" placeholder="Hypothecation status">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Purchase amount</span><span class="optional">Optional</span></span>
+        <input id="purchaseAmount" type="number" min="0" step="0.01">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Ex-showroom price</span><span class="optional">Optional</span></span>
+        <input id="exShowroomPrice" type="number" min="0" step="0.01">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Invoice amount</span><span class="optional">Optional</span></span>
+        <input id="invoiceAmount" type="number" min="0" step="0.01">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>On-road price</span><span class="optional">Optional</span></span>
+        <input id="onRoadPrice" type="number" min="0" step="0.01">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Insurance amount</span><span class="optional">Optional</span></span>
+        <input id="insuranceAmount" type="number" min="0" step="0.01">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Road tax</span><span class="optional">Optional</span></span>
+        <input id="roadTax" type="number" min="0" step="0.01">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Registration charges</span><span class="optional">Optional</span></span>
+        <input id="registrationCharges" type="number" min="0" step="0.01">
       </label>
       <div id="ndcSmartScanCustomerHost" class="customer-field full ndc-ss-root" hidden></div>
       <p id="createStatus" class="status full" role="status"></p>

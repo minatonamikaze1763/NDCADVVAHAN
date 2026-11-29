@@ -40,7 +40,8 @@ export function parseAddress(text){
   const building=labeledValue(addressLines,/(?:building|apartment|complex)\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N} .,'’&/-]{1,50})/iu);if(building)add(out,"buildingName",building,.82);
   const street=labeledValue(addressLines,/(?:street|road|cross|lane)\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N} .,'’&/-]{1,55})/iu);if(street)add(out,"street",street,.82);
   const landmark=labeledValue(addressLines,/(?:landmark|near)\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N} .,'’&/-]{1,55})/iu);if(landmark)add(out,"landmark",landmark,.84);
-  const colony=labeledValue(addressLines,/(?:colony|locality|area)\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N} .,'’&/-]{1,55})/iu);if(colony){add(out,"colony",colony,.84);add(out,"locality",colony,.82);}
+  const colony=labeledValue(addressLines,/colony\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N} .,'’&/-]{1,55})/iu);if(colony)add(out,"colony",colony,.84);
+  const locality=labeledValue(addressLines,/(?:locality|area)\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N} .,'’&/-]{1,55})/iu);if(locality)add(out,"locality",locality,.82);
   const vtc=labeledValue(addressLines,/(?:VTC|village|town|city|गांव|ग्राम|शहर)\s*[:#\-]?\s*([\p{L}][\p{L} .,'’&/-]{1,45})/iu);if(vtc)add(out,"villageTown",vtc,.86);
   const po=labeledValue(addressLines,/(?:post\s*office|P\s*\.\s*O\s*\.?|PO|डाकघर|पोस्ट\s*ऑफिस)\s*[:#\-]?\s*([\p{L}][\p{L} .,'’&/-]{1,45})/iu);if(po)add(out,"postOffice",po,.84);
   const mandal=labeledValue(addressLines,/(?:mandal|taluk|taluka|tehsil|sub-?district|तहसील)\s*[:#\-]?\s*([\p{L}][\p{L} .,'’&/-]{1,45})/iu);if(mandal)add(out,"talukaName",mandal,.86);
@@ -60,9 +61,11 @@ export function parseAddress(text){
   if(unlabeled.length){
     const inferredStreet=unlabeled.filter(line=>/\b(?:road|street|cross|lane)$/i.test(line));
     if(inferredStreet.length&&!out.street)add(out,"street",inferredStreet.join(", "),.68,false);
-    const locality=unlabeled.filter(line=>/\p{L}/u.test(line)&&line.length<=45&&!/^(?:near\b)/i.test(line)&&!inferredStreet.includes(line));
+    const inferredColony=unlabeled.filter(line=>/\bcolony\s*$/i.test(line));
+    const locality=unlabeled.filter(line=>/\p{L}/u.test(line)&&line.length<=45&&!/^(?:near\b)/i.test(line)&&!inferredStreet.includes(line)&&!inferredColony.includes(line));
     const near=unlabeled.filter(line=>/^near\b/i.test(line));
-    if(locality.length)add(out,"locality",locality.join(", "),.68,false);
+    if(inferredColony.length&&!out.colony)add(out,"colony",inferredColony.join(", "),.68,false);
+    if(locality.length&&!out.locality)add(out,"locality",locality.join(", "),.68,false);
     if(near.length&&!out.landmark)add(out,"landmark",near.join(", "),.68,false);
   }
   return out;
