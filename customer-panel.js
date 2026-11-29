@@ -59,6 +59,52 @@
     const used = Number(usage.recordsCreated) || 0, left = Math.max(0, limit - used);
     return `<section class="ndc-panel-card ndc-cloud-summary"><div class="ndc-card-heading"><div><span class="ndc-eyebrow">CLOUD DASHBOARD</span><h2>${cloud.active ? esc(cloud.planName || "Cloud Storage") : "Add Cloud Storage"}</h2></div><button type="button" class="ndc-text-button" data-go-section="cloud-storage">${cloud.active ? "Manage cloud" : "View plans"}</button></div><div class="ndc-detail-line"><span>Total customer record allowance</span><b>${limit.toLocaleString("en-IN")}</b></div><div class="ndc-detail-line"><span>Total customer records used</span><b>${used.toLocaleString("en-IN")}</b></div><div class="ndc-detail-line"><span>Records remaining</span><b>${left.toLocaleString("en-IN")}</b></div>${cloud.active ? `<div class="ndc-detail-line"><span>Allowance status</span><b>Persists through paid-plan renewals</b></div>` : '<p>Cloud record allowance: 0. Buy a one-time plan from Cloud Dashboard or add it to a paid-plan checkout.</p>'}</section>`;
   }
+  function googleDriveSectionShell(account) {
+    if (account?.isGoogleDriveAllowed !== true) return "";
+    return '<section id="ndcGoogleDriveIntegration" class="ndc-panel-card"><h2>Google Drive Integration</h2><p role="status" aria-live="polite">Loading connection status…</p></section>';
+  }
+  async function mountGoogleDriveIntegration() {
+    const root = $("ndcGoogleDriveIntegration"), account = dashboardData?.account;
+    if (!root || account?.isGoogleDriveAllowed !== true) return;
+    const render = status => {
+      const connected = status.connected === true;
+      const state = connected ? "Connected" : status.needsReauth ? "Reconnect required" : "Not connected";
+      const sync = String(status.syncStatus || "not_connected").replace(/_/g, " ");
+      const driveReturn = new URLSearchParams(window.location.search).get("googleDrive");
+      const callbackMessage = driveReturn === "connected" ? "Google Drive connected successfully." : driveReturn === "authorization_failed" ? "Google Drive authorization failed. Reconnect and try again." : "";
+      root.innerHTML = '<div class="ndc-card-heading"><div><span class="ndc-eyebrow">EXCLUSIVE STORAGE</span><h2>Google Drive Integration</h2></div><span class="ndc-membership-state">' + esc(state) + '</span></div>' +
+        '<p>Customer records and documents are stored in your dealership Google Drive after you connect.</p>' +
+        '<div class="ndc-detail-line"><span>Connected Google account</span><b>' + esc(status.accountEmail || "Not connected") + '</b></div>' +
+        '<div class="ndc-detail-line"><span>Storage folder</span><b>' + esc(status.folderName || "NDC Cloud Workspace") + '</b></div>' +
+        '<div class="ndc-detail-line"><span>Connection date</span><b>' + esc(status.connectedAt ? date(status.connectedAt) : "Not connected") + '</b></div>' +
+        '<div class="ndc-detail-line"><span>Storage synchronization</span><b>' + esc(sync) + (status.lastSyncAt ? " · " + esc(date(status.lastSyncAt)) : "") + '</b></div>' +
+        (status.error ? '<p class="ndc-invoice-load-error" role="status">' + esc(status.error) + '</p>' : "") +
+        (callbackMessage ? '<p role="status">' + esc(callbackMessage) + '</p>' : "") +
+        (!status.configured ? '<p role="status">Google Drive authorization is not configured yet. Contact NDC support.</p>' : "") +
+        '<div class="ndc-panel-actions"><button type="button" class="ndc-home-button" data-drive-connect ' + (!status.configured ? "disabled" : "") + '>' + (connected ? "Reconnect Google Drive" : "Connect Google Drive") + '</button>' +
+        (connected ? '<button type="button" class="ndc-text-button" data-drive-disconnect>Disconnect</button>' : "") + '</div>' +
+        '<p data-drive-action-status role="status" aria-live="polite"></p>';
+      root.querySelector("[data-drive-connect]")?.addEventListener("click", async event => {
+        const button = event.currentTarget, message = root.querySelector("[data-drive-action-status]");
+        button.disabled = true;
+        try {
+          const result = await api("/api/upload-portal/google-drive/oauth/start", { method: "POST" });
+          if (!result.authorizationUrl) throw new Error("The authorization link could not be created.");
+          window.location.assign(result.authorizationUrl);
+        } catch (error) { message.textContent = error.message; button.disabled = false; }
+      });
+      root.querySelector("[data-drive-disconnect]")?.addEventListener("click", async event => {
+        if (!window.confirm("Disconnect the Google account? Files in your Drive will not be deleted.")) return;
+        const button = event.currentTarget, message = root.querySelector("[data-drive-action-status]");
+        button.disabled = true;
+        try { await api("/api/upload-portal/google-drive/connection", { method: "DELETE" }); await mountGoogleDriveIntegration(); }
+        catch (error) { message.textContent = error.message; button.disabled = false; }
+      });
+    };
+    try { render(await api("/api/upload-portal/google-drive/status")); }
+    catch (error) { root.innerHTML = '<div class="ndc-card-heading"><h2>Google Drive Integration</h2></div><p class="ndc-invoice-load-error" role="status">' + esc(error.message) + '</p><button type="button" class="ndc-text-button" data-drive-retry>Retry status</button>'; root.querySelector("[data-drive-retry]")?.addEventListener("click", mountGoogleDriveIntegration); }
+  }
+
   function referralCard(account) {
     const code = account.referralCode || '';
     return `<section class="ndc-referral-card" aria-label="Referral rewards">
@@ -287,6 +333,8 @@
   // ---------------------------------------------------------
 
   async function loadDashboard() {
+    const requestedSection = new URLSearchParams(window.location.search).get("section");
+    if (requestedSection === "cloud-storage") activeSection = requestedSection;
     const content = $("ndcDashboardContent");
 
     if (content) {
@@ -1052,7 +1100,7 @@
           <div id="ndcCloudOffer"></div><div id="ndcCloudPurchaseTotal" class="ndc-checkout-payment-summary" aria-live="polite"></div>
           ${paymentTermsNotice()}
           <button type="button" class="ndc-home-button ndc-cloud-pay-button" id="ndcCloudPurchaseSubmit">Pay securely</button>${razorpaySecurityPanel()}<p id="ndcCloudPurchaseStatus" role="status" aria-live="polite"></p></div>
-        </section>`;
+        ${googleDriveSectionShell(account)}</section>`;
     }
 
     // =======================================================
@@ -1278,6 +1326,7 @@
     if (["profile", "security", "payments"].includes(activeSection)) sectionHTML += emailSettings(account);
     if (activeSection === 'security') sectionHTML += '<aside class="ndc-security-note" aria-label="Security information"><span class="ndc-security-icon" aria-hidden="true">🔒</span><div><h2>Security information</h2><p><strong>VAHAN Cloud:</strong> Documents you upload are sent over HTTPS and stored encrypted at rest in the configured MongoDB Atlas storage. Signed-in users in your registered dealership account can retrieve them. Cloud records and files are retained for 30 days and then automatically deleted.</p><p><strong>Desktop extension workflow:</strong> When you select local customer folders directly in the extension, matching and preparation happen on your device. Account and subscription checks do not send those local document files to NDC. The extension submits selected files to the official VAHAN portal as part of your workflow.</p><p class="ndc-security-foot">Manage Cloud retention in workspace settings. Account, subscription and login security records are maintained separately. <a href="privacy-policy.html">Read our privacy policy ↗</a></p></div></aside>';
     content.innerHTML = sectionHTML;
+    if (activeSection === "cloud-storage" && account.isGoogleDriveAllowed === true) void mountGoogleDriveIntegration();
     const cloudNav = $("ndcCloudStorageNav");
     if (cloudNav) cloudNav.hidden = false;
     content.querySelectorAll('.ndc-device-alias-form').forEach(form => form.addEventListener('submit', async event => {
