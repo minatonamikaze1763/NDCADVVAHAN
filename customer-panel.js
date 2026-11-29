@@ -80,7 +80,7 @@
     sections.hidden = googleDriveDashboardSectionsHidden(account, { connected: googleDriveConnected });
   }
   function googleDriveLogoMarkup() {
-    return '<svg class="ndc-drive-logo" viewBox="0 0 48 42" role="img" aria-label="Google Drive"><path fill="#00832d" d="M16 2h11L9 34H0z"/><path fill="#0066da" d="M9 34h34l-5 8H4z"/><path fill="#ffba00" d="M27 2h11l10 17-5 9z"/><path fill="#00ac47" d="M38 28l5 6H9l5-8h19z"/><path fill="#2684fc" d="M0 34l5-8h9l-5 8z"/><path fill="#ea4335" d="M38 28h10l-5 8H33z"/></svg>';
+    return '<img class="ndc-drive-logo" src="https://ssl.gstatic.com/images/branding/productlogos/drive_2026/v2/ico/drive_2026_256dp.ico" alt="Google Drive" style="display:block;object-fit:contain">';
   }
   function googleDriveSectionShell(account) {
     if (account?.isGoogleDriveAllowed !== true) return "";
@@ -97,7 +97,7 @@
         sync: '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.5-3"/>',
         check: '<path d="m5 12 4 4L19 6"/>',
         connect: '<path d="M12 16V4m-5 5 5-5 5 5"/><path d="M5 14v5h14v-5"/>',
-        reconnect: '<path d="M20 7v5h-5"/><path d="M20 12a8 8 0 1 1-2.3-5.7L20 9"/>',
+        reconnect: '<path d="M20.49 9A9 9 0 0 0 5.64 5.64L3 8"/><path d="M3 3v5h5"/><path d="M3.51 15a9 9 0 0 0 14.85 3.36L21 16"/><path d="M21 21v-5h-5"/>',
         disconnect: '<path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/>'
       };
       return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (paths[name] || "") + '</svg>';
