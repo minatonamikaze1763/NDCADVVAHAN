@@ -1284,7 +1284,11 @@
             setPreview(stored, savedFile, "Saved", saved);
             await showFullscreenPreview(savedFile, saved);
           });
-        } catch(error) { openLabel.textContent = "Preview unavailable"; open.title = error.message; }
+        } catch(error) {
+          const reuploadCodes = new Set(["GOOGLE_DRIVE_EMPTY_FILE", "GOOGLE_DRIVE_SIZE_MISMATCH", "GOOGLE_DRIVE_INCOMPLETE_DOWNLOAD", "GOOGLE_DRIVE_FILE_MISSING"]);
+          openLabel.textContent = reuploadCodes.has(error.code) ? "Re-upload to preview" : "Preview unavailable";
+          open.title = error.message;
+        }
         finally { open.disabled = false; }
       });
       stored.append(tag, open);
