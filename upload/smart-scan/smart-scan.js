@@ -83,7 +83,7 @@ async function runExtraction(slots){
   finally{if(seq===state.sequence){state.running=false;button.disabled=false;state.host.querySelector("[data-cancel]").hidden=true;await releaseWorker();}}
 }
 function fieldLabel(key){
-  const labels={dateOfBirth:"Date of Birth",birthYear:"Year of Birth",aadhaarNumber:"Aadhaar Number",aadhaarLast4:"Aadhaar Last 4",districtCode:"District",stateName:"State",houseNumber:"House Number",completeAddress:"Address",talukaName:"Mandal / Taluka",villageTown:"Village / Town",careOfName:"Care Of",panNumber:"PAN Number",chassisNumber:"Chassis Number",engineNumber:"Engine Number",mobileNumber:"Mobile Number",pincode:"Pincode",financerName:"Financier",gender:"Gender"};
+  const labels={dateOfBirth:"Date of Birth",birthYear:"Year of Birth",aadhaarNumber:"Aadhaar Number",aadhaarLast4:"Aadhaar Last 4",districtCode:"District",stateName:"State",houseNumber:"House Number",buildingName:"Building Name",street:"Street",landmark:"Landmark",colony:"Colony",locality:"Locality",completeAddress:"Address",talukaName:"Mandal / Taluka",villageTown:"Village / Town",postOffice:"Post Office",careOfName:"Care Of",fatherName:"Father's Name",spouseName:"Relationship Name",relationshipType:"Relationship",panNumber:"PAN Number",chassisNumber:"Chassis Number",engineNumber:"Engine Number",mobileNumber:"Mobile Number",pincode:"Pincode",financerName:"Financier",gender:"Gender"};
   return labels[key]||key.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/^./,letter=>letter.toUpperCase());
 }
 function renderResults(){

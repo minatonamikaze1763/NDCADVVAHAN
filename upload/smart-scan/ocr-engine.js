@@ -5,7 +5,7 @@ import {parseAddress} from "./parsers/address-parser.js";
 import {assess} from "./confidence-engine.js";
 
 const BASE="/upload/smart-scan/assets";
-const MAX_BYTES=20*1024*1024, MAX_PAGES=8, MAX_SIDE=2400;
+const MAX_BYTES=20*1024*1024, MAX_PAGES=8, MAX_SIDE=3000;
 let workerPromise=null, pdfPromise=null, activeWorker=null, cancelled=false;
 const supported=new Set(["image/jpeg","image/png","image/webp","application/pdf"]);
 function loadScript(src){return new Promise((resolve,reject)=>{if(window.Tesseract)return resolve();const s=document.createElement("script");s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error("Could not load the local OCR engine asset: "+src));document.head.append(s);});}
@@ -24,17 +24,21 @@ function checkFile(file){
   if(!file||!supported.has(file.type)&&!(/\.(jpe?g|png|webp|pdf)$/i.test(file.name||"")))throw new Error("Choose a JPG, PNG, WEBP or PDF document.");
   if(file.size>MAX_BYTES)throw new Error("File exceeds the 20 MB Smart Scan processing limit.");
 }
-function preprocess(source){
-  const scale=Math.min(1,MAX_SIDE/Math.max(source.width,source.height)),canvas=document.createElement("canvas");
+function preprocess(source,{enhance=true,minSide=1500}={}){
+  const longest=Math.max(source.width,source.height),scale=Math.min(MAX_SIDE/longest,Math.max(1,Math.min(2,minSide/longest))),canvas=document.createElement("canvas");
   canvas.width=Math.max(1,Math.round(source.width*scale));canvas.height=Math.max(1,Math.round(source.height*scale));
   const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(source,0,0,canvas.width,canvas.height);
   const image=ctx.getImageData(0,0,canvas.width,canvas.height),data=image.data;
-  for(let i=0;i<data.length;i+=4){const gray=(.299*data[i]+.587*data[i+1]+.114*data[i+2]-128)*1.28+128;const v=Math.max(0,Math.min(255,gray));data[i]=data[i+1]=data[i+2]=v;}
+  for(let i=0;i<data.length;i+=4){const gray=.299*data[i]+.587*data[i+1]+.114*data[i+2];const v=enhance?Math.max(0,Math.min(255,(gray-128)*1.14+128)):gray;data[i]=data[i+1]=data[i+2]=v;}
   ctx.putImageData(image,0,0);return canvas;
 }
-async function recognizeSource(source,worker){
-  const canvas=preprocess(source);
-  try{const {data}=await worker.recognize(canvas);return {text:data.text||"",confidence:Number(data.confidence||0)/100};}
+async function recognizeSource(source,worker,{enhance=true,psm="3"}={}){
+  const canvas=preprocess(source,{enhance,minSide:2200});
+  try{
+    if(worker.setParameters)await worker.setParameters({tessedit_pageseg_mode:psm});
+    const {data}=await worker.recognize(canvas),lines=(data.lines||[]).map(line=>({text:String(line.text||"").trim(),bbox:line.bbox||null})).filter(line=>line.text);
+    return {text:data.text||"",confidence:Number(data.confidence||0)/100,lines,width:canvas.width,height:canvas.height,enhanced:enhance};
+  }
   finally{canvas.width=canvas.height=0;}
 }
 function rotateSource(source,degrees){
@@ -47,33 +51,61 @@ function cropSource(source,x,y,width,height){
   const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.floor(width));canvas.height=Math.max(1,Math.floor(height));
   canvas.getContext("2d").drawImage(source,x,y,width,height,0,0,canvas.width,canvas.height);return canvas;
 }
-function combineText(candidates){
-  const seen=new Set(),lines=[];
-  for(const item of candidates){for(const line of item.text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)){
-    const normalized=line.toLowerCase().replace(/[^a-z0-9]/g,"");if(normalized&&!seen.has(normalized)){seen.add(normalized);lines.push(line);}
+function positionedCrop(source,result,pattern,{topPad=.035,bottomPad=.035,minHeight=.12}={}){
+  if(!result.lines?.length||!result.width||!result.height)return null;
+  const hits=result.lines.filter(line=>pattern.test(line.text)&&line.bbox);if(!hits.length)return null;
+  const scaleX=source.width/result.width,scaleY=source.height/result.height;
+  const y0=Math.max(0,Math.min(...hits.map(line=>line.bbox.y0))*scaleY-topPad*source.height);
+  let y1=Math.min(source.height,Math.max(...hits.map(line=>line.bbox.y1))*scaleY+bottomPad*source.height);
+  if(y1-y0<minHeight*source.height){const center=(y0+y1)/2;y1=Math.min(source.height,center+minHeight*source.height/2);}
+  const x0=Math.max(0,Math.min(...hits.map(line=>line.bbox.x0))*scaleX-source.width*.04);
+  const x1=Math.min(source.width,Math.max(...hits.map(line=>line.bbox.x1))*scaleX+source.width*.04);
+  return cropSource(source,x0,y0,Math.min(source.width-x0,Math.max(source.width*.7,x1-x0)),y1-y0);
+}
+function hasImportantAadhaarFields(text){
+  const fields=parse(text,"aadhaar");return Boolean(fields.customerName&&fields.aadhaarNumber&&fields.mobileNumber&&fields.gender&&fields.houseNumber&&fields.districtCode&&fields.pincode);
+}
+function mergePasses(candidates,kind){
+  const ranked=candidates.map(candidate=>({candidate,fields:assess(parse(candidate.text,kind),kind)}));
+  const fields={};
+  for(const {fields:found,candidate} of ranked){for(const [key,value] of Object.entries(found)){
+    const previous=fields[key];
+    if(!previous){fields[key]={...value,_seen:1};continue;}
+    if(String(previous.value).trim().toLowerCase()===String(value.value).trim().toLowerCase()){
+      previous._seen++;if(value.confidence>previous.confidence){fields[key]={...value,_seen:previous._seen};}
+      fields[key].confidence=Math.min(.99,fields[key].confidence+(fields[key]._seen>1?.06:0));continue;
+    }
+    const score=item=>(item.status==="confident"?2:item.valid?1:0)+item.confidence;
+    if(score(value)>score(previous))fields[key]={...value,_seen:1};
   }}
-  return lines.join("\n");
+  for(const item of Object.values(fields))delete item._seen;
+  return {fields,selected:ranked.sort((a,b)=>fieldScore(b.fields,b.candidate)-fieldScore(a.fields,a.candidate))[0]?.candidate};
+}
+function fieldScore(fields,candidate){
+  const important=["customerName","fatherName","careOfName","gender","dateOfBirth","aadhaarNumber","mobileNumber","houseNumber","landmark","villageTown","postOffice","districtCode","stateName","pincode"];
+  return important.reduce((score,key)=>score+(fields[key]?.valid?2:fields[key]?.value?1:0),0)+candidate.confidence*.25;
 }
 async function imageText(file,worker,kind){
   let bitmap;
   try{
     bitmap=await createImageBitmap(file,{imageOrientation:"from-image"});
-    const candidates=[await recognizeSource(bitmap,worker)],base=candidates[0];
-    if(kind==="aadhaar"&&(base.confidence<.76||!/(aadhaar|uidai|address|date of birth|year of birth|male|female|pin)/i.test(base.text))){
+    const candidates=[await recognizeSource(bitmap,worker,{enhance:false})],base=candidates[0];
+    if(kind==="aadhaar"){
+      let best=base;
+      if(!hasImportantAadhaarFields(best.text)){const enhanced=await recognizeSource(bitmap,worker,{enhance:true});candidates.push(enhanced);if(fieldScore(assess(parse(enhanced.text,kind),kind),enhanced)>fieldScore(assess(parse(best.text,kind),kind),best))best=enhanced;}
       const regions=[
-        cropSource(bitmap,0,0,bitmap.width/2,bitmap.height),
-        cropSource(bitmap,bitmap.width/2,0,bitmap.width/2,bitmap.height),
-        cropSource(bitmap,0,0,bitmap.width,bitmap.height/2),
-        cropSource(bitmap,0,bitmap.height/2,bitmap.width,bitmap.height/2)
-      ];
-      for(const region of regions){try{candidates.push(await recognizeSource(region,worker));}finally{region.width=region.height=0;}}
+        positionedCrop(bitmap,best,/^\s*To\s*:?\s*$/i,{topPad:.015,bottomPad:.42,minHeight:.24}),
+        positionedCrop(bitmap,best,/(?:Mobile|Phone|మొబైల్)/i,{topPad:.34,bottomPad:.025,minHeight:.22}),
+        positionedCrop(bitmap,best,/(?:DOB|Date\s+of\s+Birth|పుట్టిన\s*తేది|Gender|MALE|FEMALE)/i,{topPad:.12,bottomPad:.07,minHeight:.22})
+      ].filter(Boolean);
+      for(const region of regions){try{const recognized=await recognizeSource(region,worker,{enhance:true,psm:"6"});if(recognized.text.trim())candidates.push(recognized);}finally{region.width=region.height=0;}}
+      if(base.confidence<.48&&!hasImportantAadhaarFields(candidates.map(item=>item.text).join("\n"))){
+        for(const angle of [90,270]){const rotated=rotateSource(bitmap,angle);try{candidates.push(await recognizeSource(rotated,worker,{enhance:false}));}finally{rotated.width=rotated.height=0;}}
+      }
+      const merged=mergePasses(candidates,"aadhaar");return {candidates,text:merged.selected?.text||base.text,confidence:merged.selected?.confidence||base.confidence,fields:merged.fields};
     }
-    const hasAadhaarSignals=/(?:aadhaar|uidai|name|address|district|pin|date of birth|year of birth)/i.test(base.text);
-    if(base.confidence<.65||(kind==="aadhaar"&&!hasAadhaarSignals)){
-      for(const angle of [90,180,270]){const rotated=rotateSource(bitmap,angle);try{candidates.push(await recognizeSource(rotated,worker));}finally{rotated.width=rotated.height=0;}}
-    }
-    const best=[...candidates].sort((a,b)=>b.confidence-a.confidence)[0];
-    return {text:combineText(candidates),confidence:best.confidence};
+    if(base.confidence<.65){for(const angle of [90,180,270]){const rotated=rotateSource(bitmap,angle);try{candidates.push(await recognizeSource(rotated,worker));}finally{rotated.width=rotated.height=0;}}}
+    const best=[...candidates].sort((a,b)=>b.confidence-a.confidence)[0];return {candidates:[best],text:best.text,confidence:best.confidence};
   }finally{bitmap?.close?.();}
 }
 function arrangePdfTextLines(items){
@@ -113,8 +145,8 @@ async function pdfText(file,worker,onProgress){
         const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
         try{
           await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
-          const prepared=preprocess(canvas);
-          try{const {data}=await worker.recognize(prepared);text=data.text;confidence=data.confidence/100;}
+          const prepared=preprocess(canvas,{enhance:false});
+          try{if(worker.setParameters)await worker.setParameters({tessedit_pageseg_mode:"3"});const {data}=await worker.recognize(prepared);text=data.text;confidence=data.confidence/100;}
           finally{prepared.width=prepared.height=0;}
         }finally{canvas.width=canvas.height=0;}
       }
@@ -138,7 +170,7 @@ export async function extractDocuments(documents,{onProgress=()=>{},signal}={}){
       const item=documents[i];checkFile(item.file);onProgress({index:i+1,total:documents.length,name:item.file.name,phase:"Reading"});
       try{
         const read=item.file.type==="application/pdf"||/\.pdf$/i.test(item.file.name||"")?await pdfText(item.file,worker,()=>{}):await imageText(item.file,worker,item.kind);
-        const fields=assess(parse(read.text,item.kind),item.kind);
+        const fields=read.fields||assess(parse(read.text,item.kind),item.kind);
         results.push({name:item.file.name,kind:item.kind,fields,text:read.text,confidence:read.confidence,success:true});
       }catch(error){results.push({name:item.file.name,kind:item.kind,error:error.message||"Could not read document.",success:false});}
       onProgress({index:i+1,total:documents.length,name:item.file.name,phase:"Complete"});

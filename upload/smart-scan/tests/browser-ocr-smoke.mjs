@@ -30,12 +30,23 @@ async function combinedAadhaar(layout,{rotation=0,blur=0}={}){
  const blob=await new Promise(resolve=>output.toBlob(resolve,"image/png"));
  return new File([blob],"synthetic-aadhaar-"+layout+"-"+rotation+"-"+blur+".png",{type:"image/png"});
 }
+async function fullPageAadhaar(){
+ const canvas=document.createElement("canvas");canvas.width=1600;canvas.height=2400;
+ const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle="#f47721";ctx.fillRect(0,250,canvas.width,110);ctx.fillStyle="#138b43";ctx.fillRect(0,410,canvas.width,110);
+ ctx.fillStyle="#111";ctx.font="28px Arial";
+ const rows=[[80,100,"Government of India"],[80,175,"Unique Identification Authority of India"],[80,460,"Enrolment No.: 2081/30039/18766"],[80,535,"To"],[80,595,"సాంపిల్ పేరు SAMPLE PERSON"],[80,655,"S/O SAMPLE FATHER"],[80,715,"H No 12-34-567"],[80,775,"Near Example School"],[80,835,"Example Colony"],[80,895,"VTC: Example Town"],[80,955,"PO: Example Post Office"],[80,1015,"District: Example District"],[80,1075,"State: Telangana"],[80,1135,"PIN Code: 500001"],[80,1195,"Mobile: 9876543210"],[80,1595,"Your Aadhaar No.: 1234 5678 9010"],[80,1655,"VID: 1234 5678 9012 3456"],[80,1885,"Government of India"],[570,1980,"SAMPLE PERSON"],[570,2040,"Date of Birth: 08/06/2006"],[570,2100,"పురుషుడు/MALE"],[570,2160,"Aadhaar is proof of identity, not of citizenship or date of birth."]];
+ rows.forEach(([x,y,line])=>ctx.fillText(line,x,y));
+ ctx.strokeStyle="#111";ctx.lineWidth=4;ctx.strokeRect(1080,1250,350,300);ctx.setLineDash([14,10]);ctx.beginPath();ctx.moveTo(25,1780);ctx.lineTo(1575,1780);ctx.stroke();ctx.setLineDash([]);
+ ctx.fillStyle="#222";for(let y=1260;y<1530;y+=14)for(let x=1090;x<1420;x+=14)if(((x*7+y*11)%5)<2)ctx.fillRect(x,y,8,8);
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));return new File([blob],"synthetic-full-page-bilingual-aadhaar.png",{type:"image/png"});
+}
 try {
  const basicAadhaar=["UIDAI Aadhaar","Name: SAMPLE PERSON","Date of Birth: 01/02/1990","Gender: MALE","Address:","Door No: 12-34","Village: DEMO TOWN","District: DEMO DISTRICT","Telangana 503001","XXXX XXXX 9012"];
  const docs=[
   {file:await synthetic(basicAadhaar,"synthetic-aadhaar.png"),kind:"aadhaar"},
   {file:await synthetic(["INCOME TAX DEPARTMENT","Name","SAMPLE PERSON","Father's Name","GUARDIAN SAMPLE","ABCDE1234F","01/02/1990"],"synthetic-pan.png"),kind:"pan"},
-  {file:await synthetic(["Chassis No: 1HGCM82633A004352","Engine No: EN123456","Mobile: 9052691719","Invoice No: INV-123","Ex-showroom price: 100000"],"synthetic-sale.png"),kind:"salecard"}
+  {file:await synthetic(["Chassis No: 1HGCM82633A004352","Engine No: EN123456","Mobile: 9876543210","Invoice No: INV-123","Ex-showroom price: 100000"],"synthetic-sale.png"),kind:"salecard"}
  ];
  const results=await extractDocuments(docs);
  const aadhaar=results[0],pan=results[1],sale=results[2];
@@ -46,14 +57,23 @@ try {
   {name:"blurred",file:await combinedAadhaar("horizontal",{blur:.8})}
  ];
  const combined=await extractDocuments(layouts.map(item=>({file:item.file,kind:"aadhaar"})));
+ const fullPage=(await extractDocuments([{file:await fullPageAadhaar(),kind:"aadhaar"}]))[0];
  const combinedOk=combined.every(item=>item.success&&item.fields.customerName?.value.toUpperCase().includes("SAMPLE PERSON")&&item.fields.pincode?.value==="503001"&&item.fields.houseNumber?.value==="12-34");
  const ok=results.every(item=>item.success)
   &&aadhaar.fields.customerName?.value.toUpperCase().includes("SAMPLE PERSON")
   &&aadhaar.fields.aadhaarLast4?.value==="9012"
   &&pan.fields.panNumber?.value==="ABCDE1234F"
   &&sale.fields.chassisNumber?.value==="1HGCM82633A004352"
-  &&sale.fields.invoiceNumber?.value==="INV-123"&&combinedOk;
- window.ocrResult={ok,summary:results.concat(combined).map(item=>({success:item.success,fieldCount:Object.keys(item.fields||{}).length})),combinedLayouts:combined.map((item,index)=>({layout:layouts[index].name,success:item.success,name:!!item.fields.customerName,pincode:!!item.fields.pincode,house:!!item.fields.houseNumber,error:item.error||""})),error:ok?"":JSON.stringify({summary:results.concat(combined).map(item=>({success:item.success,fields:Object.keys(item.fields||{})})),combinedLayouts:combined.map((item,index)=>({layout:layouts[index].name,name:item.fields.customerName?.value||"",pincode:item.fields.pincode?.value||"",houseNumber:item.fields.houseNumber?.value||"",error:item.error||""}))})};
+  &&sale.fields.invoiceNumber?.value==="INV-123"&&combinedOk
+  &&fullPage.success&&fullPage.fields.customerName?.value.toUpperCase().includes("SAMPLE PERSON")
+  &&fullPage.fields.fatherName?.value.toUpperCase().includes("SAMPLE FATHER")
+  &&fullPage.fields.relationshipType?.value==="S/O"&&fullPage.fields.aadhaarNumber?.value==="123456789010"
+  &&fullPage.fields.mobileNumber?.value==="9876543210"&&fullPage.fields.houseNumber?.value==="12-34-567"
+  &&fullPage.fields.landmark?.value==="Example School"&&fullPage.fields.locality?.value?.includes("Example Colony")
+  &&fullPage.fields.villageTown?.value==="Example Town"&&fullPage.fields.postOffice?.value==="Example Post Office"
+  &&fullPage.fields.districtCode?.value==="Example District"&&fullPage.fields.stateName?.value==="Telangana"
+  &&fullPage.fields.pincode?.value==="500001"&&fullPage.fields.dateOfBirth?.value==="2006-06-08"&&fullPage.fields.gender?.value==="Male";
+ window.ocrResult={ok,summary:results.concat(combined,[fullPage]).map(item=>({success:item.success,fieldCount:Object.keys(item.fields||{}).length})),combinedLayouts:combined.map((item,index)=>({layout:layouts[index].name,success:item.success,name:!!item.fields.customerName,pincode:!!item.fields.pincode,house:!!item.fields.houseNumber,error:item.error||""})),fullPage:Object.fromEntries(["customerName","fatherName","relationshipType","mobileNumber","houseNumber","landmark","locality","villageTown","postOffice","districtCode","stateName","pincode","dateOfBirth","gender"].map(key=>[key,fullPage.fields?.[key]?.value||""])),error:ok?"":JSON.stringify({summary:results.concat(combined,[fullPage]).map(item=>({success:item.success,fields:Object.keys(item.fields||{})})),combinedLayouts:combined.map((item,index)=>({layout:layouts[index].name,name:item.fields.customerName?.value||"",pincode:item.fields.pincode?.value||"",houseNumber:item.fields.houseNumber?.value||"",error:item.error||""})),fullPage:Object.fromEntries(["customerName","fatherName","relationshipType","mobileNumber","houseNumber","landmark","locality","villageTown","postOffice","districtCode","stateName","pincode","dateOfBirth","gender"].map(key=>[key,fullPage.fields?.[key]?.value||""]))})};
 } catch(error) { window.ocrResult={ok:false,error:error?.message||String(error)}; }
 </script></body>`;
 const server=http.createServer((req,res)=>{

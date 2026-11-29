@@ -1,52 +1,69 @@
-const add=(out,key,value,confidence=.65)=>{if(value)out[key]={value:String(value).trim(),source:"Aadhaar",confidence,labeled:true};};
+import {validPin,validMobile} from "../validators.js";
+
+const add=(out,key,value,confidence=.7,labeled=true)=>{if(value!==undefined&&value!==null&&String(value).trim())out[key]={value:String(value).trim(),source:"Aadhaar",confidence,labeled};};
+const STATES=["Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh","Goa","Gujarat","Haryana","Himachal Pradesh","Jharkhand","Karnataka","Kerala","Madhya Pradesh","Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Punjab","Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal","Delhi","Jammu and Kashmir","Ladakh","Puducherry","Chandigarh"];
+const END=/^(?:mobile|mobile\s*(?:no|number)|phone|contact|signature|digitally\s+signed|signature\s+not\s+verified|aadhaar(?:\s+number|\s+no\.?|\s+card)?|your\s+aadhaar|vid\b|virtual\s+id\b|enrol(?:ment|lment)|government\s+of\s+india|unique\s+identification|uidai|qr\b|instructions?|download|date\s+of\s+birth|dob|gender|male\b|female\b|not\s+a\s+proof)\b/i;
+const JUNK=/(?:www\.|help@|download|scan\s+(?:this|the)|verify\s+online|government\s+of\s+india|unique\s+identification\s+authority|uidai|aadhaar|update\s+your\s+details|helpline|toll.?free|do\s+not\s+share|not\s+(?:a\s+)?proof|instructions?|signature\s+not\s+verified|digitally\s+signed)/i;
+function isNoise(line){
+  if(!line||END.test(line)||JUNK.test(line)||/(?:\d[\s-]*){12,}/.test(line)||/(?:\d[\s-]*){16}/.test(line))return true;
+  const letters=[...line].filter(c=>/\p{L}/u.test(c)).length,digits=[...line].filter(c=>/\d/.test(c)).length,allowed=[...line].filter(c=>/[\p{L}\p{N}\s.,/#()'’&:-]/u.test(c)).length;
+  if([...line].length>100||letters+digits<3||allowed/line.length<.86||digits>0&&letters===0&&digits<6)return true;
+  if(/[|{}<>@#$%^*_~]/.test(line))return true;
+  return false;
+}
 function cleanAddressLines(lines){
   const seen=new Set(),clean=[];
-  for(const raw of lines){
-    const line=String(raw||"").replace(/\s+/g," ").trim();
-    if(!line||/^(?:uidai|unique identification authority|government of india|aadhaar(?: card)?|my aadhaar|download|instructions?|visit|help@|www\.)\b/i.test(line))continue;
-    if(/(?:www\.|help@|download|scan (?:this|the)|verify online|government of india|unique identification authority|uidai|aadhaar|update your details|helpline|toll.?free|do not share|not a proof|instructions?)/i.test(line))continue;
-    if(/(?:\d[\s-]*){12}/.test(line)||/(?:\d[\s-]*){16}/.test(line))continue;
-    const useful=[...line].filter(char=>/[\p{L}\p{N}]/u.test(char)).length;
-    const allowed=[...line].filter(char=>/[\p{L}\p{N}\s.,/#()'’&:-]/u.test(char)).length;
-    if(useful<3||allowed/line.length<.82)continue;
-    const key=line.toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
-    if(!key||seen.has(key))continue;
-    seen.add(key);clean.push(line);
+  for(const raw of lines){const line=String(raw||"").replace(/\s+/g," ").trim().replace(/^[,;]+|[,;]+$/g,"");if(isNoise(line))continue;
+    const key=line.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu,"");if(!key||seen.has(key))continue;seen.add(key);clean.push(line);
   }
   return clean;
 }
-const STATES=["Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh","Goa","Gujarat","Haryana","Himachal Pradesh","Jharkhand","Karnataka","Kerala","Madhya Pradesh","Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Punjab","Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal","Delhi","Jammu and Kashmir","Ladakh","Puducherry","Chandigarh"];
+function startAddress(lines){
+  const labeled=lines.findIndex(x=>/address\s*[:\-]?/i.test(x)||/^\p{Script=Devanagari}{2,8}\s*[:\-]/u.test(x));if(labeled>=0)return labeled;
+  const to=lines.findIndex(x=>/^to\s*:?$/i.test(x));if(to>=0){
+    for(let i=to+1;i<lines.length;i++)if(/^(?:S\s*\/\s*O|D\s*\/\s*O|W\s*\/\s*O|C\s*\/\s*O|son\s+of|daughter\s+of|wife\s+of|care\s+of)\b/i.test(lines[i]))return i+1;
+  }
+  return lines.findIndex(x=>/^(?:H\s*No\.?|House\s*(?:No|Number)|Door\s*(?:No|Number)|Flat\s*(?:No|Number)|VTC\s*:|District\s*:|PIN(?:\s*Code)?\s*:)/i.test(x));
+}
+function labeledValue(lines,pattern){
+  for(const line of lines){const m=line.match(pattern);if(m){const value=String(m[1]||"").replace(/[;,]+$/g,"").trim();if(value&&(!isNoise(value)||/^[A-Z0-9][A-Z0-9/-]{0,30}$/i.test(value)))return value;}}
+  return "";
+}
 export function parseAddress(text){
-  const all=String(text||"").replace(/\r/g,"\n"),lines=all.split("\n").map(x=>x.trim()).filter(Boolean),out={};
-  const start=lines.findIndex(x=>/\b(address|पता|పూర్తి చిరునామా|ಪೂರ್ಣ ವಿಳಾಸ)\b/i.test(x));
-  const stop=/^\s*(?:name|date of birth|dob|gender|aadhaar number|aadhaar no|uidai|instructions?)\b/i;
-  const inline=start>=0?(lines[start].match(/(?:address|पता|పూర్తి చిరునామా|ಪೂರ್ಣ ವಿಳಾಸ)\b\s*[:#\-]?\s*(.*)$/i)?.[1]?.trim()||""):"";
-  const section=start>=0?[...(inline?[inline]:[]),...lines.slice(start+1,start+13)].filter(line=>!stop.test(line)):[];
-  const addressLines=cleanAddressLines(section);
-  const addressText=addressLines.length?addressLines.join("\n"):all;
-  let pin=addressText.match(/(?:PIN(?:\s*Code)?|Postal\s*Code|Pincode)\s*[:#\-]?\s*([1-9]\d{5})/i);
-  if(!pin){
-    const hasAddressContext=/\b(?:address|village|town|city|mandal|taluk|district|state|postal|pin)\b/i.test(addressText);
-    if(hasAddressContext)pin=(addressLines.length?addressLines:lines).map(line=>line.match(/(?:^|\D)([1-9]\d{5})(?:$|\D)/)).find(Boolean);
+  const lines=String(text||"").replace(/\r/g,"\n").split("\n").map(x=>x.trim()).filter(Boolean),out={};
+  const start=startAddress(lines);let section=[];
+  if(start>=0){
+    for(let i=start;i<lines.length;i++){let line=lines[i];if(i>start&&END.test(line))break;if(i>start&&/^(?:To|S\s*\/\s*O|D\s*\/\s*O|W\s*\/\s*O|C\s*\/\s*O|son\s+of|daughter\s+of|wife\s+of|care\s+of)\b/i.test(line))continue;if(i===start)line=line.replace(/^.*?(?:address|address\s*details|ಪೂರ್ಣ\s*చిరునామా|పూర్తి\s*చిరునామా|पता)\s*[:\-]?\s*/i,"");section.push(line);}
   }
-  if(pin)add(out,"pincode",pin[1],.78);
-  const rules=[
-    ["houseNumber",/(?:house\s*(?:number|no\.?)?|door\s*(?:number|no\.?)?|flat\s*(?:number|no\.?)?|h\.?\s*no\.?)\s*[:#\-]?\s*([A-Z0-9][A-Z0-9/-]{0,23})/i],
-    ["districtCode",/(?:district|dist\.?)\s*[:#\-]?\s*([A-Z][A-Z .'-]{2,40})/i],
-    ["talukaName",/(?:mandal|taluk|taluka|tehsil)\s*[:#\-]?\s*([A-Z][A-Z .'-]{2,40})/i],
-    ["villageTown",/(?:village|town|city|post office|post)\s*[:#\-]?\s*([A-Z][A-Z .'-]{2,40})/i],
-    ["landmark",/(?:street|locality|colony|area|landmark)\s*[:#\-]?\s*([A-Z0-9][A-Z0-9 .,'/-]{2,60})/i]
-  ];
-  for(const [field,re] of rules){const match=addressText.match(re)||(field==="houseNumber"?all.match(re):null);if(match)add(out,field,match[1],.68);}
-  const state=STATES.find(name=>new RegExp("\\b"+name.replaceAll(" ","\\s+")+"\\b","i").test(addressText));
-  if(state)add(out,"stateName",state,.78);
+  const addressLines=cleanAddressLines(section);const addressText=addressLines.join("\n");
+  const house=labeledValue(addressLines,/(?:house\s*(?:number|no\.?)|door\s*(?:number|no\.?)|flat\s*(?:number|no\.?)|h\s*\.?\s*no\.?|मकान\s*(?:संख्या|नं\.?))\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N}/-]{0,30})/iu);if(house)add(out,"houseNumber",house,.9);
+  const building=labeledValue(addressLines,/(?:building|apartment|complex)\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N} .,'’&/-]{1,50})/iu);if(building)add(out,"buildingName",building,.82);
+  const street=labeledValue(addressLines,/(?:street|road|cross|lane)\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N} .,'’&/-]{1,55})/iu);if(street)add(out,"street",street,.82);
+  const landmark=labeledValue(addressLines,/(?:landmark|near)\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N} .,'’&/-]{1,55})/iu);if(landmark)add(out,"landmark",landmark,.84);
+  const colony=labeledValue(addressLines,/(?:colony|locality|area)\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N} .,'’&/-]{1,55})/iu);if(colony){add(out,"colony",colony,.84);add(out,"locality",colony,.82);}
+  const vtc=labeledValue(addressLines,/(?:VTC|village|town|city|गांव|ग्राम|शहर)\s*[:#\-]?\s*([\p{L}][\p{L} .,'’&/-]{1,45})/iu);if(vtc)add(out,"villageTown",vtc,.86);
+  const po=labeledValue(addressLines,/(?:post\s*office|P\s*\.\s*O\s*\.?|PO|डाकघर|पोस्ट\s*ऑफिस)\s*[:#\-]?\s*([\p{L}][\p{L} .,'’&/-]{1,45})/iu);if(po)add(out,"postOffice",po,.84);
+  const mandal=labeledValue(addressLines,/(?:mandal|taluk|taluka|tehsil|sub-?district|तहसील)\s*[:#\-]?\s*([\p{L}][\p{L} .,'’&/-]{1,45})/iu);if(mandal)add(out,"talukaName",mandal,.86);
+  const district=labeledValue(addressLines,/(?:district|dist\.?|जिला)\s*[:#\-]?\s*([\p{L}][\p{L} .,'’&/-]{1,45})/iu);if(district)add(out,"districtCode",district,.88);
+  const stateAlias={"Telangana":["తెలంగాణ","तेलंगाना"],"Andhra Pradesh":["ఆంధ్రప్రదేశ్","आंध्र प्रदेश"]};
+  const state=STATES.find(name=>new RegExp("(?:^|[^\\p{L}])"+name.replaceAll(" ","\\s+")+"(?:$|[^\\p{L}])","iu").test(addressText))||Object.entries(stateAlias).find(([,aliases])=>aliases.some(alias=>addressText.includes(alias)))?.[0];if(state)add(out,"stateName",state,.9);
+  const pinMatch=addressText.match(/(?:PIN(?:\s*Code)?|Postal\s*Code|Pincode|पिन\s*कोड|पिनकोड)\s*[:#\-]?\s*([1-9]\d{5})/i)||addressText.match(/(?:^|\D)([1-9]\d{5})(?:$|\D)/);if(pinMatch&&validPin(pinMatch[1]))add(out,"pincode",pinMatch[1],.9);
+  for(const line of lines){if(!/\b(?:mobile|phone|contact)\b|మొబైల్|फोन/i.test(line))continue;const m=line.match(/(?:\+91[\s-]?)?([6-9](?:[\s-]*\d){9})\b/),digits=m?.[1].replace(/\D/g,"");if(digits&&validMobile(digits)){add(out,"mobileNumber",digits,.9);break;}}
   if(addressLines.length){
-    const address=addressLines.join(", ").replace(/\b\d{4}\s?\d{4}\s?\d{4}\b/g,"").trim();
-    if(address)out.completeAddress={value:address,source:"Aadhaar",confidence:.68,labeled:true};
+    // Keep human-readable OCR lines while stripping labels that duplicate parsed data.
+    const useful=addressLines.filter(line=>!/^PIN(?:\s*Code)?\s*:/i.test(line));const complete=[...new Set(useful)].join(", ");if(complete)add(out,"completeAddress",complete,.78,false);
   }
-  if(!out.completeAddress){
-    const fallback=cleanAddressLines(lines.filter(line=>/\b(?:S\/?O|D\/?O|W\/?O|C\/?O|HOUSE|DOOR|VILLAGE|MANDAL|DISTRICT|PIN|TELANGANA|ANDHRA PRADESH)\b/i.test(line)));
-    if(fallback.length)out.completeAddress={value:fallback.join(", "),source:"Aadhaar",confidence:.55,labeled:false};
+  // Retain unlabeled address lines as usable locality/landmark evidence without
+  // treating VTC or PO as a mandal.
+  const known=[out.houseNumber?.value,out.buildingName?.value,out.street?.value,out.landmark?.value,out.colony?.value,out.villageTown?.value,out.postOffice?.value,out.talukaName?.value,out.districtCode?.value,out.stateName?.value,out.pincode?.value].filter(Boolean).map(v=>v.toLowerCase());
+  const unlabeled=addressLines.filter(line=>!/^(?:h\s*\.?\s*no|house|door|flat|building|apartment|complex|street|road|cross|lane|landmark|near|colony|locality|area|vtc|village|town|city|post\s*office|po|mandal|taluk|taluka|tehsil|sub-?district|district|dist\.?|state|pin)(?:\b|\s*:)/i.test(line)&&!known.includes(line.toLowerCase())&&!STATES.some(name=>name.toLowerCase()===line.toLowerCase())&&!/^[1-9]\d{5}$/.test(line.replace(/\D/g,"")));
+  if(unlabeled.length){
+    const inferredStreet=unlabeled.filter(line=>/\b(?:road|street|cross|lane)$/i.test(line));
+    if(inferredStreet.length&&!out.street)add(out,"street",inferredStreet.join(", "),.68,false);
+    const locality=unlabeled.filter(line=>/\p{L}/u.test(line)&&line.length<=45&&!/^(?:near\b)/i.test(line)&&!inferredStreet.includes(line));
+    const near=unlabeled.filter(line=>/^near\b/i.test(line));
+    if(locality.length)add(out,"locality",locality.join(", "),.68,false);
+    if(near.length&&!out.landmark)add(out,"landmark",near.join(", "),.68,false);
   }
   return out;
 }

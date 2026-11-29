@@ -100,9 +100,9 @@ try{
   // Exercise text-based, multi-page combined Aadhaar PDF extraction in the actual upload page.
   await page.locator("#newCustomer").click();
   await page.locator("#ndcSmartScanSection > summary").click();
-  const addressLines=["Address:","Door No: 1-2-3","Street: MAIN ROAD","Village: NIZAMABAD","Mandal: Nizamabad","District: Nizamabad","Telangana","PIN: 503001"];
-  const idLines=["UIDAI Aadhaar","Name: SAMPLE PERSON","Date of Birth: 01/02/1990","Gender: MALE","Aadhaar No: "+validNumber];
-  await page.locator('[data-slot="combinedAadhaar"] [data-file]').setInputFiles(await makePdf(idLines,addressLines));
+  const recipientLines=["Government of India","Unique Identification Authority of India","Enrolment No: 2081/30039/18766","To","SAMPLE PERSON","S/O FATHER SAMPLE"];
+  const addressLines=["H No 12-34-567","Near Example School","Example Colony","VTC: NIZAMABAD","PO: NIZAMABAD","District: Nizamabad","State: Telangana","PIN Code: 503001","Mobile: 9876543210","Signature Not Verified","Your Aadhaar No: "+validNumber,"VID: 1234 5678 9012 3456","SAMPLE PERSON","Date of Birth: 08/06/2006","పురుషుడు/MALE","Aadhaar is proof of identity, not of citizenship"];
+  await page.locator('[data-slot="combinedAadhaar"] [data-file]').setInputFiles(await makePdf(recipientLines,addressLines));
   await page.locator('[data-slot="combinedAadhaar"] [data-extract]').click();
   await page.waitForFunction(()=>{
     const progress=document.querySelector(".ndc-ss-progress")?.textContent||"";
@@ -118,18 +118,28 @@ try{
   }));
   if(!pdfDiagnostics.results.some(field=>field.key==="Customer Name"&&field.value==="SAMPLE PERSON"))throw new Error("Synthetic PDF did not extract the expected structured customer name: "+JSON.stringify(pdfDiagnostics));
   if(!pdfDiagnostics.results.some(field=>field.key==="Pincode"&&field.value==="503001"))throw new Error("Synthetic PDF did not extract the expected PIN: "+JSON.stringify(pdfDiagnostics));
+  if(!pdfDiagnostics.results.some(field=>field.key==="Father's Name"&&field.value==="FATHER SAMPLE"))throw new Error("Synthetic Aadhaar did not preserve the S/O relationship name: "+JSON.stringify(pdfDiagnostics));
+  if(!pdfDiagnostics.results.some(field=>field.key==="Mobile Number"&&field.value==="9876543210"))throw new Error("Synthetic Aadhaar did not extract the labeled mobile number: "+JSON.stringify(pdfDiagnostics));
+  if(!pdfDiagnostics.results.some(field=>field.key==="House Number"&&field.value==="12-34-567"))throw new Error("Synthetic Aadhaar did not extract the house number: "+JSON.stringify(pdfDiagnostics));
+  if(!pdfDiagnostics.results.some(field=>field.key==="Date of Birth"&&field.value==="2006-06-08")||!pdfDiagnostics.results.some(field=>field.key==="Gender"&&field.value==="Male"))throw new Error("Synthetic Aadhaar did not extract detachable-card DOB and gender: "+JSON.stringify(pdfDiagnostics));
+  if(pdfDiagnostics.results.some(field=>field.key==="Address"&&/Government|Enrolment|Signature|VID|Aadhaar is proof/i.test(field.value)))throw new Error("Aadhaar address summary contains non-address document text: "+JSON.stringify(pdfDiagnostics));
   await page.waitForFunction(()=>document.getElementById("customerName")?.value==="SAMPLE PERSON");
+  const extractedForm=await page.evaluate(()=>Object.fromEntries(["customerName","careOfName","mobileNumber","houseNumber","villageTown","landmark","districtCode","pincode","stateName","ownerCategory"].map(id=>[id,document.getElementById(id)?.value])));
+  if(extractedForm.careOfName!=="FATHER SAMPLE"||extractedForm.mobileNumber!=="9876543210"||extractedForm.houseNumber!=="12-34-567"||!extractedForm.villageTown.includes("NIZAMABAD")||extractedForm.districtCode!=="533"||extractedForm.pincode!=="503001"||extractedForm.stateName!=="Telangana")throw new Error("Full-page Aadhaar values did not reach the existing customer form controls: "+JSON.stringify(extractedForm));
+  const cleanAddress=await page.locator("#landmark").inputValue();if(!cleanAddress.includes("Example School")||!cleanAddress.includes("Example Colony"))throw new Error("Valid address components were dropped when mapping the three address inputs: "+cleanAddress);
+  if(extractedForm.ownerCategory!=="7")throw new Error("Extracted gender was incorrectly mapped into the unrelated vehicle owner-category field.");
   if(await page.evaluate(()=>window.__smartScanMock.creates.length||window.__smartScanMock.uploads.length))throw new Error("OCR autofill saved customer data or uploaded documents before Save.");
 
+  const addressLinesForSeparate=["Address:","Door No: 1-2-3","Street: MAIN ROAD","Village: NIZAMABAD","Mandal: Nizamabad","District: Nizamabad","Telangana","PIN: 503001"];
 
   // Test separate Aadhaar sides, PAN, Sale Card, conflicts, real field mapping, and manual-value preservation.
   await page.locator(".ndc-ss-mode label").filter({hasText:"Separate Front & Back"}).click();
   if(await page.locator('input[name="ndcSmartScanMode"][value="separate"]').isChecked()!==true)throw new Error("Separate Aadhaar segmented option did not activate.");
   await page.locator("#ndcSmartScanSection > summary").click();
   await page.locator('[data-slot="aadhaarFront"] [data-file]').setInputFiles(await makePng(["UIDAI Aadhaar","Name: SAMPLE PERSON","Date of Birth: 01/02/1990","Gender: MALE","Aadhaar No: "+validNumber]));
-  await page.locator('[data-slot="aadhaarBack"] [data-file]').setInputFiles(await makePng(addressLines));
+  await page.locator('[data-slot="aadhaarBack"] [data-file]').setInputFiles(await makePng(addressLinesForSeparate));
   await page.locator('[data-slot="pan"] [data-file]').setInputFiles(await makePng(["INCOME TAX DEPARTMENT","Name","OTHER PERSON","Father's Name","GUARDIAN SAMPLE","ABCDE1234F","01/02/1990"]));
-  await page.locator('[data-slot="salecard"] [data-file]').setInputFiles(await makePng(["Chassis No: 1HGCM82633A004352","Engine No: EN123456","Mobile: 9052691719","Invoice No: INV-123","Financier: HDFC Bank","Ex-showroom price: 100000"]));
+  await page.locator('[data-slot="salecard"] [data-file]').setInputFiles(await makePng(["Chassis No: 1HGCM82633A004352","Engine No: EN123456","Mobile: 9876543210","Invoice No: INV-123","Financier: HDFC Bank","Ex-showroom price: 100000"]));
   await page.locator("#mobileNumber").fill("9999999999");
   page.on("dialog",dialog=>dialog.dismiss());
   await page.locator('[data-extract-all]').click();
