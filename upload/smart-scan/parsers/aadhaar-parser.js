@@ -8,7 +8,7 @@ function nextLabeledValue(lines,label){
     const match=lines[i].match(label);if(!match)continue;
     let value=String(match[1]||"").trim();
     if(!value&&lines[i+1]&&!/^(?:name|date|dob|gender|address|aadhaar|uidai|father|guardian|house|door|street|locality|village|city|mandal|district|state|pin|mobile|vid)\b/i.test(lines[i+1]))value=lines[i+1];
-    value=value.replace(/\s{2,}/g," ").replace(/[^A-Za-z.'’ -].*$/,"").trim();
+    value=value.replace(/\s+(?:date of birth|dob|gender|address|aadhaar|uidai|house|door|street|locality|village|town|city|mandal|taluk|district|state|pin|mobile|vid)\b.*$/i,"").replace(/\s{2,}/g," ").replace(/[^A-Za-z.'’ -].*$/,"").trim();
     if(value.length>=2)return value;
   }
   return "";
@@ -80,7 +80,8 @@ export function parseAadhaar(text){
 
   const addressStart=lines.findIndex(x=>/\b(address|ಪೂರ್ಣ ವಿಳಾಸ|पता|పూర్తి చిరునామా)\b/i.test(x));
   if(addressStart>=0){
-    const section=lines.slice(addressStart+1,addressStart+13).filter(line=>!/^\s*(?:name|date of birth|dob|gender|aadhaar number|aadhaar no|uidai|instructions?)\b/i.test(line));
+    const inline=lines[addressStart].match(/(?:address|ಪೂರ್ಣ ವಿಳಾಸ|पता|పూర్తి చిరునామా)\b\s*[:#\-]?\s*(.*)$/i)?.[1]?.trim()||"";
+    const section=[...(inline?[inline]:[]),...lines.slice(addressStart+1,addressStart+13)].filter(line=>!/^\s*(?:name|date of birth|dob|gender|aadhaar number|aadhaar no|uidai|instructions?)\b/i.test(line));
     const address=cleanAddressLines(section).join(", ").replace(/\b\d{4}\s?\d{4}\s?\d{4}\b/g,"").trim();
     if(address)add(out,"completeAddress",address,.68);
   }

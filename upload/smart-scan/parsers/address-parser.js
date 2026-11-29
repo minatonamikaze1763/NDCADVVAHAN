@@ -20,7 +20,9 @@ export function parseAddress(text){
   const all=String(text||"").replace(/\r/g,"\n"),lines=all.split("\n").map(x=>x.trim()).filter(Boolean),out={};
   const start=lines.findIndex(x=>/\b(address|पता|పూర్తి చిరునామా|ಪೂರ್ಣ ವಿಳಾಸ)\b/i.test(x));
   const stop=/^\s*(?:name|date of birth|dob|gender|aadhaar number|aadhaar no|uidai|instructions?)\b/i;
-  const addressLines=start>=0?cleanAddressLines(lines.slice(start+1,start+13).filter(line=>!stop.test(line))):[];
+  const inline=start>=0?(lines[start].match(/(?:address|पता|పూర్తి చిరునామా|ಪೂರ್ಣ ವಿಳಾಸ)\b\s*[:#\-]?\s*(.*)$/i)?.[1]?.trim()||""):"";
+  const section=start>=0?[...(inline?[inline]:[]),...lines.slice(start+1,start+13)].filter(line=>!stop.test(line)):[];
+  const addressLines=cleanAddressLines(section);
   const addressText=addressLines.length?addressLines.join("\n"):all;
   let pin=addressText.match(/(?:PIN(?:\s*Code)?|Postal\s*Code|Pincode)\s*[:#\-]?\s*([1-9]\d{5})/i);
   if(!pin){

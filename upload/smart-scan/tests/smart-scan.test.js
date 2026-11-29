@@ -48,7 +48,12 @@ test("Aadhaar address cleanup removes duplicate/noise lines and extracts relatio
   assert.match(parsed.completeAddress.value,/Main Road/);
   assert.equal((parsed.completeAddress.value.match(/Main Road/g)||[]).length,1);
   assert.doesNotMatch(parsed.completeAddress.value,/UIDAI|Government of India|Download|@@@/i);
+  const inline=parseAadhaar("Name: SAMPLE PERSON Address: Door No: 12-34\nVillage: DEMO TOWN");
+  assert.equal(inline.customerName.value,"SAMPLE PERSON");
+  assert.match(inline.completeAddress.value,/Door No: 12-34/);
   const address=parseAddress("Address:\nDoor No: 3-10-449\nNizamabad\nNizamabad\nwww.uidai.gov.in\n###\nTelangana 503001");
+  const inlineAddress=parseAddress("Name: SAMPLE PERSON Address: Door No: 12-34\nVillage: DEMO TOWN\nDistrict: DEMO DISTRICT\nTelangana 503001");
+  assert.equal(inlineAddress.houseNumber.value,"12-34");
   assert.equal((address.completeAddress.value.match(/Nizamabad/g)||[]).length,1);
   assert.doesNotMatch(address.completeAddress.value,/uidai|###/i);
 });
