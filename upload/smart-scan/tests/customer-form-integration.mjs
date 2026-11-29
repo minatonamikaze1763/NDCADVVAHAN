@@ -101,7 +101,7 @@ try{
   await page.locator("#newCustomer").click();
   await page.locator("#ndcSmartScanSection > summary").click();
   const recipientLines=["Government of India","Unique Identification Authority of India","Enrolment No: 2081/30039/18766","To","SAMPLE PERSON","S/O FATHER SAMPLE"];
-  const addressLines=["H No 12-34-567","Near Example School","Example Colony","VTC: NIZAMABAD","PO: NIZAMABAD","District: Nizamabad","State: Telangana","PIN Code: 503001","Mobile: 9876543210","Signature Not Verified","Your Aadhaar No: "+validNumber,"VID: 1234 5678 9012 3456","SAMPLE PERSON","Date of Birth: 08/06/2006","పురుషుడు/MALE","Aadhaar is proof of identity, not of citizenship"];
+  const addressLines=["H No 12-34-567","Near Example School","Example Colony","VTC: NIZAMABAD","PO: NIZAMABAD","District: Nizamabad","State: Telangana","PIN Code: 503001","Mobile: 9876543210","Signature Not Verified","Your Aadhaar No: "+validNumber,"VID: 1234 5678 9012 3456","SAMPLE PERSON","Date of Birth: 08/06/2006","Gender: MALE","Aadhaar is proof of identity, not of citizenship"];
   await page.locator('[data-slot="combinedAadhaar"] [data-file]').setInputFiles(await makePdf(recipientLines,addressLines));
   await page.locator('[data-slot="combinedAadhaar"] [data-extract]').click();
   await page.waitForFunction(()=>{

@@ -97,6 +97,7 @@ test("full-page bilingual Aadhaar fixture extracts identity, relationship, mobil
   assert.equal(identity.fatherName.value,"Sample Father");
   assert.equal(identity.relationshipType.value,"S/O");
   assert.equal(identity.gender.value,"Male");
+  assert.equal(parseAadhaar("DOB: 08/06/2006\nపురుషుడు MALE").gender.value,"Male");
   assert.equal(identity.dateOfBirth.value,"2006-06-08");
   assert.equal(identity.aadhaarNumber.value,"123456789010");
   assert.equal(identity.mobileNumber.value,"9876543210");

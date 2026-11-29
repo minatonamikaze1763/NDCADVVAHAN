@@ -59,7 +59,9 @@ export function parseAadhaar(text){
   const out={},lines=String(text||"").split(/\r?\n/).map(normalize).filter(Boolean),all=lines.join("\n");
   const name=bestName(lines);if(name)add(out,"customerName",name.value,name.confidence);
   const dob=validDateValue(all);if(dob)add(out,"dateOfBirth",dob,.88);else{const year=all.match(/(?:Year\s+of\s+Birth|जन्म वर्ष)\s*[:\-]?\s*((?:19|20)\d{2})/i);if(year)add(out,"birthYear",year[1],.72);}
-  const gender=all.match(/(?:Gender|लिंग|లింగము|లింగం)\s*[:\-]?\s*(FEMALE|MALE|TRANSGENDER|OTHER|F|M|महिला|पुरुष|ట్రాన్స్?జెండర్|స్త్రీ|పురుషుడు)/i)||lines.map(x=>x.match(/^\s*(?:పురుషుడు|స్త్రీ)\s*\/\s*(FEMALE|MALE|TRANSGENDER|OTHER)\s*$/i)||x.match(/^\s*(FEMALE|MALE|TRANSGENDER|OTHER|महिला|पुरुष|స్త్రీ|పురుషుడు)\s*$/i)).find(Boolean);
+  const dobLine=lines.findIndex(x=>/(?:DOB|Date\s+of\s+Birth|जन्म\s*तिथि|పుట్టిన\s*తేది)/i.test(x));
+  const cardGender=dobLine>=0?lines.slice(dobLine,dobLine+5).map(x=>x.match(/\b(FEMALE|MALE|TRANSGENDER|OTHER)\b/i)).find(Boolean):null;
+  const gender=all.match(/(?:Gender|लिंग|లింగము|లింగం)\s*[:\-]?\s*(FEMALE|MALE|TRANSGENDER|OTHER|F|M|महिला|पुरुष|ట్రాన్స్?జెండర్|స్త్రీ|పురుషుడు)/i)||lines.map(x=>x.match(/^\s*(?:పురుషుడు|స్త్రీ)\s*\/\s*(FEMALE|MALE|TRANSGENDER|OTHER)\s*$/i)||x.match(/^\s*(FEMALE|MALE|TRANSGENDER|OTHER|महिला|पुरुष|స్త్రీ|పురుషుడు)\s*$/i)).find(Boolean)||cardGender;
   if(gender){const raw=gender[1],normalized=/^(?:F|female|महिला|స్త్రీ)$/i.test(raw)?"Female":/transgender|ట్రాన్స్/i.test(raw)?"Other":/other/i.test(raw)?"Other":"Male";add(out,"gender",normalized,.88);}
 
   const relation=extractRelation(lines);if(relation){add(out,"relationshipType",relation.type,.88);if(["S/O","D/O","Father's Name"].includes(relation.type))add(out,"fatherName",relation.name,.88);else if(relation.type==="W/O")add(out,"spouseName",relation.name,.85);else add(out,"careOfName",relation.name,.85);}
