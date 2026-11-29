@@ -756,7 +756,9 @@
       host.removeAttribute("aria-busy");
       data.customers.forEach(customer => {
         const button = document.createElement("button"); button.type = "button"; button.className = "result-row";
-        const title = document.createElement("span"); title.textContent = customer.customerName; const meta = document.createElement("small"); meta.textContent = `${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · ${Object.keys(customer.documents || {}).length} documents saved`;
+        const title = document.createElement("span"); title.textContent = customer.customerName; const meta = document.createElement("small"); meta.textContent = customer.storageUnavailable
+          ? `${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · Google Drive unavailable; document status not checked`
+          : `${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · ${Object.keys(customer.documents || {}).length} documents saved`;
         const right = document.createElement("span"); right.append(title, meta); const arrow = document.createElement("b"); arrow.textContent = "›"; button.append(right, arrow); button.addEventListener("click", () => openCustomer(customer._id)); host.append(button);
       });
       status($("searchStatus"), data.customers.length ? `${data.customers.length} customer${data.customers.length === 1 ? "" : "s"} found.` : query ? "No matching customer found." : "Create a customer to start uploading.");
@@ -1002,6 +1004,26 @@
     }
     throw new Error("The " + documentName + " photos could not be combined below the VAHAN size limit. Retake the photos in good light and try again.");
   }
+  function markSavedDocumentUnavailable(customer, host, row, category) {
+    const unavailableCodes = new Set(["GOOGLE_DRIVE_FILE_MISSING", "GOOGLE_DRIVE_EMPTY_FILE", "GOOGLE_DRIVE_SIZE_MISMATCH", "GOOGLE_DRIVE_INCOMPLETE_DOWNLOAD", "GOOGLE_DRIVE_CHECKSUM_MISMATCH"]);
+    if (!row?._savedDocument || !unavailableCodes.has(row._lastDocumentErrorCode)) return;
+    const documents = {...(customer.documents || {})};
+    delete documents[category];
+    customer.documents = documents;
+    currentCustomer = customer;
+    row._savedDocument = null;
+    const state = row.querySelector(".doc-state");
+    if (state) { state.textContent = "Saved file unavailable. Select a replacement to upload."; state.classList.remove("saved"); }
+    row.querySelector(".cloud-saved-indicator")?.remove();
+    row.querySelector(".preview-pair")?.remove();
+    row.querySelector(".file-details")?.remove();
+    addPreviewPair(row, customer, category, null);
+    updateDocumentRowDeleteButton(row);
+    const savedCount = Object.keys(customer.documents).length;
+    const count = host?.querySelector(".doc-toolbar .muted");
+    if (count) count.textContent = savedCount + " of 12 saved";
+    host?.querySelectorAll(".zip-download,.zip-share").forEach(button => { button.disabled = savedCount === 0; });
+  }
   function updateSavedDocumentRow(customer, host, row, category, saved) {
     customer.documents = {...(customer.documents || {}), [category]:saved};
     currentCustomer = customer;
@@ -1009,6 +1031,7 @@
     row._pages = [];
     row._nativeCameraPhotos = [];
     row._savedDocument = saved || null;
+    row._lastDocumentErrorCode = null;
     const state = row.querySelector(".doc-state");
     state.textContent = "";
     state.classList.add("saved");
@@ -1285,9 +1308,10 @@
             await showFullscreenPreview(savedFile, saved);
           });
         } catch(error) {
-          const reuploadCodes = new Set(["GOOGLE_DRIVE_EMPTY_FILE", "GOOGLE_DRIVE_SIZE_MISMATCH", "GOOGLE_DRIVE_INCOMPLETE_DOWNLOAD", "GOOGLE_DRIVE_FILE_MISSING"]);
+          const reuploadCodes = new Set(["GOOGLE_DRIVE_EMPTY_FILE", "GOOGLE_DRIVE_SIZE_MISMATCH", "GOOGLE_DRIVE_INCOMPLETE_DOWNLOAD", "GOOGLE_DRIVE_CHECKSUM_MISMATCH", "GOOGLE_DRIVE_FILE_MISSING"]);
           openLabel.textContent = reuploadCodes.has(error.code) ? "Re-upload to preview" : "Preview unavailable";
           open.title = error.message;
+          if (reuploadCodes.has(error.code)) { row._lastDocumentErrorCode = error.code; markSavedDocumentUnavailable(customer, document.querySelector("#customerView"), row, category); }
         }
         finally { open.disabled = false; }
       });
@@ -1311,7 +1335,11 @@
           const savedFile = new File([blob], row._savedDocument.filename, {type:row._savedDocument.contentType || blob.type});
           await showFullscreenPreview(savedFile, row._savedDocument);
         });
-      } catch(error) { preview.title = error.message || "Preview unavailable"; }
+      } catch(error) {
+        preview.title = error.message || "Preview unavailable";
+        row._lastDocumentErrorCode = error.code;
+        markSavedDocumentUnavailable(customer, document.querySelector("#customerView"), row, category);
+      }
       finally { preview.disabled = false; }
     });
     summary.append(filename, preview); row.append(summary); row._summaryPreviewButton = preview;

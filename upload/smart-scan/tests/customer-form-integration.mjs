@@ -28,7 +28,7 @@ try{
   const page=await context.newPage();
   const pageErrors=[];page.on("pageerror",error=>pageErrors.push(error.message));
   await page.addInitScript(({api})=>{
-    const state={calls:[],creates:[],uploads:[],customerOCREnabled:true,failPanOnce:true,customer:null};
+    const state={calls:[],creates:[],uploads:[],customerOCREnabled:true,failPanOnce:true,failAddressPreview:false,customer:null};
     window.__smartScanMock=state;
     const original=window.fetch.bind(window);
     window.fetch=async(input,options={})=>{
@@ -48,6 +48,10 @@ try{
         return json({customer:state.customer});
       }
       if(url.pathname==="/api/upload-portal/customers/synthetic-customer-1"&&method==="GET")return json({customer:state.customer});
+      if(url.pathname==="/api/upload-portal/customers/synthetic-customer-1/documents/address-proof"&&method==="GET"&&state.failAddressPreview){
+        state.failAddressPreview=false;
+        return json({error:"File not found.",code:"GOOGLE_DRIVE_FILE_MISSING"},404);
+      }
       if(url.pathname.startsWith("/api/upload-portal/customers/synthetic-customer-1/documents/")&&method==="PUT"){
         const category=url.pathname.split("/").at(-1),headers=new Headers(options.headers||{});
         state.uploads.push({customerId:"synthetic-customer-1",category,bytes:Number(options.body?.size||0),filename:headers.get("X-NDC-Original-Filename"),subcategory:headers.get("X-NDC-Subcategory"),processed:headers.get("X-NDC-Processed")});
@@ -193,6 +197,14 @@ try{
   const restored=await page.evaluate(()=>Object.fromEntries(["dateOfBirth","gender","relationshipType","houseNumber","villageTown","landmark","invoiceNumber","exShowroomPrice"].map(id=>[id,document.getElementById(id)?.value])));
   if(restored.dateOfBirth!=="2006-06-08"||restored.gender!=="Male"||restored.relationshipType!=="S/O"||![restored.houseNumber,restored.villageTown,restored.landmark].join(" ").includes("Chandra Nagar")||restored.invoiceNumber!=="INV-123"||restored.exShowroomPrice!=="100000")throw new Error("Saved extracted values were not restored when editing: "+JSON.stringify(restored));
   await page.locator("#closeDialog").click();
+
+  // A stale Drive ID discovered during preview must clear the saved badge/count and allow replacement.
+  await page.evaluate(()=>{window.__smartScanMock.failAddressPreview=true;});
+  const staleAddressRow=page.locator('.doc-row[data-doc="address-proof"]');
+  await staleAddressRow.locator(".doc-summary-preview").click();
+  await page.waitForFunction(()=>document.querySelector('.doc-row[data-doc="address-proof"] .doc-state')?.textContent.includes("Saved file unavailable"));
+  if((await page.locator("#customerView .doc-toolbar .muted").textContent()).trim()!=="1 of 12 saved")throw new Error("A stale document reference remained in the saved document count.");
+  if(await staleAddressRow.locator(".cloud-saved-indicator").count())throw new Error("A missing Drive document still showed the saved cloud status icon.");
 
   // Exercise the pre-existing customer document upload and cropper in this same browser session.
   const addressRow=page.locator('.doc-row[data-doc="address-proof"]');
