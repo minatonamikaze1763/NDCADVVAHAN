@@ -244,3 +244,262 @@
         animation-duration:2s;
     }
 }
+
+
+/* Compact Google Drive integration card and connected-state Cloud Dashboard. */
+.ndc-dashboard-v2 #ndcCloudDashboardSections[hidden] {
+    display:none !important;
+}
+.ndc-dashboard-v2 .ndc-google-drive-stack {
+    display:grid;
+    gap:12px;
+    width:100%;
+    max-width:980px;
+    margin:18px auto 28px;
+}
+.ndc-dashboard-v2 .ndc-google-drive-card {
+    position:relative;
+    overflow:hidden;
+    margin:0;
+    padding:clamp(18px,3vw,28px);
+    border:1px solid #d7bd5550;
+    border-radius:20px;
+    background:radial-gradient(ellipse at top left,#d7bd5510,transparent 48%),linear-gradient(145deg,#141411,#0d0d0c 74%);
+    box-shadow:0 18px 44px #0005,inset 0 1px #ffffff08;
+}
+.ndc-dashboard-v2 .ndc-drive-heading,
+.ndc-dashboard-v2 .ndc-drive-title {
+    display:flex;
+    align-items:center;
+    min-width:0;
+}
+.ndc-dashboard-v2 .ndc-drive-heading {
+    justify-content:space-between;
+    gap:16px;
+}
+.ndc-dashboard-v2 .ndc-drive-title { gap:13px; }
+.ndc-dashboard-v2 .ndc-drive-title h2 {
+    margin:0;
+    color:var(--text);
+    font:600 clamp(20px,2.5vw,26px)/1.2 "Space Grotesk",sans-serif;
+    letter-spacing:-.035em;
+}
+.ndc-dashboard-v2 .ndc-drive-logo {
+    flex:0 0 38px;
+    width:38px;
+    height:34px;
+}
+.ndc-dashboard-v2 .ndc-drive-status {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    flex:0 0 auto;
+    min-height:31px;
+    padding:6px 11px;
+    border:1px solid transparent;
+    border-radius:999px;
+    font-size:12px;
+    font-weight:600;
+    line-height:1.2;
+    white-space:nowrap;
+}
+.ndc-dashboard-v2 .ndc-drive-status svg,
+.ndc-dashboard-v2 .ndc-drive-detail-row svg,
+.ndc-dashboard-v2 .ndc-drive-button svg,
+.ndc-dashboard-v2 .ndc-drive-notice-icon svg {
+    width:18px;
+    height:18px;
+    fill:none;
+    stroke:currentColor;
+    stroke-width:1.7;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+}
+.ndc-dashboard-v2 .ndc-drive-status.is-connected {
+    color:#77e0a5;
+    border-color:#40c77c5c;
+    background:#16834a22;
+}
+.ndc-dashboard-v2 .ndc-drive-status.is-disconnected,
+.ndc-dashboard-v2 .ndc-drive-status.is-neutral {
+    color:#c2c2c2;
+    border-color:#ffffff20;
+    background:#ffffff08;
+}
+.ndc-dashboard-v2 .ndc-drive-status.is-warning {
+    color:#f2c96d;
+    border-color:#d8aa405c;
+    background:#a877101b;
+}
+.ndc-dashboard-v2 .ndc-drive-status.is-error {
+    color:#ff8a83;
+    border-color:#e15c525c;
+    background:#aa29251b;
+}
+.ndc-dashboard-v2 .ndc-drive-description {
+    margin:13px 0 16px;
+    color:var(--muted);
+    font-size:14px;
+    line-height:1.65;
+}
+.ndc-dashboard-v2 .ndc-drive-details {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    overflow:hidden;
+    border:1px solid #ffffff12;
+    border-radius:13px;
+    background:#08080870;
+}
+.ndc-dashboard-v2 .ndc-drive-detail-row {
+    display:grid;
+    grid-template-columns:20px minmax(95px,.8fr) minmax(0,1.2fr);
+    align-items:center;
+    gap:9px;
+    min-width:0;
+    padding:12px 14px;
+}
+.ndc-dashboard-v2 .ndc-drive-detail-row:nth-child(odd) {
+    border-right:1px solid #ffffff10;
+}
+.ndc-dashboard-v2 .ndc-drive-detail-row:nth-child(n+3) {
+    border-top:1px solid #ffffff10;
+}
+.ndc-dashboard-v2 .ndc-drive-detail-row > svg,
+.ndc-dashboard-v2 .ndc-drive-row-icon {
+    width:18px;
+    height:18px;
+    color:#d7bd55;
+}
+.ndc-dashboard-v2 .ndc-drive-detail-row > span:nth-child(2) {
+    color:var(--muted);
+    font-size:12px;
+}
+.ndc-dashboard-v2 .ndc-drive-detail-row strong {
+    min-width:0;
+    color:var(--text);
+    font-size:12px;
+    font-weight:500;
+    line-height:1.45;
+    overflow-wrap:anywhere;
+}
+.ndc-dashboard-v2 .ndc-drive-sync.is-connected { color:#77e0a5; }
+.ndc-dashboard-v2 .ndc-drive-sync.is-warning { color:#f2c96d; }
+.ndc-dashboard-v2 .ndc-drive-sync.is-neutral { color:#c2c2c2; }
+.ndc-dashboard-v2 .ndc-drive-alert {
+    margin-top:12px;
+    padding:10px 12px;
+    border:1px solid;
+    border-radius:11px;
+    font-size:12px;
+    line-height:1.5;
+    overflow-wrap:anywhere;
+}
+.ndc-dashboard-v2 .ndc-drive-alert.is-warning {
+    color:#f2d486;
+    border-color:#d7ad4c50;
+    background:#8b63151b;
+}
+.ndc-dashboard-v2 .ndc-drive-alert.is-error {
+    color:#ffaaa4;
+    border-color:#e15c5250;
+    background:#8f211c20;
+}
+.ndc-dashboard-v2 .ndc-drive-feedback {
+    margin:11px 0 0;
+    color:#77e0a5;
+    font-size:12px;
+}
+.ndc-dashboard-v2 .ndc-drive-actions {
+    display:flex;
+    flex-wrap:wrap;
+    gap:9px;
+    margin-top:17px;
+}
+.ndc-dashboard-v2 .ndc-drive-button {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    min-height:42px;
+    padding:10px 15px;
+    border:1px solid var(--line);
+    border-radius:11px;
+    color:var(--text);
+    background:#ffffff08;
+    font-family:inherit; font-size:13px; font-weight:600; line-height:1.2;
+    cursor:pointer;
+    transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+.ndc-dashboard-v2 .ndc-drive-button:hover:not(:disabled) {
+    border-color:#d7bd557a;
+    background:#d7bd5510;
+}
+.ndc-dashboard-v2 .ndc-drive-button:active:not(:disabled) { transform:translateY(1px); }
+.ndc-dashboard-v2 .ndc-drive-button:disabled { opacity:.55; cursor:not-allowed; }
+.ndc-dashboard-v2 .ndc-drive-button-primary {
+    color:#18160b;
+    border-color:#e2c855;
+    background:linear-gradient(135deg,#f0d873,#d6b94d);
+}
+.ndc-dashboard-v2 .ndc-drive-button-primary:hover:not(:disabled) { background:#f0d873; }
+.ndc-dashboard-v2 .ndc-drive-button-danger {
+    color:#f0b0aa;
+    border-color:#b84d454d;
+    background:#8c29231b;
+}
+.ndc-dashboard-v2 .ndc-drive-action-status {
+    margin:8px 0 0;
+    color:#ffaaa4;
+    font-size:12px;
+}
+.ndc-dashboard-v2 .ndc-drive-active-notice {
+    display:flex;
+    align-items:flex-start;
+    gap:12px;
+    padding:15px 17px;
+    border:1px solid #42b87845;
+    border-radius:14px;
+    background:linear-gradient(125deg,#14754220,#101510 76%);
+}
+.ndc-dashboard-v2 .ndc-drive-notice-icon {
+    display:grid;
+    place-items:center;
+    flex:0 0 28px;
+    width:28px;
+    height:28px;
+    color:#77e0a5;
+    border:1px solid #42b87850;
+    border-radius:50%;
+    background:#16834a22;
+}
+.ndc-dashboard-v2 .ndc-drive-active-notice strong {
+    display:block;
+    color:#a2edbf;
+    font-size:13px;
+}
+.ndc-dashboard-v2 .ndc-drive-active-notice p {
+    margin:5px 0 0;
+    color:#c4c9c4;
+    font-size:12px;
+    line-height:1.6;
+}
+@media(max-width:700px) {
+    .ndc-dashboard-v2 .ndc-google-drive-stack { margin:12px auto 20px; gap:9px; }
+    .ndc-dashboard-v2 .ndc-google-drive-card { padding:17px 15px; border-radius:16px; }
+    .ndc-dashboard-v2 .ndc-drive-heading { align-items:flex-start; gap:9px; }
+    .ndc-dashboard-v2 .ndc-drive-title { gap:9px; }
+    .ndc-dashboard-v2 .ndc-drive-logo { flex-basis:31px; width:31px; height:28px; }
+    .ndc-dashboard-v2 .ndc-drive-status { min-height:28px; padding:5px 8px; font-size:11px; }
+    .ndc-dashboard-v2 .ndc-drive-details { grid-template-columns:1fr; }
+    .ndc-dashboard-v2 .ndc-drive-detail-row {
+        grid-template-columns:18px minmax(92px,.55fr) minmax(0,1.45fr);
+        gap:8px;
+        padding:10px 11px;
+    }
+    .ndc-dashboard-v2 .ndc-drive-detail-row:nth-child(odd) { border-right:0; }
+    .ndc-dashboard-v2 .ndc-drive-detail-row:nth-child(n+2) { border-top:1px solid #ffffff10; }
+    .ndc-dashboard-v2 .ndc-drive-actions { display:grid; grid-template-columns:1fr; }
+    .ndc-dashboard-v2 .ndc-drive-button { width:100%; min-height:44px; }
+    .ndc-dashboard-v2 .ndc-drive-active-notice { padding:13px; gap:10px; }
+}

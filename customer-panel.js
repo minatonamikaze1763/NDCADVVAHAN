@@ -59,32 +59,81 @@
     const used = Number(usage.recordsCreated) || 0, left = Math.max(0, limit - used);
     return `<section class="ndc-panel-card ndc-cloud-summary"><div class="ndc-card-heading"><div><span class="ndc-eyebrow">CLOUD DASHBOARD</span><h2>${cloud.active ? esc(cloud.planName || "Cloud Storage") : "Add Cloud Storage"}</h2></div><button type="button" class="ndc-text-button" data-go-section="cloud-storage">${cloud.active ? "Manage cloud" : "View plans"}</button></div><div class="ndc-detail-line"><span>Total customer record allowance</span><b>${limit.toLocaleString("en-IN")}</b></div><div class="ndc-detail-line"><span>Total customer records used</span><b>${used.toLocaleString("en-IN")}</b></div><div class="ndc-detail-line"><span>Records remaining</span><b>${left.toLocaleString("en-IN")}</b></div>${cloud.active ? `<div class="ndc-detail-line"><span>Allowance status</span><b>Persists through paid-plan renewals</b></div>` : '<p>Cloud record allowance: 0. Buy a one-time plan from Cloud Dashboard or add it to a paid-plan checkout.</p>'}</section>`;
   }
+  let googleDriveConnected = null;
+  function googleDriveDashboardSectionsHidden(account, status) {
+    return account?.isGoogleDriveAllowed === true && status?.connected === true;
+  }
+  function googleDriveConnectionPresentation(status) {
+    const connected = status?.connected === true;
+    return {
+      connected,
+      label: connected ? "Connected" : status?.needsReauth ? "Reconnect required" : status?.error ? "Connection issue" : "Not connected",
+      badgeClass: connected ? "is-connected" : status?.needsReauth ? "is-warning" : status?.error ? "is-error" : "is-disconnected",
+      syncHasError: Boolean(status?.error) || /error|fail|unavailable/i.test(String(status?.syncStatus || "" ))
+    };
+  }
+  function applyGoogleDriveDashboardVisibility(status) {
+    const account = dashboardData?.account;
+    const sections = $("ndcCloudDashboardSections");
+    if (!sections || account?.isGoogleDriveAllowed !== true) return;
+    if (status && typeof status.connected === "boolean") googleDriveConnected = status.connected;
+    sections.hidden = googleDriveDashboardSectionsHidden(account, { connected: googleDriveConnected });
+  }
+  function googleDriveLogoMarkup() {
+    return '<svg class="ndc-drive-logo" viewBox="0 0 48 42" role="img" aria-label="Google Drive"><path fill="#00832d" d="M16 2h11L9 34H0z"/><path fill="#0066da" d="M9 34h34l-5 8H4z"/><path fill="#ffba00" d="M27 2h11l10 17-5 9z"/><path fill="#00ac47" d="M38 28l5 6H9l5-8h19z"/><path fill="#2684fc" d="M0 34l5-8h9l-5 8z"/><path fill="#ea4335" d="M38 28h10l-5 8H33z"/></svg>';
+  }
   function googleDriveSectionShell(account) {
     if (account?.isGoogleDriveAllowed !== true) return "";
-    return '<section id="ndcGoogleDriveIntegration" class="ndc-panel-card"><h2>Google Drive Integration</h2><p role="status" aria-live="polite">Loading connection status…</p></section>';
+    return '<div id="ndcGoogleDriveIntegration" class="ndc-google-drive-stack"><section class="ndc-panel-card ndc-google-drive-card"><div class="ndc-drive-heading"><div class="ndc-drive-title">' + googleDriveLogoMarkup() + '<h2>Google Drive Integration</h2></div><span class="ndc-drive-status is-neutral">Loading status…</span></div></section></div>';
   }
   async function mountGoogleDriveIntegration() {
     const root = $("ndcGoogleDriveIntegration"), account = dashboardData?.account;
     if (!root || account?.isGoogleDriveAllowed !== true) return;
+    const icon = name => {
+      const paths = {
+        account: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+        folder: '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H10l2 2h7.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M3 9h18"/>',
+        calendar: '<rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7 3v4M17 3v4M3.5 10h17"/>',
+        sync: '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.5-3"/>',
+        check: '<path d="m5 12 4 4L19 6"/>',
+        connect: '<path d="M12 16V4m-5 5 5-5 5 5"/><path d="M5 14v5h14v-5"/>',
+        reconnect: '<path d="M20 7v5h-5"/><path d="M20 12a8 8 0 1 1-2.3-5.7L20 9"/>',
+        disconnect: '<path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/>'
+      };
+      return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (paths[name] || "") + '</svg>';
+    };
+    const driveLogo = googleDriveLogoMarkup();
     const render = status => {
       const connected = status.connected === true;
+      googleDriveConnected = connected;
+      applyGoogleDriveDashboardVisibility(status);
       const hasSavedConnection = connected || status.needsReauth === true;
-      const state = connected ? "Connected" : status.needsReauth ? "Reconnect required" : "Not connected";
-      const sync = String(status.syncStatus || "not_connected").replace(/_/g, " ");
+      const presentation = googleDriveConnectionPresentation(status);
+      const state = presentation.label;
+      const badgeClass = presentation.badgeClass;
+      const sync = String(status.syncStatus || (connected ? "status unavailable" : "not connected")).replace(/[_-]/g, " ");
+      const syncHasError = presentation.syncHasError;
+      const syncClass = syncHasError ? "is-warning" : connected && !/not connected|pending/i.test(sync) ? "is-connected" : "is-neutral";
       const driveReturn = new URLSearchParams(window.location.search).get("googleDrive");
       const callbackMessage = driveReturn === "connected" ? "Google Drive connected successfully." : driveReturn === "authorization_failed" ? "Google Drive authorization failed. Reconnect and try again." : "";
-      root.innerHTML = '<div class="ndc-card-heading"><div><span class="ndc-eyebrow">EXCLUSIVE STORAGE</span><h2>Google Drive Integration</h2></div><span class="ndc-membership-state">' + esc(state) + '</span></div>' +
-        '<p>Customer records and documents are stored in your dealership Google Drive after you connect.</p>' +
-        '<div class="ndc-detail-line"><span>Connected Google account</span><b>' + esc(status.accountEmail || "Not connected") + '</b></div>' +
-        '<div class="ndc-detail-line"><span>Storage folder</span><b>' + esc(status.folderName || "NDC Cloud Workspace") + '</b></div>' +
-        '<div class="ndc-detail-line"><span>Connection date</span><b>' + esc(status.connectedAt ? date(status.connectedAt) : "Not connected") + '</b></div>' +
-        '<div class="ndc-detail-line"><span>Storage synchronization</span><b>' + esc(sync) + (status.lastSyncAt ? " · " + esc(date(status.lastSyncAt)) : "") + '</b></div>' +
-        (status.error ? '<p class="ndc-invoice-load-error" role="status">' + esc(status.error) + '</p>' : "") +
-        (callbackMessage ? '<p role="status">' + esc(callbackMessage) + '</p>' : "") +
-        (!status.configured ? '<p role="status">Google Drive authorization is not configured yet. Contact NDC support.</p>' : "") +
-        '<div class="ndc-panel-actions"><button type="button" class="ndc-home-button" data-drive-connect ' + (!status.configured ? "disabled" : "") + '>' + (hasSavedConnection ? "Reconnect Google Drive" : "Connect Google Drive") + '</button>' +
-        (hasSavedConnection ? '<button type="button" class="ndc-text-button" data-drive-disconnect>Disconnect</button>' : "") + '</div>' +
-        '<p data-drive-action-status role="status" aria-live="polite"></p>';
+      const dateValue = value => value ? esc(date(value)) : "Not available";
+      const row = (name, label, value) => '<div class="ndc-drive-detail-row">' + icon(name) + '<span>' + label + '</span><strong>' + value + '</strong></div>';
+      root.innerHTML = '<section class="ndc-panel-card ndc-google-drive-card">' +
+        '<div class="ndc-drive-heading"><div class="ndc-drive-title">' + driveLogo + '<h2>Google Drive Integration</h2></div><span class="ndc-drive-status ' + badgeClass + '">' + (connected ? icon("check") : "") + esc(state) + '</span></div>' +
+        '<p class="ndc-drive-description">Customer records and documents are stored in your dealership Google Drive.</p>' +
+        '<div class="ndc-drive-details">' +
+          row("account", "Connected account", esc(status.accountEmail || "Not connected")) +
+          row("folder", "Storage folder", esc(status.folderName || "NDC Cloud Workspace")) +
+          row("calendar", "Connection date", dateValue(status.connectedAt)) +
+          '<div class="ndc-drive-detail-row"><span class="ndc-drive-row-icon">' + icon("sync") + '</span><span>Synchronization</span><strong class="ndc-drive-sync ' + syncClass + '">' + esc(sync) + (status.lastSyncAt ? ' · ' + esc(date(status.lastSyncAt)) : '') + '</strong></div>' +
+        '</div>' +
+        (status.error ? '<div class="ndc-drive-alert ' + (connected ? 'is-warning' : 'is-error') + '" role="status">' + esc(status.error) + '</div>' : "") +
+        (callbackMessage ? '<p class="ndc-drive-feedback" role="status">' + esc(callbackMessage) + '</p>' : "") +
+        (!status.configured ? '<p class="ndc-drive-alert is-warning" role="status">Google Drive authorization is not configured yet. Contact NDC support.</p>' : "") +
+        '<div class="ndc-drive-actions"><button type="button" class="ndc-drive-button ndc-drive-button-primary" data-drive-connect ' + (!status.configured ? "disabled" : "") + '>' + icon(hasSavedConnection ? "reconnect" : "connect") + '<span>' + (hasSavedConnection ? "Reconnect" : "Connect Google Drive") + '</span></button>' +
+        (hasSavedConnection ? '<button type="button" class="ndc-drive-button ndc-drive-button-danger" data-drive-disconnect>' + icon("disconnect") + '<span>Disconnect</span></button>' : "") + '</div>' +
+        '<p class="ndc-drive-action-status" data-drive-action-status role="status" aria-live="polite"></p></section>' +
+        (connected ? '<aside class="ndc-drive-active-notice"><span class="ndc-drive-notice-icon" aria-hidden="true">' + icon("check") + '</span><div><strong>Google Drive Storage Active</strong><p>Your customer records and documents are managed through your dealership\'s connected Google Drive account. NDC Cloud storage metrics, cloud subscriptions and related payment options are unavailable while Google Drive integration is active.</p></div></aside>' : "");
       if (driveReturn) {
         const returnUrl = new URL(window.location.href);
         returnUrl.searchParams.delete("googleDrive");
@@ -108,7 +157,11 @@
       });
     };
     try { render(await api("/api/upload-portal/google-drive/status")); }
-    catch (error) { root.innerHTML = '<div class="ndc-card-heading"><h2>Google Drive Integration</h2></div><p class="ndc-invoice-load-error" role="status">' + esc(error.message) + '</p><button type="button" class="ndc-text-button" data-drive-retry>Retry status</button>'; root.querySelector("[data-drive-retry]")?.addEventListener("click", mountGoogleDriveIntegration); }
+    catch (error) {
+      applyGoogleDriveDashboardVisibility();
+      root.innerHTML = '<section class="ndc-panel-card ndc-google-drive-card"><div class="ndc-drive-heading"><div class="ndc-drive-title">' + driveLogo + '<h2>Google Drive Integration</h2></div><span class="ndc-drive-status is-error">Connection issue</span></div><div class="ndc-drive-alert is-error" role="status">' + esc(error.message) + '</div><button type="button" class="ndc-drive-button ndc-drive-button-secondary" data-drive-retry>Retry status</button></section>';
+      root.querySelector("[data-drive-retry]")?.addEventListener("click", mountGoogleDriveIntegration);
+    }
   }
 
   function referralCard(account) {
@@ -1086,6 +1139,7 @@
       const historyRows = history.length ? history.map(item => `<tr><td>${esc(item.planName || item.planId || "Cloud Storage")}</td><td>${Number(item.addedRecords || 0).toLocaleString("en-IN")}</td><td>${Number(item.totalRecords || 0).toLocaleString("en-IN")}</td><td>${esc(money(item.amountPaid || 0))}</td><td>${esc(date(item.purchasedAt))}</td></tr>`).join("") : '<tr><td colspan="5" class="ndc-empty">No cloud add-on purchases yet.</td></tr>';
       const cloudPaymentRows = cloudPayments.length ? cloudPayments.map(payment => `<tr><td>${esc(date(payment.paidAt || payment.createdAt))}</td><td>${esc(payment.cloudAddonSnapshot?.name || payment.planName || "Cloud Storage")}${payment.planId ? " · paid plan + cloud" : " · cloud only"}</td><td>${esc(money(payment.cloudAddonSnapshot?.amountPaid ?? payment.amount, payment.currency || "INR"))}</td><td>${esc(payment.status || "Unknown")}</td><td class="ndc-mono">${esc(payment.reference || "—")}</td></tr>`).join("") : '<tr><td colspan="5" class="ndc-empty">No cloud add-on payments recorded yet.</td></tr>';
       sectionHTML = `
+        <div id="ndcCloudDashboardSections">
         <div class="ndc-page-heading"><span class="ndc-eyebrow">CUSTOMER CLOUD</span><h1>Cloud Dashboard</h1><p>Buy a cloud record allowance once. Upload access pauses if your paid subscription expires, but the allowance remains on your account and is available again after renewal. Uploaded documents auto-delete after 30 days; customer records remain as usage history.</p></div>
         <div class="ndc-stat-grid">
           <article class="ndc-stat"><span>Cloud plan</span><strong>${esc(cloud.active ? cloud.planName || "Cloud Storage" : "No cloud records yet")}</strong><small>${cloud.active ? "Purchased once · allowance persists across paid-plan renewals" : "Cloud record allowance: 0"}</small></article>
@@ -1106,7 +1160,7 @@
           <div id="ndcCloudOffer"></div><div id="ndcCloudPurchaseTotal" class="ndc-checkout-payment-summary" aria-live="polite"></div>
           ${paymentTermsNotice()}
           <button type="button" class="ndc-home-button ndc-cloud-pay-button" id="ndcCloudPurchaseSubmit">Pay securely</button>${razorpaySecurityPanel()}<p id="ndcCloudPurchaseStatus" role="status" aria-live="polite"></p></div>
-        ${googleDriveSectionShell(account)}</section>`;
+        </section></div>${googleDriveSectionShell(account)}`;
     }
 
     // =======================================================
@@ -1332,7 +1386,10 @@
     if (["profile", "security", "payments"].includes(activeSection)) sectionHTML += emailSettings(account);
     if (activeSection === 'security') sectionHTML += '<aside class="ndc-security-note" aria-label="Security information"><span class="ndc-security-icon" aria-hidden="true">🔒</span><div><h2>Security information</h2><p><strong>VAHAN Cloud:</strong> Documents you upload are sent over HTTPS and stored encrypted at rest in the configured MongoDB Atlas storage. Signed-in users in your registered dealership account can retrieve them. Cloud records and files are retained for 30 days and then automatically deleted.</p><p><strong>Desktop extension workflow:</strong> When you select local customer folders directly in the extension, matching and preparation happen on your device. Account and subscription checks do not send those local document files to NDC. The extension submits selected files to the official VAHAN portal as part of your workflow.</p><p class="ndc-security-foot">Manage Cloud retention in workspace settings. Account, subscription and login security records are maintained separately. <a href="privacy-policy.html">Read our privacy policy ↗</a></p></div></aside>';
     content.innerHTML = sectionHTML;
-    if (activeSection === "cloud-storage" && account.isGoogleDriveAllowed === true) void mountGoogleDriveIntegration();
+    if (activeSection === "cloud-storage" && account.isGoogleDriveAllowed === true) {
+      applyGoogleDriveDashboardVisibility();
+      void mountGoogleDriveIntegration();
+    }
     const cloudNav = $("ndcCloudStorageNav");
     if (cloudNav) cloudNav.hidden = false;
     content.querySelectorAll('.ndc-device-alias-form').forEach(form => form.addEventListener('submit', async event => {
