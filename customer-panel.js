@@ -68,6 +68,7 @@
     if (!root || account?.isGoogleDriveAllowed !== true) return;
     const render = status => {
       const connected = status.connected === true;
+      const hasSavedConnection = connected || status.needsReauth === true;
       const state = connected ? "Connected" : status.needsReauth ? "Reconnect required" : "Not connected";
       const sync = String(status.syncStatus || "not_connected").replace(/_/g, " ");
       const driveReturn = new URLSearchParams(window.location.search).get("googleDrive");
@@ -81,8 +82,8 @@
         (status.error ? '<p class="ndc-invoice-load-error" role="status">' + esc(status.error) + '</p>' : "") +
         (callbackMessage ? '<p role="status">' + esc(callbackMessage) + '</p>' : "") +
         (!status.configured ? '<p role="status">Google Drive authorization is not configured yet. Contact NDC support.</p>' : "") +
-        '<div class="ndc-panel-actions"><button type="button" class="ndc-home-button" data-drive-connect ' + (!status.configured ? "disabled" : "") + '>' + (connected ? "Reconnect Google Drive" : "Connect Google Drive") + '</button>' +
-        (connected ? '<button type="button" class="ndc-text-button" data-drive-disconnect>Disconnect</button>' : "") + '</div>' +
+        '<div class="ndc-panel-actions"><button type="button" class="ndc-home-button" data-drive-connect ' + (!status.configured ? "disabled" : "") + '>' + (hasSavedConnection ? "Reconnect Google Drive" : "Connect Google Drive") + '</button>' +
+        (hasSavedConnection ? '<button type="button" class="ndc-text-button" data-drive-disconnect>Disconnect</button>' : "") + '</div>' +
         '<p data-drive-action-status role="status" aria-live="polite"></p>';
       root.querySelector("[data-drive-connect]")?.addEventListener("click", async event => {
         const button = event.currentTarget, message = root.querySelector("[data-drive-action-status]");
