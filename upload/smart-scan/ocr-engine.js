@@ -70,15 +70,15 @@ function mergePasses(candidates,kind){
   const fields={};
   for(const {fields:found,candidate} of ranked){for(const [key,value] of Object.entries(found)){
     const previous=fields[key];
-    if(!previous){fields[key]={...value,_seen:1};continue;}
+    if(!previous){fields[key]={...value,_seen:1,_region:candidate.region||""};continue;}
     if(String(previous.value).trim().toLowerCase()===String(value.value).trim().toLowerCase()){
       previous._seen++;if(value.confidence>previous.confidence){fields[key]={...value,_seen:previous._seen};}
       fields[key].confidence=Math.min(.99,fields[key].confidence+(fields[key]._seen>1?.06:0));continue;
     }
-    const score=item=>(item.status==="confident"?2:item.valid?1:0)+item.confidence;
-    if(score(value)>score(previous))fields[key]={...value,_seen:1};
+    const score=(item,region)=>(item.status==="confident"?2:item.valid?1:0)+item.confidence+(key==="aadhaarNumber"&&region==="aadhaar-number"?.75:0)+(key==="customerName"&&region==="recipient"?.12:0);
+    if(score(value,candidate.region)>score(previous,previous._region))fields[key]={...value,_seen:1,_region:candidate.region||""};
   }}
-  for(const item of Object.values(fields))delete item._seen;
+  for(const item of Object.values(fields)){delete item._seen;delete item._region;}
   return {fields,selected:ranked.sort((a,b)=>fieldScore(b.fields,b.candidate)-fieldScore(a.fields,a.candidate))[0]?.candidate};
 }
 function fieldScore(fields,candidate){
@@ -93,12 +93,13 @@ async function imageText(file,worker,kind){
     if(kind==="aadhaar"){
       let best=base;
       if(!hasImportantAadhaarFields(best.text)){const enhanced=await recognizeSource(bitmap,worker,{enhance:true});candidates.push(enhanced);if(fieldScore(assess(parse(enhanced.text,kind),kind),enhanced)>fieldScore(assess(parse(best.text,kind),kind),best))best=enhanced;}
-      const regions=[
-        positionedCrop(bitmap,best,/^\s*To\s*:?\s*$/i,{topPad:.015,bottomPad:.42,minHeight:.24}),
-        positionedCrop(bitmap,best,/(?:Mobile|Phone|మొబైల్)/i,{topPad:.34,bottomPad:.025,minHeight:.22}),
-        positionedCrop(bitmap,best,/(?:DOB|Date\s+of\s+Birth|పుట్టిన\s*తేది|Gender|MALE|FEMALE)/i,{topPad:.12,bottomPad:.07,minHeight:.22})
-      ].filter(Boolean);
-      for(const region of regions){try{const recognized=await recognizeSource(region,worker,{enhance:true,psm:"6"});if(recognized.text.trim())candidates.push(recognized);}finally{region.width=region.height=0;}}
+      const regionSpecs=[
+        {name:"recipient",pattern:/^\s*To\s*:?\s*$/i,options:{topPad:.015,bottomPad:.42,minHeight:.24}},
+        {name:"address",pattern:/(?:Mobile|Phone|మొబైల్)/i,options:{topPad:.34,bottomPad:.025,minHeight:.22}},
+        {name:"detachable-card",pattern:/(?:DOB|Date\s+of\s+Birth|పుట్టిన\s*తేది|Gender|MALE|FEMALE)/i,options:{topPad:.12,bottomPad:.07,minHeight:.22}},
+        {name:"aadhaar-number",pattern:/(?:Your\s+)?Aadhaar\s*(?:Number|No\.?)/i,options:{topPad:.015,bottomPad:.12,minHeight:.12}}
+      ];
+      for(const spec of regionSpecs){const region=positionedCrop(bitmap,best,spec.pattern,spec.options);if(!region)continue;try{const recognized=await recognizeSource(region,worker,{enhance:true,psm:"6"});recognized.region=spec.name;if(recognized.text.trim())candidates.push(recognized);}finally{region.width=region.height=0;}}
       if(base.confidence<.48&&!hasImportantAadhaarFields(candidates.map(item=>item.text).join("\n"))){
         for(const angle of [90,270]){const rotated=rotateSource(bitmap,angle);try{candidates.push(await recognizeSource(rotated,worker,{enhance:false}));}finally{rotated.width=rotated.height=0;}}
       }
