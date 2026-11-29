@@ -5,7 +5,7 @@ import {parseAddress} from "./parsers/address-parser.js";
 import {assess} from "./confidence-engine.js";
 
 const BASE="/upload/smart-scan/assets";
-const MAX_BYTES=20*1024*1024, MAX_PAGES=8, MAX_SIDE=3000;
+const MAX_BYTES=20*1024*1024, MAX_PAGES=8, MAX_SIDE=3000, LEGACY_MAX_SIDE=2400;
 let workerPromise=null, pdfPromise=null, activeWorker=null, cancelled=false;
 const supported=new Set(["image/jpeg","image/png","image/webp","application/pdf"]);
 function loadScript(src){return new Promise((resolve,reject)=>{if(window.Tesseract)return resolve();const s=document.createElement("script");s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error("Could not load the local OCR engine asset: "+src));document.head.append(s);});}
@@ -24,16 +24,16 @@ function checkFile(file){
   if(!file||!supported.has(file.type)&&!(/\.(jpe?g|png|webp|pdf)$/i.test(file.name||"")))throw new Error("Choose a JPG, PNG, WEBP or PDF document.");
   if(file.size>MAX_BYTES)throw new Error("File exceeds the 20 MB Smart Scan processing limit.");
 }
-function preprocess(source,{enhance=true,minSide=1500}={}){
-  const longest=Math.max(source.width,source.height),scale=Math.min(MAX_SIDE/longest,Math.max(1,Math.min(2,minSide/longest))),canvas=document.createElement("canvas");
+function preprocess(source,{enhance=true,minSide=1500,legacy=false}={}){
+  const longest=Math.max(source.width,source.height),scale=legacy?Math.min(1,LEGACY_MAX_SIDE/longest):Math.min(MAX_SIDE/longest,Math.max(1,Math.min(2,minSide/longest))),canvas=document.createElement("canvas");
   canvas.width=Math.max(1,Math.round(source.width*scale));canvas.height=Math.max(1,Math.round(source.height*scale));
   const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(source,0,0,canvas.width,canvas.height);
   const image=ctx.getImageData(0,0,canvas.width,canvas.height),data=image.data;
-  for(let i=0;i<data.length;i+=4){const gray=.299*data[i]+.587*data[i+1]+.114*data[i+2];const v=enhance?Math.max(0,Math.min(255,(gray-128)*1.14+128)):gray;data[i]=data[i+1]=data[i+2]=v;}
+  for(let i=0;i<data.length;i+=4){const gray=.299*data[i]+.587*data[i+1]+.114*data[i+2];const contrast=legacy?1.28:1.14;const v=enhance||legacy?Math.max(0,Math.min(255,(gray-128)*contrast+128)):gray;data[i]=data[i+1]=data[i+2]=v;}
   ctx.putImageData(image,0,0);return canvas;
 }
-async function recognizeSource(source,worker,{enhance=true,psm="3"}={}){
-  const canvas=preprocess(source,{enhance,minSide:2200});
+async function recognizeSource(source,worker,{enhance=true,psm="3",legacy=false}={}){
+  const canvas=preprocess(source,{enhance,minSide:2200,legacy});
   try{
     if(worker.setParameters)await worker.setParameters({tessedit_pageseg_mode:psm});
     const {data}=await worker.recognize(canvas),lines=(data.lines||[]).map(line=>({text:String(line.text||"").trim(),bbox:line.bbox||null})).filter(line=>line.text);
@@ -89,7 +89,7 @@ async function imageText(file,worker,kind){
   let bitmap;
   try{
     bitmap=await createImageBitmap(file,{imageOrientation:"from-image"});
-    const candidates=[await recognizeSource(bitmap,worker,{enhance:kind!=="aadhaar"})],base=candidates[0];
+    const candidates=[await recognizeSource(bitmap,worker,kind==="aadhaar"?{enhance:false}:{legacy:true})],base=candidates[0];
     if(kind==="aadhaar"){
       let best=base;
       if(!hasImportantAadhaarFields(best.text)){const enhanced=await recognizeSource(bitmap,worker,{enhance:true});candidates.push(enhanced);if(fieldScore(assess(parse(enhanced.text,kind),kind),enhanced)>fieldScore(assess(parse(best.text,kind),kind),best))best=enhanced;}
@@ -105,7 +105,7 @@ async function imageText(file,worker,kind){
       }
       const merged=mergePasses(candidates,"aadhaar");return {candidates,text:merged.selected?.text||base.text,confidence:merged.selected?.confidence||base.confidence,fields:merged.fields};
     }
-    if(base.confidence<.65){for(const angle of [90,180,270]){const rotated=rotateSource(bitmap,angle);try{candidates.push(await recognizeSource(rotated,worker));}finally{rotated.width=rotated.height=0;}}}
+    if(base.confidence<.65){for(const angle of [90,180,270]){const rotated=rotateSource(bitmap,angle);try{candidates.push(await recognizeSource(rotated,worker,{legacy:true}));}finally{rotated.width=rotated.height=0;}}}
     const best=[...candidates].sort((a,b)=>b.confidence-a.confidence)[0];return {candidates:[best],text:best.text,confidence:best.confidence};
   }finally{bitmap?.close?.();}
 }
@@ -123,7 +123,7 @@ function arrangePdfTextLines(items){
   rows.sort((a,b)=>b.y-a.y);
   return rows.map(row=>row.items.sort((a,b)=>a.x-b.x).map(item=>item.value).join(" ").trim()).filter(Boolean).join("\n");
 }
-async function pdfText(file,worker,onProgress){
+async function pdfText(file,worker,onProgress,kind){
   const pdfjs=await getPdf(),bytes=new Uint8Array(await file.arrayBuffer());
   const task=pdfjs.getDocument({data:bytes,cMapUrl:BASE+"/pdfjs/cmaps/",cMapPacked:true,standardFontDataUrl:BASE+"/pdfjs/standard_fonts/"});let doc;
   try{
@@ -142,11 +142,11 @@ async function pdfText(file,worker,onProgress){
       let text=embedded,confidence=embedded?0.9:0.0;
       if(!embedded){
         const baseViewport=page.getViewport({scale:1});
-        const viewport=page.getViewport({scale:Math.min(2.2,MAX_SIDE/Math.max(baseViewport.width,baseViewport.height))});
+        const sideLimit=kind==="aadhaar"?MAX_SIDE:LEGACY_MAX_SIDE,viewport=page.getViewport({scale:Math.min(2.2,sideLimit/Math.max(baseViewport.width,baseViewport.height))});
         const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
         try{
           await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
-          const prepared=preprocess(canvas,{enhance:false});
+          const prepared=preprocess(canvas,{enhance:kind==="aadhaar"?false:true,legacy:kind!=="aadhaar"});
           try{if(worker.setParameters)await worker.setParameters({tessedit_pageseg_mode:"3"});const {data}=await worker.recognize(prepared);text=data.text;confidence=data.confidence/100;}
           finally{prepared.width=prepared.height=0;}
         }finally{canvas.width=canvas.height=0;}
@@ -170,7 +170,7 @@ export async function extractDocuments(documents,{onProgress=()=>{},signal}={}){
       if(cancelled||signal?.aborted)throw new DOMException("Cancelled","AbortError");
       const item=documents[i];checkFile(item.file);onProgress({index:i+1,total:documents.length,name:item.file.name,phase:"Reading"});
       try{
-        const read=item.file.type==="application/pdf"||/\.pdf$/i.test(item.file.name||"")?await pdfText(item.file,worker,()=>{}):await imageText(item.file,worker,item.kind);
+        const read=item.file.type==="application/pdf"||/\.pdf$/i.test(item.file.name||"")?await pdfText(item.file,worker,()=>{},item.kind):await imageText(item.file,worker,item.kind);
         const fields=read.fields||assess(parse(read.text,item.kind),item.kind);
         results.push({name:item.file.name,kind:item.kind,fields,text:read.text,confidence:read.confidence,success:true});
       }catch(error){results.push({name:item.file.name,kind:item.kind,error:error.message||"Could not read document.",success:false});}
