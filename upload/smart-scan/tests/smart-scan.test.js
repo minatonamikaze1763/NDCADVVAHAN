@@ -103,8 +103,8 @@ test("full-page bilingual Aadhaar fixture extracts identity, relationship, mobil
   assert.equal(identity.mobileNumber.value,"9876543210");
   assert.equal(address.houseNumber.value,"12-34-567");
   assert.equal(address.landmark.value,"Example School");
-  assert.match(address.locality.value,/Example Colony/);
-  assert.match(address.locality.value,/Example Nagar/);
+  assert.equal(address.colony.value,"Example Colony");
+  assert.equal(address.locality.value,"Example Nagar");
   assert.equal(address.villageTown.value,"Example Town");
   assert.equal(address.postOffice.value,"Example Post Office");
   assert.equal(address.districtCode.value,"Example District");
