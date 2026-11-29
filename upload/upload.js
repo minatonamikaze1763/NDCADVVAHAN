@@ -24,6 +24,7 @@
   sessionStorage.removeItem(expiryKey);
   let expiryTimer = null;
   let currentCustomer = null;
+  let savedDocumentsExpiry = "30 days";
   let pendingCloseHost = null;
   let searchTimer;
   let autoForm20AsInspection = false;
@@ -59,6 +60,29 @@
   const documentDisplayOrder = ["address-proof", "insurance", "dealer-invoice", "inspection", "form22", "form21", "frontphoto", "owner-photo", "owner-signature", "pan-card", "chassis-photo", "form20"];
   const sessionDevice = localStorage.getItem("ndcCloudWorkspaceDeviceId") || crypto.randomUUID();
   localStorage.setItem("ndcCloudWorkspaceDeviceId", sessionDevice);
+  function getDocumentRetentionInfo(user) {
+    const permanent = user?.permissions?.savedDocumentsExpiry === "Never";
+    return {
+      permanent,
+      value: permanent ? "Never" : "30 days",
+      title: permanent ? "Permanent Document Storage" : "",
+      description: permanent
+        ? "Your account is permitted to store documents permanently. Your saved documents will never be automatically deleted."
+        : "Customer records are retained for cloud usage history. Uploaded documents are automatically deleted after 30 days."
+    };
+  }
+  function applyDocumentRetentionPermission(user) {
+    const retention = getDocumentRetentionInfo(user);
+    savedDocumentsExpiry = retention.value;
+    const mobileIntro = document.querySelector(".mobile-intro-copy");
+    if (mobileIntro) {
+      const instructions = "Create a customer with the required chassis number and customer name, then add any available documents.";
+      const retentionCopy = retention.permanent
+        ? " Customer records stay for usage history and cannot be deleted."
+        : " Uploaded documents auto-delete after 30 days by default unless NDC grants extended or unlimited retention; customer records stay for usage history and cannot be deleted.";
+      mobileIntro.textContent = instructions + retentionCopy;
+    }
+  }
   function status(el, message, type = "") { if (!el) return; el.textContent = message; el.className = `status ${type}`; }
   // Best-effort browser-page shortcut deterrence only; browser chrome can still open DevTools.
   document.addEventListener("contextmenu", event => event.preventDefault(), true);
@@ -197,6 +221,7 @@
             await rejectCloudSubscription();
             return false;
           }
+          applyDocumentRetentionPermission(data.user);
           if (!saveSessionExpiry(data.sessionExpiresAt)) {
             expireSession();
             return false;
@@ -421,6 +446,7 @@
     try {
       const data = await request("/api/cloud/auth/me");
       if (!hasCloudSubscription(data.user)) return rejectCloudSubscription();
+      applyDocumentRetentionPermission(data.user);
       if (!saveSessionExpiry(data.sessionExpiresAt)) return expireSession();
       showApp();
       setSessionBarrier(false);
@@ -500,6 +526,7 @@
         button.disabled = false;
         return;
       }
+      applyDocumentRetentionPermission(data.user);
       localStorage.setItem(tokenKey, token);
       sessionStorage.removeItem(tokenKey);
       if (!saveSessionExpiry(data.expiresAt)) throw new Error("The server did not return a valid 24-hour session expiry.");
@@ -1566,7 +1593,30 @@
       $("discardChangesDialog").showModal();
     }); controls.append(edit, close); head.append(titleBlock, controls); host.append(head);
     const fields = document.createElement("div"); fields.className = "customer-fields"; const savedAddress = [["House number", customer.houseNumber], ["Building", customer.buildingName], ["Street", customer.street], ["Village / town", customer.villageTown], ["Landmark", customer.landmark], ["Locality", customer.locality], ["Colony", customer.colony], ["Post office", customer.postOffice], ["State", customer.stateName || "Telangana"], ["District", customer.districtName], ["Pincode", customer.pincode], ["Mandal / taluka", customer.talukaName]].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join(", "); [["Address", savedAddress || customer.address], ["Date of birth", customer.dateOfBirth], ["Gender", customer.gender], ["Invoice", customer.invoiceNumber], ["Special number", customer.specialNumberSelection], ["Engine number", customer.engineNumber], ["Father / C/O / S/O", customer.careOfName], ["Mobile", customer.mobileNumber], ["PAN", customer.panNumber], ["Owner category", customer.ownerCategoryName], ["Cash or finance", customer.paymentMode], ["Financer", customer.financerName], ["Insurance type", customer.insuranceTypeName], ["Insurance company", customer.insuranceCompanyName], ["Insurance policy no.", customer.insurancePolicyNumber], ["Insurance start date", customer.insuranceStartDate], ["HP", customer.hp], ["Application no.", customer.applicationNumber]].forEach(([label, value]) => { if (value) { const span = document.createElement("span"); span.textContent = `${label}: ${value}`; fields.append(span); } }); host.append(fields);
-    const expires = document.createElement("p"); expires.className = "customer-expiry muted"; expires.textContent = "Customer records are retained for cloud usage history. Uploaded documents are automatically deleted after 30 days."; host.append(expires);
+    const retention = getDocumentRetentionInfo({permissions:{savedDocumentsExpiry}});
+    if (retention.permanent) {
+      const expires = document.createElement("section");
+      expires.className = "customer-expiry customer-expiry-permanent";
+      expires.setAttribute("aria-label", retention.title);
+      const shield = document.createElement("span");
+      shield.className = "customer-expiry-shield";
+      shield.setAttribute("aria-hidden", "true");
+      shield.innerHTML = '<svg viewBox="0 0 24 24" focusable="false"><path d="M12 3 20 6v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg>';
+      const copy = document.createElement("span");
+      copy.className = "customer-expiry-copy";
+      const title = document.createElement("strong");
+      title.textContent = retention.title;
+      const description = document.createElement("span");
+      description.textContent = retention.description;
+      copy.append(title, description);
+      expires.append(shield, copy);
+      host.append(expires);
+    } else {
+      const expires = document.createElement("p");
+      expires.className = "customer-expiry muted";
+      expires.textContent = retention.description;
+      host.append(expires);
+    }
     const bulk = document.createElement("details"); bulk.className = "bulk-upload"; bulk.tabIndex = 0; bulk.open = window.matchMedia("(max-width:680px)").matches; bulk.setAttribute("aria-label", "Add multiple documents");
     const bulkHeading = document.createElement("summary"); bulkHeading.className = "bulk-upload-heading";
     const bulkIcon = document.createElement("span"); bulkIcon.className = "bulk-upload-icon"; bulkIcon.setAttribute("aria-hidden", "true"); bulkIcon.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>';
