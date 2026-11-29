@@ -53,7 +53,7 @@ try {
   &&pan.fields.panNumber?.value==="ABCDE1234F"
   &&sale.fields.chassisNumber?.value==="1HGCM82633A004352"
   &&sale.fields.invoiceNumber?.value==="INV-123"&&combinedOk;
- window.ocrResult={ok,summary:results.concat(combined).map(item=>({success:item.success,fieldCount:Object.keys(item.fields||{}).length})),combinedLayouts:combined.map((item,index)=>({layout:layouts[index].name,success:item.success,name:!!item.fields.customerName,pincode:!!item.fields.pincode,house:!!item.fields.houseNumber,error:item.error||""})),error:ok?"":"Structured extraction did not return all expected synthetic fields."};
+ window.ocrResult={ok,summary:results.concat(combined).map(item=>({success:item.success,fieldCount:Object.keys(item.fields||{}).length})),combinedLayouts:combined.map((item,index)=>({layout:layouts[index].name,success:item.success,name:!!item.fields.customerName,pincode:!!item.fields.pincode,house:!!item.fields.houseNumber,error:item.error||""})),error:ok?"":JSON.stringify({summary:results.concat(combined).map(item=>({success:item.success,fields:Object.keys(item.fields||{})})),combinedLayouts:combined.map((item,index)=>({layout:layouts[index].name,name:item.fields.customerName?.value||"",pincode:item.fields.pincode?.value||"",houseNumber:item.fields.houseNumber?.value||"",error:item.error||""}))})};
 } catch(error) { window.ocrResult={ok:false,error:error?.message||String(error)}; }
 </script></body>`;
 const server=http.createServer((req,res)=>{
