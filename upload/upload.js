@@ -657,7 +657,7 @@
     const invoiceAmountRequirement = $("invoiceAmountRequirement");
     exShowroomPrice.setCustomValidity("");
     invoiceAmount.setCustomValidity("");
-    invoiceAmountRequirement.textContent = documentOnly ? "Optional" : "*";
+    invoiceAmountRequirement.textContent = documentOnly ? "Optional" : "Required";
     invoiceAmountRequirement.className = documentOnly ? "optional" : "required";
     const keepVisible = new Set(["customerName", "chassisNumber", "customerPurpose"]);
     const fields = [...$("customerForm").querySelectorAll(".customer-field")];
