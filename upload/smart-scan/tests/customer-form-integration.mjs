@@ -105,6 +105,16 @@ try{
   if(await page.locator("#customerDialog").evaluate(el=>el.open))throw new Error("Customer form did not close after cancellation.");
   if(await page.evaluate(()=>window.__smartScanMock.creates.length||window.__smartScanMock.uploads.length))throw new Error("Cancellation persisted customer data or documents.");
 
+  await page.locator("#newCustomer").click();
+  await page.locator("#customerPurpose").selectOption("document-upload");
+  const documentOnlyPriceState=await page.evaluate(()=>({
+    exShowroomRequired:document.getElementById("exShowroomPrice").required,
+    invoiceRequired:document.getElementById("invoiceAmount").required,
+    invoiceIndicator:document.getElementById("invoiceAmountRequirement").textContent.trim()
+  }));
+  if(documentOnlyPriceState.exShowroomRequired||documentOnlyPriceState.invoiceRequired||documentOnlyPriceState.invoiceIndicator!=="Optional")throw new Error("Document Upload purpose should keep Ex-showroom Price and Invoice Amount optional: "+JSON.stringify(documentOnlyPriceState));
+  await page.locator("#closeDialog").click();
+
   // Exercise text-based, multi-page combined Aadhaar PDF extraction in the actual upload page.
   await page.locator("#newCustomer").click();
   await page.locator("#ndcSmartScanSection > summary").click();
@@ -172,12 +182,28 @@ try{
   await page.locator("#insuranceType").selectOption("4");
   await page.locator("#landmark").fill("Example School");
   if(await page.evaluate(()=>window.__smartScanMock.uploads.length))throw new Error("Documents uploaded before employee saved the customer.");
+  if(await page.locator("#invoiceAmount").evaluate(field=>!field.required))throw new Error("Invoice Amount should be required for TR and Documents Upload.");
+  await page.locator('#customerForm button[type="submit"]').click();
+  await page.getByText(/Enter a valid Invoice amount greater than zero/i).waitFor({timeout:5000});
+  if(await page.evaluate(()=>window.__smartScanMock.creates.length))throw new Error("Customer creation was allowed without Invoice Amount.");
+  await page.locator("#invoiceAmount").fill("0");
+  await page.locator('#customerForm button[type="submit"]').click();
+  await page.getByText(/Enter a valid Invoice amount greater than zero/i).waitFor({timeout:5000});
+  if(await page.evaluate(()=>window.__smartScanMock.creates.length))throw new Error("Customer creation was allowed with a zero Invoice Amount.");
+  await page.locator("#invoiceAmount").fill("-1");
+  if(await page.locator("#invoiceAmount").evaluate(field=>field.validity.valid))throw new Error("A negative Invoice Amount passed validation.");
+  await page.locator('#customerForm button[type="submit"]').click();
+  await page.getByText(/Enter a valid Invoice amount greater than zero/i).waitFor({timeout:5000});
+  if(await page.evaluate(()=>window.__smartScanMock.creates.length))throw new Error("Customer creation was allowed with a negative Invoice Amount.");
+  await page.locator("#invoiceAmount").fill("120000");
+  await page.locator("#exShowroomPrice").fill("");
+  if(await page.locator("#exShowroomPrice").evaluate(field=>field.required))throw new Error("Ex-showroom Price should remain optional for TR and Documents Upload.");
   await page.locator('#customerForm button[type="submit"]').click();
   await page.getByText(/Customer was created, but attachments failed/i).waitFor({timeout:30000});
   const createsBeforeRetry=await page.evaluate(()=>window.__smartScanMock.creates.length);
   if(createsBeforeRetry!==1)throw new Error("Expected exactly one customer creation before retry.");
   const savedFields=await page.evaluate(()=>window.__smartScanMock.creates[0]);
-  for(const [key,value] of Object.entries({dateOfBirth:"2006-06-08",gender:"Male",relationshipType:"S/O",houseNumber:"12-34-567",invoiceNumber:"INV-123",exShowroomPrice:"100000"})){
+  for(const [key,value] of Object.entries({dateOfBirth:"2006-06-08",gender:"Male",relationshipType:"S/O",houseNumber:"12-34-567",invoiceNumber:"INV-123",invoiceAmount:"120000",exShowroomPrice:""})){
     if(savedFields[key]!==value)throw new Error("Customer save request omitted or changed "+key+": "+JSON.stringify(savedFields[key]));
   }
   const savedAddress=[savedFields.houseNumber,savedFields.villageTown,savedFields.landmark].join(" ");if(!savedAddress.includes("Chandra Nagar")||!savedAddress.includes("Example School")||["buildingName","street","locality","colony","postOffice"].some(key=>Object.hasOwn(savedFields,key)))throw new Error("Customer save request did not use only the original address fields: "+JSON.stringify(savedFields));

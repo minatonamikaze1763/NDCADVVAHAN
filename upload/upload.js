@@ -653,10 +653,12 @@
     void syncNdcSmartScanCustomer();
     const documentOnly = $("customerPurpose").value === "document-upload";
     const exShowroomPrice = $("exShowroomPrice");
-    const exShowroomPriceRequirement = $("exShowroomPriceRequirement");
+    const invoiceAmount = $("invoiceAmount");
+    const invoiceAmountRequirement = $("invoiceAmountRequirement");
     exShowroomPrice.setCustomValidity("");
-    exShowroomPriceRequirement.textContent = documentOnly ? "Optional" : "Required";
-    exShowroomPriceRequirement.className = documentOnly ? "optional" : "required";
+    invoiceAmount.setCustomValidity("");
+    invoiceAmountRequirement.textContent = documentOnly ? "Optional" : "*";
+    invoiceAmountRequirement.className = documentOnly ? "optional" : "required";
     const keepVisible = new Set(["customerName", "chassisNumber", "customerPurpose"]);
     const fields = [...$("customerForm").querySelectorAll(".customer-field")];
     const canUpgradePurpose = Boolean(editingCustomerId) && editingCustomerPurpose === "document-upload";
@@ -678,7 +680,9 @@
     fields.forEach(label => { label.hidden = false; });
     $("customerPurpose").closest(".customer-field").hidden = Boolean(editingCustomerId) && !canUpgradePurpose;
     restorePurposeFieldStates();
-    exShowroomPrice.required = true;
+    exShowroomPrice.required = false;
+    invoiceAmount.required = true;
+    validateInvoiceAmount();
     syncFinancerField();
     syncAddressFields();
     syncDistrictOptions($("districtCode").value);
@@ -691,13 +695,23 @@
   function validateExShowroomPrice() {
     const field = $("exShowroomPrice");
     const value = field.value.trim();
-    const valid = $("customerPurpose").value === "document-upload" || (value !== "" && Number.isFinite(Number(value)) && Number(value) > 0);
+    const valid = $("customerPurpose").value === "document-upload" || (value === "" && !field.validity.badInput) || (Number.isFinite(Number(value)) && Number(value) > 0);
     field.setCustomValidity(valid ? "" : "Enter a valid Ex-showroom price greater than zero.");
+    return valid;
+  }
+  function validateInvoiceAmount() {
+    const field = $("invoiceAmount");
+    const valid = $("customerPurpose").value === "document-upload" || (Number.isFinite(Number(field.value)) && Number(field.value) > 0);
+    field.setCustomValidity(valid ? "" : "Enter a valid Invoice amount greater than zero.");
     return valid;
   }
   $("exShowroomPrice").addEventListener("input", validateExShowroomPrice);
   $("exShowroomPrice").addEventListener("invalid", () => {
     if ($("customerPurpose").value !== "document-upload") status($("createStatus"), "Enter a valid Ex-showroom price greater than zero.", "error");
+  });
+  $("invoiceAmount").addEventListener("input", validateInvoiceAmount);
+  $("invoiceAmount").addEventListener("invalid", () => {
+    if ($("customerPurpose").value !== "document-upload") status($("createStatus"), "Enter a valid Invoice amount greater than zero.", "error");
   });
   $("newCustomer").addEventListener("click", async () => { if (!(await ensureActiveSession())) return; if (customerSmartScan?.pendingCustomerId) { status($("createStatus"), "Retry the pending customer document attachments before starting another customer.", "error"); return; } customerSmartScan?.reset(); restorePurposeFieldStates(); editingCustomerId = null; editingCustomerPurpose = null; $("customerForm").reset(); syncFinancerField(); syncAddressFields(); syncDistrictOptions(); syncCustomerPurpose(); $("dialogEyebrow").textContent = "NEW CUSTOMER"; $("dialogTitle").textContent = "Create customer"; $("customerForm").querySelector("button[type=submit]").textContent = "Create customer"; status($("createStatus"), ""); $("customerDialog").showModal(); void syncNdcSmartScanCustomer(); });
   $("closeDialog").addEventListener("click", () => { if (customerSmartScan?.pendingCustomerId && !customerSmartScan.attachmentsComplete) { status($("createStatus"), "Finish retrying the saved customer's document attachments before closing.", "error"); return; } if (!customerSmartScan?.pendingCustomerId) customerSmartScan?.clear(); $("customerDialog").close(); });
@@ -728,6 +742,11 @@
     if (!validateExShowroomPrice()) {
       status($("createStatus"), "Enter a valid Ex-showroom price greater than zero.", "error");
       $("exShowroomPrice").focus();
+      return;
+    }
+    if (!validateInvoiceAmount()) {
+      status($("createStatus"), "Enter a valid Invoice amount greater than zero.", "error");
+      $("invoiceAmount").focus();
       return;
     }
     if (!id && customerSmartScan?.hasFiles() && !customerSmartScan.isReviewComplete()) {
