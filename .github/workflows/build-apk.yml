@@ -23,6 +23,10 @@ jobs:
       - name: Install required Android SDK packages
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Prepare NDC launcher icon
+        run: |
+          mkdir -p Apk/app/src/main/res/drawable-nodpi
+          cp logo.png Apk/app/src/main/res/drawable-nodpi/ndc_logo.png
       - run: gradle -p Apk assembleDebug --no-daemon
       - run: cp Apk/app/build/outputs/apk/debug/app-debug.apk NDC-Cloud-preview.apk
       - uses: actions/upload-artifact@v4
