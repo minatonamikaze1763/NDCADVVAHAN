@@ -1228,7 +1228,45 @@
       mimeType = ({jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"})[extension] || "application/octet-stream";
     }
     const previewSource = URL.createObjectURL(file.slice(0, file.size, mimeType));
-    if (isPdf) {
+    let pdfTask = null;
+    let previewClosed = false;
+    const nativePdf = isPdf && typeof window.NdcDownload !== "undefined";
+    if (nativePdf) {
+      content.style.cssText = "display:block;overflow:auto;background:#ddd;min-height:0;";
+      const message = document.createElement("p");
+      message.style.cssText = "padding:16px;color:#222;text-align:center";
+      message.textContent = "Loading PDF preview…";
+      content.append(message);
+      void (async () => {
+        try {
+          const pdfjs = window.pdfjsLib;
+          if (!pdfjs?.getDocument) throw new Error("PDF renderer unavailable");
+          pdfjs.GlobalWorkerOptions.workerSrc = "/upload/vendor/pdf.worker.min.js?v=3.11.174";
+          const data = new Uint8Array(await file.arrayBuffer());
+          if (previewClosed) return;
+          pdfTask = pdfjs.getDocument({data,isEvalSupported:false,useWorkerFetch:false});
+          const pdf = await pdfTask.promise;
+          if (previewClosed) return;
+          message.remove();
+          for (let n=1;n<=pdf.numPages && !previewClosed;n++) {
+            const page = await pdf.getPage(n);
+            if (previewClosed) break;
+            const base = page.getViewport({scale:1});
+            const width = Math.max(240,content.clientWidth || window.innerWidth);
+            const viewport = page.getViewport({scale:Math.min(2, width*Math.min(window.devicePixelRatio || 1,2)/base.width,2400/Math.max(base.width,base.height))});
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+            canvas.style.cssText = "display:block;width:100%;height:auto;margin:0 auto 8px;background:white;";
+            canvas.setAttribute("aria-label",`PDF page ${n} of ${pdf.numPages}`);
+            await page.render({canvasContext:canvas.getContext("2d",{alpha:false}),viewport,background:"#fff"}).promise;
+            if (!previewClosed) content.append(canvas);
+            page.cleanup();
+          }
+        } catch (error) {
+          if (!previewClosed) { message.textContent = "Unable to preview PDF: " + error.message; content.append(message); }
+        }
+      })();
+    } else if (isPdf) {
       const frame = document.createElement("iframe");
       frame.className = "native-preview-pdf";
       frame.title = `Browser PDF preview: ${file.name || "document"}`;
@@ -1243,6 +1281,8 @@
     }
     dialog.append(header, content);
     dialog.addEventListener("close", () => {
+      previewClosed = true;
+      if (pdfTask) void pdfTask.destroy().catch(() => {});
       URL.revokeObjectURL(previewSource);
       dialog.remove();
     }, {once:true});
