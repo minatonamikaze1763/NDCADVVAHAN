@@ -6,8 +6,8 @@ android {
   applicationId 'in.nextdimensioncustoms.cloud'
   minSdk 26
   targetSdk 35
-  versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '2').toInteger() + 1
-  versionName '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+  versionCode = ((System.getenv('GITHUB_RUN_NUMBER') ?: '2').toInteger() + 1)
+  versionName = '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
  }
  signingConfigs {
   release {
