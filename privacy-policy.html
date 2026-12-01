@@ -906,8 +906,8 @@
                 access. If paid access expires, cloud uploads pause; the
                 purchased cloud record allowance remains on the account and is
                 available again after paid access is renewed. Cloud Workspace
-                device sessions are managed independently and
-                do not consume extension device licences.
+                device sessions use a separate dedicated allowance first and may
+                consume only unused extension device slots after that allowance is exhausted.
               </li>
             </ul>
             <h3 id="cloud-workspace-authentication">Cloud Workspace Authentication and Device Login Policy</h3>
@@ -915,9 +915,12 @@
               NDC Cloud Workspace provides eligible registered dealership
               accounts with authenticated device sessions, subject to an active
               subscription and valid
-              cloud storage entitlement. Standard accounts receive one dedicated
-              Cloud Workspace device login. Additional simultaneous cloud logins
-              may borrow only unused VAHAN NDC TOOL extension device slots.
+              cloud storage entitlement. All active paid subscription users receive
+              20 complimentary dedicated Cloud Workspace device logins by default.
+              These dedicated slots are separate from extension device slots and
+              cannot be used for VAHAN NDC TOOL extension logins. Once the dedicated
+              Cloud Workspace allowance is exhausted, additional simultaneous cloud
+              logins may borrow only unused VAHAN NDC TOOL extension device slots.
               The total cloud capacity equals the dedicated cloud allowance plus
               unused extension slots. Extension logins take priority and may
               reclaim borrowed slots by revoking the oldest excess cloud sessions.
