@@ -10,6 +10,8 @@ public class MainActivity extends Activity {
  private WebView web;
  private ValueCallback<Uri[]> chooser;
  private Uri cameraUri;
+ private boolean nativeCameraPending;
+ private java.io.File nativePhoto;
  private byte[] pendingDownload;
  private Uri tempUri(java.io.File file){
   return androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".files",file);
@@ -23,6 +25,27 @@ public class MainActivity extends Activity {
   return "https".equals(u.getScheme()) && "vahan.nextdimensioncustoms.in".equals(u.getHost());
  }
  private class DownloadBridge {
+  @JavascriptInterface public void capture(){
+   runOnUiThread(()->{
+    if(!trustedPage() || nativeCameraPending)return;
+    try{
+     java.io.File dir=new java.io.File(getCacheDir(),"camera");dir.mkdirs();
+     nativePhoto=java.io.File.createTempFile("capture-",".jpg",dir);
+     Uri uri=tempUri(nativePhoto);
+     Intent intent=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+     intent.putExtra(android.provider.MediaStore.EXTRA_OUTPUT,uri);
+     intent.setClipData(ClipData.newRawUri("camera",uri));
+     intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+     nativeCameraPending=true;startActivityForResult(intent,102);
+    }catch(Exception e){nativeCameraPending=false;cameraResult(null);}
+   });
+  }
+  @JavascriptInterface public void shareZip(String data,String name,String title){
+   new Thread(()->{
+    boolean ok=share(data,name,"application/zip",title,"VAHAN customer documents");
+    runOnUiThread(()->web.evaluateJavascript("window.ndcNativeShareResult && window.ndcNativeShareResult("+ok+")",null));
+   }).start();
+  }
   @JavascriptInterface public boolean share(String data,String name,String mime,String title,String message){
    if(data==null || data.length()>68000000 || name==null) return false;
    java.util.concurrent.FutureTask<Boolean> task=new java.util.concurrent.FutureTask<>(()->{
@@ -150,8 +173,22 @@ public class MainActivity extends Activity {
   });
   if(state==null) web.loadUrl(HOME); else web.restoreState(state);
  }
+ private void cameraResult(String value){
+  if(trustedPage())web.evaluateJavascript("window.ndcNativeCameraResult && window.ndcNativeCameraResult("+(value==null?"null":org.json.JSONObject.quote(value))+")",null);
+ }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
+  if(request==102){
+   nativeCameraPending=false;
+   java.io.File photo=nativePhoto;nativePhoto=null;
+   if(result!=RESULT_OK || photo==null){if(photo!=null)photo.delete();cameraResult(null);return;}
+   new Thread(()->{
+    String value=null;
+    try{if(photo.length()>0 && photo.length()<25000000)value="data:image/jpeg;base64,"+android.util.Base64.encodeToString(java.nio.file.Files.readAllBytes(photo.toPath()),android.util.Base64.NO_WRAP);}catch(Exception ignored){}
+    finally{photo.delete();}
+    final String output=value;runOnUiThread(()->cameraResult(output));
+   }).start();return;
+  }
   if(request==101){
    byte[] bytes=pendingDownload;pendingDownload=null;
    if(result==RESULT_OK && data!=null && data.getData()!=null && bytes!=null){
