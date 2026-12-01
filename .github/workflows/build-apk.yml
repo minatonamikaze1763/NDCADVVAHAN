@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'Apk/**'
+      - 'logo.png'
       - '.github/workflows/build-apk.yml'
 permissions:
   contents: write
@@ -27,14 +28,31 @@ jobs:
         run: |
           mkdir -p Apk/app/src/main/res/drawable-nodpi
           cp logo.png Apk/app/src/main/res/drawable-nodpi/ndc_logo.png
-      - run: gradle -p Apk assembleDebug --no-daemon
-      - run: cp Apk/app/build/outputs/apk/debug/app-debug.apk NDC-Cloud-preview.apk
+      - name: Build signed release APK
+        env:
+          NDC_KEYSTORE_BASE64: ${{ secrets.NDC_KEYSTORE_BASE64 }}
+          NDC_STORE_PASSWORD: ${{ secrets.NDC_STORE_PASSWORD }}
+          NDC_KEY_ALIAS: ${{ secrets.NDC_KEY_ALIAS }}
+          NDC_KEY_PASSWORD: ${{ secrets.NDC_KEY_PASSWORD }}
+        run: |
+          set -eu
+          : "${NDC_KEYSTORE_BASE64:?Configure NDC_KEYSTORE_BASE64 secret}"
+          : "${NDC_STORE_PASSWORD:?Configure NDC_STORE_PASSWORD secret}"
+          : "${NDC_KEY_ALIAS:?Configure NDC_KEY_ALIAS secret}"
+          : "${NDC_KEY_PASSWORD:?Configure NDC_KEY_PASSWORD secret}"
+          export NDC_KEYSTORE_PATH="$RUNNER_TEMP/ndc-release.p12"
+          umask 077
+          trap 'rm -f "$NDC_KEYSTORE_PATH"' EXIT
+          printf '%s' "$NDC_KEYSTORE_BASE64" | base64 --decode > "$NDC_KEYSTORE_PATH"
+          gradle -p Apk assembleRelease --no-daemon
+          cp Apk/app/build/outputs/apk/release/app-release.apk NDC-Cloud.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs NDC-Cloud.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: NDC-Cloud-preview
-          path: NDC-Cloud-preview.apk
-      - name: Publish preview
+          name: NDC-Cloud
+          path: NDC-Cloud.apk
+      - name: Publish signed release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "ndc-cloud-preview-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" NDC-Cloud-preview.apk --target "$GITHUB_SHA" --prerelease --title "NDC Cloud Android Preview" --notes "Debug-signed test APK. Not for production distribution."
+          gh release create "ndc-cloud-v1.0.${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" NDC-Cloud.apk --target "$GITHUB_SHA" --title "NDC Cloud v1.0.${GITHUB_RUN_NUMBER}" --notes "Permanently signed Android APK."
