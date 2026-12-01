@@ -9,13 +9,47 @@ import android.widget.*;
 public class MainActivity extends Activity {
  private WebView web;
  private ValueCallback<Uri[]> chooser;
+ private Uri cameraUri;
  private byte[] pendingDownload;
+ private Uri tempUri(java.io.File file){
+  return androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".files",file);
+ }
+ private void installShare(){
+  web.evaluateJavascript("(function(){if(location.origin!=='https://vahan.nextdimensioncustoms.in')return;const oldShare=navigator.share?.bind(navigator),oldCan=navigator.canShare?.bind(navigator);Object.defineProperty(navigator,'canShare',{configurable:true,value:d=>d?.files?.length===1||!!oldCan?.(d)});Object.defineProperty(navigator,'share',{configurable:true,value:async d=>{if(!d?.files?.length){if(oldShare)return oldShare(d);throw new Error('Unsupported share');}if(d.files.length!==1)throw new Error('Only one file supported');const f=d.files[0];if(f.size>50000000)throw new Error('File too large');const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});if(!NdcDownload.share(data,f.name,f.type,d.title||'',d.text||''))throw new Error('Native share unavailable');}})})()",null);
+ }
  private String pendingMime;
  private boolean trustedPage(){
   Uri u=Uri.parse(web.getUrl()==null?"":web.getUrl());
   return "https".equals(u.getScheme()) && "vahan.nextdimensioncustoms.in".equals(u.getHost());
  }
  private class DownloadBridge {
+  @JavascriptInterface public boolean share(String data,String name,String mime,String title,String message){
+   if(data==null || data.length()>68000000 || name==null) return false;
+   java.util.concurrent.FutureTask<Boolean> task=new java.util.concurrent.FutureTask<>(()->{
+    if(!trustedPage())return false;
+    try{
+     int comma=data.indexOf(',');
+     if(!data.startsWith("data:") || comma<0 || !data.substring(0,comma).endsWith(";base64"))return false;
+     java.io.File dir=new java.io.File(getCacheDir(),"shared/"+java.util.UUID.randomUUID());
+     if(!dir.mkdirs())return false;
+     String safe=new java.io.File(name).getName();
+     if(safe.isEmpty()||safe.equals(".")||safe.equals(".."))return false;
+     java.io.File file=new java.io.File(dir,safe);
+     try(java.io.FileOutputStream out=new java.io.FileOutputStream(file)){out.write(android.util.Base64.decode(data.substring(comma+1),android.util.Base64.DEFAULT));}
+     Uri uri=tempUri(file);
+     Intent send=new Intent(Intent.ACTION_SEND);
+     send.setType(mime==null||mime.isEmpty()?"application/octet-stream":mime);
+     send.putExtra(Intent.EXTRA_STREAM,uri);
+     send.putExtra(Intent.EXTRA_TEXT,message);
+     send.setClipData(ClipData.newRawUri("NDC document",uri));
+     send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+     startActivity(Intent.createChooser(send,title));
+     return true;
+    }catch(Exception e){return false;}
+   });
+   runOnUiThread(task);
+   try{return task.get(30,java.util.concurrent.TimeUnit.SECONDS);}catch(Exception e){task.cancel(false);return false;}
+  }
   @JavascriptInterface public void failed(){runOnUiThread(()->Toast.makeText(MainActivity.this,"Download failed",Toast.LENGTH_SHORT).show());}
   @JavascriptInterface public void save(String data,String name){
    runOnUiThread(()->{
@@ -65,6 +99,7 @@ public class MainActivity extends Activity {
     if("https".equals(u.getScheme())) try {startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(ActivityNotFoundException e){}
     return true;
    }
+   @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);if(trustedPage())installShare();}
    @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
     if(r.isForMainFrame()) new AlertDialog.Builder(MainActivity.this).setMessage("Unable to load NDC Cloud. Check your connection.").setPositiveButton("Retry",(d,w)->web.loadUrl(HOME)).setNegativeButton("Close",null).show();
    }
@@ -73,8 +108,22 @@ public class MainActivity extends Activity {
    @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> callback,FileChooserParams params){
     if(chooser!=null) chooser.onReceiveValue(null);
     chooser=callback;
-    try {startActivityForResult(params.createIntent(),100);return true;}
-    catch(ActivityNotFoundException e){chooser.onReceiveValue(null);chooser=null;return true;}
+    cameraUri=null;
+    try {
+     if(params.isCaptureEnabled() && java.util.Arrays.stream(params.getAcceptTypes()).anyMatch(t->t.startsWith("image/"))){
+      java.io.File dir=new java.io.File(getCacheDir(),"camera");
+      dir.mkdirs();
+      java.io.File photo=java.io.File.createTempFile("capture-",".jpg",dir);
+      cameraUri=tempUri(photo);
+      Intent capture=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+      capture.putExtra(android.provider.MediaStore.EXTRA_OUTPUT,cameraUri);
+      capture.setClipData(ClipData.newRawUri("camera",cameraUri));
+      capture.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+      startActivityForResult(capture,100);
+     }else startActivityForResult(params.createIntent(),100);
+     return true;
+    }
+    catch(Exception e){cameraUri=null;chooser.onReceiveValue(null);chooser=null;Toast.makeText(MainActivity.this,"Unable to open camera or file picker",Toast.LENGTH_SHORT).show();return true;}
    }
   });
   web.addJavascriptInterface(new DownloadBridge(),"NdcDownload");
@@ -116,7 +165,7 @@ public class MainActivity extends Activity {
     }).start();
    }
   }
-  if(request==100 && chooser!=null){chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));chooser=null;}
+  if(request==100 && chooser!=null){chooser.onReceiveValue(cameraUri!=null?(result==RESULT_OK?new Uri[]{cameraUri}:null):WebChromeClient.FileChooserParams.parseResult(result,data));chooser=null;cameraUri=null;}
  }
  @Override protected void onSaveInstanceState(Bundle out){web.saveState(out);super.onSaveInstanceState(out);}
  @Override protected void onPause(){CookieManager.getInstance().flush();super.onPause();}
