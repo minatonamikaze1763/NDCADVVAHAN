@@ -9,12 +9,49 @@ import android.widget.*;
 public class MainActivity extends Activity {
  private WebView web;
  private ValueCallback<Uri[]> chooser;
+ private byte[] pendingDownload;
+ private String pendingMime;
+ private boolean trustedPage(){
+  Uri u=Uri.parse(web.getUrl()==null?"":web.getUrl());
+  return "https".equals(u.getScheme()) && "vahan.nextdimensioncustoms.in".equals(u.getHost());
+ }
+ private class DownloadBridge {
+  @JavascriptInterface public void failed(){runOnUiThread(()->Toast.makeText(MainActivity.this,"Download failed",Toast.LENGTH_SHORT).show());}
+  @JavascriptInterface public void save(String data,String name){
+   runOnUiThread(()->{
+    if(!trustedPage() || pendingDownload!=null || data==null || data.length()>100000000) return;
+    try{
+     int comma=data.indexOf(',');
+     if(!data.startsWith("data:") || comma<0 || !data.substring(0,comma).endsWith(";base64")) throw new IllegalArgumentException();
+     pendingMime=data.substring(5,data.indexOf(';'));
+     pendingDownload=android.util.Base64.decode(data.substring(comma+1),android.util.Base64.DEFAULT);
+     Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+     intent.addCategory(Intent.CATEGORY_OPENABLE);
+     intent.setType(pendingMime.isEmpty()?"application/octet-stream":pendingMime);
+     intent.putExtra(Intent.EXTRA_TITLE,new java.io.File(name).getName());
+     startActivityForResult(intent,101);
+    }catch(Exception e){pendingDownload=null;failed();}
+   });
+  }
+ }
  private static final String HOME="https://vahan.nextdimensioncustoms.in/upload";
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
   web=new WebView(this);
-  if(android.os.Build.VERSION.SDK_INT>=35) web.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets s=i.getInsets(WindowInsets.Type.systemBars());v.setPadding(s.left,s.top,s.right,s.bottom);return i;});
-  setContentView(web);
+  android.widget.FrameLayout root=new android.widget.FrameLayout(this);
+  root.setBackgroundColor(0xff111111);
+  root.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));
+  if(Build.VERSION.SDK_INT>=30){
+   getWindow().setDecorFitsSystemWindows(false);
+   root.setOnApplyWindowInsetsListener((v,i)->{
+    android.graphics.Insets s=i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+    v.setPadding(s.left,s.top,s.right,s.bottom);
+    return WindowInsets.CONSUMED;
+   });
+  }
+  setContentView(root);
+  root.requestApplyInsets();
+  getWindow().getDecorView().setSystemUiVisibility(0);
   web.setBackgroundColor(0xff111111);
   WebSettings settings=web.getSettings();
   settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
@@ -40,8 +77,16 @@ public class MainActivity extends Activity {
     catch(ActivityNotFoundException e){chooser.onReceiveValue(null);chooser=null;return true;}
    }
   });
+  web.addJavascriptInterface(new DownloadBridge(),"NdcDownload");
   web.setDownloadListener((url,ua,disposition,mime,length)->{
    Uri u=Uri.parse(url);
+   if("blob".equals(u.getScheme()) || "data".equals(u.getScheme())){
+    if(!trustedPage()) return;
+    String filename=URLUtil.guessFileName(url,disposition,mime);
+    String js="(async()=>{try{const r=await fetch("+org.json.JSONObject.quote(url)+");const b=await r.blob();const reader=new FileReader();reader.onload=()=>NdcDownload.save(reader.result,"+org.json.JSONObject.quote(filename)+");reader.onerror=()=>NdcDownload.failed();reader.readAsDataURL(b);}catch(e){NdcDownload.failed();}})()";
+    web.evaluateJavascript(js,null);
+    return;
+   }
    if(!"https".equals(u.getScheme())) {Toast.makeText(this,"This download format is not supported in the app yet.",Toast.LENGTH_LONG).show();return;}
    try {
     DownloadManager.Request req=new DownloadManager.Request(u);
@@ -58,6 +103,19 @@ public class MainActivity extends Activity {
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
+  if(request==101){
+   byte[] bytes=pendingDownload;pendingDownload=null;
+   if(result==RESULT_OK && data!=null && data.getData()!=null && bytes!=null){
+    Uri destination=data.getData();
+    new Thread(()->{
+     try(java.io.OutputStream out=getContentResolver().openOutputStream(destination)){
+      if(out==null) throw new java.io.IOException();
+      out.write(bytes);
+      runOnUiThread(()->Toast.makeText(this,"Download saved",Toast.LENGTH_SHORT).show());
+     }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Download failed",Toast.LENGTH_SHORT).show());}
+    }).start();
+   }
+  }
   if(request==100 && chooser!=null){chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));chooser=null;}
  }
  @Override protected void onSaveInstanceState(Bundle out){web.saveState(out);super.onSaveInstanceState(out);}
