@@ -882,7 +882,10 @@
       updateDocumentSaveButton($("customerView"));
       await loadSelectedFilePreview(row, row._file);
     });
-    input.click();
+    if(isCamera && typeof window.NdcDownload?.capture === "function"){
+      const file=await capturePhotoFromDefaultCamera();
+      if(file){const transfer=new DataTransfer();transfer.items.add(file);input.files=transfer.files;input.dispatchEvent(new Event("change"));}
+    }else input.click();
   }
   async function selectSmartScan(category, multiple = false) {
     if (!smartScanEnabled || !(await ensureActiveSession())) return null;
@@ -921,6 +924,14 @@
     return smartScanModulePromise;
   }
   function capturePhotoFromDefaultCamera() {
+    if(typeof window.NdcDownload?.capture === "function") return new Promise(resolve=>{
+      if(window.ndcNativeCameraResult){resolve(null);return;}
+      window.ndcNativeCameraResult=async data=>{
+        delete window.ndcNativeCameraResult;
+        try{resolve(data?new File([await (await fetch(data)).blob()],"capture.jpg",{type:"image/jpeg"}):null);}catch(e){resolve(null);}
+      };
+      try{window.NdcDownload.capture();}catch(e){delete window.ndcNativeCameraResult;resolve(null);}
+    });
     return new Promise(resolve => {
       const input = document.createElement("input");
       input.type = "file";
@@ -1704,7 +1715,15 @@
         blob = await request("/api/upload-portal/customers/" + customer._id + "/documents.zip", {}, true);
         const file = new File([blob], filename, {type:"application/zip"});
         const supportsFileShare = typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({files:[file]}));
-        if (supportsFileShare) {
+        if(typeof window.NdcDownload?.shareZip === "function"){
+          const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+          await new Promise((resolve,reject)=>{
+            const timer=setTimeout(()=>{delete window.ndcNativeShareResult;reject(new Error("Native sharing timed out"));},45000);
+            window.ndcNativeShareResult=ok=>{clearTimeout(timer);delete window.ndcNativeShareResult;ok?resolve():reject(new Error("Unable to open Android sharing sheet"));};
+            try{window.NdcDownload.shareZip(data,filename,customer.customerName+" documents");}catch(e){clearTimeout(timer);delete window.ndcNativeShareResult;reject(e);}
+          });
+          status(zipStatus,"Android sharing sheet opened.","success");
+        } else if (supportsFileShare) {
           await navigator.share({files:[file], title:customer.customerName + " documents", text:"VAHAN customer documents"});
           status(zipStatus, "ZIP shared successfully.", "success");
         } else {
