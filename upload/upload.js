@@ -830,7 +830,7 @@
         const title = document.createElement("span"); title.textContent = customer.customerName; const meta = document.createElement("small"); meta.textContent = customer.storageUnavailable
           ? `${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · Google Drive unavailable; document status not checked`
           : `${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · ${Object.keys(customer.documents || {}).length} documents saved`;
-        const right = document.createElement("span"); right.append(title, meta); const arrow = document.createElement("b"); arrow.textContent = "›"; button.append(right, arrow); button.addEventListener("click", () => openCustomer(customer._id)); host.append(button);
+        const right = document.createElement("span"); right.append(title, meta); const arrow = document.createElement("b"); arrow.textContent = "›"; button.append(right, arrow); button.addEventListener("click", () => openCustomer(customer._id, { scrollToAddressProof: true })); host.append(button);
       });
       status($("searchStatus"), data.customers.length ? `${data.customers.length} customer${data.customers.length === 1 ? "" : "s"} found.` : query ? "No matching customer found." : "Create a customer to start uploading.");
     } catch (error) {
@@ -1852,17 +1852,22 @@
     host.append(list, form20Section);
     const bar = document.createElement("div"); bar.className = "save-bar"; const result = document.createElement("p"); result.id = "saveStatus"; result.className = "status save-description"; result.textContent = "Select files to save (up to 12)."; const save = document.createElement("button"); save.type = "button"; save.className = "primary"; save.textContent = "Save selected"; save.disabled = true; save.addEventListener("click", () => saveDocuments(customer, host, save)); bar.append(result, save); host.append(bar); updateDocumentSaveButton(host);
   }
-  function scrollCustomerToUploadArea(host) {
-    if (!host || !window.matchMedia("(max-width:680px)").matches) return;
+  function scrollToMobileAddressProof(host) {
+    if (!window.matchMedia("(max-width:680px)").matches) return;
+    const addressProof = host.querySelector('[data-doc="address-proof"]');
+    const heading = host.querySelector(".customer-heading");
+    if (!addressProof || !heading) return;
+
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      const bulk = host.querySelector(".bulk-upload");
-      const head = host.querySelector(".customer-heading");
-      if (host.hidden || !bulk || !head) return;
-      const uploadTop = bulk.getBoundingClientRect().top - host.getBoundingClientRect().top + host.scrollTop - head.getBoundingClientRect().height - 12;
-      host.scrollTo({ top: Math.max(0, uploadTop), behavior: "smooth" });
+      if (host.hidden || !addressProof.isConnected) return;
+      const headingOffset = parseFloat(getComputedStyle(heading).top) || 0;
+      const top = window.scrollY + addressProof.getBoundingClientRect().top
+        - headingOffset - heading.getBoundingClientRect().height - 12;
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? "instant" : "smooth" });
     }));
   }
-  async function openCustomer(id) {
+  async function openCustomer(id, { scrollToAddressProof = false } = {}) {
     let loaded = false;
     await withLoadingBarrier("Loading upload panel", "Please wait while we load the customer upload panel.", async () => {
       try {
@@ -1872,7 +1877,7 @@
         loaded = true;
       } catch (error) { status($("searchStatus"), error.message, "error"); }
     });
-    if (loaded) scrollCustomerToUploadArea($("customerView"));
+    if (loaded && scrollToAddressProof) scrollToMobileAddressProof($("customerView"));
   }
   async function saveDocuments(customer, host, button) {
     if (!hasPendingDocumentChanges(host)) return;
