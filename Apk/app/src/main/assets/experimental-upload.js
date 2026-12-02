@@ -365,16 +365,8 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { document.getElementById("ndc-native-tools")?.remove(); $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
-  function installNativeTools() {
-    if (!window.NdcDownload?.lock || document.getElementById("ndc-native-tools")) return;
-    const nav=document.createElement("div");nav.id="ndc-native-tools";nav.style.cssText="display:flex;flex-wrap:wrap;gap:8px;padding:8px;background:#171717;color:#e8c36a";
-    for(const [label,fn] of [["Lock app",()=>window.NdcDownload.lock()],["Check updates",()=>window.NdcDownload.updates()]]){
-      const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent=label;b.addEventListener("click",fn);nav.append(b);
-    }
-    $("appView").prepend(nav);
-  }
-  function showApp() { installNativeTools(); $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); }
+  function showLogin() { $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showApp() { $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); }
   async function loadSettings() {
     const settingsToken = token;
     const data = await request("/api/upload-portal/settings", { cache: "no-store" });

@@ -2,7 +2,7 @@ name: NDC Cloud APK
 on:
   workflow_dispatch:
   push:
-    branches: [experimental/native-cloud-upgrade]
+    branches: [main]
     paths:
       - 'Apk/**'
       - 'logo.png'
@@ -55,4 +55,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "ndc-cloud-native-test-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" --prerelease --latest=false NDC-Cloud.apk --target "$GITHUB_SHA" --title "NDC Cloud Native Experimental ${GITHUB_RUN_NUMBER}" --notes "Permanently signed Android APK."
+          gh release create "ndc-cloud-v1.0.${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" NDC-Cloud.apk --target "$GITHUB_SHA" --title "NDC Cloud v1.0.${GITHUB_RUN_NUMBER}" --notes "Permanently signed Android APK."
