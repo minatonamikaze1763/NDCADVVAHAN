@@ -8,6 +8,24 @@ import android.view.*;
 import android.widget.*;
 public class MainActivity extends Activity {
  private WebView web;
+ private ProgressDialog nativeBusy;
+ private boolean locked;
+ private final java.util.concurrent.ConcurrentHashMap<String,byte[]> transientFiles=new java.util.concurrent.ConcurrentHashMap<>();
+ private void lockApp(){
+  if(locked)return;
+  android.app.KeyguardManager km=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);
+  if(!km.isDeviceSecure()){Toast.makeText(this,"Set up a device screen lock first",Toast.LENGTH_LONG).show();return;}
+  Intent auth=km.createConfirmDeviceCredentialIntent("Unlock NDC Cloud","Confirm your device credentials");
+  if(auth!=null){locked=true;web.setVisibility(View.INVISIBLE);startActivityForResult(auth,104);}
+ }
+ private void checkUpdates(){
+  new Thread(()->{try{
+   java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL("https://api.github.com/repos/minatonamikaze1763/NDCADVVAHAN/releases/latest").openConnection();c.setConnectTimeout(8000);c.setReadTimeout(8000);
+   String body;try(java.io.InputStream in=c.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(out.size()+n>1000000)throw new java.io.IOException();out.write(b,0,n);}body=out.toString("UTF-8");}finally{c.disconnect();}
+   String tag=new org.json.JSONObject(body).getString("tag_name");java.util.regex.Matcher m=java.util.regex.Pattern.compile("ndc-cloud-v1\\.0\\.(\\d+)-").matcher(tag);
+   if(m.find() && Integer.parseInt(m.group(1))+1>getPackageManager().getPackageInfo(getPackageName(),0).versionCode)runOnUiThread(()->new AlertDialog.Builder(this).setTitle("NDC update available").setMessage("A newer stable APK is available.").setPositiveButton("View release",(d,w)->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/minatonamikaze1763/NDCADVVAHAN/releases/latest")))).setNegativeButton("Later",null).show());
+  }catch(Exception ignored){}}).start();
+ }
  private ValueCallback<Uri[]> chooser;
  private Uri cameraUri;
  private boolean nativeCameraPending;
@@ -27,6 +45,27 @@ public class MainActivity extends Activity {
  private int requestedPages=1;
  private int requestedScanBytes=400000;
  private class DownloadBridge {
+  @JavascriptInterface public void lock(){runOnUiThread(()->{if(trustedPage())lockApp();});}
+  @JavascriptInterface public void updates(){runOnUiThread(()->{if(trustedPage())checkUpdates();});}
+  @JavascriptInterface public void busy(boolean active,String title){runOnUiThread(()->{if(!trustedPage())return;if(nativeBusy!=null){nativeBusy.dismiss();nativeBusy=null;}if(active){nativeBusy=new ProgressDialog(MainActivity.this);nativeBusy.setMessage(title);nativeBusy.setCancelable(false);nativeBusy.show();}});}
+  @JavascriptInterface public String makePdf(String json){
+   if(json==null||json.length()>6000000)return "";
+   try{org.json.JSONArray arr=new org.json.JSONArray(json);if(arr.length()<1||arr.length()>3)return "";
+    android.graphics.pdf.PdfDocument doc=new android.graphics.pdf.PdfDocument();
+    try{for(int i=0;i<arr.length();i++){byte[] raw=android.util.Base64.decode(arr.getString(i),android.util.Base64.DEFAULT);android.graphics.Bitmap bmp=android.graphics.BitmapFactory.decodeByteArray(raw,0,raw.length);if(bmp==null)return "";try{android.graphics.pdf.PdfDocument.Page p=doc.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(595,842,i+1).create());float scale=Math.min(595f/bmp.getWidth(),842f/bmp.getHeight());float w=bmp.getWidth()*scale,h=bmp.getHeight()*scale;p.getCanvas().drawBitmap(bmp,null,new android.graphics.RectF((595-w)/2,(842-h)/2,(595+w)/2,(842+h)/2),new android.graphics.Paint(3));doc.finishPage(p);}finally{bmp.recycle();}}
+    java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();doc.writeTo(out);return android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);}finally{doc.close();}
+   }catch(Exception e){return "";}
+  }
+  @JavascriptInterface public void feedback(){runOnUiThread(()->{if(trustedPage())web.performHapticFeedback(HapticFeedbackConstants.CONFIRM);});}
+  @JavascriptInterface public void preview(String data,String name,boolean pdf){
+   runOnUiThread(()->{if(!trustedPage()||pdf||data==null||data.length()>14000000)return;
+    new Thread(()->{try{
+     int comma=data.indexOf(',');if(comma<0)throw new java.io.IOException();
+     byte[] bytes=android.util.Base64.decode(data.substring(comma+1),android.util.Base64.DEFAULT);
+     runOnUiThread(()->{if(trustedPage())showNativePreview(bytes,name,pdf);});
+    }catch(Exception e){runOnUiThread(()->Toast.makeText(MainActivity.this,"Preview unavailable",Toast.LENGTH_SHORT).show());}}).start();
+   });
+  }
   @JavascriptInterface public void scan(){scanPages(1);}
   @JavascriptInterface public void scanPages(int count){scanSized(count,count==3?126293:count==2?180000:400000);}
   @JavascriptInterface public void scanSized(int count,int maxBytes){
@@ -106,6 +145,17 @@ public class MainActivity extends Activity {
    });
   }
  }
+ private void showNativePreview(byte[] bytes,String name,boolean pdf){
+  if(pdf)return;
+  final Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);
+  LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setBackgroundColor(0xff111111);
+  Button close=new Button(this);close.setText("Close • "+name);close.setTextColor(0xffffd36b);layout.addView(close);close.setOnClickListener(v->dialog.dismiss());
+  ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.FIT_CENTER);layout.addView(image,new LinearLayout.LayoutParams(-1,0,1));
+  android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();o.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,o);o.inJustDecodeBounds=false;o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>2400)o.inSampleSize*=2;
+  android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,o);if(bitmap==null){Toast.makeText(this,"Preview unavailable",Toast.LENGTH_SHORT).show();return;}image.setImageBitmap(bitmap);
+  ScaleGestureDetector detector=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){@Override public boolean onScale(ScaleGestureDetector d){float z=Math.max(1,Math.min(4,image.getScaleX()*d.getScaleFactor()));image.setScaleX(z);image.setScaleY(z);return true;}});image.setOnTouchListener((v,e)->{detector.onTouchEvent(e);return true;});
+  dialog.setContentView(layout);dialog.setOnDismissListener(d->{image.setImageDrawable(null);bitmap.recycle();});dialog.show();
+ }
  private static final String HOME="https://vahan.nextdimensioncustoms.in/upload";
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
@@ -165,6 +215,8 @@ public class MainActivity extends Activity {
       capture.setClipData(ClipData.newRawUri("camera",cameraUri));
       capture.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
       startActivityForResult(capture,100);
+     }else if(Build.VERSION.SDK_INT>=33 && params.getAcceptTypes().length>0 && java.util.Arrays.stream(params.getAcceptTypes()).allMatch(t->t.startsWith("image/"))){
+      Intent pick=new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES);pick.setType("image/*");if(params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE)pick.putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX,Math.min(12,android.provider.MediaStore.getPickImagesMaxLimit()));try{startActivityForResult(pick,100);}catch(ActivityNotFoundException e){startActivityForResult(params.createIntent(),100);}
      }else startActivityForResult(params.createIntent(),100);
      return true;
     }
@@ -211,6 +263,7 @@ public class MainActivity extends Activity {
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
+  if(request==104){locked=false;if(result==RESULT_OK)web.setVisibility(View.VISIBLE);else finish();return;}
   if(request==103){
    if(result!=RESULT_OK || data==null){scanResult(null);return;}
    final int count=requestedPages, budget=requestedScanBytes;

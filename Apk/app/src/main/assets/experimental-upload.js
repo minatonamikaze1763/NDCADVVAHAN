@@ -1181,6 +1181,13 @@
     } finally { bitmap.close?.(); }
   }
   async function imagePagesPdf(pages) {
+    if (typeof window.NdcDownload?.makePdf === "function") {
+      try {
+        const encoded = pages.map(p=>{let str="";for(let i=0;i<p.bytes.length;i+=8192)str+=String.fromCharCode(...p.bytes.subarray(i,i+8192));return btoa(str);});
+        const result=window.NdcDownload.makePdf(JSON.stringify(encoded));
+        if(result){const bytes=Uint8Array.from(atob(result),c=>c.charCodeAt(0));if(bytes.length<=390000)return new Blob([bytes],{type:"application/pdf"});}
+      } catch (_) {}
+    }
     const jsPDF = window.jspdf?.jsPDF;
     if (typeof jsPDF !== "function") throw new Error("The browser PDF library did not load. Refresh the page and try again.");
     const output = new jsPDF({orientation:"portrait",unit:"pt",format:"a4",compress:true,putOnlyUsedFonts:true});
@@ -1227,6 +1234,7 @@
     host?.querySelectorAll(".zip-download,.zip-share").forEach(button => { button.disabled = savedCount === 0; });
   }
   function updateSavedDocumentRow(customer, host, row, category, saved) {
+    try { window.NdcDownload?.feedback?.(); } catch (_) {}
     customer.documents = {...(customer.documents || {}), [category]:saved};
     currentCustomer = customer;
     row._file = null;
@@ -1314,6 +1322,9 @@
     const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
     if (!isImage && !isPdf) return;
 
+    if (isImage && !isPdf && typeof window.NdcDownload?.preview === "function" && file.size <= 10000000) {
+      try { const data = await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});window.NdcDownload.preview(data,file.name || "Document",isPdf);return; } catch (_) {}
+    }
     const dialog = document.createElement("dialog");
     dialog.className = "native-preview-dialog";
     dialog.setAttribute("aria-label", `Preview ${file.name || "document"}`);
