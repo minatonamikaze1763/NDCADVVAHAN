@@ -39,7 +39,7 @@
 
   const customerSmartScanVisibility = () => ({ enabled: customerOCREnabled, isNew: !editingCustomerId, purpose: $("customerPurpose").value });
   async function ensureCustomerSmartScan() {
-    if (!customerSmartScanModulePromise) customerSmartScanModulePromise = import("./smart-scan/smart-scan.js").then(module => { customerSmartScan = module.mount($("ndcSmartScanCustomerHost"), { visibility: customerSmartScanVisibility(), bridge: { request, prepareUploadFile } }); return customerSmartScan; });
+    if (!customerSmartScanModulePromise) customerSmartScanModulePromise = import("./smart-scan/smart-scan.js").then(module => { customerSmartScan = module.mount($("ndcSmartScanCustomerHost"), { visibility: customerSmartScanVisibility(), bridge: { request, prepareUploadFile, withLoadingBarrier } }); return customerSmartScan; });
     return customerSmartScanModulePromise;
   }
   async function syncNdcSmartScanCustomer() {
@@ -122,9 +122,15 @@
     if (button) button.disabled = !hasPendingDocumentChanges(host);
   }
   let loadingBarrierDepth = 0;
-  function setSaveBarrier(active, title = "Preparing your documents", description = "Please wait. Documents are being renamed, compressed, and saved to the cloud.") {
+  function setSaveBarrier(active, title = "Preparing your documents", description = "Please wait. Documents are being renamed, compressed, and saved to the cloud.", onCancel = null) {
     const barrier = $("saveBarrier");
     if (!barrier) return;
+    const cancelButton = $("saveBarrierCancel");
+    if (cancelButton) {
+      cancelButton.hidden = !active || typeof onCancel !== "function";
+      cancelButton.disabled = false;
+      cancelButton.onclick = active && typeof onCancel === "function" ? () => { cancelButton.disabled = true; onCancel(); } : null;
+    }
     if (active) {
       $("saveBarrierTitle").textContent = title;
       $("saveBarrierDescription").textContent = description;
@@ -139,9 +145,9 @@
     document.body.classList.toggle("save-active", active);
     if (active) barrier.focus({preventScroll:true});
   }
-  async function withLoadingBarrier(title, description, action) {
+  async function withLoadingBarrier(title, description, action, onCancel = null) {
     loadingBarrierDepth += 1;
-    if (loadingBarrierDepth === 1) setSaveBarrier(true, title, description);
+    if (loadingBarrierDepth === 1) setSaveBarrier(true, title, description, onCancel);
     try { return await action(); }
     finally {
       loadingBarrierDepth = Math.max(0, loadingBarrierDepth - 1);
