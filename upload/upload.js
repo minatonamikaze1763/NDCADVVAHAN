@@ -166,6 +166,7 @@
     status($("loginStatus"), message, "error");
   }
   function clearClientSession() {
+    confirmedUploadHashes.clear();
     clearTimeout(expiryTimer);
     expiryTimer = null;
     sessionExpiry = 0;
@@ -249,6 +250,16 @@
     }
     const headers = new Headers(options.headers || {});
     if (token) headers.set("Authorization", `Bearer ${token}`);
+    const match = /^\/api\/upload-portal\/customers\/([^/]+)\/documents\/([^/]+)$/.exec(path);
+    let hashKey="", digest="";
+    if (match && options.method==="PUT" && options.body instanceof Blob) {
+      try { digest=await documentDigest(options.body); } catch (_) {}
+      hashKey=match[1]+"/"+match[2];
+      const previous=confirmedUploadHashes.get(hashKey);
+      if(digest && previous?.digest===digest && previous.subcategory===(headers.get("X-NDC-Subcategory")||"") && currentCustomer?._id===match[1] && currentCustomer.documents?.[match[2]]) {
+        return previous.result;
+      }
+    }
     const response = await fetch(API + path, { ...options, headers });
     const type = response.headers.get("content-type") || "";
     if (!response.ok) {
@@ -261,11 +272,20 @@
       error.code = data?.code || null;
       throw error;
     }
-    return binary ? response.blob() : type.includes("application/json") ? response.json() : null;
+    const result= binary ? await response.blob() : type.includes("application/json") ? await response.json() : null;
+    if(hashKey && digest && result) confirmedUploadHashes.set(hashKey,{digest,subcategory:headers.get("X-NDC-Subcategory")||"",result});
+    if(match && options.method==="DELETE") confirmedUploadHashes.delete(match[1]+"/"+match[2]);
+    return result;
   }
   const MAX_UPLOAD_BYTES = 400000;
   const MAX_FORM20_UPLOAD_BYTES = 390 * 1024;
   function uploadLimit(category) { return category === "form20" ? MAX_FORM20_UPLOAD_BYTES : MAX_UPLOAD_BYTES; }
+  const confirmedUploadHashes = new Map();
+  async function documentDigest(file) {
+    if (!crypto.subtle) return "";
+    const bytes = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+  }
   async function prepareUploadFile(file, category) {
     const targetBytes = uploadLimit(category);
     const name = String(file.name || "").toLowerCase();
@@ -889,9 +909,19 @@
       host.append(row);
     }
   }
+  function readinessLabel(customer) {
+    if(customer.storageUnavailable) return "Status unavailable";
+    const complete=categories.every(([id])=>!!customer.documents?.[id]);
+    if(!complete)return "Documents incomplete";
+    if(customer.customerPurpose==="document-upload")return "Documents ready for VAHAN";
+    const fields=["customerName","chassisNumber","engineNumber","ownerCategory","mobileNumber","panNumber","specialNumberSelection","addressFillType","paymentMode","exShowroomPrice","invoiceAmount"];
+    const present=key=>String(customer[key]??"").trim()!=="";
+    const address=String(customer.addressFillType)==="1"||["houseNumber","villageTown","districtCode","talukaCode","pincode"].every(present);
+    return fields.every(present)&&address&&(customer.paymentMode!=="Finance"||present("financerName"))?"VAHAN checklist complete":"TR details need review";
+  }
   function refreshCustomerSummary(customer) {
     const row = Array.from($("customerResults").querySelectorAll("[data-customer-id]")).find(el=>el.dataset.customerId===String(customer._id));
-    if (row && !customer.storageUnavailable) row.querySelector("small").textContent = `${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · ${Object.keys(customer.documents || {}).length} documents saved`;
+    if (row && !customer.storageUnavailable) row.querySelector("small").textContent = `${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · ${Object.keys(customer.documents || {}).length} documents saved · ${readinessLabel(customer)}`;
   }
   function applyMissingFilter(host) {
     if (!host) return;
@@ -920,7 +950,7 @@
         const button = document.createElement("button"); button.type = "button"; button.className = "result-row"; button.dataset.customerId=String(customer._id);
         const title = document.createElement("span"); title.textContent = customer.customerName; const meta = document.createElement("small"); meta.textContent = customer.storageUnavailable
           ? `${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · Google Drive unavailable; document status not checked`
-          : `${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · ${Object.keys(customer.documents || {}).length} documents saved`;
+          : `${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · ${Object.keys(customer.documents || {}).length} documents saved · ${readinessLabel(customer)}`;
         const right = document.createElement("span"); right.append(title, meta); const arrow = document.createElement("b"); arrow.textContent = "›"; button.append(right, arrow); button.addEventListener("click", () => openCustomer(customer._id, { scrollToAddressProof: true })); host.append(button);
       });
       status($("searchStatus"), data.customers.length ? `${data.customers.length} customer${data.customers.length === 1 ? "" : "s"} found.` : query ? "No matching customer found." : "Create a customer to start uploading.");

@@ -152,6 +152,14 @@ public class MainActivity extends Activity {
    });
   }
   setContentView(root);
+  // Ask Play services to prepare the scanner without launching its UI.
+  new Handler(Looper.getMainLooper()).postDelayed(()->{
+   if(isFinishing()||isDestroyed())return;
+   try{
+    com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions warm=new com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.Builder().setGalleryImportAllowed(true).setPageLimit(1).setResultFormats(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.RESULT_FORMAT_JPEG).setScannerMode(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.SCANNER_MODE_FULL).build();
+    com.google.mlkit.vision.documentscanner.GmsDocumentScanning.getClient(warm).getStartScanIntent(this).addOnFailureListener(e->android.util.Log.d("NDCScanner","Scanner warmup unavailable"));
+   }catch(Exception ignored){}
+  },1500);
   root.requestApplyInsets();
   getWindow().getDecorView().setSystemUiVisibility(0);
   web.setBackgroundColor(0xff111111);
