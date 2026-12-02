@@ -929,7 +929,7 @@
       if (!row || !input.files?.[0]) return;
       let selected = nativeSelected || input.files[0];
       if (isCamera && selected.ndcNativeScan) {
-        try { selected = await prepareNativeScan(selected, category === 'form20' ? 390 * 1024 : 400000); } catch(error) { status($("saveStatus"),error.message,"error");return; }
+        try { selected = await withLoadingBarrier('Preparing scanned document','Please wait while the scanned image is prepared.',()=>prepareNativeScan(selected, category === 'form20' ? 390 * 1024 : 400000)); } catch(error) { status($("saveStatus"),error.message,"error");return; }
       } else if (isCamera && (smartScanEnabled || category === "inspection")) {
         try {
           await ensureSmartScanModule();
@@ -955,7 +955,7 @@
       await loadSelectedFilePreview(row, row._file);
     });
     if(isCamera && typeof window.NdcDownload?.capture === "function"){
-      const file=await capturePhotoFromDefaultCamera();
+      const file=await withLoadingBarrier('Scanning document','Please wait while the scanned image is prepared.',()=>capturePhotoFromDefaultCamera());
       if(file){nativeSelected=file;const transfer=new DataTransfer();transfer.items.add(file);input.files=transfer.files;input.dispatchEvent(new Event("change"));}
     }else input.click();
   }
@@ -963,7 +963,7 @@
     if (!smartScanEnabled || !(await ensureActiveSession())) return null;
     if(typeof window.NdcDownload?.scan === 'function') {
       const outputs=[]; const count=category==='form20' && multiple ? 3 : 1;
-      for(let i=0;i<count;i++){const file=await capturePhotoFromDefaultCamera();if(!file)return [];const max=count>1?Math.floor((390*1024-20*1024)/count):category==='form20'?390*1024:400000;if(file.ndcNativeScan)outputs.push(await prepareNativeScan(file,max));else{await ensureSmartScanModule();const result=await window.NDCSmartScan.openEditor({file,category,maxBytes:max});if(!result||result.retake)return [];outputs.push(result);}}
+      for(let i=0;i<count;i++){const file=await withLoadingBarrier('Scanning document','Please wait while the scanned image is prepared.',()=>capturePhotoFromDefaultCamera());if(!file)return [];const max=count>1?Math.floor((390*1024-20*1024)/count):category==='form20'?390*1024:400000;if(file.ndcNativeScan)outputs.push(await withLoadingBarrier('Preparing scanned document','Please wait while the scanned image is prepared.',()=>prepareNativeScan(file,max)));else{await ensureSmartScanModule();const result=await window.NDCSmartScan.openEditor({file,category,maxBytes:max});if(!result||result.retake)return [];outputs.push(result);}}
       return outputs;
     }
     await ensureSmartScanModule();
@@ -1052,7 +1052,7 @@
     const update = () => {
       const captured = photos.filter(Boolean).length;
       captureButtons.forEach((button, index) => {
-        if(multiNative){button.disabled=saving||capturing;button.dataset.captured=String(captured===photos.length);button.textContent=`${captured===photos.length?'Retake':'Scan'} ${labels.length} photos`;return;}
+        if(multiNative){button.disabled=saving||capturing;button.dataset.captured=String(captured===photos.length);const label=`${captured===photos.length?'Retake':'Scan'} ${labels.length} photos`;button.title=label;button.setAttribute('aria-label',label);button.innerHTML=`<span class="numbered-camera-icon">${actionIconSvg.camera}<span class="camera-number-badge">${labels.length}</span></span><span class="button-label">${label}</span>`;return;}
         const action = photos[index] ? "Retake" : "Capture";
         button.disabled = saving;
         button.dataset.captured = String(Boolean(photos[index]));
@@ -1074,15 +1074,15 @@
     let saving = false;
     let saved = false;
     if(multiNative){
-      const button=document.createElement('button');button.type='button';button.className='secondary native-capture-page';
+      const button=document.createElement('button');button.type='button';button.className='secondary native-capture-page icon-only';
       button.addEventListener('click',async()=>{
         if(capturing||saving||!(await ensureActiveSession()))return;
         capturing=true;update();let message='';
         try{
-          const files=await captureNativePages(labels.length);
+          const files=await withLoadingBarrier('Scanning '+documentName,'Please wait while scanned photos are prepared.',()=>captureNativePages(labels.length));
           if(files.length!==labels.length){message=`Capture exactly ${labels.length} photos in order: ${labels.join(', ')}. Previous photos kept.`;return;}
           const max=row.dataset.doc==='form20'?Math.floor((390*1024-20*1024)/labels.length):180000;
-          const prepared=[];for(const file of files)prepared.push(await prepareNativeScan(file,max));
+          const prepared=await withLoadingBarrier('Preparing '+documentName,'Preparing scanned pages for the PDF.',()=>Promise.all(files.map(file=>prepareNativeScan(file,max))));
           if(!row.isConnected)return;
           photos.splice(0,photos.length,...prepared);saved=false;
         }catch(error){message=error.message||'Unable to scan. Please retry.';}finally{capturing=false;update();if(message)progress.textContent=message;}
@@ -1129,7 +1129,7 @@
       saving = true;
       update();
       try {
-        await onSave(photos.slice(), progress);
+        await withLoadingBarrier('Combining '+documentName+' PDF','Please wait while the scanned pages are combined and saved.',()=>onSave(photos.slice(),progress));
         saved = true;
       } catch (error) {
         progress.textContent = error.message || `Could not save the ${documentName} PDF. Try again.`;
@@ -1188,8 +1188,7 @@
       const pageHeight = output.internal.pageSize.getHeight();
       const scale = Math.min(pageWidth / image.width, pageHeight / image.height);
       const width = image.width * scale, height = image.height * scale;
-      const dataUrl = await blobToDataUrl(new Blob([image.bytes], {type:"image/jpeg"}));
-      output.addImage(dataUrl, "JPEG", (pageWidth - width) / 2, (pageHeight - height) / 2, width, height, undefined, "FAST");
+      output.addImage(image.bytes, "JPEG", (pageWidth - width) / 2, (pageHeight - height) / 2, width, height, undefined, "FAST");
     }
     return output.output("blob");
   }
