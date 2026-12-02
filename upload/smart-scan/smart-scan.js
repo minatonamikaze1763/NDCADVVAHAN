@@ -75,12 +75,17 @@ function selectedDocs(slots){
 async function runExtraction(slots){
   if(state.running)return;const docs=selectedDocs(slots);if(!docs.length){setProgress("Choose at least one document first.");return;}
   state.running=true;state.reviewAccepted=false;state.populated=0;const seq=++state.sequence,button=state.host.querySelector("[data-extract-all]");button.disabled=true;state.host.querySelector("[data-cancel]").hidden=false;setProgress("Starting browser OCR…",2);
-  try{
-    state.results=await extractDocuments(docs,{onProgress:p=>{if(seq!==state.sequence)return;setProgress(`${p.phase}: ${p.name} (${p.index} of ${p.total})`,Math.round(p.index/p.total*100));}});
-    if(seq!==state.sequence)return;
-    const merged=mergeDocuments(state.results.filter(x=>x.success));state.fields=merged.fields;state.conflicts=merged.conflicts;state.conflictChoices={};state.populatedFields=[];renderResults();await applyResults();
-  }catch(error){if(error.name!=="AbortError")setProgress(error.message||"OCR failed. You can continue with manual entry.");}
-  finally{if(seq===state.sequence){state.running=false;button.disabled=false;state.host.querySelector("[data-cancel]").hidden=true;await releaseWorker();}}
+  const extract=async()=>{
+    try{
+      state.results=await extractDocuments(docs,{onProgress:p=>{if(seq!==state.sequence)return;setProgress(`${p.phase}: ${p.name} (${p.index} of ${p.total})`,Math.round(p.index/p.total*100));}});
+      if(seq!==state.sequence)return;
+      const merged=mergeDocuments(state.results.filter(x=>x.success));state.fields=merged.fields;state.conflicts=merged.conflicts;state.conflictChoices={};state.populatedFields=[];renderResults();await applyResults();
+    }catch(error){if(error.name!=="AbortError")setProgress(error.message||"OCR failed. You can continue with manual entry.");}
+    finally{if(seq===state.sequence){state.running=false;button.disabled=false;state.host.querySelector("[data-cancel]").hidden=true;await releaseWorker();}}
+  };
+  const cancel=()=>cancelCurrent("OCR cancelled. You can continue with manual entry.");
+  if(state.bridge?.withLoadingBarrier)await state.bridge.withLoadingBarrier("Extracting customer details","Please wait while NDC Smart Scan reads the selected documents and fills the form.",extract,cancel);
+  else await extract();
 }
 function fieldLabel(key){
   const labels={dateOfBirth:"Date of Birth",birthYear:"Year of Birth",aadhaarNumber:"Aadhaar Number",aadhaarLast4:"Aadhaar Last 4",districtCode:"District",stateName:"State",houseNumber:"House Number",buildingName:"Building Name",street:"Street",landmark:"Landmark",colony:"Colony",locality:"Locality",completeAddress:"Address",talukaName:"Mandal / Taluka",villageTown:"Village / Town",postOffice:"Post Office",careOfName:"Care Of",fatherName:"Father's Name",spouseName:"Relationship Name",relationshipType:"Relationship",panNumber:"PAN Number",chassisNumber:"Chassis Number",engineNumber:"Engine Number",mobileNumber:"Mobile Number",pincode:"Pincode",financerName:"Financier",gender:"Gender"};
