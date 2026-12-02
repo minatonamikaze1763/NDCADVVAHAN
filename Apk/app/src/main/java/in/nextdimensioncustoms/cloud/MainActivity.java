@@ -206,5 +206,33 @@ public class MainActivity extends Activity {
  }
  @Override protected void onSaveInstanceState(Bundle out){web.saveState(out);super.onSaveInstanceState(out);}
  @Override protected void onPause(){CookieManager.getInstance().flush();super.onPause();}
- @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
+ private boolean backExitArmed;
+ private long backExitStartedAt;
+ private final Handler backHandler=new Handler(Looper.getMainLooper());
+ private final Runnable resetBackExit=()->backExitArmed=false;
+ private void resetBackExitPrompt(){
+  backExitArmed=false;
+  backHandler.removeCallbacks(resetBackExit);
+ }
+ private void handleRootBack(){
+  long now=SystemClock.elapsedRealtime();
+  if(backExitArmed && now-backExitStartedAt<=2000){
+   resetBackExitPrompt();
+   super.onBackPressed();
+   return;
+  }
+  backExitArmed=true;
+  backExitStartedAt=now;
+  Toast.makeText(this,"Press back again to exit",Toast.LENGTH_SHORT).show();
+  backHandler.removeCallbacks(resetBackExit);
+  backHandler.postDelayed(resetBackExit,2000);
+ }
+ @Override public void onBackPressed(){
+  if(web==null){handleRootBack();return;}
+  web.evaluateJavascript("!!(window.ndcHandleAndroidBack && window.ndcHandleAndroidBack())",handled->{
+   if(Boolean.parseBoolean(handled)){resetBackExitPrompt();return;}
+   if(web!=null && web.canGoBack()){web.goBack();resetBackExitPrompt();return;}
+   handleRootBack();
+  });
+ }
 }
