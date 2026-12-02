@@ -530,24 +530,26 @@
     status($("loginStatus"), "Signing in…");
     const username = $("username").value.trim();
     try {
-      const data = await request("/api/cloud/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password: $("password").value, deviceId: sessionDevice }) });
-      token = data.token;
-      if (!hasCloudSubscription(data.user)) {
-        await rejectCloudSubscription();
-        button.disabled = false;
-        return;
-      }
-      applyDocumentRetentionPermission(data.user);
-      localStorage.setItem(tokenKey, token);
-      sessionStorage.removeItem(tokenKey);
-      if (!saveSessionExpiry(data.expiresAt)) throw new Error("The server did not return a valid 24-hour session expiry.");
-      saveRememberedAccount(username);
-      setWelcomeBack(data.user?.username || username); $("password").value = ""; showApp();
-      await Promise.all([
-        searchCustomers(""),
-        loadSettings().catch(error => status($("settingsStatus"), error.message, "error"))
-      ]);
-      status($("loginStatus"), "Signed in. Your session is valid for up to 24 hours.", "success");
+      await withLoadingBarrier("Signing in", "Please wait while we sign in to your VAHAN Cloud workspace.", async () => {
+        const data = await request("/api/cloud/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password: $("password").value, deviceId: sessionDevice }) });
+        token = data.token;
+        if (!hasCloudSubscription(data.user)) {
+          await rejectCloudSubscription();
+          button.disabled = false;
+          return;
+        }
+        applyDocumentRetentionPermission(data.user);
+        localStorage.setItem(tokenKey, token);
+        sessionStorage.removeItem(tokenKey);
+        if (!saveSessionExpiry(data.expiresAt)) throw new Error("The server did not return a valid 24-hour session expiry.");
+        saveRememberedAccount(username);
+        setWelcomeBack(data.user?.username || username); $("password").value = ""; showApp();
+        await Promise.all([
+          searchCustomers(""),
+          loadSettings().catch(error => status($("settingsStatus"), error.message, "error"))
+        ]);
+        status($("loginStatus"), "Signed in. Your session is valid for up to 24 hours.", "success");
+      });
     } catch (error) { status($("loginStatus"), error.message, "error"); }
     finally { button.disabled = false; }
   });
@@ -737,32 +739,34 @@
     const button = $("newCustomer");
     button.disabled = true;
     try {
-      if (!(await ensureActiveSession())) return;
-      if (customerSmartScan?.pendingCustomerId) {
-        status($("createStatus"), "Retry the pending customer document attachments before starting another customer.", "error");
-        return;
-      }
-      const settingsToken = token;
-      try { await loadSettings(); } catch (error) {
-        status($("settingsStatus"), error.message, "error");
-      }
-      if (!token || token !== settingsToken) return;
-      customerSmartScan?.reset();
-      restorePurposeFieldStates();
-      editingCustomerId = null;
-      editingCustomerPurpose = null;
-      $("customerForm").reset();
-      $("customerPurpose").value = defaultCustomerPurpose;
-      syncFinancerField();
-      syncAddressFields();
-      syncDistrictOptions();
-      syncCustomerPurpose();
-      $("dialogEyebrow").textContent = "NEW CUSTOMER";
-      $("dialogTitle").textContent = "Create customer";
-      $("customerForm").querySelector("button[type=submit]").textContent = "Create customer";
-      status($("createStatus"), "");
-      $("customerDialog").showModal();
-      void syncNdcSmartScanCustomer();
+      await withLoadingBarrier("Loading customer creation form", "Please wait while the customer creation form loads.", async () => {
+        if (!(await ensureActiveSession())) return;
+        if (customerSmartScan?.pendingCustomerId) {
+          status($("createStatus"), "Retry the pending customer document attachments before starting another customer.", "error");
+          return;
+        }
+        const settingsToken = token;
+        try { await loadSettings(); } catch (error) {
+          status($("settingsStatus"), error.message, "error");
+        }
+        if (!token || token !== settingsToken) return;
+        customerSmartScan?.reset();
+        restorePurposeFieldStates();
+        editingCustomerId = null;
+        editingCustomerPurpose = null;
+        $("customerForm").reset();
+        $("customerPurpose").value = defaultCustomerPurpose;
+        syncFinancerField();
+        syncAddressFields();
+        syncDistrictOptions();
+        syncCustomerPurpose();
+        $("dialogEyebrow").textContent = "NEW CUSTOMER";
+        $("dialogTitle").textContent = "Create customer";
+        $("customerForm").querySelector("button[type=submit]").textContent = "Create customer";
+        status($("createStatus"), "");
+        $("customerDialog").showModal();
+        await syncNdcSmartScanCustomer();
+      });
     } finally {
       button.disabled = false;
     }
