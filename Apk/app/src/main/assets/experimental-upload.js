@@ -365,8 +365,16 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
-  function showApp() { $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); }
+  function showLogin() { document.getElementById("ndc-native-tools")?.remove(); $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function installNativeTools() {
+    if (!window.NdcDownload?.lock || document.getElementById("ndc-native-tools")) return;
+    const nav=document.createElement("div");nav.id="ndc-native-tools";nav.style.cssText="display:flex;flex-wrap:wrap;gap:8px;padding:8px;background:#171717;color:#e8c36a";
+    for(const [label,fn] of [["Lock app",()=>window.NdcDownload.lock()],["Check updates",()=>window.NdcDownload.updates()]]){
+      const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent=label;b.addEventListener("click",fn);nav.append(b);
+    }
+    $("appView").prepend(nav);
+  }
+  function showApp() { installNativeTools(); $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); }
   async function loadSettings() {
     const settingsToken = token;
     const data = await request("/api/upload-portal/settings", { cache: "no-store" });
@@ -1181,6 +1189,13 @@
     } finally { bitmap.close?.(); }
   }
   async function imagePagesPdf(pages) {
+    if (typeof window.NdcDownload?.makePdf === "function") {
+      try {
+        const encoded = pages.map(p=>{let str="";for(let i=0;i<p.bytes.length;i+=8192)str+=String.fromCharCode(...p.bytes.subarray(i,i+8192));return btoa(str);});
+        const result=window.NdcDownload.makePdf(JSON.stringify(encoded));
+        if(result){const bytes=Uint8Array.from(atob(result),c=>c.charCodeAt(0));if(bytes.length<=390000)return new Blob([bytes],{type:"application/pdf"});}
+      } catch (_) {}
+    }
     const jsPDF = window.jspdf?.jsPDF;
     if (typeof jsPDF !== "function") throw new Error("The browser PDF library did not load. Refresh the page and try again.");
     const output = new jsPDF({orientation:"portrait",unit:"pt",format:"a4",compress:true,putOnlyUsedFonts:true});
