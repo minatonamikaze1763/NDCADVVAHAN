@@ -1074,7 +1074,7 @@
     let saving = false;
     let saved = false;
     if(multiNative){
-      const button=document.createElement('button');button.type='button';button.className='secondary native-capture-page';button.style.width='100%';
+      const button=document.createElement('button');button.type='button';button.className='secondary native-multi-scan-action';button.style.cssText='width:100%;min-width:0;max-width:none;min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 16px;white-space:nowrap;box-sizing:border-box;';capturePages.style.cssText='display:flex;width:100%;min-width:0;max-width:none;flex:1 0 100%;grid-column:1 / -1;';progress.style.cssText='width:100%;flex:1 0 100%;grid-column:1 / -1;';
       button.addEventListener('click',async()=>{
         if(capturing||saving||!(await ensureActiveSession()))return;
         capturing=true;update();let message='';
