@@ -2,7 +2,7 @@ name: NDC Cloud APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [experimental/mlkit-document-scanner]
     paths:
       - 'Apk/**'
       - 'logo.png'
@@ -51,8 +51,9 @@ jobs:
         with:
           name: NDC-Cloud
           path: NDC-Cloud.apk
-      - name: Publish signed release
+      - name: Publish experimental prerelease
+        if: github.ref == 'refs/heads/experimental/mlkit-document-scanner'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "ndc-cloud-v1.0.${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" NDC-Cloud.apk --target "$GITHUB_SHA" --title "NDC Cloud v1.0.${GITHUB_RUN_NUMBER}" --notes "Permanently signed Android APK."
+          gh release create "ndc-cloud-mlkit-test-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" NDC-Cloud.apk --target "$GITHUB_SHA" --title "NDC Cloud ML Kit experimental ${GITHUB_RUN_NUMBER}" --notes "Experimental scanner; not for production." --prerelease --latest=false

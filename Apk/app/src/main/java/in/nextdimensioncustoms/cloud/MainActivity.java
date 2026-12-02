@@ -25,6 +25,16 @@ public class MainActivity extends Activity {
   return "https".equals(u.getScheme()) && "vahan.nextdimensioncustoms.in".equals(u.getHost());
  }
  private class DownloadBridge {
+  @JavascriptInterface public void scan(){
+   runOnUiThread(()->{
+    if(!trustedPage() || nativeCameraPending)return;
+    nativeCameraPending=true;
+    try {
+     com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions options=new com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.Builder().setGalleryImportAllowed(true).setPageLimit(1).setResultFormats(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.RESULT_FORMAT_JPEG).setScannerMode(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.SCANNER_MODE_FULL).build();
+     com.google.mlkit.vision.documentscanner.GmsDocumentScanning.getClient(options).getStartScanIntent(MainActivity.this).addOnSuccessListener(sender->{try{startIntentSenderForResult(sender,103,null,0,0,0);}catch(Exception e){scanFailed();}}).addOnFailureListener(e->scanFailed());
+    }catch(Exception e){scanFailed();}
+   });
+  }
   @JavascriptInterface public void capture(){
    runOnUiThread(()->{
     if(!trustedPage() || nativeCameraPending)return;
@@ -122,6 +132,13 @@ public class MainActivity extends Activity {
     if("https".equals(u.getScheme())) try {startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(ActivityNotFoundException e){}
     return true;
    }
+   @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
+    Uri u=r.getUrl();
+    if("GET".equals(r.getMethod()) && "https".equals(u.getScheme()) && "vahan.nextdimensioncustoms.in".equals(u.getHost()) && "/upload/upload.js".equals(u.getPath())){
+     try{return new WebResourceResponse("application/javascript","UTF-8",getAssets().open("experimental-upload.js"));}catch(java.io.IOException e){android.util.Log.e("NDCScanner","Experimental script unavailable",e);}
+    }
+    return super.shouldInterceptRequest(v,r);
+   }
    @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);if(trustedPage())installShare();}
    @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
     if(r.isForMainFrame()) new AlertDialog.Builder(MainActivity.this).setMessage("Unable to load NDC Cloud. Check your connection.").setPositiveButton("Retry",(d,w)->web.loadUrl(HOME)).setNegativeButton("Close",null).show();
@@ -173,11 +190,28 @@ public class MainActivity extends Activity {
   });
   if(state==null) web.loadUrl(HOME); else web.restoreState(state);
  }
+ private void scanFailed(){nativeCameraPending=false;Toast.makeText(this,"Native scanner unavailable. Opening standard camera.",Toast.LENGTH_LONG).show();new DownloadBridge().capture();}
+ private void scanResult(String value){nativeCameraPending=false;if(trustedPage())web.evaluateJavascript("window.ndcNativeCameraResult && window.ndcNativeCameraResult("+(value==null?"null":org.json.JSONObject.quote(value))+",true)",null);}
  private void cameraResult(String value){
   if(trustedPage())web.evaluateJavascript("window.ndcNativeCameraResult && window.ndcNativeCameraResult("+(value==null?"null":org.json.JSONObject.quote(value))+")",null);
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
+  if(request==103){
+   if(result!=RESULT_OK || data==null){scanResult(null);return;}
+   new Thread(()->{
+    String value=null;
+    try{
+     com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult scan=com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult.fromActivityResultIntent(data);
+     if(scan!=null && scan.getPages()!=null && !scan.getPages().isEmpty()){
+      try(java.io.InputStream in=getContentResolver().openInputStream(scan.getPages().get(0).getImageUri());java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+       if(in==null)throw new java.io.IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>25000000)throw new java.io.IOException("Scan too large");out.write(buf,0,n);}if(out.size()>0)value="data:image/jpeg;base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
+      }
+     }
+    }catch(Exception ignored){}
+    final String output=value;runOnUiThread(()->{if(output==null)Toast.makeText(this,"Unable to read scan. Please retry.",Toast.LENGTH_LONG).show();scanResult(output);});
+   }).start();return;
+  }
   if(request==102){
    nativeCameraPending=false;
    java.io.File photo=nativePhoto;nativePhoto=null;
