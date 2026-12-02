@@ -48,7 +48,7 @@ export async function mapFields(fields,{conflicts={},confirmOverwrite=()=>false}
   for(const [key,sourceEntry] of entries){
     let entry=sourceEntry;
     const id=idMap[key];if(!id)continue;
-    if(key==="talukaName"&&stateUnavailable){review.push(key);continue;}
+    if(key==="talukaName"&&stateUnavailable){if(sourceEntry)review.push(key);continue;}
     const el=document.getElementById(id);if(!el){missing.push(key);continue;}
     if(key==="talukaName"){
       const until=Date.now()+3000;while(el.options.length<2&&Date.now()<until)await new Promise(r=>setTimeout(r,100));
