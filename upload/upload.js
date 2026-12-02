@@ -1310,7 +1310,7 @@
         try {
           const pdfjs = window.pdfjsLib;
           if (!pdfjs?.getDocument) throw new Error("PDF renderer unavailable");
-          pdfjs.GlobalWorkerOptions.workerSrc = "/upload/vendor/pdf.worker.min.js?v=3.11.174";
+          pdfjs.GlobalWorkerOptions.workerSrc = "/upload/vendor/pdf.worker.min.js?v=3.11.174-20261202a";
           const data = new Uint8Array(await file.arrayBuffer());
           if (previewClosed) return;
           pdfTask = pdfjs.getDocument({data,isEvalSupported:false,useWorkerFetch:false});
