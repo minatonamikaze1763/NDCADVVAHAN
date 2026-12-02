@@ -27,6 +27,16 @@ public class MainActivity extends Activity {
  private int requestedPages=1;
  private int requestedScanBytes=400000;
  private class DownloadBridge {
+  @JavascriptInterface public void feedback(){runOnUiThread(()->{if(trustedPage())web.performHapticFeedback(HapticFeedbackConstants.CONFIRM);});}
+  @JavascriptInterface public void preview(String data,String name,boolean pdf){
+   runOnUiThread(()->{if(!trustedPage()||data==null||data.length()>14000000)return;
+    new Thread(()->{try{
+     int comma=data.indexOf(',');if(comma<0)throw new java.io.IOException();
+     byte[] bytes=android.util.Base64.decode(data.substring(comma+1),android.util.Base64.DEFAULT);
+     runOnUiThread(()->{if(trustedPage())showNativePreview(bytes,name,pdf);});
+    }catch(Exception e){runOnUiThread(()->Toast.makeText(MainActivity.this,"Preview unavailable",Toast.LENGTH_SHORT).show());}}).start();
+   });
+  }
   @JavascriptInterface public void scan(){scanPages(1);}
   @JavascriptInterface public void scanPages(int count){scanSized(count,count==3?126293:count==2?180000:400000);}
   @JavascriptInterface public void scanSized(int count,int maxBytes){
@@ -106,6 +116,26 @@ public class MainActivity extends Activity {
    });
   }
  }
+ private void showNativePreview(byte[] bytes,String name,boolean pdf){
+  final Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);
+  LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setBackgroundColor(0xff111111);
+  Button close=new Button(this);close.setText("Close • "+name);close.setTextColor(0xffffd36b);layout.addView(close);close.setOnClickListener(v->dialog.dismiss());
+  TextView counter=new TextView(this);counter.setTextColor(0xffffd36b);layout.addView(counter);
+  ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.FIT_CENTER);layout.addView(image,new LinearLayout.LayoutParams(-1,0,1));
+  final android.graphics.Bitmap[] bitmap={null};
+  final android.graphics.pdf.PdfRenderer[] renderer={null};final java.io.File[] temp={null};final int[] page={0};
+  Runnable render=()->{try{
+   android.graphics.Bitmap next;
+   if(pdf){try(android.graphics.pdf.PdfRenderer.Page p=renderer[0].openPage(page[0])){float scale=Math.min(2f,1800f/Math.max(p.getWidth(),p.getHeight()));next=android.graphics.Bitmap.createBitmap(Math.max(1,(int)(p.getWidth()*scale)),Math.max(1,(int)(p.getHeight()*scale)),android.graphics.Bitmap.Config.ARGB_8888);next.eraseColor(0xffffffff);p.render(next,null,null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);}counter.setText("Page "+(page[0]+1)+" / "+renderer[0].getPageCount());}
+   else{android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();o.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,o);o.inJustDecodeBounds=false;o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>2400)o.inSampleSize*=2;next=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,o);if(next==null)throw new java.io.IOException();}
+   image.setImageBitmap(next);image.setScaleX(1);image.setScaleY(1);if(bitmap[0]!=null)bitmap[0].recycle();bitmap[0]=next;
+  }catch(Exception e){counter.setText("Unable to render document");}};
+  try{
+   if(pdf){temp[0]=java.io.File.createTempFile("preview-",".pdf",getCacheDir());try(java.io.FileOutputStream out=new java.io.FileOutputStream(temp[0])){out.write(bytes);}renderer[0]=new android.graphics.pdf.PdfRenderer(ParcelFileDescriptor.open(temp[0],ParcelFileDescriptor.MODE_READ_ONLY));LinearLayout nav=new LinearLayout(this);Button prev=new Button(this),next=new Button(this);prev.setText("Previous");next.setText("Next");nav.addView(prev,new LinearLayout.LayoutParams(0,-2,1));nav.addView(next,new LinearLayout.LayoutParams(0,-2,1));layout.addView(nav);prev.setOnClickListener(v->{if(page[0]>0){page[0]--;render.run();}});next.setOnClickListener(v->{if(page[0]+1<renderer[0].getPageCount()){page[0]++;render.run();}});}
+   ScaleGestureDetector detector=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){@Override public boolean onScale(ScaleGestureDetector d){float z=Math.max(1,Math.min(4,image.getScaleX()*d.getScaleFactor()));image.setScaleX(z);image.setScaleY(z);return true;}});image.setOnTouchListener((v,e)->{detector.onTouchEvent(e);return true;});
+   dialog.setContentView(layout);dialog.setOnDismissListener(d->{image.setImageDrawable(null);if(bitmap[0]!=null)bitmap[0].recycle();if(renderer[0]!=null)renderer[0].close();if(temp[0]!=null)temp[0].delete();});render.run();dialog.show();
+  }catch(Exception e){if(renderer[0]!=null)renderer[0].close();if(temp[0]!=null)temp[0].delete();Toast.makeText(this,"Preview unavailable",Toast.LENGTH_SHORT).show();}
+ }
  private static final String HOME="https://vahan.nextdimensioncustoms.in/upload";
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
@@ -165,6 +195,8 @@ public class MainActivity extends Activity {
       capture.setClipData(ClipData.newRawUri("camera",cameraUri));
       capture.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
       startActivityForResult(capture,100);
+     }else if(Build.VERSION.SDK_INT>=33 && params.getAcceptTypes().length>0 && java.util.Arrays.stream(params.getAcceptTypes()).allMatch(t->t.startsWith("image/"))){
+      Intent pick=new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES);pick.setType("image/*");if(params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE)pick.putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX,Math.min(12,android.provider.MediaStore.getPickImagesMaxLimit()));try{startActivityForResult(pick,100);}catch(ActivityNotFoundException e){startActivityForResult(params.createIntent(),100);}
      }else startActivityForResult(params.createIntent(),100);
      return true;
     }

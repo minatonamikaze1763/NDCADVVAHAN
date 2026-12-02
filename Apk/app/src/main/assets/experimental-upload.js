@@ -1227,6 +1227,7 @@
     host?.querySelectorAll(".zip-download,.zip-share").forEach(button => { button.disabled = savedCount === 0; });
   }
   function updateSavedDocumentRow(customer, host, row, category, saved) {
+    try { window.NdcDownload?.feedback?.(); } catch (_) {}
     customer.documents = {...(customer.documents || {}), [category]:saved};
     currentCustomer = customer;
     row._file = null;
@@ -1314,6 +1315,9 @@
     const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
     if (!isImage && !isPdf) return;
 
+    if (typeof window.NdcDownload?.preview === "function" && file.size <= 10000000) {
+      try { const data = await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});window.NdcDownload.preview(data,file.name || "Document",isPdf);return; } catch (_) {}
+    }
     const dialog = document.createElement("dialog");
     dialog.className = "native-preview-dialog";
     dialog.setAttribute("aria-label", `Preview ${file.name || "document"}`);
