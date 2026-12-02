@@ -13,6 +13,22 @@ function packAddress(fields){
   return {output,overflow};
 }
 
+function findAddressMandalOption(fields,options,districtName){
+  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replace(/[^a-z0-9]+/g," ").trim();
+  const addressKeys=["talukaName","completeAddress","villageTown","locality","postOffice","colony","street","buildingName","landmark"];
+  const addressText=" "+normalize(addressKeys.map(key=>fields?.[key]?.value||"").filter(Boolean).join(" "))+" ";
+  const matches=options.filter(option=>{
+    const name=normalize(option.textContent);
+    return name&&addressText.includes(" "+name+" ");
+  });
+  const district=normalize(districtName);
+  const other=[...new Map(matches.filter(option=>normalize(option.textContent)!==district).map(option=>[normalize(option.textContent),option])).values()];
+  const explicit=normalize(fields?.talukaName?.value);
+  if(explicit&&explicit!==district){const match=other.find(option=>normalize(option.textContent)===explicit);if(match)return match;}
+  if(other.length===1)return other[0];
+  if(other.length>1)return null;
+  return matches.find(option=>normalize(option.textContent)===district)||null;
+}
 const eventFor=el=>{el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));};
 function optionFor(select,value){
   const norm=s=>String(s||"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
@@ -25,12 +41,22 @@ export async function mapFields(fields,{conflicts={},confirmOverwrite=()=>false}
   for(const key of ADDRESS_KEYS)delete mappedFields[key];
   const paymentMode=document.getElementById("paymentMode");
   if(mappedFields?.financerName?.value&&paymentMode&&!paymentMode.value){const finance=optionFor(paymentMode,"Finance");if(finance){paymentMode.value=finance.value;eventFor(paymentMode);}}
-  const entries=Object.entries(mappedFields||{}).sort(([a],[b])=>({stateName:0,districtCode:1,talukaName:2}[a]??5)-({stateName:0,districtCode:1,talukaName:2}[b]??5));
+  const entries=Object.entries(mappedFields||{});
+  if(!entries.some(([key])=>key==="talukaName"))entries.push(["talukaName",undefined]);
+  entries.sort(([a],[b])=>({stateName:0,districtCode:1,talukaName:2}[a]??5)-({stateName:0,districtCode:1,talukaName:2}[b]??5));
   let stateUnavailable=false;
-  for(const [key,entry] of entries){
+  for(const [key,sourceEntry] of entries){
+    let entry=sourceEntry;
     const id=idMap[key];if(!id)continue;
     if(key==="talukaName"&&stateUnavailable){review.push(key);continue;}
     const el=document.getElementById(id);if(!el){missing.push(key);continue;}
+    if(key==="talukaName"){
+      const until=Date.now()+3000;while(el.options.length<2&&Date.now()<until)await new Promise(r=>setTimeout(r,100));
+      const districtSelect=document.getElementById("districtCode");
+      const inferred=findAddressMandalOption(fields,[...el.options],districtSelect?.selectedOptions?.[0]?.textContent);
+      if(inferred)entry={...(entry||{}),value:inferred.textContent.trim(),source:entry?.source||"Address-to-mandal match",confidence:entry?.confidence||.82,labeled:entry?.labeled??false};
+      else if(!entry?.value)continue;
+    }
     const validation=validate(key,entry.value);
     if(validation.status==="invalid"){el.dataset.smartScanStatus="invalid";review.push(key);continue;}
     if(el.value&&el.value.trim()&&el.value.trim()!==String(entry.value).trim()&&!confirmOverwrite({key,current:el.value,extracted:entry.value,source:entry.source})){review.push(key);continue;}
