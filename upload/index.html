@@ -137,7 +137,15 @@
         </div>
       </section>
       <section id="customerView" class="card customer-card" hidden></section>
-      <section id="settingsView" class="card settings-card" hidden aria-labelledby="settingsTitle"><div class="settings-heading"><div><p class="eyebrow">WORKSPACE SETTINGS</p><h2 id="settingsTitle">Document settings</h2><p class="muted">Manage VAHAN upload preferences for this company.</p></div><button id="backToWorkspace" class="secondary" type="button">Back to workspace</button></div><div class="extension-setting"><p class="eyebrow">VAHAN EXTENSION PREFERENCE</p><label class="setting-toggle" for="autoForm20AsInspection"><input id="autoForm20AsInspection" type="checkbox"><span><strong>Auto copy Form 20 as Inspection</strong><small>Save the Form 20 PDF to the Inspection document slot as well.</small></span></label></div><button id="saveRetention" class="primary" type="button" disabled>Save settings</button><p id="settingsStatus" class="status" role="status"></p></section>
+      <section id="settingsView" class="card settings-card" hidden aria-labelledby="settingsTitle"><div class="settings-heading"><div><p class="eyebrow">WORKSPACE SETTINGS</p><h2 id="settingsTitle">Document settings</h2><p class="muted">These preferences follow your account across devices.</p></div><button id="backToWorkspace" class="secondary" type="button">Back to workspace</button></div><div class="extension-setting"><p class="eyebrow">VAHAN EXTENSION PREFERENCE</p><label class="setting-toggle" for="autoForm20AsInspection"><input id="autoForm20AsInspection" type="checkbox"><span><strong>Auto copy Form 20 as Inspection</strong><small>Save the Form 20 PDF to the Inspection document slot as well.</small></span></label></div>
+        <div class="extension-setting">
+          <label for="defaultCustomerPurpose">Default customer purpose</label>
+          <select id="defaultCustomerPurpose">
+            <option value="document-upload">For Document Upload</option>
+            <option value="tr-and-documents-upload" selected>For TR and Documents Upload</option>
+          </select>
+        </div>
+        <button id="saveRetention" class="primary" type="button" disabled>Save settings</button><p id="settingsStatus" class="status" role="status"></p></section>
     </section>
   </main>
   <dialog id="customerDialog" class="dialog customer-dialog">
@@ -1069,7 +1077,7 @@
   <script src="/upload/vendor/pdf.min.js?v=3.11.174"></script>
   <script src="/upload/vendor/jspdf.umd.min.js?v=2.5.1"></script>
   <script src="telangana-district-mandals.js?v=mandal-values-20261127"></script>
-  <script src="upload.js?v=optional-invoice-payment-20261202" defer></script>
+  <script src="upload.js?v=account-upload-settings-20261202" defer></script>
 </body>
 </html>
 

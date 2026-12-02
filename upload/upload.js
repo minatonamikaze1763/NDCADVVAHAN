@@ -28,6 +28,7 @@
   let pendingCloseHost = null;
   let searchTimer;
   let autoForm20AsInspection = false;
+  let defaultCustomerPurpose = "tr-and-documents-upload";
   let smartScanEnabled = false;
   let smartScanModulePromise = null;
   let customerOCREnabled = false;
@@ -162,6 +163,8 @@
     expiryTimer = null;
     sessionExpiry = 0;
     token = "";
+    autoForm20AsInspection = false;
+    defaultCustomerPurpose = "tr-and-documents-upload";
     localStorage.removeItem(tokenKey);
     localStorage.removeItem(expiryKey);
     sessionStorage.removeItem(tokenKey);
@@ -358,13 +361,15 @@
   function showLogin() { $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
   function showApp() { $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); }
   async function loadSettings() {
-    const data = await request("/api/upload-portal/settings");
+    const settingsToken = token;
+    const data = await request("/api/upload-portal/settings", { cache: "no-store" });
+    if (token !== settingsToken) return;
     autoForm20AsInspection = data.autoForm20AsInspection === true;
+    defaultCustomerPurpose = data.defaultCustomerPurpose === "document-upload" ? "document-upload" : "tr-and-documents-upload";
     smartScanEnabled = data.smartScanEnabled === true;
     customerOCREnabled = data.customerOCREnabled === true;
     void syncNdcSmartScanCustomer();
-    $("autoForm20AsInspection").checked = autoForm20AsInspection;
-    $("saveRetention").disabled = true;
+    restoreSettingsControls();
     status($("settingsStatus"), "");
   }
   function showWorkspace() {
@@ -390,35 +395,55 @@
   $("backToWorkspace").addEventListener("click", async () => {
     if (await ensureActiveSession()) showWorkspace();
   });
+  const settingsChanges = () => {
+    const changes = {};
+    const autoCopy = $("autoForm20AsInspection").checked;
+    const purpose = $("defaultCustomerPurpose").value;
+    if (autoCopy !== autoForm20AsInspection) changes.autoForm20AsInspection = autoCopy;
+    if (purpose !== defaultCustomerPurpose) changes.defaultCustomerPurpose = purpose;
+    return changes;
+  };
   const updateSettingsSaveState = () => {
-    $("saveRetention").disabled = $("autoForm20AsInspection").checked === autoForm20AsInspection;
+    $("saveRetention").disabled = Object.keys(settingsChanges()).length === 0;
   };
   const restoreSettingsControls = () => {
     $("autoForm20AsInspection").checked = autoForm20AsInspection;
+    $("defaultCustomerPurpose").value = defaultCustomerPurpose;
     updateSettingsSaveState();
   };
-  $("autoForm20AsInspection").addEventListener("change", async () => {
-    if (!(await ensureActiveSession())) { restoreSettingsControls(); return; }
-    status($("settingsStatus"), "");
-    updateSettingsSaveState();
-  });
+  const settingsControls = [$("autoForm20AsInspection"), $("defaultCustomerPurpose")];
+  for (const control of settingsControls) {
+    control.addEventListener("change", () => {
+      status($("settingsStatus"), "");
+      updateSettingsSaveState();
+    });
+  }
   $("saveRetention").addEventListener("click", async () => {
     const button = $("saveRetention");
     if (button.disabled) return;
-    if (!(await ensureActiveSession())) { restoreSettingsControls(); return; }
     button.disabled = true;
+    settingsControls.forEach(control => { control.disabled = true; });
     try {
+      if (!(await ensureActiveSession())) { restoreSettingsControls(); return; }
+      const settingsToken = token;
+      const changes = settingsChanges();
       const data = await request("/api/upload-portal/settings", {
-        method:"PUT",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({autoForm20AsInspection:$("autoForm20AsInspection").checked})
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes)
       });
+      if (token !== settingsToken) return;
+      if (data.defaultCustomerPurpose !== "document-upload" && data.defaultCustomerPurpose !== "tr-and-documents-upload") {
+        throw new Error("Account settings are temporarily unavailable. Try again shortly.");
+      }
       autoForm20AsInspection = data.autoForm20AsInspection === true;
-      $("autoForm20AsInspection").checked = autoForm20AsInspection;
-      button.disabled = true;
+      defaultCustomerPurpose = data.defaultCustomerPurpose;
+      restoreSettingsControls();
       status($("settingsStatus"), "Settings saved", "success");
     } catch (error) {
       status($("settingsStatus"), error.message, "error");
+    } finally {
+      settingsControls.forEach(control => { control.disabled = false; });
       updateSettingsSaveState();
     }
   });
@@ -697,7 +722,40 @@
   $("invoiceAmount").addEventListener("invalid", () => {
     if ($("customerPurpose").value !== "document-upload") status($("createStatus"), "Enter a valid Invoice amount greater than zero.", "error");
   });
-  $("newCustomer").addEventListener("click", async () => { if (!(await ensureActiveSession())) return; if (customerSmartScan?.pendingCustomerId) { status($("createStatus"), "Retry the pending customer document attachments before starting another customer.", "error"); return; } customerSmartScan?.reset(); restorePurposeFieldStates(); editingCustomerId = null; editingCustomerPurpose = null; $("customerForm").reset(); syncFinancerField(); syncAddressFields(); syncDistrictOptions(); syncCustomerPurpose(); $("dialogEyebrow").textContent = "NEW CUSTOMER"; $("dialogTitle").textContent = "Create customer"; $("customerForm").querySelector("button[type=submit]").textContent = "Create customer"; status($("createStatus"), ""); $("customerDialog").showModal(); void syncNdcSmartScanCustomer(); });
+  $("newCustomer").addEventListener("click", async () => {
+    const button = $("newCustomer");
+    button.disabled = true;
+    try {
+      if (!(await ensureActiveSession())) return;
+      if (customerSmartScan?.pendingCustomerId) {
+        status($("createStatus"), "Retry the pending customer document attachments before starting another customer.", "error");
+        return;
+      }
+      const settingsToken = token;
+      try { await loadSettings(); } catch (error) {
+        status($("settingsStatus"), error.message, "error");
+      }
+      if (!token || token !== settingsToken) return;
+      customerSmartScan?.reset();
+      restorePurposeFieldStates();
+      editingCustomerId = null;
+      editingCustomerPurpose = null;
+      $("customerForm").reset();
+      $("customerPurpose").value = defaultCustomerPurpose;
+      syncFinancerField();
+      syncAddressFields();
+      syncDistrictOptions();
+      syncCustomerPurpose();
+      $("dialogEyebrow").textContent = "NEW CUSTOMER";
+      $("dialogTitle").textContent = "Create customer";
+      $("customerForm").querySelector("button[type=submit]").textContent = "Create customer";
+      status($("createStatus"), "");
+      $("customerDialog").showModal();
+      void syncNdcSmartScanCustomer();
+    } finally {
+      button.disabled = false;
+    }
+  });
   $("closeDialog").addEventListener("click", () => { if (customerSmartScan?.pendingCustomerId && !customerSmartScan.attachmentsComplete) { status($("createStatus"), "Finish retrying the saved customer's document attachments before closing.", "error"); return; } if (!customerSmartScan?.pendingCustomerId) customerSmartScan?.clear(); $("customerDialog").close(); });
   $("customerDialog").addEventListener("cancel", event => { if (customerSmartScan?.pendingCustomerId && !customerSmartScan.attachmentsComplete) { event.preventDefault(); status($("createStatus"), "Finish retrying the saved customer's document attachments before closing.", "error"); } });
   $("customerDialog").addEventListener("close", () => { if (!customerSmartScan?.pendingCustomerId) customerSmartScan?.clear(); });
