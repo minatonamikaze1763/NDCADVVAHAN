@@ -182,10 +182,11 @@ try{
   await page.locator("#insuranceType").selectOption("4");
   await page.locator("#landmark").fill("Example School");
   if(await page.evaluate(()=>window.__smartScanMock.uploads.length))throw new Error("Documents uploaded before employee saved the customer.");
-  if(await page.locator("#invoiceAmount").evaluate(field=>!field.required))throw new Error("Invoice Amount should be required for TR and Documents Upload.");
-  await page.locator('#customerForm button[type="submit"]').click();
-  await page.getByText(/Enter a valid Invoice amount greater than zero/i).waitFor({timeout:5000});
-  if(await page.evaluate(()=>window.__smartScanMock.creates.length))throw new Error("Customer creation was allowed without Invoice Amount.");
+  for (const key of ["invoiceAmount", "paymentMode"]) {
+    if(await page.locator("#"+key).evaluate(field=>field.required))throw new Error(key+" should be optional for TR and Documents Upload.");
+  }
+  await page.locator("#paymentMode").selectOption("");
+  if(await page.locator("#financerName").evaluate(field=>field.required))throw new Error("A blank payment mode should not require a financer.");
   await page.locator("#invoiceAmount").fill("0");
   await page.locator('#customerForm button[type="submit"]').click();
   await page.getByText(/Enter a valid Invoice amount greater than zero/i).waitFor({timeout:5000});
@@ -195,7 +196,7 @@ try{
   await page.locator('#customerForm button[type="submit"]').click();
   await page.getByText(/Enter a valid Invoice amount greater than zero/i).waitFor({timeout:5000});
   if(await page.evaluate(()=>window.__smartScanMock.creates.length))throw new Error("Customer creation was allowed with a negative Invoice Amount.");
-  await page.locator("#invoiceAmount").fill("120000");
+  await page.locator("#invoiceAmount").fill("");
   await page.locator("#exShowroomPrice").fill("");
   if(await page.locator("#exShowroomPrice").evaluate(field=>field.required))throw new Error("Ex-showroom Price should remain optional for TR and Documents Upload.");
   await page.locator('#customerForm button[type="submit"]').click();
@@ -203,7 +204,7 @@ try{
   const createsBeforeRetry=await page.evaluate(()=>window.__smartScanMock.creates.length);
   if(createsBeforeRetry!==1)throw new Error("Expected exactly one customer creation before retry.");
   const savedFields=await page.evaluate(()=>window.__smartScanMock.creates[0]);
-  for(const [key,value] of Object.entries({dateOfBirth:"2006-06-08",gender:"Male",relationshipType:"S/O",houseNumber:"12-34-567",invoiceNumber:"INV-123",invoiceAmount:"120000",exShowroomPrice:""})){
+  for(const [key,value] of Object.entries({dateOfBirth:"2006-06-08",gender:"Male",relationshipType:"S/O",houseNumber:"12-34-567",invoiceNumber:"INV-123",invoiceAmount:"",paymentMode:"",exShowroomPrice:""})){
     if(savedFields[key]!==value)throw new Error("Customer save request omitted or changed "+key+": "+JSON.stringify(savedFields[key]));
   }
   const savedAddress=[savedFields.houseNumber,savedFields.villageTown,savedFields.landmark].join(" ");if(!savedAddress.includes("Chandra Nagar")||!savedAddress.includes("Example School")||["buildingName","street","locality","colony","postOffice"].some(key=>Object.hasOwn(savedFields,key)))throw new Error("Customer save request did not use only the original address fields: "+JSON.stringify(savedFields));

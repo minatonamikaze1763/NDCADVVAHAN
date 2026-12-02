@@ -641,11 +641,8 @@
     const documentOnly = $("customerPurpose").value === "document-upload";
     const exShowroomPrice = $("exShowroomPrice");
     const invoiceAmount = $("invoiceAmount");
-    const invoiceAmountRequirement = $("invoiceAmountRequirement");
     exShowroomPrice.setCustomValidity("");
     invoiceAmount.setCustomValidity("");
-    invoiceAmountRequirement.textContent = documentOnly ? "Optional" : "Required";
-    invoiceAmountRequirement.className = documentOnly ? "optional" : "required";
     const keepVisible = new Set(["customerName", "chassisNumber", "customerPurpose"]);
     const fields = [...$("customerForm").querySelectorAll(".customer-field")];
     const canUpgradePurpose = Boolean(editingCustomerId) && editingCustomerPurpose === "document-upload";
@@ -668,7 +665,6 @@
     $("customerPurpose").closest(".customer-field").hidden = Boolean(editingCustomerId) && !canUpgradePurpose;
     restorePurposeFieldStates();
     exShowroomPrice.required = false;
-    invoiceAmount.required = true;
     validateInvoiceAmount();
     syncFinancerField();
     syncAddressFields();
@@ -688,7 +684,8 @@
   }
   function validateInvoiceAmount() {
     const field = $("invoiceAmount");
-    const valid = $("customerPurpose").value === "document-upload" || (Number.isFinite(Number(field.value)) && Number(field.value) > 0);
+    const value = field.value.trim();
+    const valid = $("customerPurpose").value === "document-upload" || (value === "" && !field.validity.badInput) || (Number.isFinite(Number(value)) && Number(value) > 0);
     field.setCustomValidity(valid ? "" : "Enter a valid Invoice amount greater than zero.");
     return valid;
   }
