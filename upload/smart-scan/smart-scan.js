@@ -60,8 +60,10 @@ function removeFile(slot,renderAgain=true){
 }
 function preview(slot){
   const item=state.files[slot];if(!item)return;
+  const isPdf=item.file.type==="application/pdf"||/\.pdf$/i.test(item.file.name);
+  if(isPdf&&typeof state.bridge?.previewDocument==="function"){void state.bridge.previewDocument(item.file);return;}
   const dlg=document.createElement("dialog");dlg.className="ndc-ss-preview";
-  const content=item.file.type==="application/pdf"||/\.pdf$/i.test(item.file.name)?`<iframe title="Document preview" src="${item.previewUrl}"></iframe>`:`<img alt="Selected document preview" src="${item.previewUrl}">`;
+  const content=`<img alt="Selected document preview" src="${item.previewUrl}">`;
   dlg.innerHTML=`<div><strong>${escape(item.file.name)}</strong><button type="button">Close</button></div>${content}`;
   dlg.querySelector("button").onclick=()=>dlg.close();dlg.addEventListener("close",()=>dlg.remove(),{once:true});document.body.append(dlg);dlg.showModal();
 }
