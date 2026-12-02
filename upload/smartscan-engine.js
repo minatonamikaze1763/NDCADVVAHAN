@@ -49,6 +49,7 @@
       const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Image processing is unavailable in this browser.");
+      context.fillStyle = "#fff"; context.fillRect(0, 0, width, height);
       context.translate(width / 2, height / 2); context.rotate(radians); context.drawImage(bitmap, -sourceW / 2, -sourceH / 2, sourceW, sourceH);
       return canvas;
     } finally { bitmap.close?.(); }
