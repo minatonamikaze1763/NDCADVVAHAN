@@ -1,5 +1,6 @@
 /* NDC Smart Scan — customer form design-system styles */
 .ndc-ss-root{grid-column:1/-1;min-width:0;margin:0}
+#ndcSmartScanCustomerHost [data-slot="salecard"]{display:none!important}
 .ndc-smart-scan{grid-column:1/-1;min-width:0;overflow:hidden;border:1px solid var(--line,#302d25);border-radius:10px;background:#11110f;color:var(--text,#f6f3eb)}
 .ndc-smart-scan>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:10px 13px;color:var(--text,#f6f3eb);font:600 .9rem/1.3 "DM Sans",sans-serif;cursor:pointer;list-style:none}
 .ndc-smart-scan>summary::-webkit-details-marker{display:none}

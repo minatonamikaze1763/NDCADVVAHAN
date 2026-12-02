@@ -158,6 +158,7 @@
         </div>
         <button id="closeDialog" class="quiet customer-dialog-close" type="button" aria-label="Close">✕</button>
       </div>
+      <div id="ndcSmartScanCustomerHost" class="customer-field full ndc-ss-root"></div>
       <label class="customer-field customer-purpose-field">
         <span class="customer-field-heading"><span>Customer purpose</span><span class="required">Required</span></span>
         <select id="customerPurpose" required>
@@ -1045,7 +1046,7 @@
         <span class="customer-field-heading"><span>Payment remarks</span><span class="optional">Optional</span></span>
         <input id="paymentRemarks" data-finance-field maxlength="500">
       </label>
-      <div id="ndcSmartScanCustomerHost" class="customer-field full ndc-ss-root" hidden style="display: none"></div>
+
       <p id="createStatus" class="status full" role="status"></p>
       <button class="primary full customer-form-submit" type="submit">Create customer</button>
     </form>
