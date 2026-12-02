@@ -1052,7 +1052,7 @@
     const update = () => {
       const captured = photos.filter(Boolean).length;
       captureButtons.forEach((button, index) => {
-        if(multiNative){button.disabled=saving||capturing;button.dataset.captured=String(captured===photos.length);const label=`${captured===photos.length?'Retake':'Scan'} ${labels.length} photos`;button.title=label;button.setAttribute('aria-label',label);button.innerHTML=`<span class="numbered-camera-icon">${actionIconSvg.camera}<span class="camera-number-badge">${labels.length}</span></span><span class="button-label">${label}</span>`;return;}
+        if(multiNative){button.disabled=saving||capturing;button.dataset.captured=String(captured===photos.length);const label=`Take ${labels.length} Photos`;button.title=label;button.setAttribute('aria-label',label);button.innerHTML=`<span class="numbered-camera-icon">${actionIconSvg.camera}</span><span>${label}</span>`;return;}
         const action = photos[index] ? "Retake" : "Capture";
         button.disabled = saving;
         button.dataset.captured = String(Boolean(photos[index]));
@@ -1067,24 +1067,27 @@
       } else {
         save.textContent = saveLabel;
         progress.textContent = captured === photos.length
-          ? `All ${captured} photos captured. Combine and save the PDF.`
+          ? (multiNative ? `All ${captured} photos captured. ${capturing?'Saving PDF…':'Tap the camera to retry.'}` : `All ${captured} photos captured. Combine and save the PDF.`)
           : `${captured} of ${photos.length} photos captured.`;
       }
     };
     let saving = false;
     let saved = false;
     if(multiNative){
-      const button=document.createElement('button');button.type='button';button.className='secondary native-capture-page icon-only';
+      const button=document.createElement('button');button.type='button';button.className='secondary native-capture-page';button.style.width='100%';
       button.addEventListener('click',async()=>{
         if(capturing||saving||!(await ensureActiveSession()))return;
         capturing=true;update();let message='';
         try{
-          const files=await withLoadingBarrier('Scanning '+documentName,'Please wait while scanned photos are prepared.',()=>captureNativePages(labels.length));
+          await withLoadingBarrier('Scanning and saving '+documentName,'Please wait while scanned photos are prepared, combined and saved.',async()=>{
+          const files=await captureNativePages(labels.length);
           if(files.length!==labels.length){message=`Capture exactly ${labels.length} photos in order: ${labels.join(', ')}. Previous photos kept.`;return;}
           const max=row.dataset.doc==='form20'?Math.floor((390*1024-20*1024)/labels.length):180000;
           const prepared=await withLoadingBarrier('Preparing '+documentName,'Preparing scanned pages for the PDF.',()=>Promise.all(files.map(file=>prepareNativeScan(file,max))));
           if(!row.isConnected)return;
           photos.splice(0,photos.length,...prepared);saved=false;
+          await onSave(photos.slice(),progress);saved=true;
+          });
         }catch(error){message=error.message||'Unable to scan. Please retry.';}finally{capturing=false;update();if(message)progress.textContent=message;}
       });captureButtons.push(button);capturePages.append(button);
     }else labels.forEach((label, index) => {
@@ -1138,7 +1141,7 @@
         update();
       }
     });
-    actions.append(save, progress);
+    if(!multiNative)actions.append(save);actions.append(progress);
     row._nativeCameraPhotos = photos;
     update();
   }
