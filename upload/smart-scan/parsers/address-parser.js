@@ -7,9 +7,8 @@ const JUNK=/(?:www\.|help@|download|scan\s+(?:this|the)|verify\s+online|governme
 const UNLABELED_HOUSE=/^\d{1,5}(?:\s*[-/]\s*\d{1,5}){1,2}(?:\s*[-/]\s*[A-Z0-9]{1,6})?[.,;]?$/i;
 function isNoise(line){
   if(!line||END.test(line)||JUNK.test(line)||/(?:\d[\s-]*){12,}/.test(line)||/(?:\d[\s-]*){16}/.test(line))return true;
-  const letters=[...line].filter(c=>/\p{L}/u.test(c)).length,digits=[...line].filter(c=>/\d/.test(c)).length,allowed=[...line].filter(c=>/[\p{L}\p{N}\s.,/#()'’&;:"“”:-]/u.test(c)).length;
+  const letters=[...line].filter(c=>/\p{L}/u.test(c)).length,digits=[...line].filter(c=>/\d/.test(c)).length,allowed=[...line].filter(c=>/[\p{L}\p{N}\s\p{P}\p{S}]/u.test(c)).length;
   if([...line].length>100||letters+digits<3||allowed/line.length<.86||digits>0&&letters===0&&digits<6&&!UNLABELED_HOUSE.test(line))return true;
-  if(/[|{}<>@#$%^*_~]/.test(line))return true;
   return false;
 }
 function cleanAddressLines(lines){
@@ -72,7 +71,7 @@ export function parseAddress(text){
   // Retain unlabeled address lines as usable locality/landmark evidence without
   // treating VTC or PO as a mandal.
   const known=[out.houseNumber?.value,out.buildingName?.value,out.street?.value,out.landmark?.value,out.colony?.value,out.villageTown?.value,out.postOffice?.value,out.talukaName?.value,out.districtCode?.value,out.stateName?.value,out.pincode?.value].filter(Boolean).map(v=>v.toLowerCase());
-  const unlabeled=addressLines.filter(line=>!/^(?:h\s*\.?\s*no|house|door|flat|building|apartment|complex|street|road|cross|lane|landmark|near|colony|locality|area|vtc|village|town|city|post\s*office|po|mandal|taluk|taluka|tehsil|sub-?district|district|dist\.?|state|pin|details\s+as\s+on)(?:\b|\s*:)/i.test(line)&&!known.includes(line.toLowerCase())&&!STATES.some(name=>name.toLowerCase()===line.toLowerCase())&&!/^[1-9]\d{5}$/.test(line.replace(/\D/g,"")));
+  const unlabeled=addressLines.filter(line=>!/^(?:h\s*\.?\s*no|house|door|flat|building|apartment|complex|street|road|cross|lane|landmark|near|colony|locality|area|vtc|village|town|city|post\s*office|po|mandal|taluk|taluka|tehsil|sub-?district|district|dist\.?|state|pin|details\s+as\s+on)(?:\b|\s*:)/i.test(line)&&!/\b(?:VTC|PO|post\s*office|mandal|taluk|taluka|tehsil|district|dist\.?|state|pin|details\s+as\s+on)\s*:/i.test(line)&&!known.includes(line.toLowerCase())&&!STATES.some(name=>name.toLowerCase()===line.toLowerCase())&&!/^[1-9]\d{5}$/.test(line.replace(/\D/g,"")));
   if(unlabeled.length){
     const inferredStreet=unlabeled.filter(line=>/\b(?:road|street|cross|lane)$/i.test(line));
     if(inferredStreet.length&&!out.street)add(out,"street",inferredStreet.join(", "),.68,false);
