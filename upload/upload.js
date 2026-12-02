@@ -616,7 +616,17 @@
     if (logoutWarning) status($("loginStatus"), logoutWarning, "error");
     logoutInProgress = false;
   });
-  function syncFinancerField() { const financing = $("paymentMode").value === "Finance"; $("financerField").hidden = !financing; $("financerName").disabled = !financing; $("financerName").required = financing; if (!financing) $("financerName").value = ""; }
+  function syncFinancerField() {
+    const financing = $("customerPurpose").value !== "document-upload" && $("paymentMode").value === "Finance";
+    $("financerField").hidden = !financing;
+    $("financerName").disabled = !financing;
+    $("financerName").required = financing;
+    if (!financing) $("financerName").value = "";
+    for (const field of financeOnlyFields) {
+      field.closest(".customer-field").hidden = !financing;
+      field.disabled = !financing;
+    }
+  }
   function syncDistrictOptions(selectedCode = "", selectedMandal = "") {
     const selector = $("districtCode");
     const stateName = $("stateName").value;
@@ -652,6 +662,7 @@
     });
   }
   const financeFields = [...$("customerForm").querySelectorAll("[data-finance-field]")];
+  const financeOnlyFields = [$("hypothecationStatus"), ...financeFields];
   let purposeFieldStates = null;
   function restorePurposeFieldStates() {
     if (!purposeFieldStates) return;
@@ -812,9 +823,11 @@
       const customerData = { chassisNumber: id ? $("chassisNumber").value : chassisNumber, customerName: $("customerName").value };
       if (!id) customerData.customerPurpose = customerPurpose;
       else if (editingCustomerPurpose === "document-upload" && customerPurpose === "tr-and-documents-upload") customerData.customerPurpose = customerPurpose;
-      if (customerPurpose !== "document-upload") Object.assign(customerData, { careOfName: $("careOfName").value.trim().toUpperCase(), dateOfBirth: $("dateOfBirth").value, birthYear: $("birthYear").value, gender: $("gender").value, relationshipType: $("relationshipType").value, stateName: $("stateName").value, ownershipType: $("ownershipType").value, specialNumberSelection: $("specialNumberSelection").value, engineNumber: $("engineNumber").value, ownerCategory: $("ownerCategory").value, mobileNumber: $("mobileNumber").value, alternateMobileNumber: $("alternateMobileNumber").value, email: $("email").value.trim(), panNumber: $("panNumber").value.trim().toUpperCase(), aadhaarNumber: $("aadhaarNumber").value.replace(/[^0-9]/g, ""), addressFillType: $("addressFillType").value, houseNumber: $("houseNumber").value, villageTown: $("villageTown").value, landmark: $("landmark").value, districtCode: $("districtCode").value, talukaCode: $("talukaCode").value, talukaName: $("talukaCode").selectedOptions[0]?.textContent.trim() || "", pincode: $("pincode").value, paymentMode: $("paymentMode").value, financerName: $("financerName").value, insuranceType: $("insuranceType").value, insuranceCompany: $("insuranceCompany").value, insurancePolicyNumber: $("insurancePolicyNumber").value, insuranceStartDate: $("insuranceStartDate").value, applicationNumber: $("applicationNumber").value, invoiceNumber: $("invoiceNumber").value, invoiceDate: $("invoiceDate").value, saleDate: $("saleDate").value, vehicleModel: $("vehicleModel").value, variant: $("variant").value, manufacturer: $("manufacturer").value, vehicleColor: $("vehicleColor").value, manufacturingMonthYear: $("manufacturingMonthYear").value, hypothecationStatus: $("hypothecationStatus").value, purchaseAmount: $("purchaseAmount").value, exShowroomPrice: $("exShowroomPrice").value, invoiceAmount: $("invoiceAmount").value, onRoadPrice: $("onRoadPrice").value, insuranceAmount: $("insuranceAmount").value, roadTax: $("roadTax").value, registrationCharges: $("registrationCharges").value });
+      if (customerPurpose !== "document-upload") Object.assign(customerData, { careOfName: $("careOfName").value.trim().toUpperCase(), dateOfBirth: $("dateOfBirth").value, birthYear: $("birthYear").value, gender: $("gender").value, relationshipType: $("relationshipType").value, stateName: $("stateName").value, ownershipType: $("ownershipType").value, specialNumberSelection: $("specialNumberSelection").value, engineNumber: $("engineNumber").value, ownerCategory: $("ownerCategory").value, mobileNumber: $("mobileNumber").value, alternateMobileNumber: $("alternateMobileNumber").value, email: $("email").value.trim(), panNumber: $("panNumber").value.trim().toUpperCase(), aadhaarNumber: $("aadhaarNumber").value.replace(/[^0-9]/g, ""), addressFillType: $("addressFillType").value, houseNumber: $("houseNumber").value, villageTown: $("villageTown").value, landmark: $("landmark").value, districtCode: $("districtCode").value, talukaCode: $("talukaCode").value, talukaName: $("talukaCode").selectedOptions[0]?.textContent.trim() || "", pincode: $("pincode").value, paymentMode: $("paymentMode").value, financerName: $("financerName").value, insuranceType: $("insuranceType").value, insuranceCompany: $("insuranceCompany").value, insurancePolicyNumber: $("insurancePolicyNumber").value, insuranceStartDate: $("insuranceStartDate").value, applicationNumber: $("applicationNumber").value, invoiceNumber: $("invoiceNumber").value, invoiceDate: $("invoiceDate").value, saleDate: $("saleDate").value, vehicleModel: $("vehicleModel").value, variant: $("variant").value, manufacturer: $("manufacturer").value, vehicleColor: $("vehicleColor").value, manufacturingMonthYear: $("manufacturingMonthYear").value, purchaseAmount: $("purchaseAmount").value, exShowroomPrice: $("exShowroomPrice").value, invoiceAmount: $("invoiceAmount").value, onRoadPrice: $("onRoadPrice").value, insuranceAmount: $("insuranceAmount").value, roadTax: $("roadTax").value, registrationCharges: $("registrationCharges").value });
       if (customerPurpose !== "document-upload") {
-        for (const field of financeFields) customerData[field.id] = field.value.trim();
+        for (const field of financeOnlyFields) {
+          if (!field.disabled) customerData[field.id] = field.id === "hypothecationStatus" ? field.value : field.value.trim();
+        }
       }
       const body = JSON.stringify(customerData);
       const data = await request(id ? `/api/upload-portal/customers/${id}` : "/api/upload-portal/customers", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body });
