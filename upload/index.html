@@ -993,6 +993,50 @@
         <span class="customer-field-heading"><span>Registration charges</span><span class="optional">Optional</span></span>
         <input id="registrationCharges" type="number" min="0" step="0.01">
       </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Down payment (₹)</span><span class="optional">Optional</span></span>
+        <input id="downPayment" data-finance-field type="number" min="0" max="999999999999.99" step="0.01">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Financed amount (₹)</span><span class="optional">Optional</span></span>
+        <input id="financedAmount" data-finance-field type="number" min="0" max="999999999999.99" step="0.01">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Financier disbursement amount (₹)</span><span class="optional">Optional</span></span>
+        <input id="financierDisbursementAmount" data-finance-field type="number" min="0" max="999999999999.99" step="0.01">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Financier disbursement date</span><span class="optional">Optional</span></span>
+        <input id="financierDisbursementDate" data-finance-field type="date" max="9999-12-31">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Payment method</span><span class="optional">Optional</span></span>
+        <input id="paymentMethod" data-finance-field maxlength="40" placeholder="e.g. UPI, bank transfer, card">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Payment reference</span><span class="optional">Optional</span></span>
+        <input id="paymentReference" data-finance-field maxlength="100">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>EMI amount (₹)</span><span class="optional">Optional</span></span>
+        <input id="emiAmount" data-finance-field type="number" min="0" max="999999999999.99" step="0.01">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Tenure (months)</span><span class="optional">Optional</span></span>
+        <input id="tenureMonths" data-finance-field type="number" min="1" max="999" step="1">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Interest rate (%)</span><span class="optional">Optional</span></span>
+        <input id="interestRate" data-finance-field type="number" min="0" max="100" step="0.01">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Balance payable (₹)</span><span class="optional">Optional</span></span>
+        <input id="balancePayable" data-finance-field type="number" min="0" max="999999999999.99" step="0.01">
+      </label>
+      <label class="customer-field full">
+        <span class="customer-field-heading"><span>Payment remarks</span><span class="optional">Optional</span></span>
+        <input id="paymentRemarks" data-finance-field maxlength="500">
+      </label>
       <div id="ndcSmartScanCustomerHost" class="customer-field full ndc-ss-root" hidden style="display: none"></div>
       <p id="createStatus" class="status full" role="status"></p>
       <button class="primary full customer-form-submit" type="submit">Create customer</button>
@@ -1025,7 +1069,7 @@
   <script src="/upload/vendor/pdf.min.js?v=3.11.174"></script>
   <script src="/upload/vendor/jspdf.umd.min.js?v=2.5.1"></script>
   <script src="telangana-district-mandals.js?v=mandal-values-20261127"></script>
-  <script src="upload.js?v=android-pdf-preview-20261202-2" defer></script>
+  <script src="upload.js?v=finance-clipboard-20261202" defer></script>
 </body>
 </html>
 
