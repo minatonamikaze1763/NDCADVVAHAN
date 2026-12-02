@@ -592,7 +592,7 @@
     logoutInProgress = false;
   });
   function syncFinancerField() { const financing = $("paymentMode").value === "Finance"; $("financerField").hidden = !financing; $("financerName").disabled = !financing; $("financerName").required = financing; if (!financing) $("financerName").value = ""; }
-  function syncDistrictOptions(selectedCode = "") {
+  function syncDistrictOptions(selectedCode = "", selectedMandal = "") {
     const selector = $("districtCode");
     const stateName = $("stateName").value;
     const districts = (window.NDC_TELANGANA_DISTRICT_MANDALS || [])
@@ -601,7 +601,7 @@
     for (const item of districts) selector.add(new Option(item.district, item.districtCode));
     selector.disabled = districts.length === 0;
     selector.value = districts.some(item => item.districtCode === String(selectedCode)) ? String(selectedCode) : "";
-    syncMandalOptions();
+    syncMandalOptions(selectedMandal);
   }
   function syncMandalOptions(selectedValue = "", legacyName = "") {
     const selector = $("talukaCode");
@@ -672,7 +672,7 @@
     validateInvoiceAmount();
     syncFinancerField();
     syncAddressFields();
-    syncDistrictOptions($("districtCode").value);
+    syncDistrictOptions($("districtCode").value, $("talukaCode").value);
   }
   $("stateName").addEventListener("change", () => syncDistrictOptions());
   $("districtCode").addEventListener("change", () => syncMandalOptions());
