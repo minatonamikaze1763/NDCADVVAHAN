@@ -1907,7 +1907,6 @@
         row.append(select, aadhaarCaptureHint, aadhaarCaptureControls);
       }
       const actions = document.createElement("div"); actions.className = "doc-actions"; const camera = document.createElement("button"); camera.type = "button"; camera.className = "secondary"; setIconButton(camera, "camera", "Camera"); camera.addEventListener("click", () => safeFileInput(id, true)); const browse = document.createElement("button"); browse.type = "button"; browse.className = "secondary"; setIconButton(browse, "upload", "Upload"); browse.addEventListener("click", () => safeFileInput(id, false)); actions.append(camera, browse);
-      if (smartScanEnabled) { const scan = document.createElement("button"); scan.type = "button"; scan.className = "secondary smartscan-action"; scan.textContent = "Scan Document"; scan.addEventListener("click", async () => { if (id === "address-proof" && !addressTypeSelect?.value) { status($("saveStatus"), "Choose an Address Proof type before scanning.", "error"); return; } scan.disabled = true; try { const files = await selectSmartScan(id); if (!files?.length) return; row._file = files[0]; row._pages = []; row.querySelector(".doc-state").textContent = row._savedDocument ? "Scanned replacement ready" : "Scanned image ready"; updateDocumentSaveButton($("customerView")); await loadSelectedFilePreview(row, row._file); } catch (error) { status($("saveStatus"), error.message, "error"); } finally { scan.disabled = false; } }); actions.append(scan); }
       actions.append(row._summaryPreviewButton);
       if (id === "address-proof") {
         const updateAadhaarOption = () => { const visible = addressTypeSelect.value === "Aadhaar"; aadhaarCaptureControls.hidden = !visible; aadhaarCaptureHint.hidden = !visible; };
@@ -1927,26 +1926,6 @@
     });
     const form20 = document.createElement("section"); form20.className = "doc-row full"; form20.dataset.doc = "form20"; form20._documentName = "Form 20 (Finance)"; const saved20 = customer.documents?.form20; form20._savedDocument = saved20 || null; const ftitle = createDocTitleRow("Form 20 (Finance)", saved20); const fstate = document.createElement("div"); fstate.className = `doc-state${saved20 ? " saved" : ""}`; fstate.textContent = saved20 ? "" : "Upload a PDF (3+ pages) or capture three photos"; form20.append(ftitle, fstate); addPreviewPair(form20, customer, "form20", saved20);
     const form20Actions = document.createElement("div"); form20Actions.className = "doc-actions form20-actions form20-action-strip";
-    const form20Preview = document.createElement("button"); form20Preview.type = "button"; form20Preview.className = "secondary doc-summary-preview form20-action-preview";
-    form20Preview.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span class="button-label">Preview</span>';
-    const updateForm20PreviewButton = () => { const available = !!(form20._file || form20._pages?.length || form20._savedDocument); form20Preview.disabled = !available; form20Preview.setAttribute("aria-label", available ? "Preview Form 20" : "No Form 20 to preview"); form20Preview.title = form20Preview.getAttribute("aria-label"); };
-    form20Preview.addEventListener("click", async () => {
-      if (form20._file) { showFullscreenPreview(form20._file); return; }
-      if (form20._pages?.length) { showFullscreenPreview(form20._pages[0]); return; }
-      const saved = form20._savedDocument;
-      if (!saved) return;
-      form20Preview.disabled = true;
-      try {
-        await withLoadingBarrier("Loading preview", "Please wait while we load this document preview.", async () => {
-          const blob = await request(`/api/upload-portal/customers/${customer._id}/documents/form20`, {}, true);
-          const savedFile = new File([blob], saved.filename, {type:saved.contentType || blob.type});
-          await showFullscreenPreview(savedFile, saved);
-        });
-      } catch(error) { form20Preview.title = error.message || "Preview unavailable"; }
-      finally { updateForm20PreviewButton(); }
-    });
-    updateForm20PreviewButton();
-    form20Actions.append(form20Preview);
     const form20CaptureControls = document.createElement("div"); form20CaptureControls.className = "doc-actions native-capture-group"; form20CaptureControls.hidden = !window.matchMedia("(max-width:680px)").matches;
     addNativeMultiPhotoCapture(form20CaptureControls, form20, {
       labels:["Page 1", "Page 2", "Page 3"], documentName:"Form 20", saveLabel:"Combine and save Form 20 PDF",
@@ -1957,15 +1936,11 @@
     choose20.addEventListener("click", async () => { if (!(await ensureActiveSession())) return; const input = document.createElement("input"); input.type = "file"; input.accept = "application/pdf,image/*"; input.multiple = true; input.addEventListener("change", async () => {
       if (!(await ensureActiveSession())) return;
       const files = [...(input.files || [])]; const pdfs = files.filter(file => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
-      if (pdfs.length) { if (pdfs.length !== 1 || files.length !== 1) { status($("saveStatus"), "Choose one Form 20 PDF by itself.", "error"); return; } form20._file = pdfs[0]; form20._pages = []; form20.querySelector(".doc-state").textContent = form20._savedDocument ? "Replacement selected" : "Form 20 file selected"; updateDocumentSaveButton(host); updateForm20PreviewButton(); await loadSelectedFilePreview(form20, pdfs[0]); }
-      else { form20._file = null; form20._pages = files.slice(0, 30); form20.querySelector(".doc-state").textContent = files.length ? `${files.length} Form 20 photos selected` : "Upload a PDF (3+ pages) or capture three photos"; updateDocumentSaveButton(host); updateForm20PreviewButton(); if (files[0]) await loadSelectedFilePreview(form20, files[0]); else setPreview(form20._selectedPreview, null, "Selected"); }
+      if (pdfs.length) { if (pdfs.length !== 1 || files.length !== 1) { status($("saveStatus"), "Choose one Form 20 PDF by itself.", "error"); return; } form20._file = pdfs[0]; form20._pages = []; form20.querySelector(".doc-state").textContent = form20._savedDocument ? "Replacement selected" : "Form 20 file selected"; updateDocumentSaveButton(host); await loadSelectedFilePreview(form20, pdfs[0]); }
+      else { form20._file = null; form20._pages = files.slice(0, 30); form20.querySelector(".doc-state").textContent = files.length ? `${files.length} Form 20 photos selected` : "Upload a PDF (3+ pages) or capture three photos"; updateDocumentSaveButton(host); if (files[0]) await loadSelectedFilePreview(form20, files[0]); else setPreview(form20._selectedPreview, null, "Selected"); }
     }); input.click(); });
     form20Actions.append(choose20);
-    if (smartScanEnabled) {
-      const scan20 = document.createElement("button"); scan20.type = "button"; scan20.className = "secondary smartscan-action"; scan20.textContent = "Scan Document";
-      scan20.addEventListener("click", async () => { scan20.disabled = true; try { const files = await selectSmartScan("form20", true); if (!files?.length) return; if (files.length !== 3) { status($("saveStatus"), "Select or scan exactly three Form 20 pages.", "error"); return; } form20._file = null; form20._pages = files; fstate.textContent = `${files.length} scanned Form 20 page${files.length === 1 ? "" : "s"} ready`; updateForm20PreviewButton(); updateDocumentSaveButton(host); await loadSelectedFilePreview(form20, files[0]); } catch (error) { status($("saveStatus"), error.message, "error"); } finally { scan20.disabled = false; } }); form20Actions.append(scan20);
-    }
-    const delete20 = document.createElement("button"); delete20.type = "button"; delete20.className = "danger doc-delete-action"; setIconButton(delete20, "trash", "Delete"); delete20.addEventListener("click", async () => { if (form20._file || form20._pages?.length) { form20._file = null; form20._pages = []; setPreview(form20._selectedPreview, null, "Selected"); fstate.textContent = form20._savedDocument ? "" : "Upload a PDF (3+ pages) or capture three photos"; fstate.classList.toggle("saved", Boolean(form20._savedDocument)); updateForm20PreviewButton(); updateDocumentRowDeleteButton(form20); updateDocumentSaveButton(host); return; } const currentSaved = form20._savedDocument; if (!currentSaved || !confirm("Delete Form 20?")) return; delete20.disabled = true; try { await withLoadingBarrier("Deleting Form 20 (Finance)", "Please wait. Deleting Form 20 (Finance) from this customer record.", async () => { await request(`/api/upload-portal/customers/${customer._id}/documents/form20`, { method:"DELETE" }); }); await openCustomer(customer._id); } catch(error) { alert(error.message); updateDocumentRowDeleteButton(form20); } }); form20Actions.append(delete20); form20.append(form20Actions); updateDocumentRowDeleteButton(form20);
+    const delete20 = document.createElement("button"); delete20.type = "button"; delete20.className = "danger doc-delete-action"; setIconButton(delete20, "trash", "Delete"); delete20.addEventListener("click", async () => { if (form20._file || form20._pages?.length) { form20._file = null; form20._pages = []; setPreview(form20._selectedPreview, null, "Selected"); fstate.textContent = form20._savedDocument ? "" : "Upload a PDF (3+ pages) or capture three photos"; fstate.classList.toggle("saved", Boolean(form20._savedDocument)); updateDocumentRowDeleteButton(form20); updateDocumentSaveButton(host); return; } const currentSaved = form20._savedDocument; if (!currentSaved || !confirm("Delete Form 20?")) return; delete20.disabled = true; try { await withLoadingBarrier("Deleting Form 20 (Finance)", "Please wait. Deleting Form 20 (Finance) from this customer record.", async () => { await request(`/api/upload-portal/customers/${customer._id}/documents/form20`, { method:"DELETE" }); }); await openCustomer(customer._id); } catch(error) { alert(error.message); updateDocumentRowDeleteButton(form20); } }); form20Actions.append(delete20); form20.append(form20Actions); updateDocumentRowDeleteButton(form20);
     const form20Section = document.createElement("section"); form20Section.className = "form20-section"; form20Section.setAttribute("aria-labelledby", "form20SectionTitle");
     const form20SectionTitle = document.createElement("h2"); form20SectionTitle.id = "form20SectionTitle"; form20SectionTitle.className = "form20-section-title"; form20SectionTitle.textContent = "Form 20 document";
     form20Section.append(form20SectionTitle, form20);
