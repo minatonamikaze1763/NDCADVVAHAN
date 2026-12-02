@@ -2010,6 +2010,33 @@
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && token && sessionExpiry && Date.now() >= sessionExpiry) expireSession();
   });
+  function closeDialogFromAndroidBack(dialog) {
+    const cancel = new Event("cancel", { cancelable: true });
+    if (dialog.dispatchEvent(cancel)) dialog.close();
+  }
+  window.ndcHandleAndroidBack = () => {
+    const scanEditor = document.querySelector(".ndc-scan-dialog[open]");
+    if (scanEditor) { scanEditor.querySelector('[data-action="cancel"]')?.click(); return true; }
+
+    const nativePreview = document.querySelector(".native-preview-dialog[open]");
+    if (nativePreview) { nativePreview.querySelector(".native-preview-close")?.click(); return true; }
+
+    const discardDialog = $("discardChangesDialog");
+    if (discardDialog?.open) { $("keepEditing").click(); return true; }
+
+    const customerDialog = $("customerDialog");
+    if (customerDialog?.open) { closeDialogFromAndroidBack(customerDialog); return true; }
+
+    const otherDialogs = [...document.querySelectorAll("dialog[open]")];
+    if (otherDialogs.length) { closeDialogFromAndroidBack(otherDialogs[otherDialogs.length - 1]); return true; }
+
+    const customerView = $("customerView");
+    if (customerView && !customerView.hidden) {
+      const closeCustomer = customerView.querySelector('.customer-controls button[aria-label="Close customer"]');
+      if (closeCustomer) { closeCustomer.click(); return true; }
+    }
+    return false;
+  };
   void validate();
 })();
 
