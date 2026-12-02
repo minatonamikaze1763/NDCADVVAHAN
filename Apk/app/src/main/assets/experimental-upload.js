@@ -889,6 +889,18 @@
       host.append(row);
     }
   }
+  function refreshCustomerSummary(customer) {
+    const row = Array.from($("customerResults").querySelectorAll("[data-customer-id]")).find(el=>el.dataset.customerId===String(customer._id));
+    if (row && !customer.storageUnavailable) row.querySelector("small").textContent = `${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · ${Object.keys(customer.documents || {}).length} documents saved`;
+  }
+  function applyMissingFilter(host) {
+    if (!host) return;
+    const active=host.querySelector(".ndc-missing-filter")?.checked;
+    for(const row of host.querySelectorAll("[data-doc]")) {
+      const hide=!!(active && row._savedDocument && !row._file && !row._pages?.length && !row._nativeCameraPhotos?.length);
+      if(hide) row.style.setProperty("display","none","important"); else row.style.removeProperty("display");
+    }
+  }
   async function searchCustomers(query) {
     const host = $("customerResults");
     const requestSequence = ++customerSearchSequence;
@@ -905,7 +917,7 @@
       host.replaceChildren();
       host.removeAttribute("aria-busy");
       data.customers.forEach(customer => {
-        const button = document.createElement("button"); button.type = "button"; button.className = "result-row";
+        const button = document.createElement("button"); button.type = "button"; button.className = "result-row"; button.dataset.customerId=String(customer._id);
         const title = document.createElement("span"); title.textContent = customer.customerName; const meta = document.createElement("small"); meta.textContent = customer.storageUnavailable
           ? `${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · Google Drive unavailable; document status not checked`
           : `${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · ${Object.keys(customer.documents || {}).length} documents saved`;
@@ -1231,6 +1243,7 @@
     const savedCount = Object.keys(customer.documents).length;
     const count = host?.querySelector(".doc-toolbar .muted");
     if (count) count.textContent = savedCount + " of 12 saved";
+    refreshCustomerSummary(customer); applyMissingFilter(host);
     host?.querySelectorAll(".zip-download,.zip-share").forEach(button => { button.disabled = savedCount === 0; });
   }
   function updateSavedDocumentRow(customer, host, row, category, saved) {
@@ -1260,6 +1273,7 @@
     const savedCount = Object.keys(customer.documents).length;
     const count = host.querySelector(".doc-toolbar .muted");
     if (count) count.textContent = savedCount + " of 12 saved";
+    refreshCustomerSummary(customer); applyMissingFilter(host);
     host.querySelectorAll(".zip-download,.zip-share").forEach(button => { button.disabled = savedCount === 0; });
   }
   async function copyForm20ToInspection(customer, file, sourceFile) {
@@ -1294,7 +1308,7 @@
       if (inspectionRow) updateSavedDocumentRow(customer, host, inspectionRow, "inspection", inspectionSaved);
       else customer.documents = {...(customer.documents || {}), inspection:inspectionSaved};
     }
-    await searchCustomers($("search").value);
+    refreshCustomerSummary(customer);
     status($("saveStatus"), inspectionCopyError ? `Form 20 PDF saved, but Inspection copy failed: ${inspectionCopyError}` : autoForm20AsInspection ? "Form 20 PDF saved and copied to Inspection." : "Form 20 saved as one PDF. Continue with the next document.", inspectionCopyError ? "error" : "success");
   }
   async function saveCapturedAadhaar(customer, host, row, photos, progress) {
@@ -1309,7 +1323,7 @@
     result.subcategory = "Aadhaar";
     result.uploadedAt = new Date().toISOString();
     updateSavedDocumentRow(customer, host, row, "address-proof", result);
-    await searchCustomers($("search").value);
+    refreshCustomerSummary(customer);
     status($("saveStatus"), "Aadhaar front and back saved together as one PDF. Continue with the next document.", "success");
   }
   function safeFilenamePart(value) { return String(value || "customer").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80) || "customer"; }
@@ -1898,7 +1912,9 @@
         } else status(zipStatus, error.message, "error");
       } finally { shareZip.textContent = "Share ZIP"; setZipBusy(false); }
     });
-    toolbar.append(label, count, shareZip, zip, zipStatus); host.append(toolbar);
+    const missingLabel=document.createElement("label");missingLabel.style.cssText="display:flex;align-items:center;gap:6px";
+    const missing=document.createElement("input");missing.type="checkbox";missing.className="ndc-missing-filter";missing.addEventListener("change",()=>applyMissingFilter(host));missingLabel.append(missing,document.createTextNode("Missing documents only"));
+    toolbar.append(label, count, missingLabel, shareZip, zip, zipStatus); host.append(toolbar);
     const list = document.createElement("div"); list.className = "doc-list";
     documentDisplayOrder.filter(id => id !== "form20").forEach(id => {
       const name = categories.find(([category]) => category === id)?.[1] || id;
@@ -2027,7 +2043,7 @@
         } catch (error) { failures.push(`Form 20: ${error.message}`); }
       }
     }
-    try { const updated = await request(`/api/upload-portal/customers/${customer._id}`); currentCustomer = updated.customer; renderCustomer(currentCustomer); await searchCustomers($("search").value); status($("saveStatus"), failures.length ? `${saved} saved. ${failures.join(" ")}` : `${saved ? `${saved} document${saved === 1 ? "" : "s"} saved and prepared for VAHAN.` : "No new documents selected."}`, failures.length ? "error" : "success"); }
+    try { const updated = await request(`/api/upload-portal/customers/${customer._id}`); currentCustomer = updated.customer; renderCustomer(currentCustomer); refreshCustomerSummary(currentCustomer); status($("saveStatus"), failures.length ? `${saved} saved. ${failures.join(" ")}` : `${saved ? `${saved} document${saved === 1 ? "" : "s"} saved and prepared for VAHAN.` : "No new documents selected."}`, failures.length ? "error" : "success"); }
     catch (error) { const response = host.querySelector("#saveStatus") || result; status(response, error.message, "error"); }
     finally { setSaveBarrier(false); updateDocumentSaveButton(host); }
   }
