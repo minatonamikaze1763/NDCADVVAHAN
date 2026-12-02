@@ -57,7 +57,7 @@ function startAddress(lines){
 function labeledValue(lines,pattern,preserveDateValue=false){
   for(const line of lines){const m=line.match(pattern);if(m){
     let value=String(m[1]||"").replace(/[;,]+$/g,"").trim();
-    value=value.replace(/(?:[,;]\s*)?\b(?:SUB[\s-]*DISTRICT|DISTRICT|DIST|POST\s*OFFICE|P\s*\.?\s*O\.?|PO|VTC)\s*$/i,"").trim();
+    value=value.replace(/[,;]\s*\b(?:SUB[\s-]*DISTRICT|DISTRICT|DIST|POST\s*OFFICE|P\s*\.?\s*O\.?|PO|VTC)\s*[:#\-]?\s*$/i,"").trim();
     value=cleanAddressText(value,preserveDateValue?value:"");
     if(value&&(!isNoise(value)||/^[A-Z0-9][A-Z0-9/-]{0,30}$/i.test(value)))return value;
   }}
