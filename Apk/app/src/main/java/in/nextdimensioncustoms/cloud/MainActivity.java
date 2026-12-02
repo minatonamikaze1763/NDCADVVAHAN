@@ -24,13 +24,16 @@ public class MainActivity extends Activity {
   Uri u=Uri.parse(web.getUrl()==null?"":web.getUrl());
   return "https".equals(u.getScheme()) && "vahan.nextdimensioncustoms.in".equals(u.getHost());
  }
+ private int requestedPages=1;
  private class DownloadBridge {
-  @JavascriptInterface public void scan(){
+  @JavascriptInterface public void scan(){scanPages(1);}
+  @JavascriptInterface public void scanPages(int count){
    runOnUiThread(()->{
     if(!trustedPage() || nativeCameraPending)return;
     nativeCameraPending=true;
+    requestedPages=Math.max(1,Math.min(3,count));
     try {
-     com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions options=new com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.Builder().setGalleryImportAllowed(true).setPageLimit(1).setResultFormats(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.RESULT_FORMAT_JPEG).setScannerMode(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.SCANNER_MODE_FULL).build();
+     com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions options=new com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.Builder().setGalleryImportAllowed(true).setPageLimit(requestedPages).setResultFormats(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.RESULT_FORMAT_JPEG).setScannerMode(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.SCANNER_MODE_FULL).build();
      com.google.mlkit.vision.documentscanner.GmsDocumentScanning.getClient(options).getStartScanIntent(MainActivity.this).addOnSuccessListener(sender->{try{startIntentSenderForResult(sender,103,null,0,0,0);}catch(Exception e){scanFailed();}}).addOnFailureListener(e->scanFailed());
     }catch(Exception e){scanFailed();}
    });
@@ -190,8 +193,8 @@ public class MainActivity extends Activity {
   });
   if(state==null) web.loadUrl(HOME); else web.restoreState(state);
  }
- private void scanFailed(){nativeCameraPending=false;Toast.makeText(this,"Native scanner unavailable. Opening standard camera.",Toast.LENGTH_LONG).show();new DownloadBridge().capture();}
- private void scanResult(String value){nativeCameraPending=false;if(trustedPage())web.evaluateJavascript("window.ndcNativeCameraResult && window.ndcNativeCameraResult("+(value==null?"null":org.json.JSONObject.quote(value))+",true)",null);}
+ private void scanFailed(){nativeCameraPending=false;if(requestedPages>1){Toast.makeText(this,"Multi-page scanner unavailable. Please retry.",Toast.LENGTH_LONG).show();scanResult(null);return;}Toast.makeText(this,"Native scanner unavailable. Opening standard camera.",Toast.LENGTH_LONG).show();new DownloadBridge().capture();}
+ private void scanResult(String value){nativeCameraPending=false;if(trustedPage())web.evaluateJavascript("window.ndcNativeCameraResult && window.ndcNativeCameraResult("+(value==null?"null":value)+",true)",null);}
  private void cameraResult(String value){
   if(trustedPage())web.evaluateJavascript("window.ndcNativeCameraResult && window.ndcNativeCameraResult("+(value==null?"null":org.json.JSONObject.quote(value))+")",null);
  }
@@ -199,14 +202,19 @@ public class MainActivity extends Activity {
   super.onActivityResult(request,result,data);
   if(request==103){
    if(result!=RESULT_OK || data==null){scanResult(null);return;}
+   final int count=requestedPages;
    new Thread(()->{
     String value=null;
     try{
      com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult scan=com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult.fromActivityResultIntent(data);
-     if(scan!=null && scan.getPages()!=null && !scan.getPages().isEmpty()){
-      try(java.io.InputStream in=getContentResolver().openInputStream(scan.getPages().get(0).getImageUri());java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
-       if(in==null)throw new java.io.IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>25000000)throw new java.io.IOException("Scan too large");out.write(buf,0,n);}if(out.size()>0)value="data:image/jpeg;base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
+     if(scan!=null && scan.getPages()!=null && scan.getPages().size()==count){
+      org.json.JSONArray images=new org.json.JSONArray();
+      for(com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult.Page page:scan.getPages()){
+      try(java.io.InputStream in=getContentResolver().openInputStream(page.getImageUri());java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+       if(in==null)throw new java.io.IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>25000000)throw new java.io.IOException("Scan too large");out.write(buf,0,n);}if(out.size()==0)throw new java.io.IOException("Empty scan");images.put("data:image/jpeg;base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP));
       }
+      }
+      value=count==1?org.json.JSONObject.quote(images.getString(0)):images.toString();
      }
     }catch(Exception ignored){}
     final String output=value;runOnUiThread(()->{if(output==null)Toast.makeText(this,"Unable to read scan. Please retry.",Toast.LENGTH_LONG).show();scanResult(output);});

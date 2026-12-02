@@ -1026,9 +1026,18 @@
       input.click();
     });
   }
+  function captureNativePages(count){return new Promise(resolve=>{
+    if(window.ndcNativeCameraResult){resolve([]);return;}
+    window.ndcNativeCameraResult=async (data,nativeScan)=>{
+      delete window.ndcNativeCameraResult;
+      try{if(!nativeScan||!Array.isArray(data)||data.length!==count){resolve([]);return;}const files=[];for(const uri of data){const file=new File([await (await fetch(uri)).blob()],'capture.jpg',{type:'image/jpeg'});file.ndcNativeScan=true;files.push(file);}resolve(files);}catch(e){resolve([]);}
+    };try{window.NdcDownload.scanPages(count);}catch(e){delete window.ndcNativeCameraResult;resolve([]);}
+  });}
   function addNativeMultiPhotoCapture(actions, row, {labels, documentName, saveLabel, onSave}) {
     const photos = Array(labels.length).fill(null);
     const captureButtons = [];
+    let capturing = false;
+    const multiNative = typeof window.NdcDownload?.scanPages === 'function';
     const capturePages = document.createElement("div");
     capturePages.className = "native-capture-pages";
     const progress = document.createElement("p");
@@ -1043,6 +1052,7 @@
     const update = () => {
       const captured = photos.filter(Boolean).length;
       captureButtons.forEach((button, index) => {
+        if(multiNative){button.disabled=saving||capturing;button.dataset.captured=String(captured===photos.length);button.textContent=`${captured===photos.length?'Retake':'Scan'} ${labels.length} photos`;return;}
         const action = photos[index] ? "Retake" : "Capture";
         button.disabled = saving;
         button.dataset.captured = String(Boolean(photos[index]));
@@ -1050,7 +1060,7 @@
         button.title = `${action} ${labels[index]}`;
         button.innerHTML = `<span class="numbered-camera-icon">${actionIconSvg.camera}<span class="camera-number-badge">${index + 1}</span></span><span class="button-label">${action} ${labels[index]}</span>`;
       });
-      save.disabled = saving || saved || captured !== photos.length;
+      save.disabled = saving || capturing || saved || captured !== photos.length;
       if (saved) {
         save.textContent = "PDF saved";
         progress.textContent = `${documentName} PDF saved successfully.`;
@@ -1063,7 +1073,21 @@
     };
     let saving = false;
     let saved = false;
-    labels.forEach((label, index) => {
+    if(multiNative){
+      const button=document.createElement('button');button.type='button';button.className='secondary native-capture-page';
+      button.addEventListener('click',async()=>{
+        if(capturing||saving||!(await ensureActiveSession()))return;
+        capturing=true;update();let message='';
+        try{
+          const files=await captureNativePages(labels.length);
+          if(files.length!==labels.length){message=`Capture exactly ${labels.length} photos in order: ${labels.join(', ')}. Previous photos kept.`;return;}
+          const max=row.dataset.doc==='form20'?Math.floor((390*1024-20*1024)/labels.length):180000;
+          const prepared=[];for(const file of files)prepared.push(await prepareNativeScan(file,max));
+          if(!row.isConnected)return;
+          photos.splice(0,photos.length,...prepared);saved=false;
+        }catch(error){message=error.message||'Unable to scan. Please retry.';}finally{capturing=false;update();if(message)progress.textContent=message;}
+      });captureButtons.push(button);capturePages.append(button);
+    }else labels.forEach((label, index) => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "secondary native-capture-page icon-only";
@@ -1100,7 +1124,7 @@
     });
     actions.append(capturePages);
     save.addEventListener("click", async () => {
-      if (saving || saved || photos.some(photo => !photo)) return;
+      if (saving || capturing || saved || photos.some(photo => !photo)) return;
       if (!(await ensureActiveSession())) return;
       saving = true;
       update();
