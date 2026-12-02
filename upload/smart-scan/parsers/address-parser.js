@@ -91,7 +91,7 @@ export function parseAddress(text){
   const locality=labeledValue(addressLines,/(?:locality|area)\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N} .,'’&/-]{1,55})/iu);if(locality)add(out,"locality",locality,.82);
   const vtc=labeledValue(addressLines,/(?:VTC|village|town|city|गांव|ग्राम|शहर)\s*[:#\-]?\s*([\p{L}][\p{L} .,'’&/-]{1,45})/iu);if(vtc)add(out,"villageTown",vtc,.86);
   const po=labeledValue(addressLines,/(?:post\s*office|P\s*\.\s*O\s*\.?|PO|डाकघर|पोस्ट\s*ऑफिस)\s*[:#\-]?\s*([\p{L}][\p{L} .,'’&/-]{1,45})/iu);if(po)add(out,"postOffice",po,.84);
-  const mandal=labeledValue(addressLines,/(?:mandal|taluk|taluka|tehsil|sub-?district|तहसील)\s*[:#\-]?\s*([\p{L}][\p{L} .,'’&/-]{1,45})/iu);if(mandal)add(out,"talukaName",mandal,.86);
+  const mandal=labeledValue(addressLines,/(?:mandal|taluk|taluka|tehsil|sub[\s-]?district|तहसील)\s*[:#\-]?\s*([\p{L}][\p{L} .,'’&/-]{1,45})/iu);if(mandal)add(out,"talukaName",mandal,.86);
   const district=labeledValue(addressLines,/(?:^|[,;\n])\s*(?:district|dist\.?|जिला)\s*[:#\-]?\s*([\p{L}][\p{L} .,'’&/-]{1,45})/iu);if(district)add(out,"districtCode",district,.88);
   const stateAlias={"Telangana":["తెలంగాణ","तेलंगाना"],"Andhra Pradesh":["ఆంధ్రప్రదేశ్","आंध्र प्रदेश"]};
   const state=STATES.find(name=>new RegExp("(?:^|[^\\p{L}])"+name.replaceAll(" ","\\s+")+"(?:$|[^\\p{L}])","iu").test(addressText))||Object.entries(stateAlias).find(([,aliases])=>aliases.some(alias=>addressText.includes(alias)))?.[0];if(state)add(out,"stateName",state,.9);
