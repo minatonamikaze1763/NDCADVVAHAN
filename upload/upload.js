@@ -37,14 +37,15 @@
   let sessionValidationPromise = null;
   let logoutInProgress = false;
 
+  const customerSmartScanVisibility = () => ({ enabled: customerOCREnabled, isNew: !editingCustomerId, purpose: $("customerPurpose").value });
   async function ensureCustomerSmartScan() {
-    if (!customerSmartScanModulePromise) customerSmartScanModulePromise = import("./smart-scan/smart-scan.js").then(module => { customerSmartScan = module.mount($("ndcSmartScanCustomerHost"), { visibility: { enabled: customerOCREnabled, isNew: !editingCustomerId, purpose: $("customerPurpose").value }, bridge: { request, prepareUploadFile } }); return customerSmartScan; });
+    if (!customerSmartScanModulePromise) customerSmartScanModulePromise = import("./smart-scan/smart-scan.js").then(module => { customerSmartScan = module.mount($("ndcSmartScanCustomerHost"), { visibility: customerSmartScanVisibility(), bridge: { request, prepareUploadFile } }); return customerSmartScan; });
     return customerSmartScanModulePromise;
   }
   async function syncNdcSmartScanCustomer() {
-    const visibility = { enabled: customerOCREnabled, isNew: !editingCustomerId, purpose: $("customerPurpose").value };
+    const visibility = customerSmartScanVisibility();
     if (!customerOCREnabled || !visibility.isNew || visibility.purpose !== "tr-and-documents-upload") { customerSmartScan?.setVisibility(visibility); return; }
-    const scan = await ensureCustomerSmartScan(); scan.setVisibility(visibility);
+    const scan = await ensureCustomerSmartScan(); scan.setVisibility(customerSmartScanVisibility());
   }
 
   let editingCustomerId = null;
@@ -764,8 +765,8 @@
         $("dialogTitle").textContent = "Create customer";
         $("customerForm").querySelector("button[type=submit]").textContent = "Create customer";
         status($("createStatus"), "");
-        $("customerDialog").showModal();
         await syncNdcSmartScanCustomer();
+        $("customerDialog").showModal();
       });
     } finally {
       button.disabled = false;
