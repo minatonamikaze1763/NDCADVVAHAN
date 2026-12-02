@@ -5,6 +5,18 @@ const STATES=["Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh
 const END=/^(?:mobile|mobile\s*(?:no|number)|phone|contact|signature|digitally\s+signed|signature\s+not\s+verified|aadhaar(?:\s+number|\s+no\.?|\s+card)?|your\s+aadhaar|vid\b|virtual\s+id\b|enrol(?:ment|lment)|government\s+of\s+india|unique\s+identification|uidai|qr\b|instructions?|download|date\s+of\s+birth|dob|gender|male\b|female\b|not\s+a\s+proof)\b/i;
 const JUNK=/(?:www\.|help@|download|scan\s+(?:this|the)|verify\s+online|government\s+of\s+india|unique\s+identification\s+authority|uidai|aadhaar|update\s+your\s+details|helpline|toll.?free|do\s+not\s+share|not\s+(?:a\s+)?proof|instructions?|signature\s+not\s+verified|digitally\s+signed)/i;
 const UNLABELED_HOUSE=/^\d{1,5}(?:\s*[-/]\s*\d{1,5}){1,2}(?:\s*[-/]\s*[A-Z0-9]{1,6})?[.,;]?$/i;
+const ADDRESS_DATE=/\b(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{2,4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+\d{2,4})\b/i;
+const ADDRESS_FIELD_LABEL=/\b(?:SUB[\s-]*DISTRICT|DISTRICT|DIST|POST\s*OFFICE|P\s*\.?\s*O\.?|PO|VTC)\s*[:#-]\s*/gi;
+function cleanAddressText(value,houseNumber=""){
+  const protectedHouse=String(houseNumber||"").trim().replace(/\s*([./-])\s*/g,"$1").toLowerCase();
+  let text=String(value||"").replace(/\bdetails\s+as\s+on\s*[:\-]?\s*[^,;]*/gi," ");
+  text=text.replace(new RegExp(ADDRESS_DATE.source,"gi"),match=>{
+    const normalized=match.trim().replace(/\s*([./-])\s*/g,"$1").toLowerCase();
+    return normalized===protectedHouse?" "+match+" ":" ";
+  });
+  text=text.replace(ADDRESS_FIELD_LABEL," ");
+  return text.replace(/\s*([,;:])\s*/g,"$1 ").replace(/(?:[,;]\s*){2,}/g,", ").replace(/\s{2,}/g," ").replace(/^[,;: ]+|[,;: ]+$/g,"").trim();
+}
 function isNoise(line){
   if(!line||END.test(line)||JUNK.test(line)||/(?:\d[\s-]*){12,}/.test(line)||/(?:\d[\s-]*){16}/.test(line))return true;
   const letters=[...line].filter(c=>/\p{L}/u.test(c)).length,digits=[...line].filter(c=>/\d/.test(c)).length,allowed=[...line].filter(c=>/[\p{L}\p{N}\s\p{P}\p{S}]/u.test(c)).length;
@@ -26,7 +38,12 @@ function startAddress(lines){
   return lines.findIndex(x=>/^(?:H\s*No\.?|House\s*(?:No|Number)|Door\s*(?:No|Number)|Flat\s*(?:No|Number)|VTC\s*:|District\s*:|PIN(?:\s*Code)?\s*:)/i.test(x));
 }
 function labeledValue(lines,pattern){
-  for(const line of lines){const m=line.match(pattern);if(m){const value=String(m[1]||"").replace(/[;,]+$/g,"").trim();if(value&&(!isNoise(value)||/^[A-Z0-9][A-Z0-9/-]{0,30}$/i.test(value)))return value;}}
+  for(const line of lines){const m=line.match(pattern);if(m){
+    let value=String(m[1]||"").replace(/[;,]+$/g,"").trim();
+    value=value.replace(/(?:[,;]\s*)?\b(?:SUB[\s-]*DISTRICT|DISTRICT|DIST|POST\s*OFFICE|P\s*\.?\s*O\.?|PO|VTC)\s*$/i,"").trim();
+    value=cleanAddressText(value);
+    if(value&&(!isNoise(value)||/^[A-Z0-9][A-Z0-9/-]{0,30}$/i.test(value)))return value;
+  }}
   return "";
 }
 export function parseAddress(text){
@@ -48,7 +65,7 @@ export function parseAddress(text){
   }
   const addressLines=cleanAddressLines(section);const addressText=addressLines.join("\n");
   const labeledHouse=labeledValue(addressLines,/(?:house\s*(?:number|no\.?)|door\s*(?:number|no\.?)|flat\s*(?:number|no\.?)|h\s*\.?\s*no\.?|मकान\s*(?:संख्या|नं\.?))\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N}/-]{0,30})/iu);
-  const unlabeledHouse=addressLines.slice(0,3).map(line=>line.match(/^\s*(\d{1,5}(?:\s*[-/]\s*\d{1,5}){1,2}(?:\s*[-/]\s*[A-Z0-9]{1,6})?)(?=\s*(?:[,;. ]|$))/i)?.[1].replace(/\s*([/-])\s*/g,"$1")).find(Boolean);
+  const unlabeledHouse=addressLines.slice(0,3).map(line=>line.match(/^\s*(\d{1,5}(?:\s*[-/]\s*\d{1,5}){1,2}(?:\s*[-/]\s*[A-Z0-9]{1,6})?)(?=\s*(?:[,;. ]|$))/i)?.[1].replace(/\s*([/-])\s*/g,"$1")).find(value=>value&&!ADDRESS_DATE.test(value));
   const house=labeledHouse||unlabeledHouse;if(house)add(out,"houseNumber",house,labeledHouse?.9:.78,Boolean(labeledHouse));
   const building=labeledValue(addressLines,/(?:building|apartment|complex)\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N} .,'’&/-]{1,50})/iu);if(building)add(out,"buildingName",building,.82);
   const street=labeledValue(addressLines,/(?:street|road|cross|lane)\s*[:#\-]?\s*([\p{L}\p{N}][\p{L}\p{N} .,'’&/-]{1,55})/iu);if(street)add(out,"street",street,.82);
@@ -65,13 +82,13 @@ export function parseAddress(text){
   for(const line of lines){if(!/\b(?:mobile|phone|contact)\b|మొబైల్|फोन/i.test(line))continue;const m=line.match(/(?:\+91[\s-]?)?([6-9](?:[\s-]*\d){9})\b/),digits=m?.[1].replace(/\D/g,"");if(digits&&validMobile(digits)){add(out,"mobileNumber",digits,.9);break;}}
   if(addressLines.length){
     // Keep human-readable OCR lines while stripping labels that duplicate parsed data.
-    const detailsAsOn=lines.filter(line=>/^details\s+as\s+on\s*[:\-]/i.test(line));
-    const useful=[...addressLines.filter(line=>!/^PIN(?:\s*Code)?\s*:/i.test(line)),...detailsAsOn];const complete=[...new Set(useful)].join(", ");if(complete)add(out,"completeAddress",complete,.78,false);
+    const useful=addressLines.filter(line=>!/^PIN(?:\s*Code)?\s*:/i.test(line)).map(line=>cleanAddressText(line,house)).filter(Boolean);
+    const complete=[...new Set(useful)].join(", ");if(complete)add(out,"completeAddress",complete,.78,false);
   }
   // Retain unlabeled address lines as usable locality/landmark evidence without
   // treating VTC or PO as a mandal.
   const known=[out.houseNumber?.value,out.buildingName?.value,out.street?.value,out.landmark?.value,out.colony?.value,out.villageTown?.value,out.postOffice?.value,out.talukaName?.value,out.districtCode?.value,out.stateName?.value,out.pincode?.value].filter(Boolean).map(v=>v.toLowerCase());
-  const unlabeled=addressLines.filter(line=>!/^(?:h\s*\.?\s*no|house|door|flat|building|apartment|complex|street|road|cross|lane|landmark|near|colony|locality|area|vtc|village|town|city|post\s*office|po|mandal|taluk|taluka|tehsil|sub-?district|district|dist\.?|state|pin|details\s+as\s+on)(?:\b|\s*:)/i.test(line)&&!/\b(?:VTC|PO|post\s*office|mandal|taluk|taluka|tehsil|district|dist\.?|state|pin|details\s+as\s+on)\s*:/i.test(line)&&!known.includes(line.toLowerCase())&&!STATES.some(name=>name.toLowerCase()===line.toLowerCase())&&!/^[1-9]\d{5}$/.test(line.replace(/\D/g,"")));
+  const unlabeled=addressLines.filter(line=>!/^(?:h\s*\.?\s*no|house|door|flat|building|apartment|complex|street|road|cross|lane|landmark|near|colony|locality|area|vtc|village|town|city|post\s*office|po|mandal|taluk|taluka|tehsil|sub-?district|district|dist\.?|state|pin|details\s+as\s+on)(?:\b|\s*:)/i.test(line)&&!/\b(?:VTC|PO|post\s*office|mandal|taluk|taluka|tehsil|district|dist\.?|state|pin|details\s+as\s+on)\s*:/i.test(line)&&!known.includes(line.toLowerCase())&&!STATES.some(name=>name.toLowerCase()===line.toLowerCase())&&!/^[1-9]\d{5}$/.test(line.replace(/\D/g,""))).map(line=>cleanAddressText(line,house)).filter(line=>line&&!ADDRESS_DATE.test(line));
   if(unlabeled.length){
     const inferredStreet=unlabeled.filter(line=>/\b(?:road|street|cross|lane)$/i.test(line));
     if(inferredStreet.length&&!out.street)add(out,"street",inferredStreet.join(", "),.68,false);
