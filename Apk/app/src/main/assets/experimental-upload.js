@@ -959,6 +959,7 @@
     searchCustomers($("search").value);
   });
   $("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => searchCustomers($("search").value), 250); });
+    window.NDCVehicleReports?.mountSearch({ request, downloadBlob });
   let customerSearchSequence = 0;
   function renderCustomerSkeletons(host) {
     host.replaceChildren();
@@ -2039,6 +2040,7 @@
     const missingLabel=document.createElement("label");missingLabel.style.cssText="display:flex;align-items:center;gap:6px";
     const missing=document.createElement("input");missing.type="checkbox";missing.className="ndc-missing-filter";missing.addEventListener("change",()=>applyMissingFilter(host));missingLabel.append(missing,document.createTextNode("Missing documents only"));
     toolbar.append(label, count, missingLabel, shareZip, zip, zipStatus); host.append(toolbar);
+    window.NDCVehicleReports?.mountCustomer({ customer, toolbar, request, downloadBlob, onEdit: () => edit.click() });
     const list = document.createElement("div"); list.className = "doc-list";
     documentDisplayOrder.filter(id => id !== "form20").forEach(id => {
       const name = categories.find(([category]) => category === id)?.[1] || id;
