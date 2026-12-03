@@ -3006,3 +3006,9 @@ main {
 @media(max-width:680px) {
   .customer-expiry-permanent { margin:12px 15px 0; padding:11px 12px !important; }
 }
+
+/* Mobile uses the existing browser preview panels; desktop retains the eye action. */
+@media (max-width:680px) {
+  #customerView .doc-actions:not(.native-capture-group) > .doc-summary-preview,
+  #customerView .doc-file-summary .doc-summary-preview { display:none !important; }
+}
