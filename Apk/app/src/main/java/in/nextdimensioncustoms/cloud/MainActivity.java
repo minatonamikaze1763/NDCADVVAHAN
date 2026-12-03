@@ -45,6 +45,22 @@ public class MainActivity extends Activity {
  private int requestedPages=1;
  private int requestedScanBytes=400000;
  private class DownloadBridge {
+  @JavascriptInterface public String installedVersion(){
+   try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "";}
+  }
+  @JavascriptInterface public void downloadUpdate(String url,String version){
+   runOnUiThread(()->{
+    if(!trustedPage()||version==null||!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")||url==null||!url.matches("https://github\\.com/minatonamikaze1763/NDCADVVAHAN/releases/download/ndc-cloud-v"+java.util.regex.Pattern.quote(version)+"-[0-9]+/NDC-Cloud\\.apk"))return;
+    try{
+     DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url));
+     req.setTitle("NDC Cloud v"+version);
+     req.setMimeType("application/vnd.android.package-archive");
+     req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,"NDC-Cloud-v"+version+"-"+System.currentTimeMillis()+".apk");
+     req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+     ((DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(req);
+    }catch(Exception e){android.widget.Toast.makeText(MainActivity.this,"Unable to download update",android.widget.Toast.LENGTH_LONG).show();}
+   });
+  }
   @JavascriptInterface public void lock(){runOnUiThread(()->{if(trustedPage())lockApp();});}
   @JavascriptInterface public void updates(){runOnUiThread(()->{if(trustedPage())checkUpdates();});}
   @JavascriptInterface public void busy(boolean active,String title){runOnUiThread(()->{if(!trustedPage())return;if(nativeBusy!=null){nativeBusy.dismiss();nativeBusy=null;}if(active){nativeBusy=new ProgressDialog(MainActivity.this);nativeBusy.setMessage(title);nativeBusy.setCancelable(false);nativeBusy.show();}});}

@@ -406,7 +406,33 @@
     if (currentCustomer) $("customerView").hidden = false;
     $("settingsToggle").textContent = "Settings";
   }
+  async function loadAppUpdates() {
+    const host=$("settingsView");
+    let panel=$("ndcAppUpdates");
+    if(!panel){panel=document.createElement("section");panel.id="ndcAppUpdates";panel.style.cssText="margin-top:20px;padding:16px;border:1px solid #a78b42;border-radius:12px;display:grid;gap:10px";host.append(panel);}
+    panel.replaceChildren();
+    const heading=document.createElement("h3");heading.textContent="App Updates";
+    const installed=document.createElement("div"),latest=document.createElement("div"),message=document.createElement("p");
+    const action=document.createElement("button");action.type="button";action.className="primary";action.disabled=true;action.textContent="Checking for updates…";
+    let version="";try{version=window.NdcDownload?.installedVersion?.()||"";}catch(_){}
+    installed.textContent="Installed version: "+(version?"v"+version:window.NdcDownload?"Unavailable (older APK)":"Not detectable in browser");
+    latest.textContent="Latest version: Checking…";panel.append(heading,installed,latest,action,message);
+    try{
+      const response=await fetch("https://api.github.com/repos/minatonamikaze1763/NDCADVVAHAN/releases/latest",{cache:"no-store",headers:{Accept:"application/vnd.github+json"}});
+      if(!response.ok)throw Error("Release check unavailable");
+      const release=await response.json();
+      const match=/^ndc-cloud-v(\d+\.\d+\.\d+)-\d+$/.exec(release.tag_name||"");
+      const asset=release.assets?.find(a=>a.name==="NDC-Cloud.apk");
+      if(!match||release.prerelease||release.draft||!asset||!asset.browser_download_url.startsWith("https://github.com/minatonamikaze1763/NDCADVVAHAN/releases/download/"))throw Error("Stable APK unavailable");
+      const newest=match[1];latest.textContent="Latest version: v"+newest;
+      const compare=(a,b)=>{const x=a.split(".").map(Number),y=b.split(".").map(Number);for(let i=0;i<3;i++){if(x[i]!==y[i])return x[i]-y[i];}return 0;};
+      if(version&&compare(version,newest)>=0){action.textContent="Up to date";message.textContent="You already have the latest available version.";return;}
+      action.disabled=false;action.textContent=(window.NdcDownload?"Update to v":"Download v")+newest;
+      action.onclick=()=>{if(typeof window.NdcDownload?.downloadUpdate==="function"){window.NdcDownload.downloadUpdate(asset.browser_download_url,newest);message.textContent="Download requested. Open the completed download to install."; }else{const link=document.createElement("a");link.href=asset.browser_download_url;link.download="NDC-Cloud.apk";link.click();}};
+    }catch(error){latest.textContent="Latest version: Unavailable";action.textContent="Retry update check";action.disabled=false;action.onclick=()=>void loadAppUpdates();message.textContent="Could not check the latest release. Please retry.";}
+  }
   async function showSettings() {
+    void loadAppUpdates();
     $("settingsView").hidden = false;
     $("customerResults").closest(".search-card").hidden = true;
     $("customerView").hidden = true;
