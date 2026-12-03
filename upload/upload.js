@@ -120,6 +120,16 @@
   function updateDocumentSaveButton(host) {
     const button = host?.querySelector(".save-bar .primary");
     if (button) button.disabled = !hasPendingDocumentChanges(host);
+    if (isDesktopDocumentPanel()) {
+      const row = host?.querySelector('[data-doc="form20"]');
+      const preview = row?.querySelector(".form20-actions > .doc-summary-preview");
+      if (preview) {
+        preview.disabled = !(row._savedDocument || row._file || row._pages?.length);
+        preview.setAttribute("aria-label", preview.disabled ? "No document to preview" : "Preview document");
+        preview.title = preview.getAttribute("aria-label");
+      }
+      applyMissingFilter(host);
+    }
   }
   let loadingBarrierDepth = 0;
   function setSaveBarrier(active, title = "Preparing your documents", description = "Please wait. Documents are being renamed, compressed, and saved to the cloud.", onCancel = null) {
@@ -981,12 +991,23 @@
     const row = Array.from($("customerResults").querySelectorAll("[data-customer-id]")).find(el=>el.dataset.customerId===String(customer._id));
     if (row && !customer.storageUnavailable) row.querySelector("small").textContent = `${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · ${Object.keys(customer.documents || {}).length} documents saved · ${readinessLabel(customer)}`;
   }
+  function isDesktopDocumentPanel() {
+    return !window.NdcDownload && !window.matchMedia("(max-width:680px)").matches;
+  }
   function applyMissingFilter(host) {
     if (!host) return;
     const active=host.querySelector(".ndc-missing-filter")?.checked;
     for(const row of host.querySelectorAll("[data-doc]")) {
       const hide=!!(active && row._savedDocument && !row._file && !row._pages?.length && !row._nativeCameraPhotos?.length);
-      if(hide) row.style.setProperty("display","none","important"); else row.style.removeProperty("display");
+      if (row.dataset.doc === "form20" && isDesktopDocumentPanel()) {
+        const section = row.closest(".form20-section");
+        const hideForm20 = !!(active && row._savedDocument && !row._file && !row._pages?.length && !row._nativeCameraPhotos?.some(Boolean));
+        if (hideForm20) section?.style.setProperty("display", "none", "important"); else section?.style.removeProperty("display");
+        row.style.removeProperty("display");
+      } else {
+        if (row.dataset.doc === "form20") row.closest(".form20-section")?.style.removeProperty("display");
+        if(hide) row.style.setProperty("display","none","important"); else row.style.removeProperty("display");
+      }
     }
   }
   async function searchCustomers(query) {
@@ -2009,6 +2030,7 @@
       else { form20._file = null; form20._pages = files.slice(0, 30); form20.querySelector(".doc-state").textContent = files.length ? `${files.length} Form 20 photos selected` : "Upload a PDF (3+ pages) or capture three photos"; updateDocumentSaveButton(host); if (files[0]) await loadSelectedFilePreview(form20, files[0]); else setPreview(form20._selectedPreview, null, "Selected"); }
     }); input.click(); });
     form20Actions.append(choose20);
+    if (isDesktopDocumentPanel()) form20Actions.append(form20._summaryPreviewButton);
     const delete20 = document.createElement("button"); delete20.type = "button"; delete20.className = "danger doc-delete-action"; setIconButton(delete20, "trash", "Delete"); delete20.addEventListener("click", async () => { if (form20._file || form20._pages?.length) { form20._file = null; form20._pages = []; setPreview(form20._selectedPreview, null, "Selected"); fstate.textContent = form20._savedDocument ? "" : "Upload a PDF (3+ pages) or capture three photos"; fstate.classList.toggle("saved", Boolean(form20._savedDocument)); updateDocumentRowDeleteButton(form20); updateDocumentSaveButton(host); return; } const currentSaved = form20._savedDocument; if (!currentSaved || !(await workspaceDialog("Delete Form 20 from this customer record?",{title:"Confirm deletion",confirmLabel:"Delete",cancelLabel:"Cancel",danger:true}))) return; delete20.disabled = true; try { await withLoadingBarrier("Deleting Form 20 (Finance)", "Please wait. Deleting Form 20 (Finance) from this customer record.", async () => { await request(`/api/upload-portal/customers/${customer._id}/documents/form20`, { method:"DELETE" }); }); await openCustomer(customer._id); } catch(error) { await workspaceDialog(error.message,{title:"Unable to delete document"}); updateDocumentRowDeleteButton(form20); } }); form20Actions.append(delete20); form20.append(form20Actions); updateDocumentRowDeleteButton(form20);
     const form20Section = document.createElement("section"); form20Section.className = "form20-section"; form20Section.setAttribute("aria-labelledby", "form20SectionTitle");
     const form20SectionTitle = document.createElement("h2"); form20SectionTitle.id = "form20SectionTitle"; form20SectionTitle.className = "form20-section-title"; form20SectionTitle.textContent = "Form 20 document";
