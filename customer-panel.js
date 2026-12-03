@@ -344,6 +344,63 @@
   // API REQUEST
   // ---------------------------------------------------------
 
+  async function mountCloudSubUsers() {
+    const root = $("ndcCloudSubUserSettings");
+    if (!root) return;
+    const status = root.querySelector("[data-sub-status]");
+    const list = root.querySelector("[data-sub-list]");
+    const quota = root.querySelector("[data-sub-quota]");
+    const form = root.querySelector("form");
+    const refresh = async () => {
+      try {
+        const data = await api("/api/panel/cloud-sub-users");
+        const used = data.employees.filter(x => !x.disabled).length;
+        quota.textContent = used + " / " + data.limit + " active sales executive IDs";
+        form.querySelector("button").disabled = used >= data.limit;
+        list.replaceChildren();
+        for (const person of data.employees) {
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #373329";
+          const details = document.createElement("span");
+          details.style.cssText = "flex:1;min-width:130px;overflow-wrap:anywhere";
+          details.textContent = person.name + " (" + person.username + ") · " + (person.disabled ? "Disabled" : "Active");
+          const toggle = document.createElement("button");
+          toggle.type = "button";toggle.className = "ndc-text-button";toggle.textContent = person.disabled ? "Enable" : "Disable";
+          const reset = document.createElement("button");
+          reset.type = "button";reset.className = "ndc-text-button";reset.textContent = "Reset password";
+          toggle.onclick = async () => {
+            toggle.disabled = true;
+            try { await api("/api/panel/cloud-sub-users/" + encodeURIComponent(person.id), {method:"PATCH",body:JSON.stringify({disabled:!person.disabled})});status.textContent = "Access updated. Existing sessions revoked.";await refresh(); }
+            catch(error){status.textContent=error.message;toggle.disabled=false;}
+          };
+          reset.onclick = async () => {
+            const password = window.prompt("Enter a new password (minimum 12 characters) for " + person.username);
+            if(password === null)return;
+            if(password.length < 12){status.textContent="Password must be at least 12 characters.";return;}
+            reset.disabled=true;
+            try{await api("/api/panel/cloud-sub-users/" + encodeURIComponent(person.id),{method:"PATCH",body:JSON.stringify({password})});status.textContent="Password changed and active login revoked.";}
+            catch(error){status.textContent=error.message;}finally{reset.disabled=false;}
+          };
+          row.append(details,toggle,reset);
+          list.append(row);
+        }
+        if(!data.employees.length)list.textContent="No sales executive IDs yet.";
+      }catch(error){status.textContent=error.message;}
+    };
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const button=form.querySelector("button");
+      button.disabled=true;status.textContent="Creating secure sales executive login…";
+      try{
+        const username=form.elements.username.value.trim();
+        await api("/api/panel/cloud-sub-users",{method:"POST",body:JSON.stringify({username,name:form.elements.name.value.trim(),password:form.elements.password.value})});
+        form.reset();status.textContent="Sales executive created. They can sign in to Cloud Workspace with their unique ID.";
+        await refresh();
+      }catch(error){status.textContent=error.message;button.disabled=false;}
+    };
+    await refresh();
+  }
+
   async function mountDealerLogo() {
     const root = $("ndcDealerLogoSettings");
     if (!root) return;
@@ -1179,6 +1236,19 @@
       sectionHTML = `
         <div id="ndcCloudDashboardSections">
         <div class="ndc-page-heading"><span class="ndc-eyebrow">CUSTOMER CLOUD</span><h1>Cloud Dashboard</h1><p>Buy a cloud record allowance once. Upload access pauses if your paid subscription expires, but the allowance remains on your account and is available again after renewal. Uploaded documents auto-delete after 30 days; customer records remain as usage history.</p></div>
+        <section class="ndc-panel-card" id="ndcCloudSubUserSettings" style="padding:clamp(16px,4vw,28px)">
+          <span class="ndc-eyebrow">SALES EXECUTIVES</span><h2 style="margin:8px 0">Cloud Sub-User Logins</h2>
+          <p>Create individual IDs for dealership staff. Each ID uses one active device and shares your existing Cloud/extension session allowance. Only your administrator can manage employee passwords.</p>
+          <strong data-sub-quota>Loading account limits…</strong>
+          <form autocomplete="off" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0">
+            <label>Executive name<input name="name" maxlength="80" placeholder="Sales executive name" required></label>
+            <label>Unique user ID<input name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,31}" autocapitalize="off" spellcheck="false" placeholder="sales_exec01" required></label>
+            <label>Password<input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" placeholder="Minimum 12 characters" required></label>
+            <button type="submit" class="ndc-home-button" style="align-self:end">Create sales executive</button>
+          </form>
+          <p data-sub-status role="status" aria-live="polite"></p>
+          <div data-sub-list aria-live="polite"></div>
+        </section>
         <section class="ndc-panel-card ndc-dealer-logo-card" id="ndcDealerLogoSettings" style="padding:clamp(16px,4vw,28px)">
           <span class="ndc-eyebrow">DEALERSHIP BRANDING</span><h2 style="margin:8px 0">Custom Dealer Logo</h2><p>Personalize your VAHAN Cloud workspace across your devices.</p>
           <div style="display:flex;align-items:center;gap:16px;padding:16px;border:1px solid #39352a;border-radius:14px;background:#101010;margin:16px 0">
@@ -1442,7 +1512,7 @@
     if (["profile", "security", "payments"].includes(activeSection)) sectionHTML += emailSettings(account);
     if (activeSection === 'security') sectionHTML += '<aside class="ndc-security-note" aria-label="Security information"><span class="ndc-security-icon" aria-hidden="true">🔒</span><div><h2>Security information</h2><p><strong>VAHAN Cloud:</strong> Documents you upload are sent over HTTPS and stored encrypted at rest in the configured MongoDB Atlas storage. Signed-in users in your registered dealership account can retrieve them. Cloud records and files are retained for 30 days and then automatically deleted.</p><p><strong>Desktop extension workflow:</strong> When you select local customer folders directly in the extension, matching and preparation happen on your device. Account and subscription checks do not send those local document files to NDC. The extension submits selected files to the official VAHAN portal as part of your workflow.</p><p class="ndc-security-foot">Manage Cloud retention in workspace settings. Account, subscription and login security records are maintained separately. <a href="privacy-policy.html">Read our privacy policy ↗</a></p></div></aside>';
     content.innerHTML = sectionHTML;
-    if (activeSection === "cloud-storage") void mountDealerLogo();
+    if (activeSection === "cloud-storage") { void mountDealerLogo(); void mountCloudSubUsers(); }
     if (activeSection === "cloud-storage" && account.isGoogleDriveAllowed === true) {
       applyGoogleDriveDashboardVisibility();
       void mountGoogleDriveIntegration();
