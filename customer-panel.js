@@ -1487,6 +1487,20 @@
     if (["profile", "security", "payments"].includes(activeSection)) sectionHTML += emailSettings(account);
     if (activeSection === 'security') sectionHTML += '<aside class="ndc-security-note" aria-label="Security information"><span class="ndc-security-icon" aria-hidden="true">🔒</span><div><h2>Security information</h2><p><strong>VAHAN Cloud:</strong> Documents you upload are sent over HTTPS and stored encrypted at rest in the configured MongoDB Atlas storage. Signed-in users in your registered dealership account can retrieve them. Cloud records and files are retained for 30 days and then automatically deleted.</p><p><strong>Desktop extension workflow:</strong> When you select local customer folders directly in the extension, matching and preparation happen on your device. Account and subscription checks do not send those local document files to NDC. The extension submits selected files to the official VAHAN portal as part of your workflow.</p><p class="ndc-security-foot">Manage Cloud retention in workspace settings. Account, subscription and login security records are maintained separately. <a href="privacy-policy.html">Read our privacy policy ↗</a></p></div></aside>';
     content.innerHTML = sectionHTML;
+    if (activeSection === "cloud-storage") {
+      const card = document.createElement("section");
+      card.className = "ndc-panel-card";
+      card.innerHTML = '<h2>Custom Dealer Logo</h2><p>Personalize your VAHAN Cloud workspace. Your logo appears after sign-in on web and Android.</p><img alt="Current dealer logo" style="width:96px;height:96px;object-fit:contain"><label>Choose logo <input type="file" accept="image/png,image/jpeg,image/webp"></label><button type="button" class="ndc-home-button">Save logo</button> <button type="button" class="ndc-text-button">Restore NDC logo</button><p role="status"></p>';
+      content.prepend(card);
+      const img=card.querySelector("img"), input=card.querySelector("input"), [save,reset]=card.querySelectorAll("button"), status=card.querySelector("[role=status]");
+      const show=logo=>{img.src=logo||"/logo.png";};
+      show(null); save.disabled=reset.disabled=true;
+      api("/api/panel/dealer-logo").then(r=>{show(r.logo);save.disabled=reset.disabled=false;}).catch(e=>{status.textContent=e.message;});
+      async function store(logo){const r=await api("/api/panel/dealer-logo",{method:"PUT",body:JSON.stringify({logo})});show(r.logo);input.value="";status.textContent="Logo saved. It will sync on Cloud sign-in.";}
+      async function action(fn){save.disabled=reset.disabled=true;try{await fn();}catch(e){status.textContent=e.message;}finally{save.disabled=reset.disabled=false;}}
+      save.onclick=()=>action(async()=>{const file=input.files[0];if(!file||file.size>10000000)throw Error("Choose an image under 10 MB.");const bitmap=await createImageBitmap(file);try{const canvas=document.createElement("canvas");const scale=Math.min(1,512/Math.max(bitmap.width,bitmap.height));canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);let logo=canvas.toDataURL("image/png");while(logo.length>200000&&Math.max(canvas.width,canvas.height)>64){const smaller=document.createElement("canvas");smaller.width=Math.max(1,Math.floor(canvas.width*.75));smaller.height=Math.max(1,Math.floor(canvas.height*.75));smaller.getContext("2d").drawImage(canvas,0,0,smaller.width,smaller.height);canvas.width=smaller.width;canvas.height=smaller.height;canvas.getContext("2d").drawImage(smaller,0,0);logo=canvas.toDataURL("image/png");}await store(logo);}finally{bitmap.close();}});
+      reset.onclick=()=>action(()=>store(null));
+    }
     if (activeSection === "cloud-storage") void mountDealerLogo();
     if (activeSection === "cloud-storage" && account.isGoogleDriveAllowed === true) {
       applyGoogleDriveDashboardVisibility();
