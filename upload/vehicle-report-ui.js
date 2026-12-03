@@ -89,12 +89,20 @@
     const challan = document.createElement("button");
     challan.type = "button"; challan.className = "secondary";
     challan.textContent = "Print Delivery Challan";
-    group.append(invoice, challan);
+    const downloadAction = (type, label) => {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "secondary ndc-vehicle-download";
+      button.title = label; button.setAttribute("aria-label", label);
+      button.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>';
+      button.addEventListener("click", () => openPrint(type, true));
+      return button;
+    };
+    group.append(invoice, downloadAction("invoice", "Download invoice"), challan, downloadAction("challan", "Download delivery challan"));
     toolbar.append(group);
     invoice.addEventListener("click", () => openPrint("invoice"));
     challan.addEventListener("click", () => openPrint("challan"));
 
-    async function openPrint(type) {
+    async function openPrint(type, downloadOnly = false) {
       const dialog = makeDialog();
       const q = suffix => dialog.querySelector("[data-vp-" + suffix + "]");
       const isInvoice = type === "invoice";
@@ -110,6 +118,7 @@
       q("close").onclick = dismiss; q("cancel").onclick = dismiss;
       q("edit").onclick = () => { dismiss(); onEdit?.(); };
       const warning = q("warning"), print = q("print");
+      if (downloadOnly) print.textContent = "Download PDF";
       let sellerMissing = ["Seller profile could not be loaded"], seller = null, issued = null, ready = false;
       const customerMissing = missingCustomer(customer);
       const renderIssues = () => {
@@ -168,7 +177,7 @@
         warning.replaceChildren();
         addText(warning, "Preparing PDF for printing…");
         let popup = null;
-        if (!window.NdcDownload?.printPdf && window.matchMedia("(min-width:681px)").matches) {
+        if (!downloadOnly && !window.NdcDownload?.printPdf && window.matchMedia("(min-width:681px)").matches) {
           try { popup = window.open("", "_blank");if (popup) popup.document.body.textContent = "Preparing vehicle PDF…"; } catch {}
         }
         try {
@@ -182,7 +191,9 @@
             { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }, true);
           const filename = (isInvoice ? "Vehicle-Invoice-" : "Delivery-Challan-") +
             text(customer.chassisNumber).replace(/[^A-Za-z0-9-]/g,"-") + ".pdf";
-          if (typeof window.NdcDownload?.printPdf === "function") {
+          if (downloadOnly) {
+            downloadBlob(pdf, filename);
+          } else if (typeof window.NdcDownload?.printPdf === "function") {
             const data = await new Promise((resolve,reject) => {
               const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(pdf);
             });
