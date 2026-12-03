@@ -347,86 +347,39 @@
   async function mountDealerLogo() {
     const root = $("ndcDealerLogoSettings");
     if (!root) return;
-    const status = root.querySelector("[data-dealer-logo-status]");
-    const preview = root.querySelector("[data-dealer-logo-preview]");
-    const file = root.querySelector("[data-dealer-logo-file]");
-    const save = root.querySelector("[data-dealer-logo-save]");
-    const reset = root.querySelector("[data-dealer-logo-reset]");
-    let imageData = "";
-    function showPreview(data) {
-      preview.src = data || "/logo.png";
-      preview.alt = data ? "Dealership logo preview" : "Default NDC logo";
-    }
-    async function refresh() {
-      const info = await api("/api/panel/dealer-logo");
-      reset.disabled = !info.hasLogo;
-      if (!info.hasLogo) { showPreview(""); return; }
-      const response = await fetch(API_BASE + "/api/panel/dealer-logo/image", {
-        headers: { Authorization: "Bearer " + sessionStorage.getItem(TOKEN_KEY) },
-        cache: "no-store"
-      });
-      if (!response.ok) throw Error("Unable to load dealership logo.");
-      const blob = await response.blob();
-      showPreview(await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      }));
-    }
-    try { await refresh(); } catch (error) { status.textContent = error.message; }
-    file.addEventListener("change", async () => {
-      const selected = file.files?.[0];
-      save.disabled = true;
-      imageData = "";
-      if (!selected) return;
-      if (!["image/png", "image/jpeg", "image/webp"].includes(selected.type) || selected.size > 150000) {
-        status.textContent = "Choose a PNG, JPEG or WebP image under 150 KB.";
-        file.value = "";
-        return;
-      }
-      try {
-        const source = await createImageBitmap(selected);
-        if (source.width < 16 || source.height < 16 || source.width > 2048 || source.height > 2048) {
-          source.close();
-          throw Error("Use a logo between 16 and 2048 pixels per side.");
-        }
-        source.close();
-        imageData = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(selected);
-        });
-        showPreview(imageData);
-        save.disabled = false;
-        status.textContent = "Preview ready. Select Save Logo to apply to your dealership.";
-      } catch (error) { status.textContent = error.message; }
-    });
-    save.addEventListener("click", async () => {
-      if (!imageData) return;
-      save.disabled = true;
-      status.textContent = "Saving dealership logo…";
-      try {
-        await api("/api/panel/dealer-logo", { method: "PUT", body: JSON.stringify({ imageData }) });
-        status.textContent = "Saved! Your dealership logo will sync to signed-in cloud devices.";
-        reset.disabled = false;
-        imageData = "";
-        file.value = "";
-      } catch (error) { status.textContent = error.message; save.disabled = false; }
-    });
-    reset.addEventListener("click", async () => {
-      reset.disabled = true;
-      status.textContent = "Restoring default branding…";
-      try {
-        await api("/api/panel/dealer-logo", { method: "DELETE" });
-        imageData = "";
-        file.value = "";
-        save.disabled = true;
-        showPreview("");
-        status.textContent = "The default NDC logo is restored.";
-      } catch (error) { status.textContent = error.message; reset.disabled = false; }
-    });
+    const q = name => root.querySelector("[data-dealer-logo-"+name+"]");
+    const status=q("status"), preview=q("preview"), file=q("file"), save=q("save"), reset=q("reset"), meta=q("meta"), name=q("name");
+    let pending=null, current=null, generation=0;
+    const size=n=> (n/1024).toFixed(1)+" KB";
+    const bytes=data=>Math.floor(data.split(",")[1].length*3/4)-(data.endsWith("==")?2:data.endsWith("=")?1:0);
+    function show(data,label,details){preview.src=data||"/logo.png";name.textContent=label;meta.textContent=details;}
+    function saved(){show(current,current?"Saved dealership logo":"Default NDC logo",current?size(bytes(current))+" · Custom branding":"Original branding");}
+    function busy(value){file.disabled=value;save.disabled=value||!pending;reset.disabled=value||!current;}
+    busy(true);
+    try {const info=await api("/api/panel/dealer-logo");current=info.logo||null;saved();}catch(e){status.textContent=e.message;return;}
+    busy(false);
+    file.onchange=async()=>{
+      const id=++generation, selected=file.files?.[0];pending=null;save.disabled=true;
+      if(!selected){saved();return;}
+      status.textContent="Preparing preview…";
+      try{
+        if(!["image/png","image/jpeg","image/webp"].includes(selected.type)||selected.size>10000000)throw Error("Choose a PNG, JPEG or WebP image under 10 MB.");
+        const bitmap=await createImageBitmap(selected);
+        let data,w,h;
+        try{
+          const canvas=document.createElement("canvas"), scale=Math.min(1,512/Math.max(bitmap.width,bitmap.height));
+          w=Math.max(1,Math.round(bitmap.width*scale));h=Math.max(1,Math.round(bitmap.height*scale));
+          do{canvas.width=w;canvas.height=h;canvas.getContext("2d").drawImage(bitmap,0,0,w,h);data=canvas.toDataURL("image/png");if(data.length<=200000&&bytes(data)<=150000)break;w=Math.max(1,Math.floor(w*.75));h=Math.max(1,Math.floor(h*.75));}while(Math.max(w,h)>1);
+        }finally{bitmap.close();}
+        if(id!==generation)return;
+        if(data.length>200000||bytes(data)>150000)throw Error("Unable to optimize this image.");
+        pending=data;show(data,selected.name,size(selected.size)+" original → "+size(bytes(data))+" optimized · "+w+" × "+h+" px");
+        status.textContent="Preview ready. Save to apply your new logo.";save.disabled=false;
+      }catch(e){if(id!==generation)return;saved();status.textContent=e.message;file.value="";}
+    };
+    async function store(logo){++generation;busy(true);status.textContent="Saving branding…";try{await api("/api/panel/dealer-logo",{method:"PUT",body:JSON.stringify({logo})});current=logo;pending=null;file.value="";saved();status.textContent=logo?"Logo saved. It will sync on Cloud sign-in.":"Default NDC logo restored.";}catch(e){status.textContent=e.message;}finally{busy(false);}}
+    save.onclick=()=>{if(pending)void store(pending);};
+    reset.onclick=()=>void store(null);
   }
 
   async function api(path, options = {}) {
@@ -1226,14 +1179,16 @@
       sectionHTML = `
         <div id="ndcCloudDashboardSections">
         <div class="ndc-page-heading"><span class="ndc-eyebrow">CUSTOMER CLOUD</span><h1>Cloud Dashboard</h1><p>Buy a cloud record allowance once. Upload access pauses if your paid subscription expires, but the allowance remains on your account and is available again after renewal. Uploaded documents auto-delete after 30 days; customer records remain as usage history.</p></div>
-        <section class="ndc-panel-card ndc-dealer-logo-card" id="ndcDealerLogoSettings">
-          <div class="ndc-card-heading"><div><span class="ndc-eyebrow">DEALERSHIP BRANDING</span><h2>Custom Dealer Logo</h2><p>Upload your dealership logo for the NDC Cloud Android app and workspace. The last logged-in dealership branding remains on the device after logout.</p></div></div>
-          <div class="ndc-dealer-logo-editor">
-            <img data-dealer-logo-preview src="/logo.png" alt="Default NDC logo" width="90" height="90">
-            <div><label for="ndcDealerLogoFile">Choose your dealership logo</label><input id="ndcDealerLogoFile" data-dealer-logo-file type="file" accept="image/png,image/jpeg,image/webp"><small>PNG, JPEG or WebP · 150 KB maximum · 16–2048 px</small></div>
+        <section class="ndc-panel-card ndc-dealer-logo-card" id="ndcDealerLogoSettings" style="padding:clamp(16px,4vw,28px)">
+          <span class="ndc-eyebrow">DEALERSHIP BRANDING</span><h2 style="margin:8px 0">Custom Dealer Logo</h2><p>Personalize your VAHAN Cloud workspace across your devices.</p>
+          <div style="display:flex;align-items:center;gap:16px;padding:16px;border:1px solid #39352a;border-radius:14px;background:#101010;margin:16px 0">
+            <img data-dealer-logo-preview src="/logo.png" alt="Dealership logo preview" style="width:88px;height:88px;flex:none;object-fit:contain;border-radius:12px;background:#202020">
+            <div style="min-width:0;overflow-wrap:anywhere"><small style="color:#d4b95f">LOGO PREVIEW</small><strong data-dealer-logo-name style="display:block;margin:6px 0">Default NDC logo</strong><small data-dealer-logo-meta style="color:#aaa">Original branding</small></div>
           </div>
-          <div class="ndc-dealer-logo-actions"><button type="button" class="ndc-home-button" data-dealer-logo-save disabled>Save Logo</button><button type="button" class="ndc-text-button" data-dealer-logo-reset disabled>Reset to NDC Logo</button></div>
-          <p data-dealer-logo-status role="status" aria-live="polite"></p>
+          <label for="ndcDealerLogoFile" style="display:block;text-align:center;padding:18px;border:1px dashed #a68b45;border-radius:12px;cursor:pointer;color:#e4ca7b"><strong>↑ Choose or replace logo</strong><small style="display:block;color:#aaa;margin-top:6px">PNG, JPEG, WebP · Up to 10 MB<br>Automatically optimized for Cloud</small></label>
+          <input id="ndcDealerLogoFile" data-dealer-logo-file type="file" accept="image/png,image/jpeg,image/webp" style="position:absolute;width:1px;height:1px;opacity:0">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px"><button type="button" class="ndc-home-button" data-dealer-logo-save disabled style="flex:1;min-width:120px">Save Logo</button><button type="button" class="ndc-text-button" data-dealer-logo-reset disabled style="flex:1;min-width:120px">Restore NDC Logo</button></div>
+          <p data-dealer-logo-status role="status" aria-live="polite" style="font-size:.85rem;margin:12px 0 0"></p>
         </section>
         <section class="ndc-panel-card ndc-tr-dashboard-card" aria-labelledby="ndcTrDashboardTitle">
           <div class="ndc-tr-dashboard-heading"><span class="ndc-tr-exclusive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.3 5.1 5.6.6-4.2 3.8 1.2 5.5-4.9-2.8-4.9 2.8 1.2-5.5-4.2-3.8 5.6-.6L12 3Z"/></svg>Cloud Exclusive</span><span class="ndc-tr-eyebrow">TR ENTRY AUTOFILLER</span></div>
@@ -1487,20 +1442,6 @@
     if (["profile", "security", "payments"].includes(activeSection)) sectionHTML += emailSettings(account);
     if (activeSection === 'security') sectionHTML += '<aside class="ndc-security-note" aria-label="Security information"><span class="ndc-security-icon" aria-hidden="true">🔒</span><div><h2>Security information</h2><p><strong>VAHAN Cloud:</strong> Documents you upload are sent over HTTPS and stored encrypted at rest in the configured MongoDB Atlas storage. Signed-in users in your registered dealership account can retrieve them. Cloud records and files are retained for 30 days and then automatically deleted.</p><p><strong>Desktop extension workflow:</strong> When you select local customer folders directly in the extension, matching and preparation happen on your device. Account and subscription checks do not send those local document files to NDC. The extension submits selected files to the official VAHAN portal as part of your workflow.</p><p class="ndc-security-foot">Manage Cloud retention in workspace settings. Account, subscription and login security records are maintained separately. <a href="privacy-policy.html">Read our privacy policy ↗</a></p></div></aside>';
     content.innerHTML = sectionHTML;
-    if (activeSection === "cloud-storage") {
-      const card = document.createElement("section");
-      card.className = "ndc-panel-card";
-      card.innerHTML = '<h2>Custom Dealer Logo</h2><p>Personalize your VAHAN Cloud workspace. Your logo appears after sign-in on web and Android.</p><img alt="Current dealer logo" style="width:96px;height:96px;object-fit:contain"><label>Choose logo <input type="file" accept="image/png,image/jpeg,image/webp"></label><button type="button" class="ndc-home-button">Save logo</button> <button type="button" class="ndc-text-button">Restore NDC logo</button><p role="status"></p>';
-      content.prepend(card);
-      const img=card.querySelector("img"), input=card.querySelector("input"), [save,reset]=card.querySelectorAll("button"), status=card.querySelector("[role=status]");
-      const show=logo=>{img.src=logo||"/logo.png";};
-      show(null); save.disabled=reset.disabled=true;
-      api("/api/panel/dealer-logo").then(r=>{show(r.logo);save.disabled=reset.disabled=false;}).catch(e=>{status.textContent=e.message;});
-      async function store(logo){const r=await api("/api/panel/dealer-logo",{method:"PUT",body:JSON.stringify({logo})});show(r.logo);input.value="";status.textContent="Logo saved. It will sync on Cloud sign-in.";}
-      async function action(fn){save.disabled=reset.disabled=true;try{await fn();}catch(e){status.textContent=e.message;}finally{save.disabled=reset.disabled=false;}}
-      save.onclick=()=>action(async()=>{const file=input.files[0];if(!file||file.size>10000000)throw Error("Choose an image under 10 MB.");const bitmap=await createImageBitmap(file);try{const canvas=document.createElement("canvas");const scale=Math.min(1,512/Math.max(bitmap.width,bitmap.height));canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);let logo=canvas.toDataURL("image/png");while(logo.length>200000&&Math.max(canvas.width,canvas.height)>64){const smaller=document.createElement("canvas");smaller.width=Math.max(1,Math.floor(canvas.width*.75));smaller.height=Math.max(1,Math.floor(canvas.height*.75));smaller.getContext("2d").drawImage(canvas,0,0,smaller.width,smaller.height);canvas.width=smaller.width;canvas.height=smaller.height;canvas.getContext("2d").drawImage(smaller,0,0);logo=canvas.toDataURL("image/png");}await store(logo);}finally{bitmap.close();}});
-      reset.onclick=()=>action(()=>store(null));
-    }
     if (activeSection === "cloud-storage") void mountDealerLogo();
     if (activeSection === "cloud-storage" && account.isGoogleDriveAllowed === true) {
       applyGoogleDriveDashboardVisibility();
