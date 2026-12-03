@@ -228,7 +228,7 @@
             await rejectCloudSubscription();
             return false;
           }
-          applyDocumentRetentionPermission(data.user);
+          applyDocumentRetentionPermission(data.user); void syncDealerLogo(data.user);
           if (!saveSessionExpiry(data.sessionExpiresAt)) {
             expireSession();
             return false;
@@ -388,6 +388,19 @@
       reader.readAsDataURL(blob);
     });
   }
+  let dealerLogoGeneration=0;
+  function displayDealerLogo(logo) {
+    const img=document.querySelector(".topbar .brand img");
+    if(img){img.src=logo||"/logo.png";img.alt=logo?"Dealer logo":"Next Dimension Customs";img.style.objectFit="contain";img.onerror=()=>{img.onerror=null;img.src="/logo.png";};}
+  }
+  function clearDealerLogo(){dealerLogoGeneration++;displayDealerLogo(null);}
+  async function syncDealerLogo(user){
+    if(!user?.id)return;
+    const generation=++dealerLogoGeneration,key="ndcDealerLogo:"+user.id;
+    const valid=v=>typeof v==="string"&&v.length<=200000&&/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
+    try{const cached=localStorage.getItem(key);displayDealerLogo(valid(cached)?cached:null);}catch{displayDealerLogo(null);}
+    try{const result=await request("/api/cloud/dealer-logo");if(generation!==dealerLogoGeneration)return;const logo=valid(result.logo)?result.logo:null;displayDealerLogo(logo);try{if(logo)localStorage.setItem(key,logo);else localStorage.removeItem(key);}catch{}}catch{}
+  }
   function setWelcomeBack(username) {
     const welcome = $("welcomeBack");
     if (!welcome) return;
@@ -395,7 +408,7 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showLogin() { clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
   function showApp() { $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate(); }
   async function loadSettings() {
     const settingsToken = token;
@@ -533,7 +546,7 @@
     try {
       const data = await request("/api/cloud/auth/me");
       if (!hasCloudSubscription(data.user)) return rejectCloudSubscription();
-      applyDocumentRetentionPermission(data.user);
+      applyDocumentRetentionPermission(data.user); void syncDealerLogo(data.user);
       if (!saveSessionExpiry(data.sessionExpiresAt)) return expireSession();
       showApp();
       setSessionBarrier(false);
@@ -614,7 +627,7 @@
           button.disabled = false;
           return;
         }
-        applyDocumentRetentionPermission(data.user);
+        applyDocumentRetentionPermission(data.user); void syncDealerLogo(data.user);
         localStorage.setItem(tokenKey, token);
         sessionStorage.removeItem(tokenKey);
         if (!saveSessionExpiry(data.expiresAt)) throw new Error("The server did not return a valid 24-hour session expiry.");
