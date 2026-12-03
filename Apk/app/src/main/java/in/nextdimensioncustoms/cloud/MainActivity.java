@@ -165,6 +165,43 @@ public class MainActivity extends Activity {
    try{return task.get(30,java.util.concurrent.TimeUnit.SECONDS);}catch(Exception e){task.cancel(false);return false;}
   }
   @JavascriptInterface public void failed(){runOnUiThread(()->Toast.makeText(MainActivity.this,"Download failed",Toast.LENGTH_SHORT).show());}
+  // Print the authenticated Cloud PDF through Android's native print sheet.
+  @JavascriptInterface public void printPdf(String data,String name){
+   if(data==null||data.length()>12000000||!data.startsWith("data:application/pdf;base64,"))return;
+   final byte[] bytes;
+   try{
+    bytes=android.util.Base64.decode(data.substring("data:application/pdf;base64,".length()),android.util.Base64.DEFAULT);
+    if(bytes.length<8||bytes.length>8000000||bytes[0]!='%'||bytes[1]!='P'||bytes[2]!='D'||bytes[3]!='F'||bytes[4]!='-')return;
+   }catch(Exception invalid){return;}
+   runOnUiThread(()->{
+    if(!trustedPage())return;
+    final String title=name==null?"NDC-Vehicle-Document.pdf":new java.io.File(name).getName();
+    try{
+     android.print.PrintManager manager=(android.print.PrintManager)getSystemService(Context.PRINT_SERVICE);
+     if(manager==null)throw new IllegalStateException("Print service not available");
+     android.print.PrintDocumentAdapter adapter=new android.print.PrintDocumentAdapter(){
+      @Override public void onLayout(android.print.PrintAttributes oldAttrs,android.print.PrintAttributes newAttrs,
+       android.os.CancellationSignal signal,LayoutResultCallback callback,android.os.Bundle extras){
+       if(signal.isCanceled()){callback.onLayoutCancelled();return;}
+       callback.onLayoutFinished(new android.print.PrintDocumentInfo.Builder(title)
+        .setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+        .setPageCount(android.print.PrintDocumentInfo.PAGE_COUNT_UNKNOWN).build(),true);
+      }
+      @Override public void onWrite(android.print.PageRange[] pages,android.os.ParcelFileDescriptor destination,
+       android.os.CancellationSignal signal,WriteResultCallback callback){
+       if(signal.isCanceled()){callback.onWriteCancelled();return;}
+       try(java.io.FileOutputStream out=new java.io.FileOutputStream(destination.getFileDescriptor())){
+        out.write(bytes);out.flush();
+        if(signal.isCanceled())callback.onWriteCancelled();
+        else callback.onWriteFinished(new android.print.PageRange[]{android.print.PageRange.ALL_PAGES});
+       }catch(Exception error){callback.onWriteFailed("Unable to prepare NDC PDF for printing.");}
+      }
+     };
+     manager.print(title,adapter,new android.print.PrintAttributes.Builder()
+      .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).build());
+    }catch(Exception error){Toast.makeText(MainActivity.this,"Android printing is unavailable",Toast.LENGTH_LONG).show();}
+   });
+  }
   @JavascriptInterface public void save(String data,String name){
    runOnUiThread(()->{
     if(!trustedPage() || pendingDownload!=null || data==null || data.length()>100000000) return;
