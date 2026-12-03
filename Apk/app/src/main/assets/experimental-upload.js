@@ -1104,7 +1104,9 @@
     let photos=[];
     if(typeof window.NdcDownload?.scanPages==="function") photos=await captureNativePages(2); else {for(let n=0;n<2;n++){const photo=await capturePhotoFromDefaultCamera();if(!photo)return null;photos.push(photo);}}
     if(photos.length!==2)return null;
-    return withLoadingBarrier("Preparing Aadhaar","Combining front and back photos…",()=>createCapturedPhotoPdf(photos,"aadhaar_front_back.pdf",380000,"Aadhaar front and back"));
+    const pdf=await withLoadingBarrier("Preparing Aadhaar","Combining front and back photos…",()=>createCapturedPhotoPdf(photos,"aadhaar_front_back.pdf",380000,"Aadhaar front and back"));
+    if(pdf&&typeof window.NdcDownload?.recognizeSmartScanImage==="function")pdf.ndcOcrImages=photos;
+    return pdf;
   }
   function capturePhotoFromDefaultCamera() {
     if(typeof window.NdcDownload?.capture === "function") return new Promise(resolve=>{

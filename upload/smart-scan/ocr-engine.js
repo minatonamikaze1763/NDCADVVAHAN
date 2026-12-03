@@ -162,15 +162,44 @@ function parse(text,kind){
   const parsers=kind==="aadhaar"?[parseAadhaar,parseAddress]:kind==="pan"?[parsePan]:[parseSaleCard];
   return parsers.reduce((all,fn)=>Object.assign(all,fn(text)),{});
 }
+const nativePending=new Map();
+function nativeImageAvailable(){return typeof window.NdcDownload?.recognizeSmartScanImage==="function";}
+async function nativeImageText(file){
+  const bitmap=await createImageBitmap(file,{imageOrientation:"from-image"});
+  const canvas=document.createElement("canvas");
+  let data;
+  try{
+    const scale=Math.min(1,3000/Math.max(bitmap.width,bitmap.height));
+    canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    data=canvas.toDataURL("image/jpeg",.96);
+  }finally{bitmap.close();canvas.width=canvas.height=0;}
+  if(cancelled)throw new DOMException("Cancelled","AbortError");
+  window.ndcSmartScanNativeResult=(id,value)=>nativePending.get(id)?.(value);
+  return new Promise((resolve,reject)=>{
+    const id=crypto.randomUUID();
+    const finish=value=>{clearTimeout(timer);nativePending.delete(id);if(typeof value==="string"&&value.trim())resolve(value);else reject(new Error("ML Kit could not read the image. Retake a clearer photo."));};
+    const timer=setTimeout(()=>finish(null),45000);
+    nativePending.set(id,finish);
+    try{window.NdcDownload.recognizeSmartScanImage(id,data);}catch{finish(null);}
+  });
+}
+async function nativeRead(files){
+  const parts=[];
+  for(const file of files){if(cancelled)throw new DOMException("Cancelled","AbortError");parts.push(await nativeImageText(file));}
+  return {text:parts.join("\n"),confidence:0};
+}
 export async function extractDocuments(documents,{onProgress=()=>{},signal}={}){
   cancelled=false;const results=[];
   try{
-    const worker=await getWorker();
     for(let i=0;i<documents.length;i++){
       if(cancelled||signal?.aborted)throw new DOMException("Cancelled","AbortError");
       const item=documents[i];checkFile(item.file);onProgress({index:i+1,total:documents.length,name:item.file.name,phase:"Reading"});
       try{
-        const read=item.file.type==="application/pdf"||/\.pdf$/i.test(item.file.name||"")?await pdfText(item.file,worker,()=>{},item.kind):await imageText(item.file,worker,item.kind);
+        const isPdf=item.file.type==="application/pdf"||/\.pdf$/i.test(item.file.name||"");
+        const nativeImages=nativeImageAvailable()?(item.file.ndcOcrImages||(!isPdf?[item.file]:null)):null;
+        const read=nativeImages?await nativeRead(nativeImages):isPdf?await pdfText(item.file,await getWorker(),()=>{},item.kind):await imageText(item.file,await getWorker(),item.kind);
+        if(cancelled||signal?.aborted)throw new DOMException("Cancelled","AbortError");
         const fields=read.fields||assess(parse(read.text,item.kind),item.kind);
         results.push({name:item.file.name,kind:item.kind,fields,text:read.text,confidence:read.confidence,success:true});
       }catch(error){results.push({name:item.file.name,kind:item.kind,error:error.message||"Could not read document.",success:false});}
@@ -179,5 +208,5 @@ export async function extractDocuments(documents,{onProgress=()=>{},signal}={}){
     return results;
   }finally{await releaseWorker();}
 }
-export function cancel(){cancelled=true;const worker=activeWorker;activeWorker=null;workerPromise=null;if(worker)void worker.terminate();}
+export function cancel(){cancelled=true;for(const finish of nativePending.values())finish(null);const worker=activeWorker;activeWorker=null;workerPromise=null;if(worker)void worker.terminate();}
 export async function releaseWorker(){const worker=activeWorker;activeWorker=null;workerPromise=null;if(worker)try{await worker.terminate();}catch{}}

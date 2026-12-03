@@ -45,6 +45,32 @@ public class MainActivity extends Activity {
  private int requestedPages=1;
  private int requestedScanBytes=400000;
  private class DownloadBridge {
+  @JavascriptInterface public void recognizeSmartScanImage(String id,String data){
+   runOnUiThread(()->{
+    if(!trustedPage() || id==null || !id.matches("[a-zA-Z0-9-]{1,80}"))return;
+    final String page=web.getUrl();
+    if(!"/upload".equals(Uri.parse(page).getPath()) && !"/upload/".equals(Uri.parse(page).getPath()))return;
+    new Thread(()->{
+     String result=null;
+     android.graphics.Bitmap bitmap=null;
+     com.google.mlkit.vision.text.TextRecognizer recognizer=null;
+     try{
+      if(data==null || data.length()>16000000 || !data.startsWith("data:image/jpeg;base64,"))throw new IllegalArgumentException();
+      byte[] bytes=android.util.Base64.decode(data.substring(data.indexOf(',')+1),android.util.Base64.DEFAULT);
+      android.graphics.BitmapFactory.Options bounds=new android.graphics.BitmapFactory.Options();bounds.inJustDecodeBounds=true;
+      android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,bounds);
+      if(bounds.outWidth<1||bounds.outHeight<1||Math.max(bounds.outWidth,bounds.outHeight)>3200)throw new IllegalArgumentException();
+      bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+      if(bitmap==null)throw new IllegalArgumentException();
+      recognizer=com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS);
+      com.google.mlkit.vision.text.Text recognized=com.google.android.gms.tasks.Tasks.await(recognizer.process(com.google.mlkit.vision.common.InputImage.fromBitmap(bitmap,0)));
+      result=recognized.getText();
+     }catch(Exception ignored){}finally{if(recognizer!=null)recognizer.close();if(bitmap!=null)bitmap.recycle();}
+     final String output=result;
+     runOnUiThread(()->{if(!isDestroyed()&&trustedPage()&&page.equals(web.getUrl()))web.evaluateJavascript("window.ndcSmartScanNativeResult && window.ndcSmartScanNativeResult("+org.json.JSONObject.quote(id)+","+(output==null?"null":org.json.JSONObject.quote(output))+")",null);});
+    }).start();
+   });
+  }
   @JavascriptInterface public String installedVersion(){
    try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "";}
   }
