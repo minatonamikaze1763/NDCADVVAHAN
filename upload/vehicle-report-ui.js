@@ -14,6 +14,20 @@
     host.append(node);
     return node;
   }
+  async function saveReport(blob, filename, downloadBlob) {
+    if (typeof window.NdcDownload?.save === "function") {
+      if (blob.size > 70000000) throw new Error("Report too large. Select a shorter date range.");
+      const data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Unable to prepare download."));
+        reader.readAsDataURL(blob);
+      });
+      window.NdcDownload.save(data, filename);
+      return;
+    }
+    downloadBlob(blob, filename);
+  }
   function mountSearch({ request, downloadBlob }) {
     const button = $("exportCustomerExcel");
     if (!button || button.dataset.ready) return;
@@ -33,7 +47,7 @@
         const params = new URLSearchParams({ from, to, q: $("search").value.trim() });
         const xlsx = await request("/api/upload-portal/export.xlsx?" + params.toString(), {}, true);
         if (!xlsx?.size) throw new Error("The Excel report was empty.");
-        downloadBlob(xlsx, "NDC-Customers_" + from + "_to_" + to + ".xlsx");
+        await saveReport(xlsx, "NDC-Customers_" + from + "_to_" + to + ".xlsx", downloadBlob);
         status.textContent = "Excel report prepared for " + from + " to " + to + ".";
       } catch (error) {
         status.textContent = error.message || "Unable to export Excel report.";
@@ -192,7 +206,7 @@
           const filename = (isInvoice ? "Vehicle-Invoice-" : "Delivery-Challan-") +
             text(customer.chassisNumber).replace(/[^A-Za-z0-9-]/g,"-") + ".pdf";
           if (downloadOnly) {
-            downloadBlob(pdf, filename);
+            await saveReport(pdf, filename, downloadBlob);
           } else if (typeof window.NdcDownload?.printPdf === "function") {
             const data = await new Promise((resolve,reject) => {
               const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(pdf);
@@ -205,7 +219,7 @@
             window.setTimeout(()=>URL.revokeObjectURL(url),120000);
             warning.textContent = "PDF opened. Use the viewer Print button.";
           } else {
-            downloadBlob(pdf, filename);
+            await saveReport(pdf, filename, downloadBlob);
             warning.textContent = "PDF downloaded. Open it to print.";
           }
         } catch (error) {
