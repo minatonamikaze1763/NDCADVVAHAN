@@ -47,3 +47,13 @@
 .ndc-vehicle-print-actions button{min-width:95px}
 }
 @media(max-width:390px){.ndc-vehicle-print-fields{grid-template-columns:1fr}}
+
+/* Place both date inputs and all three actions on predictable rows. */
+.customer-date-filter{grid-template-columns:minmax(120px,1fr) minmax(120px,1fr) auto auto auto}
+@media(max-width:680px){
+.customer-date-filter{grid-template-columns:repeat(6,minmax(0,1fr))}
+.customer-date-filter label{grid-column:span 3}
+.customer-date-filter button{grid-column:span 2;width:100%!important;min-width:0!important;padding:9px 5px;font-size:.77rem;gap:5px}
+.customer-date-filter .ndc-refresh-search-button span{display:none}
+.ndc-refresh-search-button svg,.ndc-export-excel-button svg{width:18px;height:18px}
+}
