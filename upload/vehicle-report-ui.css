@@ -1,0 +1,49 @@
+/* Customer reporting and vehicle print dialogs — desktop, mobile and APK. */
+.customer-date-filter .ndc-refresh-search-button,.customer-date-filter .ndc-export-excel-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:45px;padding:10px 14px;white-space:nowrap;border-radius:11px}
+.ndc-refresh-search-button svg,.ndc-export-excel-button svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.customer-date-filter .ndc-export-excel-button{border:1px solid #bd9b4c;background:#211b0e;color:#ead18e;font-weight:700}
+.customer-date-filter .ndc-export-excel-button:hover{background:#302610}
+.ndc-vehicle-print-actions-short{display:flex;gap:8px;flex-wrap:wrap;flex-basis:100%;margin:6px 0 2px}
+.ndc-vehicle-print-actions-short button{flex:1;min-width:140px;min-height:42px;padding:9px 14px;border:1px solid #8a7544;border-radius:10px;color:#f1dca2}
+.ndc-vehicle-print-actions-short button:hover{background:#302919}
+.ndc-vehicle-print-dialog{position:fixed;inset:0;width:min(700px,calc(100vw - 28px));max-width:700px;max-height:min(90vh,900px);max-height:min(90dvh,900px);overflow-y:auto;margin:auto;padding:0;border:1px solid #514328;border-radius:20px;background:#101011;color:#f6f2e8;box-shadow:0 25px 90px #000b}
+.ndc-vehicle-print-dialog::backdrop{background:#000c;backdrop-filter:blur(3px)}
+.ndc-vehicle-print-shell{padding:clamp(16px,4vw,28px)}
+.ndc-vehicle-print-shell header{display:flex;justify-content:space-between;gap:12px;align-items:start;margin-bottom:20px}
+.ndc-vehicle-print-shell header h2{font-size:clamp(1.3rem,4vw,1.8rem);margin:7px 0}
+.ndc-vehicle-print-shell header p{font-size:.87rem;color:#b7b2a8;line-height:1.6;margin:3px 0}
+.ndc-vehicle-print-shell header button{min-width:40px;min-height:40px}
+.ndc-vehicle-print-summary{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ndc-vehicle-print-summary>div{min-width:0;border:1px solid #3e392e;padding:14px;border-radius:12px;background:#181817}
+.ndc-vehicle-print-summary small,.ndc-vehicle-print-details small{display:block;color:#d6bb79;font-size:.68rem;letter-spacing:.1em;font-weight:700}
+.ndc-vehicle-print-summary strong{display:block;margin:8px 0 5px;font-size:1rem;overflow-wrap:anywhere}
+.ndc-vehicle-print-summary span{display:block;color:#aaa;font-size:.84rem;line-height:1.5;overflow-wrap:anywhere}
+.ndc-vehicle-print-details{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 17px}
+.ndc-vehicle-print-details>div{background:#242014;border-radius:12px;padding:13px}
+.ndc-vehicle-print-details strong{display:block;margin-top:7px;font-size:1.05rem;overflow-wrap:anywhere}
+.ndc-vehicle-print-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.ndc-vehicle-print-fields label{display:flex;flex-direction:column;gap:6px;font-size:.83rem;font-weight:600;color:#e7dfd0}
+.ndc-vehicle-print-fields label[hidden]{display:none!important}
+.ndc-vehicle-print-fields input{width:100%;min-height:43px;border-radius:9px;background:#0b0b0b;border:1px solid #514a3b;color:white;padding:10px 12px;outline:none}
+.ndc-vehicle-print-fields input:focus{border-color:#d6b767}
+.ndc-vehicle-confirm{display:flex;align-items:start;gap:10px;font-size:.85rem;line-height:1.5;margin:19px 0}
+.ndc-vehicle-confirm input{flex:none;width:18px;height:18px;margin-top:3px;accent-color:#dfc273}
+.ndc-vehicle-print-warning{padding:12px 15px;border:1px solid #4a4030;border-radius:11px;background:#201b12;color:#ead3a0;font-size:.84rem;line-height:1.5}
+.ndc-vehicle-print-warning-title{font-weight:700}
+.ndc-vehicle-print-warning ul{margin:6px 0 0;padding-left:18px;columns:2}
+.ndc-vehicle-print-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.ndc-vehicle-print-actions button{min-height:44px;flex:1;min-width:115px}
+.ndc-vehicle-print-actions button:disabled{opacity:.45;cursor:not-allowed}
+.ndc-vehicle-print-foot{font-size:.74rem;color:#aaa;line-height:1.6;margin:14px 0 0}
+@media(max-width:680px){
+.customer-date-filter .ndc-refresh-search-button{flex:1;min-width:85px}
+.customer-date-filter .ndc-export-excel-button{flex:2;min-width:145px}
+.customer-date-filter .ndc-refresh-search-button,.customer-date-filter .ndc-export-excel-button{width:auto}
+.ndc-vehicle-print-dialog{width:calc(100vw - 18px);max-height:calc(100dvh - 20px);border-radius:15px}
+.ndc-vehicle-print-shell{padding:17px 14px}
+.ndc-vehicle-print-summary,.ndc-vehicle-print-details{grid-template-columns:1fr}
+.ndc-vehicle-print-fields{grid-template-columns:1fr 1fr;gap:10px}
+.ndc-vehicle-print-warning ul{columns:1}
+.ndc-vehicle-print-actions button{min-width:95px}
+}
+@media(max-width:390px){.ndc-vehicle-print-fields{grid-template-columns:1fr}}
