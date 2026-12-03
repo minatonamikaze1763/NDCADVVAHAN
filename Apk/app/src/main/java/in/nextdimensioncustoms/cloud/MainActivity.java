@@ -52,12 +52,10 @@ public class MainActivity extends Activity {
    runOnUiThread(()->{
     if(!trustedPage()||version==null||!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")||url==null||!url.matches("https://github\\.com/minatonamikaze1763/NDCADVVAHAN/releases/download/ndc-cloud-v"+java.util.regex.Pattern.quote(version)+"-[0-9]+/NDC-Cloud\\.apk"))return;
     try{
-     DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url));
-     req.setTitle("NDC Cloud v"+version);
-     req.setMimeType("application/vnd.android.package-archive");
-     req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,"NDC-Cloud-v"+version+"-"+System.currentTimeMillis()+".apk");
-     req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-     ((DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(req);
+     Intent browser=new Intent(Intent.ACTION_VIEW,Uri.parse(url));
+     browser.addCategory(Intent.CATEGORY_BROWSABLE);
+     browser.setPackage("com.android.chrome");
+     try{startActivity(browser);}catch(android.content.ActivityNotFoundException missingChrome){browser.setPackage(null);startActivity(browser);}
     }catch(Exception e){android.widget.Toast.makeText(MainActivity.this,"Unable to download update",android.widget.Toast.LENGTH_LONG).show();}
    });
   }

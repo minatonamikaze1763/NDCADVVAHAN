@@ -440,7 +440,7 @@
       const compare=(a,b)=>{const x=a.split(".").map(Number),y=b.split(".").map(Number);for(let i=0;i<3;i++){if(x[i]!==y[i])return x[i]-y[i];}return 0;};
       if(version&&compare(version,newest)>=0){action.textContent="Up to date";message.textContent="You already have the latest available version.";return;}
       action.disabled=false;action.textContent=(window.NdcDownload?"Update to v":"Download v")+newest;
-      action.onclick=()=>{if(typeof window.NdcDownload?.downloadUpdate==="function"){window.NdcDownload.downloadUpdate(asset.browser_download_url,newest);message.textContent="Download requested. Open the completed download to install."; }else{const link=document.createElement("a");link.href=asset.browser_download_url;link.download="NDC-Cloud.apk";link.click();}};
+      action.onclick=()=>{if(typeof window.NdcDownload?.downloadUpdate==="function"){window.NdcDownload.downloadUpdate(asset.browser_download_url,newest);message.textContent="Opening browser download. Tap Open after the APK finishes downloading to install."; }else{const link=document.createElement("a");link.href=asset.browser_download_url;link.download="NDC-Cloud.apk";link.click();}};
       if(homeCheck&&version&&compare(version,newest)<0)showUpdateToast(newest,action.onclick);
     }catch(error){latest.textContent="Latest version: Unavailable";action.textContent="Retry update check";action.disabled=false;action.onclick=()=>void loadAppUpdates();message.textContent="Could not check the latest release. Please retry.";}
   }
