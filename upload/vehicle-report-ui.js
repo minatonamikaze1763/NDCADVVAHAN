@@ -1,0 +1,210 @@
+/* NDC Cloud | Customer Excel and vehicle document printing, shared by web and Android. */
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const money = value => "₹" + Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const text = value => String(value == null ? "" : value).trim();
+  function validGstin(value) {
+    return /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(text(value).toUpperCase());
+  }
+  function addText(host, value, className = "") {
+    const node = document.createElement("span");
+    if (className) node.className = className;
+    node.textContent = value;
+    host.append(node);
+    return node;
+  }
+  function mountSearch({ request, downloadBlob }) {
+    const button = $("exportCustomerExcel");
+    if (!button || button.dataset.ready) return;
+    button.dataset.ready = "true";
+    button.addEventListener("click", async () => {
+      const from = $("customerFromDate").value, to = $("customerToDate").value;
+      const status = $("searchStatus");
+      if (!from || !to || from > to) {
+        status.textContent = "Select a valid From and To date range before exporting.";
+        return;
+      }
+      button.disabled = true;
+      const label = button.querySelector("span");
+      if (label) label.textContent = "Exporting…";
+      status.textContent = "Preparing all matching customer records in Excel…";
+      try {
+        const params = new URLSearchParams({ from, to, q: $("search").value.trim() });
+        const xlsx = await request("/api/upload-portal/export.xlsx?" + params.toString(), {}, true);
+        if (!xlsx?.size) throw new Error("The Excel report was empty.");
+        downloadBlob(xlsx, "NDC-Customers_" + from + "_to_" + to + ".xlsx");
+        status.textContent = "Excel report prepared for " + from + " to " + to + ".";
+      } catch (error) {
+        status.textContent = error.message || "Unable to export Excel report.";
+      } finally {
+        button.disabled = false;
+        if (label) label.textContent = "Export Excel";
+      }
+    });
+  }
+  function missingCustomer(customer) {
+    const required = [
+      ["customerName", "Customer name"], ["chassisNumber", "Chassis number"],
+      ["engineNumber", "Engine number"], ["vehicleModel", "Vehicle model"],
+      ["vehicleColor", "Vehicle colour"], ["invoiceAmount", "Invoice amount"],
+      ["houseNumber", "Buyer address line 1"], ["villageTown", "Buyer town / locality"],
+      ["stateName", "Buyer state"], ["pincode", "Buyer PIN code"]
+    ];
+    const missing = required.filter(([key]) => !text(customer[key])).map(([, label]) => label);
+    if (text(customer.invoiceAmount) && !(Number(customer.invoiceAmount) > 0)) missing.push("Invoice amount greater than zero");
+    if (text(customer.pincode) && !/^\d{6}$/.test(text(customer.pincode))) missing.push("Valid buyer PIN code");
+    return missing;
+  }
+  function makeDialog() {
+    const dialog = document.createElement("dialog");
+    dialog.className = "ndc-vehicle-print-dialog";
+    dialog.innerHTML = '<div class="ndc-vehicle-print-shell">' +
+      '<header><div><span class="eyebrow">NDC CLOUD · VEHICLE DOCUMENTS</span><h2 data-vp-title>Print document</h2><p>Review the saved customer and dealership details before issuing a document.</p></div><button type="button" class="quiet" data-vp-close aria-label="Close print preview">✕</button></header>' +
+      '<div class="ndc-vehicle-print-summary"><div><small>DEALERSHIP / SELLER</small><strong data-vp-seller>Loading seller details…</strong><span data-vp-seller-info></span></div><div><small>CUSTOMER / VEHICLE</small><strong data-vp-customer></strong><span data-vp-vehicle></span></div></div>' +
+      '<div class="ndc-vehicle-print-details"><div><small>Saved invoice amount (GST-inclusive for tax invoices)</small><strong data-vp-amount></strong></div><div><small>Document number</small><strong data-vp-number>Assigned when issued</strong></div></div>' +
+      '<div class="ndc-vehicle-print-fields">' +
+      '<label>HSN code of vehicle<input data-vp-hsn type="text" maxlength="8" inputmode="numeric" placeholder="4–8 digits" required></label>' +
+      '<label>Buyer state code<input data-vp-state type="text" maxlength="2" inputmode="numeric" placeholder="e.g. 36" required></label>' +
+      '<label>Buyer GSTIN (if registered)<input data-vp-buyer-gstin type="text" maxlength="15" autocapitalize="characters" placeholder="Optional"></label>' +
+      '<label data-vp-gst-field>GST rate (%)<input data-vp-rate type="number" min="0" max="50" step=".01" placeholder="Enter verified rate"></label>' +
+      '<label data-vp-cess-field>Cess rate (%)<input data-vp-cess type="number" min="0" max="100" step=".01" value="0"></label>' +
+      '<label data-vp-reason-field>Delivery purpose<input data-vp-reason type="text" maxlength="120" value="Vehicle delivered to buyer"></label>' +
+      '</div><label class="ndc-vehicle-confirm"><input data-vp-confirm type="checkbox"><span>I have verified the vehicle, customer, GST/HSN and document details. I understand this creates an issued document.</span></label>' +
+      '<div class="ndc-vehicle-print-warning" data-vp-warning role="status" aria-live="polite"></div>' +
+      '<div class="ndc-vehicle-print-actions"><button type="button" class="quiet" data-vp-edit>Edit customer details</button><button type="button" class="secondary" data-vp-cancel>Cancel</button><button type="button" class="primary" data-vp-print disabled>Print PDF</button></div>' +
+      '<p class="ndc-vehicle-print-foot">Invoices require a valid dealership GST profile and confirmed tax classification. Delivery challans are not substitutes for a tax invoice.</p>' +
+      '</div>';
+    document.body.append(dialog);
+    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    return dialog;
+  }
+  function mountCustomer({ customer, toolbar, request, downloadBlob, onEdit }) {
+    if (!toolbar || toolbar.querySelector(".ndc-vehicle-print-actions-short")) return;
+    const group = document.createElement("div");
+    group.className = "ndc-vehicle-print-actions-short";
+    const invoice = document.createElement("button");
+    invoice.type = "button"; invoice.className = "secondary";
+    invoice.textContent = "Print Invoice";
+    const challan = document.createElement("button");
+    challan.type = "button"; challan.className = "secondary";
+    challan.textContent = "Print Delivery Challan";
+    group.append(invoice, challan);
+    toolbar.append(group);
+    invoice.addEventListener("click", () => openPrint("invoice"));
+    challan.addEventListener("click", () => openPrint("challan"));
+
+    async function openPrint(type) {
+      const dialog = makeDialog();
+      const q = suffix => dialog.querySelector("[data-vp-" + suffix + "]");
+      const isInvoice = type === "invoice";
+      q("title").textContent = isInvoice ? "Vehicle Tax Invoice" : "Vehicle Delivery Challan";
+      q("customer").textContent = customer.customerName || "Unknown customer";
+      q("vehicle").textContent = [customer.vehicleModel, customer.vehicleColor, customer.chassisNumber].filter(Boolean).join(" · ");
+      q("amount").textContent = money(customer.invoiceAmount);
+      q("gst-field").hidden = !isInvoice;
+      q("cess-field").hidden = !isInvoice;
+      q("reason-field").hidden = isInvoice;
+      q("state").value = /^telangana$/i.test(text(customer.stateName)) ? "36" : /^andhra pradesh$/i.test(text(customer.stateName)) ? "37" : "";
+      const dismiss = () => { if (dialog.open) dialog.close(); };
+      q("close").onclick = dismiss; q("cancel").onclick = dismiss;
+      q("edit").onclick = () => { dismiss(); onEdit?.(); };
+      const warning = q("warning"), print = q("print");
+      let sellerMissing = ["Seller profile could not be loaded"], seller = null, issued = null, ready = false;
+      const customerMissing = missingCustomer(customer);
+      const renderIssues = () => {
+        const issues = [...sellerMissing, ...customerMissing];
+        if (!/^\d{4,8}$/.test(q("hsn").value.trim())) issues.push("Vehicle HSN (4–8 digits)");
+        if (!/^\d{2}$/.test(q("state").value.trim())) issues.push("Buyer state code");
+        if (q("buyer-gstin").value.trim() && !validGstin(q("buyer-gstin").value)) issues.push("Valid buyer GSTIN");
+        if (isInvoice && (q("rate").value === "" || !Number.isFinite(Number(q("rate").value)) || Number(q("rate").value) < 0 || Number(q("rate").value) > 50)) issues.push("Verified GST rate");
+        if (isInvoice && (!Number.isFinite(Number(q("cess").value)) || Number(q("cess").value) < 0 || Number(q("cess").value) > 100)) issues.push("Valid cess rate");
+        if (!isInvoice && !q("reason").value.trim()) issues.push("Delivery purpose");
+        if (!q("confirm").checked) issues.push("Verification confirmation");
+        if (isInvoice && text(customer.invoiceNumber) && !/^[A-Za-z0-9/-]{1,16}$/.test(text(customer.invoiceNumber))) issues.push("Invoice number must be at most 16 letters, numbers, / or -");
+        print.disabled = !ready || issues.length > 0;
+        warning.replaceChildren();
+        if (issues.length) {
+          addText(warning, "Required before printing:", "ndc-vehicle-print-warning-title");
+          const ul = document.createElement("ul");
+          issues.forEach(item => { const li = document.createElement("li"); li.textContent = item; ul.append(li); });
+          warning.append(ul);
+        } else {
+          addText(warning, issued ? "Ready to reprint the saved document." : "All checks complete. You can issue and print this document.");
+        }
+      };
+      dialog.querySelectorAll("input").forEach(input => { input.addEventListener("input", renderIssues);input.addEventListener("change", renderIssues); });
+      dialog.showModal();
+      renderIssues();
+      try {
+        const [profile, saved] = await Promise.all([
+          request("/api/upload-portal/print-profile"),
+          request("/api/upload-portal/customers/" + encodeURIComponent(customer._id) + "/vehicle-document/status")
+        ]);
+        if (!dialog.isConnected) return;
+        seller = profile.seller;
+        sellerMissing = Array.isArray(profile.missing) ? profile.missing : [];
+        q("seller").textContent = seller?.name || "Business details unavailable";
+        q("seller-info").textContent = [seller?.gstin, seller?.address].filter(Boolean).join(" · ");
+        issued = (saved.issued || []).find(item => item.type === type) || null;
+        if (issued) {
+          q("number").textContent = "Issued: " + issued.number;
+          q("hsn").value = issued.hsn || "";
+          q("state").value = issued.buyerStateCode || q("state").value;
+          if (isInvoice) {
+            q("rate").value = issued.rate ?? "";
+            q("cess").value = issued.cessRate ?? 0;
+          }
+        } else if (isInvoice && customer.invoiceNumber) q("number").textContent = "Saved invoice no: " + customer.invoiceNumber;
+        ready = true;
+        renderIssues();
+      } catch (error) {
+        sellerMissing = [error.message || "Unable to load seller details"];
+        renderIssues();
+      }
+      print.onclick = async () => {
+        if (print.disabled) return;
+        print.disabled = true;
+        warning.replaceChildren();
+        addText(warning, "Preparing PDF for printing…");
+        let popup = null;
+        if (!window.NdcDownload?.printPdf && window.matchMedia("(min-width:681px)").matches) {
+          try { popup = window.open("", "_blank");if (popup) popup.document.body.textContent = "Preparing vehicle PDF…"; } catch {}
+        }
+        try {
+          const payload = {
+            type, hsn: q("hsn").value.trim(), buyerStateCode: q("state").value.trim(),
+            buyerGstin: q("buyer-gstin").value.trim().toUpperCase(), rate: isInvoice ? Number(q("rate").value) : 0,
+            cessRate: isInvoice ? Number(q("cess").value) : 0, reason: q("reason").value.trim(),
+            confirmed: q("confirm").checked
+          };
+          const pdf = await request("/api/upload-portal/customers/" + encodeURIComponent(customer._id) + "/vehicle-document",
+            { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }, true);
+          const filename = (isInvoice ? "Vehicle-Invoice-" : "Delivery-Challan-") +
+            text(customer.chassisNumber).replace(/[^A-Za-z0-9-]/g,"-") + ".pdf";
+          if (typeof window.NdcDownload?.printPdf === "function") {
+            const data = await new Promise((resolve,reject) => {
+              const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(pdf);
+            });
+            window.NdcDownload.printPdf(data, filename);
+            warning.textContent = "Android print dialog requested.";
+          } else if (popup && !popup.closed) {
+            const url=URL.createObjectURL(pdf);
+            popup.location.href=url;
+            window.setTimeout(()=>URL.revokeObjectURL(url),120000);
+            warning.textContent = "PDF opened. Use the viewer Print button.";
+          } else {
+            downloadBlob(pdf, filename);
+            warning.textContent = "PDF downloaded. Open it to print.";
+          }
+        } catch (error) {
+          if (popup && !popup.closed) popup.close();
+          warning.textContent = error.message || "Could not print this document.";
+        } finally {
+          renderIssues();
+        }
+      };
+    }
+  }
+  window.NDCVehicleReports = { mountSearch, mountCustomer };
+})();
