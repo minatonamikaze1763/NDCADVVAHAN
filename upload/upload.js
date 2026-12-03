@@ -1000,16 +1000,11 @@
     if (!host) return;
     const active=host.querySelector(".ndc-missing-filter")?.checked;
     for(const row of host.querySelectorAll("[data-doc]")) {
-      const hide=!!(active && row._savedDocument && !row._file && !row._pages?.length && !row._nativeCameraPhotos?.length);
-      if (row.dataset.doc === "form20" && isDesktopDocumentPanel()) {
-        const section = row.closest(".form20-section");
-        const hideForm20 = !!(active && row._savedDocument && !row._file && !row._pages?.length && !row._nativeCameraPhotos?.some(Boolean));
-        if (hideForm20) section?.style.setProperty("display", "none", "important"); else section?.style.removeProperty("display");
-        row.style.removeProperty("display");
-      } else {
-        if (row.dataset.doc === "form20") row.closest(".form20-section")?.style.removeProperty("display");
-        if(hide) row.style.setProperty("display","none","important"); else row.style.removeProperty("display");
-      }
+      const hide=!!(active && row._savedDocument && !row._file && !row._pages?.length && !row._nativeCameraPhotos?.some(Boolean));
+      const section=row.dataset.doc==="form20"?row.closest(".form20-section"):null;
+      const target=section||row;
+      if(section)row.style.removeProperty("display");
+      if(hide)target.style.setProperty("display","none","important");else target.style.removeProperty("display");
     }
   }
   async function searchCustomers(query) {
