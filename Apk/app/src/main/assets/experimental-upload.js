@@ -1277,6 +1277,18 @@
     return output.output("blob");
   }
   async function createCapturedPhotoPdf(photos, filename, targetBytes, documentName) {
+    if(photos.length>=2&&photos.length<=3&&photos.every(photo=>photo.ndcNativeScan)&&typeof window.NdcDownload?.makePdfAsync==="function"){
+      try{
+        const encoded=await Promise.all(photos.map(photo=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(photo);})));
+        const pdf=await new Promise((resolve,reject)=>{
+          if(window.ndcNativePdfResult){reject(Error("PDF generation busy"));return;}
+          const timer=setTimeout(()=>{delete window.ndcNativePdfResult;reject(Error("PDF generation timed out"));},20000);
+          window.ndcNativePdfResult=result=>{clearTimeout(timer);delete window.ndcNativePdfResult;try{resolve(result?new Blob([Uint8Array.from(atob(result),c=>c.charCodeAt(0))],{type:"application/pdf"}):null);}catch(e){reject(e);}};
+          try{window.NdcDownload.makePdfAsync(JSON.stringify(encoded));}catch(e){clearTimeout(timer);delete window.ndcNativePdfResult;reject(e);}
+        });
+        if(pdf&&pdf.size<=targetBytes)return new File([pdf],filename,{type:"application/pdf",lastModified:Date.now()});
+      }catch(_){}
+    }
     let imageBudget = Math.floor((targetBytes - 16 * 1024) / photos.length);
     for (let attempt = 0; attempt < 6 && imageBudget > 0; attempt++) {
       const pages = [];

@@ -64,6 +64,12 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void lock(){runOnUiThread(()->{if(trustedPage())lockApp();});}
   @JavascriptInterface public void updates(){runOnUiThread(()->{if(trustedPage())checkUpdates();});}
   @JavascriptInterface public void busy(boolean active,String title){runOnUiThread(()->{if(!trustedPage())return;if(nativeBusy!=null){nativeBusy.dismiss();nativeBusy=null;}if(active){nativeBusy=new ProgressDialog(MainActivity.this);nativeBusy.setMessage(title);nativeBusy.setCancelable(false);nativeBusy.show();}});}
+  @JavascriptInterface public void makePdfAsync(String json){
+   runOnUiThread(()->{if(!trustedPage())return;new Thread(()->{
+    String result=makePdf(json);
+    runOnUiThread(()->{if(trustedPage())web.evaluateJavascript("window.ndcNativePdfResult && window.ndcNativePdfResult("+org.json.JSONObject.quote(result)+")",null);});
+   }).start();});
+  }
   @JavascriptInterface public String makePdf(String json){
    if(json==null||json.length()>6000000)return "";
    try{org.json.JSONArray arr=new org.json.JSONArray(json);if(arr.length()<1||arr.length()>3)return "";

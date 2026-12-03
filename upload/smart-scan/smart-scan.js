@@ -50,6 +50,8 @@ function setSelected(row,file){
   row.querySelector("[data-preview]").hidden=false;row.querySelector("[data-remove]").hidden=false;row.querySelector("[data-extract]").hidden=false;
   row.querySelector("[data-status]").textContent="Selected locally; not uploaded.";
   setProgress("");
+  const selected=state.files[slot];
+  queueMicrotask(()=>{if(state.visible&&row.isConnected&&state.files[slot]===selected&&!state.running)void runExtraction(Object.keys(state.files));});
 }
 function removeFile(slot,renderAgain=true){
   cancelCurrent("Document removed. Previous OCR result discarded.");
