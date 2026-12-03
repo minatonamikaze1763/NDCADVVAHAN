@@ -728,7 +728,8 @@
     const selector = $("districtCode");
     const stateName = $("stateName").value;
     const districts = (window.NDC_TELANGANA_DISTRICT_MANDALS || [])
-      .filter(item => item.stateName === stateName);
+      .filter(item => item.stateName === stateName)
+      .sort((a, b) => a.district.localeCompare(b.district, undefined, { sensitivity: "base" }));
     selector.replaceChildren(new Option("Select district", ""));
     for (const item of districts) selector.add(new Option(item.district, item.districtCode));
     selector.disabled = districts.length === 0;
@@ -740,7 +741,8 @@
     const district = (window.NDC_TELANGANA_DISTRICT_MANDALS || []).find(item =>
       item.stateName === $("stateName").value && item.districtCode === $("districtCode").value);
     selector.replaceChildren(new Option(district ? "Select Mandal / taluka" : "Select district first", ""));
-    const options = district?.mandals || [];
+    const options = [...(district?.mandals || [])]
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
     for (const mandal of options) selector.add(new Option(mandal.name, mandal.value));
     selector.disabled = !district || options.length === 0;
     let wanted = String(selectedValue || "");
