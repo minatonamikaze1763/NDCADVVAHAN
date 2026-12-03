@@ -39,7 +39,7 @@
 
   const customerSmartScanVisibility = () => ({ enabled: customerOCREnabled, isNew: !editingCustomerId, purpose: $("customerPurpose").value });
   async function ensureCustomerSmartScan() {
-    if (!customerSmartScanModulePromise) customerSmartScanModulePromise = import("./smart-scan/smart-scan.js").then(module => { customerSmartScan = module.mount($("ndcSmartScanCustomerHost"), { visibility: customerSmartScanVisibility(), bridge: { request, prepareUploadFile, withLoadingBarrier, previewDocument: showFullscreenPreview } }); return customerSmartScan; });
+    if (!customerSmartScanModulePromise) customerSmartScanModulePromise = import("./smart-scan/smart-scan.js").then(module => { customerSmartScan = module.mount($("ndcSmartScanCustomerHost"), { visibility: customerSmartScanVisibility(), bridge: { request, prepareUploadFile, withLoadingBarrier, previewDocument: showFullscreenPreview, captureAadhaarPair: captureSmartScanAadhaarPair } }); return customerSmartScan; });
     return customerSmartScanModulePromise;
   }
   async function syncNdcSmartScanCustomer() {
@@ -1033,6 +1033,12 @@
       document.head.append(script);
     });
     return smartScanModulePromise;
+  }
+  async function captureSmartScanAadhaarPair() {
+    let photos=[];
+    {for(let n=0;n<2;n++){const photo=await capturePhotoFromDefaultCamera();if(!photo)return null;photos.push(photo);}}
+    if(photos.length!==2)return null;
+    return withLoadingBarrier("Preparing Aadhaar","Combining front and back photos…",()=>createCapturedPhotoPdf(photos,"aadhaar_front_back.pdf",380000,"Aadhaar front and back"));
   }
   function capturePhotoFromDefaultCamera() {
     if(typeof window.NdcDownload?.capture === "function") return new Promise(resolve=>{
