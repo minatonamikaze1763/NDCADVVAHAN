@@ -385,8 +385,8 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
-  function showApp() { $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); }
+  function showLogin() { dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showApp() { $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate(); }
   async function loadSettings() {
     const settingsToken = token;
     const data = await request("/api/upload-portal/settings", { cache: "no-store" });
@@ -406,7 +406,19 @@
     if (currentCustomer) $("customerView").hidden = false;
     $("settingsToggle").textContent = "Settings";
   }
-  async function loadAppUpdates() {
+  let updateToastTimer=null, updateHomeChecked=false, updateToastVersion="";
+  function dismissUpdateToast(){clearTimeout(updateToastTimer);$("ndcUpdateToast")?.remove();}
+  function showUpdateToast(version,download){
+    if($("appView").hidden||!$("settingsView").hidden||updateToastVersion===version)return;
+    updateToastVersion=version;dismissUpdateToast();
+    const toast=document.createElement("div");toast.id="ndcUpdateToast";toast.setAttribute("role","status");
+    toast.style.cssText="position:fixed;top:calc(env(safe-area-inset-top, 0px) + 12px);left:12px;right:12px;max-width:480px;margin:auto;z-index:10000;background:#191811;color:#f5e6b3;border:1px solid #d4af37;border-radius:12px;padding:12px;box-shadow:0 6px 24px #0009;display:flex;align-items:center;gap:12px";
+    const copy=document.createElement("div");copy.style.flex="1";const title=document.createElement("strong");title.textContent="Update available";const detail=document.createElement("div");detail.textContent="NDC Cloud v"+version;copy.append(title,detail);
+    const button=document.createElement("button");button.type="button";button.className="primary";button.textContent="Update";button.onclick=()=>{dismissUpdateToast();download();};
+    toast.append(copy,button);document.body.append(toast);updateToastTimer=setTimeout(dismissUpdateToast,5000);
+  }
+  function checkHomeUpdate(){if(updateHomeChecked||typeof window.NdcDownload?.installedVersion!=="function")return;updateHomeChecked=true;void loadAppUpdates(true);}
+  async function loadAppUpdates(homeCheck=false) {
     const host=$("settingsView");
     let panel=$("ndcAppUpdates");
     if(!panel){panel=document.createElement("section");panel.id="ndcAppUpdates";panel.style.cssText="margin-top:20px;padding:16px;border:1px solid #a78b42;border-radius:12px;display:grid;gap:10px";host.append(panel);}
@@ -429,6 +441,7 @@
       if(version&&compare(version,newest)>=0){action.textContent="Up to date";message.textContent="You already have the latest available version.";return;}
       action.disabled=false;action.textContent=(window.NdcDownload?"Update to v":"Download v")+newest;
       action.onclick=()=>{if(typeof window.NdcDownload?.downloadUpdate==="function"){window.NdcDownload.downloadUpdate(asset.browser_download_url,newest);message.textContent="Download requested. Open the completed download to install."; }else{const link=document.createElement("a");link.href=asset.browser_download_url;link.download="NDC-Cloud.apk";link.click();}};
+      if(homeCheck&&version&&compare(version,newest)<0)showUpdateToast(newest,action.onclick);
     }catch(error){latest.textContent="Latest version: Unavailable";action.textContent="Retry update check";action.disabled=false;action.onclick=()=>void loadAppUpdates();message.textContent="Could not check the latest release. Please retry.";}
   }
   async function showSettings() {
