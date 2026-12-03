@@ -59,7 +59,7 @@ export async function mapFields(fields,{conflicts={},confirmOverwrite=()=>false}
     }
     const validation=validate(key,entry.value);
     if(validation.status==="invalid"){el.dataset.smartScanStatus="invalid";review.push(key);continue;}
-    if(el.value&&el.value.trim()&&el.value.trim()!==String(entry.value).trim()&&!confirmOverwrite({key,current:el.value,extracted:entry.value,source:entry.source})){review.push(key);continue;}
+    if(el.value&&el.value.trim()&&el.value.trim()!==String(entry.value).trim()&&!(await confirmOverwrite({key,current:el.value,extracted:entry.value,source:entry.source}))){review.push(key);continue;}
     if(el.tagName==="SELECT"){
       if(key==="stateName"){
         const option=optionFor(el,entry.value);

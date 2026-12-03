@@ -129,7 +129,7 @@ async function applyResults({conflictKey=null}={}){
       if(chosen)fields[key]=chosen;else delete fields[key];
     }
   }
-  const res=await mapFields(fields,{conflicts:conflictKey?{}:conflicts,confirmOverwrite:ctx=>window.confirm(`Replace existing ${fieldLabel(ctx.key)} value with ${ctx.extracted} from ${ctx.source}?`)});
+  const res=await mapFields(fields,{conflicts:conflictKey?{}:conflicts,confirmOverwrite:ctx=>window.ndcWorkspaceDialog?.(`Replace existing ${fieldLabel(ctx.key)} value with ${ctx.extracted} from ${ctx.source}?`,{title:"Confirm field replacement",confirmLabel:"Replace",cancelLabel:"Keep existing"})??false});
   state.populatedFields=[...new Set([...(state.populatedFields||[]),...res.populated])];
   state.populated=state.populatedFields.length;state.reviewAccepted=true;renderResults();
   if(state.populated)setProgress("Form filled. Please review details before saving.",100);

@@ -620,6 +620,25 @@
     finally { button.disabled = false; }
   });
   $("settingsView").hidden = true;
+  function workspaceDialog(message,{title="Notice",confirmLabel="OK",cancelLabel="",danger=false}={}){
+    return new Promise(resolve=>{
+      const dialog=document.createElement("dialog");dialog.className="dialog logout-dialog ndc-workspace-message";dialog.setAttribute("aria-label",title);
+      const content=document.createElement("div");content.className="logout-content";
+      const eyebrow=document.createElement("p");eyebrow.className="eyebrow";eyebrow.textContent="NDC CLOUD";
+      const heading=document.createElement("h2");heading.textContent=title;
+      const copy=document.createElement("p");copy.textContent=String(message);
+      const actions=document.createElement("div");actions.className="logout-actions";
+      let accepted=false;
+      const button=(label,cls,yes)=>{const b=document.createElement("button");b.type="button";b.className=cls;b.textContent=label;b.onclick=()=>{accepted=yes;dialog.close();};actions.append(b);return b;};
+      const cancel=cancelLabel?button(cancelLabel,"secondary",false):null;
+      const ok=button(confirmLabel,danger?"danger":"primary",true);
+      dialog.addEventListener("cancel",e=>{e.preventDefault();dialog.close();});
+      dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
+      dialog.addEventListener("close",()=>{dialog.remove();resolve(accepted);},{once:true});
+      content.append(eyebrow,heading,copy,actions);dialog.append(content);document.body.append(dialog);dialog.showModal();(cancel||ok).focus();
+    });
+  }
+  window.ndcWorkspaceDialog=workspaceDialog;
   async function closeLogoutDialog() {
     const dialog = $("logoutDialog");
     if (!dialog.open) return;
@@ -1971,7 +1990,7 @@
         addressTypeSelect.dataset.savedValue = addressTypeSelect.value;
         updateAadhaarOption();
       }
-      const remove = document.createElement("button"); remove.type = "button"; remove.className = "danger doc-delete-action"; setIconButton(remove, "trash", "Delete"); remove.addEventListener("click", async () => { if (row._file || row._pages?.length || row._nativeCameraPhotos?.some(Boolean)) { row._file = null; row._pages = []; row._nativeCameraPhotos = []; setPreview(row._selectedPreview, null, "Selected"); state.textContent = row._savedDocument ? "" : "Not selected"; state.classList.toggle("saved", Boolean(row._savedDocument)); updateDocumentRowDeleteButton(row); updateDocumentSaveButton(host); return; } const currentSaved = row._savedDocument; if (!currentSaved || !confirm(`Delete ${name}?`)) return; remove.disabled = true; try { await withLoadingBarrier(`Deleting ${name}`, `Please wait. Deleting ${name} from this customer record.`, async () => { await request(`/api/upload-portal/customers/${customer._id}/documents/${id}`, { method: "DELETE" }); }); await openCustomer(customer._id); } catch (error) { alert(error.message); updateDocumentRowDeleteButton(row); } }); actions.append(remove);
+      const remove = document.createElement("button"); remove.type = "button"; remove.className = "danger doc-delete-action"; setIconButton(remove, "trash", "Delete"); remove.addEventListener("click", async () => { if (row._file || row._pages?.length || row._nativeCameraPhotos?.some(Boolean)) { row._file = null; row._pages = []; row._nativeCameraPhotos = []; setPreview(row._selectedPreview, null, "Selected"); state.textContent = row._savedDocument ? "" : "Not selected"; state.classList.toggle("saved", Boolean(row._savedDocument)); updateDocumentRowDeleteButton(row); updateDocumentSaveButton(host); return; } const currentSaved = row._savedDocument; if (!currentSaved || !(await workspaceDialog(`Delete ${name} from this customer record?`,{title:"Confirm deletion",confirmLabel:"Delete",cancelLabel:"Cancel",danger:true}))) return; remove.disabled = true; try { await withLoadingBarrier(`Deleting ${name}`, `Please wait. Deleting ${name} from this customer record.`, async () => { await request(`/api/upload-portal/customers/${customer._id}/documents/${id}`, { method: "DELETE" }); }); await openCustomer(customer._id); } catch (error) { await workspaceDialog(error.message,{title:"Unable to delete document"}); updateDocumentRowDeleteButton(row); } }); actions.append(remove);
       row.append(actions); updateDocumentRowDeleteButton(row); list.append(row);
     });
     const form20 = document.createElement("section"); form20.className = "doc-row full"; form20.dataset.doc = "form20"; form20._documentName = "Form 20 (Finance)"; const saved20 = customer.documents?.form20; form20._savedDocument = saved20 || null; const ftitle = createDocTitleRow("Form 20 (Finance)", saved20); const fstate = document.createElement("div"); fstate.className = `doc-state${saved20 ? " saved" : ""}`; fstate.textContent = saved20 ? "" : "Upload a PDF (3+ pages) or capture three photos"; form20.append(ftitle, fstate); addPreviewPair(form20, customer, "form20", saved20);
@@ -1990,7 +2009,7 @@
       else { form20._file = null; form20._pages = files.slice(0, 30); form20.querySelector(".doc-state").textContent = files.length ? `${files.length} Form 20 photos selected` : "Upload a PDF (3+ pages) or capture three photos"; updateDocumentSaveButton(host); if (files[0]) await loadSelectedFilePreview(form20, files[0]); else setPreview(form20._selectedPreview, null, "Selected"); }
     }); input.click(); });
     form20Actions.append(choose20);
-    const delete20 = document.createElement("button"); delete20.type = "button"; delete20.className = "danger doc-delete-action"; setIconButton(delete20, "trash", "Delete"); delete20.addEventListener("click", async () => { if (form20._file || form20._pages?.length) { form20._file = null; form20._pages = []; setPreview(form20._selectedPreview, null, "Selected"); fstate.textContent = form20._savedDocument ? "" : "Upload a PDF (3+ pages) or capture three photos"; fstate.classList.toggle("saved", Boolean(form20._savedDocument)); updateDocumentRowDeleteButton(form20); updateDocumentSaveButton(host); return; } const currentSaved = form20._savedDocument; if (!currentSaved || !confirm("Delete Form 20?")) return; delete20.disabled = true; try { await withLoadingBarrier("Deleting Form 20 (Finance)", "Please wait. Deleting Form 20 (Finance) from this customer record.", async () => { await request(`/api/upload-portal/customers/${customer._id}/documents/form20`, { method:"DELETE" }); }); await openCustomer(customer._id); } catch(error) { alert(error.message); updateDocumentRowDeleteButton(form20); } }); form20Actions.append(delete20); form20.append(form20Actions); updateDocumentRowDeleteButton(form20);
+    const delete20 = document.createElement("button"); delete20.type = "button"; delete20.className = "danger doc-delete-action"; setIconButton(delete20, "trash", "Delete"); delete20.addEventListener("click", async () => { if (form20._file || form20._pages?.length) { form20._file = null; form20._pages = []; setPreview(form20._selectedPreview, null, "Selected"); fstate.textContent = form20._savedDocument ? "" : "Upload a PDF (3+ pages) or capture three photos"; fstate.classList.toggle("saved", Boolean(form20._savedDocument)); updateDocumentRowDeleteButton(form20); updateDocumentSaveButton(host); return; } const currentSaved = form20._savedDocument; if (!currentSaved || !(await workspaceDialog("Delete Form 20 from this customer record?",{title:"Confirm deletion",confirmLabel:"Delete",cancelLabel:"Cancel",danger:true}))) return; delete20.disabled = true; try { await withLoadingBarrier("Deleting Form 20 (Finance)", "Please wait. Deleting Form 20 (Finance) from this customer record.", async () => { await request(`/api/upload-portal/customers/${customer._id}/documents/form20`, { method:"DELETE" }); }); await openCustomer(customer._id); } catch(error) { await workspaceDialog(error.message,{title:"Unable to delete document"}); updateDocumentRowDeleteButton(form20); } }); form20Actions.append(delete20); form20.append(form20Actions); updateDocumentRowDeleteButton(form20);
     const form20Section = document.createElement("section"); form20Section.className = "form20-section"; form20Section.setAttribute("aria-labelledby", "form20SectionTitle");
     const form20SectionTitle = document.createElement("h2"); form20SectionTitle.id = "form20SectionTitle"; form20SectionTitle.className = "form20-section-title"; form20SectionTitle.textContent = "Form 20 document";
     form20Section.append(form20SectionTitle, form20);
@@ -2090,6 +2109,8 @@
     const discardDialog = $("discardChangesDialog");
     if (discardDialog?.open) { $("keepEditing").click(); return true; }
 
+    const messageDialog=document.querySelector(".ndc-workspace-message[open]");
+    if(messageDialog){closeDialogFromAndroidBack(messageDialog);return true;}
     const customerDialog = $("customerDialog");
     if (customerDialog?.open) { closeDialogFromAndroidBack(customerDialog); return true; }
 
