@@ -96,7 +96,8 @@
           <form id="customerDateFilter" class="customer-date-filter">
             <label for="customerFromDate">From date<input id="customerFromDate" type="date" required></label>
             <label for="customerToDate">To date<input id="customerToDate" type="date" required></label>
-            <button class="secondary" type="submit">Load records</button>
+            <button id="refreshSearchRecords" class="secondary ndc-refresh-search-button" type="submit" title="Refresh and search records" aria-label="Refresh and search records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 10a8 8 0 0 1 13.6-4.4L20 8M20 4v4h-4M19.8 14a8 8 0 0 1-13.6 4.4L4 16m0 4v-4h4"/><circle cx="11" cy="11" r="3.2"/><path d="m13.4 13.4 3 3"/></svg><span>Refresh</span></button>
+            <button id="exportCustomerExcel" class="secondary ndc-export-excel-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l4 4v16H6zM15 2v5h4M8 11h9M8 15h9M8 19h9"/></svg><span>Export Excel</span></button>
             <button id="todayDateFilter" class="quiet" type="button">Today</button>
           </form>
           <p class="eyebrow recent-customers-label">RECENT CUSTOMERS</p>
@@ -1079,6 +1080,7 @@
   <script src="/upload/vendor/pdf.min.js?v=3.11.174-20261202a"></script>
   <script src="/upload/vendor/jspdf.umd.min.js?v=2.5.1"></script>
   <script src="telangana-district-mandals.js?v=mandal-values-20261203"></script>
+  <script src="vehicle-report-ui.js?v=20261203" defer></script>
   <script src="upload.js?v=android-back-guards-20261202" defer></script>
 </body>
 </html>
