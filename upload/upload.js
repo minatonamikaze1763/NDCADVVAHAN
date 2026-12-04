@@ -1086,12 +1086,47 @@
     if (from > to) { status($("searchStatus"), "From date must be on or before To date.", "error"); return; }
     searchCustomers($("search").value);
   });
-  $("todayDateFilter").addEventListener("click", () => {
-    const today = localDateInputValue();
-    $("customerFromDate").value = today;
-    $("customerToDate").value = today;
+  const datePreset = $("customerDatePreset");
+  function applyCustomerDatePreset(preset) {
+    const todayDate = new Date();
+    const today = localDateInputValue(todayDate);
+    const offsetDate = offset => {
+      const date = new Date(todayDate);
+      date.setDate(date.getDate() + offset);
+      return localDateInputValue(date);
+    };
+    let from = today, to = today;
+    switch (preset) {
+      case "yesterday":
+        from = to = offsetDate(-1);
+        break;
+      case "last7":
+        from = offsetDate(-6);
+        break;
+      case "last30":
+        from = offsetDate(-29);
+        break;
+      case "thisMonth":
+        from = localDateInputValue(new Date(todayDate.getFullYear(), todayDate.getMonth(), 1));
+        break;
+      case "lastMonth":
+        from = localDateInputValue(new Date(todayDate.getFullYear(), todayDate.getMonth() - 1, 1));
+        to = localDateInputValue(new Date(todayDate.getFullYear(), todayDate.getMonth(), 0));
+        break;
+      case "custom":
+        $("customerFromDate").focus();
+        return;
+      case "today":
+      default:
+        break;
+    }
+    $("customerFromDate").value = from;
+    $("customerToDate").value = to;
     searchCustomers($("search").value);
-  });
+  }
+  datePreset?.addEventListener("change", () => applyCustomerDatePreset(datePreset.value));
+  $("customerFromDate").addEventListener("change", () => { if (datePreset) datePreset.value = "custom"; });
+  $("customerToDate").addEventListener("change", () => { if (datePreset) datePreset.value = "custom"; });
   $("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => searchCustomers($("search").value), 250); });
     window.NDCVehicleReports?.mountSearch({ request, downloadBlob });
   let customerSearchSequence = 0;
