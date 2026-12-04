@@ -399,6 +399,7 @@
     const style = document.createElement("style");
     style.textContent = `
       body.ndc-apk-shell .topbar{display:none!important}
+      body.ndc-apk-shell #customerView .customer-heading{top:0!important;scroll-margin-top:0!important}
       body.ndc-apk-shell main{margin-top:0!important;padding-top:0!important;padding-bottom:100px!important}
       body.ndc-apk-shell #appView{align-content:start;gap:12px}
       #apkBrand{margin-top:0!important}
