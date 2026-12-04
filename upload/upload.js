@@ -1216,16 +1216,18 @@
   }
   $("customerPurpose").addEventListener("change", syncCustomerPurpose);
   // A five-digit VIN suffix retrieves only stock owned by the active dealership.
-  $("chassisNumber").addEventListener("keydown", async event => {
-    if (editingCustomerId || !["Enter","Tab"].includes(event.key)) return;
-    const last5 = event.currentTarget.value.trim();
-    if (!/^\d{5}$/.test(last5)) return;
-    if (event.key === "Enter") event.preventDefault();
+  const stockChassis = $("chassisNumber");
+  let stockLookupPending = false;
+  async function lookupStockSuffix() {
+    const last5 = stockChassis.value.trim();
+    if (editingCustomerId || stockLookupPending || !/^\d{5}$/.test(last5)) return;
+    stockLookupPending = true;
     try {
-      if (!window.NdcInventory?.create) return;
+      if (!window.NdcInventory?.create) throw Error("Inventory unavailable.");
       if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request });
       const vehicle = await inventoryWorkspace.lookup(last5);
-      if (!vehicle) return;
+      if (!vehicle || stockChassis.value.trim() !== last5 || !$("customerDialog").open) return;
+      if (vehicle.engineNumber) $("engineNumber").value = vehicle.engineNumber;
       const values = vehicle.fields || {};
       // Resolve either stored option codes or human-readable CSV labels.
       const choose = (control, raw) => {
@@ -1261,9 +1263,22 @@
       $("chassisNumber").value = vehicle.chassisNumber;
       inventoryWorkspace.toast("Vehicle found in stock. Available GRN fields were filled.");
     } catch (error) {
-      inventoryWorkspace?.toast(error.message || "Inventory lookup unavailable.");
-    }
+      status($("createStatus"), error.message || "Inventory lookup unavailable.", "error");
+    } finally { stockLookupPending = false; }
+  }
+  stockChassis.addEventListener("keydown", event => {
+    if (!["Enter","Tab"].includes(event.key) || !/^\d{5}$/.test(stockChassis.value.trim()) || editingCustomerId) return;
+    if (event.key === "Enter") event.preventDefault();
+    void lookupStockSuffix();
   });
+  stockChassis.addEventListener("change", () => void lookupStockSuffix());
+  const stockLookupButton = document.createElement("button");
+  stockLookupButton.type = "button";
+  stockLookupButton.className = "secondary";
+  stockLookupButton.textContent = "Lookup stock";
+  stockLookupButton.style.cssText = "min-height:44px;margin-top:8px;touch-action:manipulation";
+  stockLookupButton.onclick = () => void lookupStockSuffix();
+  stockChassis.after(stockLookupButton);
 
   function validateExShowroomPrice() {
     const field = $("exShowroomPrice");
