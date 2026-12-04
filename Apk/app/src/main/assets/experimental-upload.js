@@ -314,7 +314,9 @@
     for (const item of items) {
       const line = document.createElement("div"); line.className = "apk-offline-item";
       const name = document.createElement("strong"); name.textContent = item.name || "Customer document";
-      const state = document.createElement("small"); state.textContent = statuses[item.status] || statuses.queued;
+      const state = document.createElement("small");
+      const size = Number(item.bytes) > 0 ? Math.ceil(Number(item.bytes) / 1024) + " KB · " : "";
+      state.textContent = size + (statuses[item.status] || statuses.queued);
       if (item.status === "attention" || item.status === "authentication") state.className = "apk-offline-alert";
       line.append(name, state); list.append(line);
     }
