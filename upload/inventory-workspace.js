@@ -1,0 +1,233 @@
+"use strict";
+(() => {
+  const $ = id => document.getElementById(id);
+  const API_BASE = "/api/upload-portal/inventory";
+  const escapeCsv = x => '"' + String(x == null ? "" : x).replace(/"/g, '""') + '"';
+  const normalizeKey = x => String(x || "").normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const input = (type, id, placeholder = "") => {
+    const el = document.createElement("input"); el.type = type; el.id = id;
+    el.placeholder = placeholder; el.autocomplete = "off"; return el;
+  };
+  const node = (tag, text, className) => {
+    const el = document.createElement(tag);
+    if (text !== undefined && text !== null) el.textContent = String(text);
+    if (className) el.className = className;
+    return el;
+  };
+  function parseCsv(source) {
+    const result = []; let row = [], field = "", quoted = false;
+    const text = String(source).replace(/^\uFEFF/, "");
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i];
+      if (quoted) {
+        if (char === '"' && text[i + 1] === '"') { field += '"'; i++; }
+        else if (char === '"') quoted = false;
+        else field += char;
+      } else if (char === '"' && field === "") quoted = true;
+      else if (char === ",") { row.push(field); field = ""; }
+      else if (char === "\n" || char === "\r") {
+        if (char === "\r" && text[i + 1] === "\n") i++;
+        row.push(field); if (row.some(v => v.trim())) result.push(row);
+        row = []; field = "";
+      } else field += char;
+    }
+    if (quoted) throw new Error("CSV contains an unclosed quoted field.");
+    row.push(field); if (row.some(v => v.trim())) result.push(row);
+    return result;
+  }
+  function create({ request }) {
+    const root = node("section", null, "ndc-inventory");
+    root.id = "ndcInventoryView"; root.hidden = true;
+    root.innerHTML = '<header class="inv-heading"><div><p class="eyebrow">DEALERSHIP VEHICLE STOCK</p><h1>Inventory</h1><p class="muted">Goods Receipt Notes, branches and live available stock.</p></div><button id="invReload" type="button" class="secondary">Refresh stock</button></header><div class="inv-stats"><div><small>Available vehicles</small><strong id="invAvailable">—</strong></div><div><small>Sold vehicles</small><strong id="invSold">—</strong></div></div><section class="inv-panel"><div class="inv-section-title"><h2>Goods Receipt Note (GRN)</h2><p class="muted">Only chassis and engine number are mandatory. All other fields are optional.</p></div><div class="inv-branch-bar"><label>Receiving branch<select id="invBranch"></select></label><button id="invAddBranch" type="button" class="secondary">+ New branch</button></div><div class="inv-switch"><button id="invManualTab" type="button" aria-pressed="true">+ Manual GRN</button><button id="invCsvTab" type="button" aria-pressed="false">Import CSV</button></div><form id="invManualForm"><div id="invManualRequired" class="inv-fields"></div><details class="inv-optional"><summary>Additional vehicle and customer fields (optional)</summary><div id="invManualOptional" class="inv-fields"></div></details><button id="invManualSave" type="submit" class="primary">Save GRN</button></form><section id="invCsvPanel" hidden><p class="muted">Download the exact customer-form column template, fill chassis and engine numbers, and import. Optional columns may be left empty or omitted.</p><div class="inv-file-actions"><button id="invTemplate" type="button" class="secondary">Download CSV template</button><label class="inv-file-picker">Choose CSV file<input id="invCsvFile" type="file" accept=".csv,text/csv"></label></div><p id="invCsvInfo" class="muted">No CSV selected.</p><button id="invCsvSave" type="button" class="primary" disabled>Import GRN</button></section><p id="invGrnStatus" role="status" class="inv-status"></p></section><section class="inv-panel"><div class="inv-section-title"><h2>Vehicle stock register</h2><p class="muted">Stock automatically becomes sold when a matching customer is successfully created.</p></div><div class="inv-filters"><label>Stock status<select id="invStatus"><option value="available">Available stock</option><option value="sold">Sold vehicles</option><option value="">All vehicles</option></select></label><label>Branch<select id="invStockBranch"></select></label><label>Search<input id="invSearch" placeholder="Chassis, engine or model" autocomplete="off"></label></div><div class="inv-scroll"><table class="inv-table"><thead><tr><th>Chassis</th><th>Engine</th><th>Model / variant</th><th>Branch</th><th>Status / customer</th></tr></thead><tbody id="invRows"></tbody></table></div><p id="invStockInfo" class="muted" role="status"></p><div class="inv-pager"><button id="invPrev" class="secondary" type="button">Previous</button><span id="invPage">Page 1</span><button id="invNext" class="secondary" type="button">Next</button></div></section>';
+    $("appView").append(root);
+    let fields = [], branches = [], canCreateGrn = true, canCreateBranch = false, csvRows = [], page = 1, lastPage = 1, searchTimer;
+    const message = (copy, error = false) => {
+      $("invGrnStatus").textContent = copy;
+      $("invGrnStatus").classList.toggle("is-error", error);
+    };
+    function toast(text) {
+      const old = $("invToast"); if (old) old.remove();
+      const toast = node("div", text, "inv-toast"); toast.id = "invToast"; toast.setAttribute("role", "status");
+      document.body.append(toast); setTimeout(() => toast.remove(), 3500);
+    }
+    function branchOptions(selector, includeAll) {
+      const current = selector.value;
+      selector.replaceChildren(new Option(includeAll ? "All branches" : "Unassigned / no branch", ""));
+      branches.forEach(b => selector.add(new Option(b.name, b.id)));
+      selector.value = [...selector.options].some(option => option.value === current) ? current : "";
+    }
+    function createField(field, required) {
+      const wrap = node("label", null, "inv-field");
+      wrap.append(node("span", field.label + (required ? " *" : "")));
+      const el = input("text", "invField_" + field.key, required ? "Required" : "Optional");
+      el.name = field.key; el.maxLength = field.key === "chassisNumber" ? 17 : field.key === "engineNumber" ? 100 : 160;
+      el.required = required;
+      if (field.key === "chassisNumber" || field.key === "engineNumber") el.autocapitalize = "characters";
+      if (field.key === "chassisNumber") el.pattern = "[A-Za-z0-9]{17}";
+      if (field.key === "dateOfBirth" || field.key === "invoiceDate" || field.key === "saleDate" || field.key === "insuranceStartDate" || field.key === "financierDisbursementDate") el.placeholder = "YYYY-MM-DD";
+      wrap.append(el); return wrap;
+    }
+    async function loadMeta() {
+      const meta = await request(API_BASE + "/meta", { cache: "no-store" });
+      fields = meta.fields || []; branches = meta.branches || [];
+      canCreateGrn = meta.canCreateGrn !== false; canCreateBranch = meta.canCreateBranch === true;
+      branchOptions($("invBranch"), false); branchOptions($("invStockBranch"), true);
+      $("invAddBranch").hidden = !canCreateBranch;
+      $("invManualTab").disabled = !canCreateGrn;
+      $("invCsvTab").disabled = !canCreateGrn;
+      $("invManualForm").hidden = !canCreateGrn;
+      if (!$("invManualRequired").children.length) {
+        for (const f of fields) (f.required ? $("invManualRequired") : $("invManualOptional")).append(createField(f, !!f.required));
+      }
+    }
+    function switchMode(mode) {
+      $("invManualForm").hidden = mode !== "manual" || !canCreateGrn;
+      $("invCsvPanel").hidden = mode !== "csv" || !canCreateGrn;
+      $("invManualTab").setAttribute("aria-pressed", mode === "manual" ? "true" : "false");
+      $("invCsvTab").setAttribute("aria-pressed", mode === "csv" ? "true" : "false");
+      message("");
+    }
+    $("invManualTab").onclick = () => switchMode("manual");
+    $("invCsvTab").onclick = () => switchMode("csv");
+    $("invManualForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = $("invManualSave"); button.disabled = true; message("Saving vehicle...");
+      try {
+        const row = {};
+        for (const f of fields) { const v = $("invField_" + f.key).value.trim(); if (v) row[f.key] = v; }
+        const result = await request(API_BASE + "/grn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ branchId: $("invBranch").value, rows: [row] }) });
+        $("invManualForm").reset(); message("GRN saved. " + result.imported + " vehicle received.");
+        await loadStock();
+      } catch (error) { message(error.message, true); } finally { button.disabled = false; }
+    });
+    $("invTemplate").onclick = () => {
+      const header = fields.map(f => escapeCsv(f.label)).join(",");
+      const blob = new Blob(["\uFEFF" + header + "\r\n"], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob), link = node("a");
+      link.href = url; link.download = "NDC_Vehicle_GRN_Template.csv"; document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    };
+    $("invCsvFile").onchange = async event => {
+      csvRows = []; $("invCsvSave").disabled = true;
+      const file = event.target.files?.[0];
+      if (!file) { $("invCsvInfo").textContent = "No CSV selected."; return; }
+      if (file.size > 3000000) { $("invCsvInfo").textContent = "Maximum CSV file size is 3 MB."; return; }
+      try {
+        const parsed = parseCsv(await file.text());
+        if (parsed.length < 2) throw new Error("CSV must contain a header and at least one vehicle.");
+        const header = parsed[0].map(x => x.trim().toLowerCase());
+        if (new Set(header).size !== header.length) throw new Error("CSV has duplicate column headings.");
+        const fieldColumns = fields.map(f => header.findIndex(x => x === f.label.toLowerCase() || x === f.key.toLowerCase()));
+        if (fieldColumns[fields.findIndex(f => f.key === "chassisNumber")] < 0 || fieldColumns[fields.findIndex(f => f.key === "engineNumber")] < 0)
+          throw new Error("CSV needs Chassis number and Engine number columns.");
+        const known = new Set(), knownEngines = new Set();
+        csvRows = parsed.slice(1).map((cells, i) => {
+          const row = {};
+          fields.forEach((f, index) => { if (fieldColumns[index] >= 0) row[f.key] = String(cells[fieldColumns[index]] || "").trim(); });
+          const ch = String(row.chassisNumber || "").toUpperCase(), en = normalizeKey(row.engineNumber);
+          if (!/^[A-Z0-9]{17}$/.test(ch) || !en) throw new Error("CSV row " + (i + 2) + ": chassis (17 characters) and engine number required.");
+          if (known.has(ch) || knownEngines.has(en)) throw new Error("Duplicate chassis or engine number at CSV row " + (i + 2) + ".");
+          known.add(ch); knownEngines.add(en); return row;
+        });
+        $("invCsvInfo").textContent = csvRows.length + " valid vehicle rows ready. Duplicates already stored will be blocked by the server.";
+        $("invCsvSave").disabled = !canCreateGrn;
+      } catch (error) { csvRows = []; $("invCsvInfo").textContent = error.message; message(error.message, true); }
+    };
+    $("invCsvSave").onclick = async () => {
+      if (!csvRows.length) return;
+      const button = $("invCsvSave"); button.disabled = true;
+      let imported = 0;
+      try {
+        for (let i = 0; i < csvRows.length; i += 100) {
+          message("Receiving vehicles " + (i + 1) + "–" + Math.min(i + 100, csvRows.length) + " of " + csvRows.length + "...");
+          const result = await request(API_BASE + "/grn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ branchId: $("invBranch").value, rows: csvRows.slice(i, i + 100) }) });
+          imported += result.imported;
+        }
+        message("GRN completed: " + imported + " vehicles received.");
+        csvRows = []; $("invCsvFile").value = ""; $("invCsvInfo").textContent = "Import completed.";
+        await loadStock();
+      } catch (error) { message(error.message + (imported ? " (" + imported + " earlier rows were saved.)" : " No rows saved from the rejected batch."), true); }
+      finally { button.disabled = csvRows.length === 0; }
+    };
+    $("invAddBranch").onclick = () => {
+      if (!canCreateBranch) return;
+      const dialog = node("dialog", null, "inv-dialog");
+      const form = node("form"); form.method = "dialog";
+      const title = node("h2", "Create dealership branch");
+      const field = input("text", "invNewBranch", "Branch name"); field.maxLength = 80; field.required = true;
+      const actions = node("div", null, "inv-dialog-actions");
+      const cancel = node("button", "Cancel", "secondary"); cancel.type = "button"; cancel.onclick = () => dialog.close();
+      const save = node("button", "Create branch", "primary"); save.type = "submit";
+      actions.append(cancel, save); form.append(title, field, actions); dialog.append(form); document.body.append(dialog);
+      dialog.addEventListener("close", () => dialog.remove(), { once: true });
+      form.onsubmit = async event => {
+        event.preventDefault(); save.disabled = true;
+        try {
+          const result = await request(API_BASE + "/branches", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: field.value }) });
+          await loadMeta(); $("invBranch").value = result.branch.id;
+          message("Branch created and available in dealership account management."); dialog.close();
+        } catch (error) { toast(error.message); save.disabled = false; }
+      };
+      dialog.showModal(); field.focus();
+    };
+    async function loadStock() {
+      const query = new URLSearchParams({ status: $("invStatus").value, branchId: $("invStockBranch").value, search: $("invSearch").value.trim(), page: String(page) });
+      $("invStockInfo").textContent = "Loading stock...";
+      try {
+        const data = await request(API_BASE + "/vehicles?" + query, { cache: "no-store" });
+        if (root.hidden) return;
+        $("invAvailable").textContent = data.counts.available;
+        $("invSold").textContent = data.counts.sold;
+        lastPage = Math.max(1, Math.ceil(data.total / data.limit));
+        const tbody = $("invRows"); tbody.replaceChildren();
+        if (!data.vehicles.length) {
+          const empty = node("tr"); const cell = node("td", "No vehicles found for these filters.");
+          cell.colSpan = 5; empty.append(cell); tbody.append(empty);
+        }
+        for (const v of data.vehicles) {
+          const tr = node("tr"); const branch = branches.find(b => b.id === v.branchId)?.name || "Unassigned";
+          const model = [v.fields.vehicleModel, v.fields.variant].filter(Boolean).join(" / ") || "—";
+          const values = [v.chassisNumber, v.engineNumber, model, branch, v.status === "sold" ? "Sold · " + (v.customer?.name || "Customer linked") : "Available"];
+          values.forEach((text, i) => tr.append(node("td", text, i === 4 ? (v.status === "sold" ? "inv-sold" : "inv-available") : "")));
+          tbody.append(tr);
+        }
+        $("invStockInfo").textContent = data.total + " matching vehicles · " + data.counts.available + " available, " + data.counts.sold + " sold";
+        $("invPage").textContent = "Page " + page + " of " + lastPage;
+        $("invPrev").disabled = page <= 1; $("invNext").disabled = page >= lastPage;
+      } catch (error) { $("invStockInfo").textContent = error.message; }
+    }
+    $("invStatus").onchange = $("invStockBranch").onchange = () => { page = 1; void loadStock(); };
+    $("invSearch").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { page = 1; void loadStock(); }, 300); };
+    $("invPrev").onclick = () => { if (page > 1) { page--; void loadStock(); } };
+    $("invNext").onclick = () => { if (page < lastPage) { page++; void loadStock(); } };
+    $("invReload").onclick = async () => { try { await loadMeta(); await loadStock(); } catch (error) { toast(error.message); } };
+    async function chooseVehicle(matches) {
+      if (matches.length === 1) return matches[0];
+      return new Promise(resolve => {
+        const dialog = node("dialog", null, "inv-dialog"); const wrap = node("div");
+        wrap.append(node("h2", "Select matching vehicle"), node("p", "Multiple vehicles end with the same five digits. Choose the correct chassis."));
+        for (const vehicle of matches) {
+          const button = node("button", vehicle.chassisNumber + " · " + (vehicle.fields.vehicleModel || vehicle.engineNumber), "inv-choice");
+          button.type = "button"; button.onclick = () => { resolve(vehicle); dialog.close(); };
+          wrap.append(button);
+        }
+        const cancel = node("button", "Cancel", "secondary"); cancel.onclick = () => { resolve(null); dialog.close(); };
+        wrap.append(cancel); dialog.append(wrap); document.body.append(dialog);
+        dialog.addEventListener("cancel", () => resolve(null));
+        dialog.addEventListener("close", () => { dialog.remove(); resolve(null); }, { once: true }); dialog.showModal();
+      });
+    }
+    async function lookup(last5) {
+      const data = await request(API_BASE + "/lookup?last5=" + encodeURIComponent(last5), { cache: "no-store" });
+      if (data.truncated) { toast("Too many vehicles match these digits. Enter the full chassis number."); return null; }
+      if (!data.matches.length) { toast("Vehicle not found. Enter details manually."); return null; }
+      return chooseVehicle(data.matches);
+    }
+    return {
+      root, toast, lookup,
+      async show() { root.hidden = false; await loadMeta(); await loadStock(); },
+      hide() { root.hidden = true; }
+    };
+  }
+  window.NdcInventory = { create };
+})();
