@@ -86,7 +86,10 @@
 <style id="ndc-ecosystem-style">
 #home.ndc-ecosystem{display:block;min-height:0;padding:clamp(48px,7vw,96px) 0 48px;background:radial-gradient(ellipse at 80% 0%,#302616 0%,transparent 55%),#0b0b0c;color:#f5f2e9}
 #home .ndc-eco-wrap{display:block;max-width:1240px}
-#home .ndc-eco-intro{max-width:900px;margin:0 auto 36px;text-align:center}
+#home .ndc-eco-intro{max-width:none;margin:0 auto 36px;text-align:center}
+#home .ndc-eco-copy{min-width:0}
+#home .ndc-eco-copy p+p{margin-top:12px}
+#home .ndc-eco-copy strong{color:#e1bf62}
 #home .ndc-eco-kicker{font-size:.72rem;font-weight:700;letter-spacing:.13em;color:#dfc16b;line-height:1.6}
 #home h1{font-size:clamp(2.4rem,5.7vw,5.1rem);line-height:1.04;letter-spacing:-.055em;margin:20px 0;color:#f8f5ed}
 #home h1 span{color:#e1bf62}
@@ -107,6 +110,7 @@
 #home .ndc-eco-features a:hover,#home .ndc-eco-features a:focus-visible{border-color:#e1bf62}
 #home .ndc-eco-features span,#home .ndc-eco-note{color:#bcb8af;font-size:.88rem;line-height:1.55}
 #home .ndc-eco-note{text-align:center;margin:24px 0 0}
+@media(min-width:901px){#home.ndc-ecosystem{padding:clamp(40px,4.5vw,72px) 0 48px}#home .ndc-eco-intro{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:clamp(28px,4vw,64px);text-align:left}#home h1{font-size:clamp(2.8rem,4.5vw,4.8rem);margin:16px 0 0}#home .ndc-eco-intro p{margin-left:0;margin-right:0}#home .ndc-eco-actions{justify-content:flex-start;margin-top:20px}}
 @media(max-width:760px){#home .ndc-eco-products{grid-template-columns:1fr}#home .ndc-eco-features,#home .ndc-eco-flow{grid-template-columns:repeat(2,minmax(0,1fr))}#home .ndc-eco-feature-head{align-items:start;flex-direction:column}#home .ndc-eco-actions .btn{white-space:normal}#home .ndc-eco-products article{padding:20px}}
 @media(max-width:360px){#home .ndc-eco-features{grid-template-columns:1fr}}
 </style><style id="ndc-feature-catalog-style">#features .ndc-feature-jumps{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 32px}#features .ndc-feature-jumps a{border:1px solid #65522e;border-radius:999px;padding:9px 14px;color:#e1bf62;text-decoration:none;font-size:.85rem}#features .ndc-feature-group{margin:36px 0;scroll-margin-top:120px}#features .ndc-feature-group-heading{border-left:3px solid #d6b754;padding-left:14px;margin-bottom:18px}#features .ndc-feature-group-heading h3{font-size:clamp(1.35rem,3vw,2rem);color:#e1bf62;margin:0 0 6px}#features .ndc-feature-group-heading p{color:#c9c5bc;margin:0;line-height:1.5}#features .ndc-feature-jumps a:focus-visible,#features .ndc-feature-jumps a:hover{border-color:#e1bf62;background:#211c13}</style></head>
@@ -254,11 +258,11 @@
   <main>
     <section class="hero ndc-ecosystem" id="home" aria-labelledby="ndcHeroHeading">
 <div class="container ndc-eco-wrap">
-<div class="ndc-eco-intro"><div class="ndc-eco-kicker"><span class="ndc-status-dot"></span> BUILT FOR DEALERSHIPS · ANDROID + CLOUD + DESKTOP</div>
-<h1 id="ndcHeroHeading">From customer documents<br/>to <span>VAHAN-ready.</span></h1>
-<p><strong>Our mission: Simplifying Temporary Registration (TR) for every dealership.</strong> We are continually working to make the process easier to use and easier to complete, the way it should be.</p>
+<div class="ndc-eco-intro"><div class="ndc-eco-heading"><div class="ndc-eco-kicker"><span class="ndc-status-dot"></span> BUILT FOR DEALERSHIPS · ANDROID + CLOUD + DESKTOP</div>
+<h1 id="ndcHeroHeading">From customer documents<br/>to <span>VAHAN-ready.</span></h1></div>
+<div class="ndc-eco-copy"><p><strong>Our mission: Simplifying Temporary Registration (TR) for every dealership.</strong> We are continually working to make the process easier to use and easier to complete, the way it should be.</p>
 <p>One connected dealership workflow. Scan documents on Android, manage customer records in VAHAN Cloud, and automate supported TR entry and document uploads with our desktop Chrome extension.</p>
-<div class="ndc-eco-actions"><a class="btn btn-primary" href="#pricing">Get started <svg class="ndc-icon" aria-hidden="true"><use href="#ndc-i-arrow"/></svg></a><a class="btn ndc-hero-secondary" href="upload/">Open Cloud workspace</a><a class="btn ndc-hero-secondary" href="#android-app">Download Android app ↓</a></div></div>
+<div class="ndc-eco-actions"><a class="btn btn-primary" href="#pricing">Get started <svg class="ndc-icon" aria-hidden="true"><use href="#ndc-i-arrow"/></svg></a><a class="btn ndc-hero-secondary" href="upload/">Open Cloud workspace</a><a class="btn ndc-hero-secondary" href="#android-app">Download Android app ↓</a></div></div></div>
 <div class="ndc-eco-products"><article><div class="ndc-eco-top"><svg class="ndc-icon" aria-hidden="true"><use href="#ndc-i-database"/></svg><span>01 / WORKSPACE</span></div><h2>VAHAN Cloud</h2><p>Collect, organize and share customer records across your dealership.</p><a href="upload/">Open Cloud ↗</a></article><article><div class="ndc-eco-top"><svg class="ndc-icon" aria-hidden="true"><use href="#ndc-i-bolt"/></svg><span>02 / WORKSPACE</span></div><h2>Chrome extension</h2><p>Fetch cloud files or match local folders, fill TR details and automate supported VAHAN uploads.</p><a href="#access">Get extension ↗</a></article><article><div class="ndc-eco-top"><svg class="ndc-icon" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17a9 9 0 0 1 18 0v2H3zM7 9 5 6m12 3 2-3"/><circle cx="8.5" cy="14" r=".8" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14" r=".8" fill="currentColor" stroke="none"/></svg><span>03 / WORKSPACE</span></div><h2>Android app</h2><p>Capture, scan, preview and share customer documents from your phone.</p><a href="#android-app">Download APK ↗</a></article></div>
 <div class="ndc-eco-flow" aria-label="Connected workflow"><span>01 Capture</span><span>02 Prepare &amp; store</span><span>03 Fill &amp; upload</span><span>04 Review on VAHAN</span></div>
 <div class="ndc-eco-feature-head"><div><div class="ndc-eco-kicker">SPECIAL FEATURES</div><h2>Less manual work. More control.</h2></div><a href="#features">Explore all features ↗</a></div>
