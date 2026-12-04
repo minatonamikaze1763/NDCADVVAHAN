@@ -1,8 +1,9 @@
 /* Customer reporting and vehicle print dialogs — desktop, mobile and APK. */
 .customer-date-filter .ndc-refresh-search-button,.customer-date-filter .ndc-export-excel-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:45px;padding:10px 14px;white-space:nowrap;border-radius:11px}
 .ndc-refresh-search-button svg,.ndc-export-excel-button svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
-.customer-date-filter .ndc-export-excel-button{border:1px solid #bd9b4c;background:#211b0e;color:#ead18e;font-weight:700}
-.customer-date-filter .ndc-export-excel-button:hover{background:#302610}
+.customer-date-filter .ndc-export-excel-button{border:1px solid #f2d889;background:linear-gradient(135deg,#f1d47a,#d7bd55);color:#171207;font-weight:700;box-shadow:0 5px 16px rgba(215,189,85,.2);transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
+.customer-date-filter .ndc-export-excel-button:hover{background:linear-gradient(135deg,#f7df94,#e3ca68);transform:translateY(-1px);box-shadow:0 8px 20px rgba(215,189,85,.28)}
+.customer-date-filter .ndc-export-excel-button:focus-visible{outline:2px solid #f2d889;outline-offset:3px}
 .ndc-vehicle-print-actions-short{display:flex;gap:8px;flex-wrap:wrap;flex-basis:100%;margin:6px 0 2px}
 .ndc-vehicle-print-actions-short button{flex:1;min-width:140px;min-height:42px;padding:9px 14px;border:1px solid #8a7544;border-radius:10px;color:#f1dca2}
 .ndc-vehicle-print-actions-short button:hover{background:#302919}
@@ -64,10 +65,11 @@
   min-width: 126px;
   min-height: 45px;
   padding: 9px 12px;
-  border: 1px solid #897440;
+  border: 1px solid #d7bd55;
   border-radius: 11px;
-  background: #17150f;
-  color: #e9d79d;
+  background: linear-gradient(135deg, #3a2e13, #272111);
+  color: #f2d889;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 4px 12px rgba(0,0,0,.2);
   font: inherit;
   font-size: .84rem;
   white-space: nowrap;
@@ -85,4 +87,13 @@
     padding: 8px 6px;
     font-size: .76rem;
   }
+}
+
+.customer-date-filter .ndc-date-preset option {
+  background: #18150e;
+  color: #f2d889;
+}
+.customer-date-filter .ndc-date-preset option:checked {
+  background: #d7bd55;
+  color: #171207;
 }
