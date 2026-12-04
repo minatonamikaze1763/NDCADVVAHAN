@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="/logo.png?v=e43be25972f4">
   <meta name="robots" content="noindex, nofollow">
   <title>VAHAN Document Upload | NDC</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="upload.css?v=20261204-no-backdrop-blur"><link rel="stylesheet" href="smart-scan/smart-scan.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="upload.css?v=20261204-vehicle-tax-footer"><link rel="stylesheet" href="smart-scan/smart-scan.css">
   <link rel="stylesheet" href="vehicle-report-ui.css?v=20261204-no-backdrop-blur">
   <link rel="stylesheet" href="inventory-workspace.css?v=20261204-grn-edit-touch">
   <script>
@@ -1040,6 +1040,20 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
         <input id="manufacturingMonthYear" maxlength="20" placeholder="e.g. Mar 2026">
       </label>
       <label class="customer-field">
+        <span class="customer-field-heading"><span>HSN code</span><span class="optional">Optional</span></span>
+        <input id="hsnCode" maxlength="8" inputmode="numeric" pattern="[0-9]{4,8}" placeholder="4–8 digit vehicle HSN" autocomplete="off">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Fuel type</span><span class="optional">Optional</span></span>
+        <select id="fuelType">
+          <option value="">Select fuel type</option>
+          <option value="petrol">Petrol</option>
+          <option value="ethanol">Ethanol</option>
+          <option value="electric">Electric (EV)</option>
+        </select>
+        <small id="vehicleGstPreview" class="ndc-vehicle-tax-preview" aria-live="polite">GST rate: select fuel type</small>
+      </label>
+      <label class="customer-field">
         <span class="customer-field-heading"><span>Hypothecation status</span><span class="optional">Optional</span></span>
         <input id="hypothecationStatus" maxlength="25" placeholder="Hypothecation status">
       </label>
@@ -1147,9 +1161,9 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
   <script src="/upload/vendor/pdf.min.js?v=3.11.174-20261202a"></script>
   <script src="/upload/vendor/jspdf.umd.min.js?v=2.5.1"></script>
   <script src="telangana-district-mandals.js?v=mandal-values-20261203"></script>
-  <script src="vehicle-report-ui.js?v=20261204-stock-documents" defer></script>
-  <script src="inventory-workspace.js?v=20261204-ho-required" defer></script>
-  <script src="upload.js?v=20261204-alphanumeric-stock" defer></script>
+  <script src="vehicle-report-ui.js?v=20261204-vehicle-tax" defer></script>
+  <script src="inventory-workspace.js?v=20261204-hsn-fuel" defer></script>
+  <script src="upload.js?v=20261204-hsn-fuel" defer></script>
 </body>
 </html>
 
