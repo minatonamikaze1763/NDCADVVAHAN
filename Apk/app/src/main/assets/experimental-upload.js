@@ -363,6 +363,7 @@
     }
     const type = response.headers.get("content-type") || "";
     if (!response.ok) {
+      if (nativeDocumentPut && token && sessionExpiry > Date.now() && (response.status === 408 || response.status === 429 || response.status >= 500)) return queueNativeUpload(path, options);
       const data = type.includes("application/json") ? await response.json().catch(() => ({})) : null;
       if (data?.code === "CLOUD_ENTITLEMENT_REQUIRED" || data?.code === "CLOUD_SUBSCRIPTION_REQUIRED") {
         expireSession("Cloud subscription not taken. Choose a Cloud Storage add-on in your customer panel to use /upload.");
