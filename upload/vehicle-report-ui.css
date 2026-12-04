@@ -97,3 +97,37 @@
   background: #d7bd55;
   color: #171207;
 }
+
+/* NDC workspace controls: neutral navigation, semantic export, restrained gold focus. */
+header.topbar nav.topbar-actions{gap:6px;align-items:center}
+header.topbar nav.topbar-actions button:is(#desktopInventoryTab,#settingsToggle,#logout):not([hidden]){
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ min-height:36px;padding:8px 12px;border:1px solid transparent!important;
+ border-radius:8px;background:#1b1c1c!important;color:var(--text)!important;
+ font:600 13px/1.2 "DM Sans",system-ui,sans-serif;letter-spacing:0;
+ box-shadow:none!important;text-shadow:none!important;transform:none;
+ transition:background .15s,color .15s,border-color .15s;
+}
+header.topbar nav.topbar-actions button:is(#desktopInventoryTab,#settingsToggle,#logout) svg{width:16px;height:16px;flex:none;stroke-width:1.7;color:#aaaead}
+header.topbar nav.topbar-actions button#logout svg{color:#e39a95}
+header.topbar nav.topbar-actions button:is(#desktopInventoryTab,#settingsToggle,#logout):hover{background:#292b2b!important;border-color:#393b3b!important}
+header.topbar nav.topbar-actions button:is(#desktopInventoryTab,#settingsToggle)[aria-current=page]{background:#24231e!important;color:var(--gold2)!important;border-color:#51472d!important}
+header.topbar nav.topbar-actions button:is(#desktopInventoryTab,#settingsToggle,#logout):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.customer-date-filter #exportCustomerExcel,.customer-date-filter .ndc-refresh-search-button,.customer-date-filter #customerDatePreset{
+ min-height:40px;border-radius:8px;font:600 13px/1.2 "DM Sans",system-ui,sans-serif;
+ box-shadow:none!important;text-shadow:none!important;transform:none;letter-spacing:0;
+}
+.customer-date-filter #exportCustomerExcel{background:#17251e!important;color:#9ed7b3!important;border:1px solid #365543!important}
+.customer-date-filter #exportCustomerExcel:hover{background:#21382a!important;border-color:#568467!important}
+.customer-date-filter .ndc-refresh-search-button{background:#202222!important;color:var(--text)!important;border:1px solid #3b3e3e!important}
+.customer-date-filter .ndc-refresh-search-button:hover{background:#2c2f2f!important}
+.customer-date-filter #customerDatePreset{appearance:none;background:#181a1a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a5aaa8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center!important;color:var(--text)!important;border:1px solid #3b3e3e!important;padding-right:32px}
+.customer-date-filter #customerDatePreset option{background:#181a1a;color:var(--text)}
+.customer-date-filter #customerDatePreset option:checked{background:#303333;color:var(--text)}
+.customer-date-filter :is(#exportCustomerExcel,#customerDatePreset,.ndc-refresh-search-button):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.customer-date-filter :is(#exportCustomerExcel,.ndc-refresh-search-button) svg{width:16px;height:16px}
+@media(max-width:680px){
+ header.topbar nav.topbar-actions button:is(#desktopInventoryTab,#settingsToggle,#logout):not([hidden]){padding:7px 8px;font-size:11px;gap:4px}
+ .customer-date-filter #exportCustomerExcel,.customer-date-filter .ndc-refresh-search-button,.customer-date-filter #customerDatePreset{min-height:42px;font-size:12px}
+ .customer-date-filter #customerDatePreset{padding-left:8px;padding-right:25px;background-position:right 6px center!important}
+}
