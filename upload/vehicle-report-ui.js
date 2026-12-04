@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const money = value => "₹" + Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const text = value => String(value == null ? "" : value).trim();
+  const configuredGst = fuel => ({petrol:18,ethanol:18,electric:5,ev:5,"electric (ev)":5})[text(fuel).toLowerCase()];
   function validGstin(value) {
     return /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(text(value).toUpperCase());
   }
@@ -78,16 +79,16 @@
       '<div class="ndc-vehicle-print-summary"><div><small>DEALERSHIP / SELLER</small><strong data-vp-seller>Loading seller details…</strong><span data-vp-seller-info></span></div><div><small>CUSTOMER / VEHICLE</small><strong data-vp-customer></strong><span data-vp-vehicle></span></div></div>' +
       '<div class="ndc-vehicle-print-details"><div><small>Saved invoice amount (GST-inclusive for tax invoices)</small><strong data-vp-amount></strong></div><div><small>Document number</small><strong data-vp-number>Assigned when issued</strong></div></div>' +
       '<div class="ndc-vehicle-print-fields">' +
-      '<label>HSN code of vehicle<input data-vp-hsn type="text" maxlength="8" inputmode="numeric" placeholder="4–8 digits" required></label>' +
+      '<div class="ndc-vp-saved-field"><small>Vehicle HSN (saved)</small><strong data-vp-hsn>Not provided</strong></div>' +
       '<label>Buyer state code<input data-vp-state type="text" maxlength="2" inputmode="numeric" placeholder="e.g. 36" required></label>' +
       '<label>Buyer GSTIN (if registered)<input data-vp-buyer-gstin type="text" maxlength="15" autocapitalize="characters" placeholder="Optional"></label>' +
-      '<label data-vp-gst-field>GST rate (%)<input data-vp-rate type="number" min="0" max="50" step=".01" placeholder="Enter verified rate"></label>' +
+      '<div data-vp-gst-field class="ndc-vp-saved-field"><small>Configured vehicle GST rate</small><strong data-vp-rate>—</strong></div>' +
       '<label data-vp-cess-field>Cess rate (%)<input data-vp-cess type="number" min="0" max="100" step=".01" value="0"></label>' +
       '<label data-vp-reason-field>Delivery purpose<input data-vp-reason type="text" maxlength="120" value="Vehicle delivered to buyer"></label>' +
       '</div><label class="ndc-vehicle-confirm"><input data-vp-confirm type="checkbox"><span>I have verified the vehicle, customer, GST/HSN and document details. I understand this creates an issued document.</span></label>' +
       '<div class="ndc-vehicle-print-warning" data-vp-warning role="status" aria-live="polite"></div>' +
       '<div class="ndc-vehicle-print-actions"><button type="button" class="quiet" data-vp-edit>Edit customer details</button><button type="button" class="secondary" data-vp-cancel>Cancel</button><button type="button" class="primary" data-vp-print disabled>Print PDF</button></div>' +
-      '<p class="ndc-vehicle-print-foot">Invoices require a valid dealership GST profile and confirmed tax classification. Delivery challans are not substitutes for a tax invoice.</p>' +
+      '<p class="ndc-vehicle-print-foot">Vehicle HSN and GST rate come from saved vehicle details. Verify the legal tax classification before issuing. Delivery challans are not tax invoices.</p>' +
       '</div>';
     document.body.append(dialog);
     dialog.addEventListener("close", () => dialog.remove(), { once: true });
@@ -125,6 +126,8 @@
       q("customer").textContent = customer.customerName || "Unknown customer";
       q("vehicle").textContent = [customer.vehicleModel, customer.vehicleColor, customer.chassisNumber].filter(Boolean).join(" · ");
       q("amount").textContent = money(customer.invoiceAmount);
+      q("hsn").textContent=text(customer.hsnCode)||"Not provided";
+      q("rate").textContent=configuredGst(customer.fuelType)===undefined?"Fuel classification missing":configuredGst(customer.fuelType)+"%";
       q("gst-field").hidden = !isInvoice;
       q("cess-field").hidden = !isInvoice;
       q("reason-field").hidden = isInvoice;
@@ -139,10 +142,10 @@
       const customerMissing = missingCustomer(customer);
       const renderIssues = () => {
         const issues = [...sellerMissing, ...customerMissing];
-        if (!/^\d{4,8}$/.test(q("hsn").value.trim())) issues.push("Vehicle HSN (4–8 digits)");
+        if (isInvoice && !/^\d{4,8}$/.test(text(customer.hsnCode))) issues.push("Save a valid HSN code in customer vehicle details");
         if (!/^\d{2}$/.test(q("state").value.trim())) issues.push("Buyer state code");
         if (q("buyer-gstin").value.trim() && !validGstin(q("buyer-gstin").value)) issues.push("Valid buyer GSTIN");
-        if (isInvoice && (q("rate").value === "" || !Number.isFinite(Number(q("rate").value)) || Number(q("rate").value) < 0 || Number(q("rate").value) > 50)) issues.push("Verified GST rate");
+        if (isInvoice && configuredGst(customer.fuelType)===undefined) issues.push("Save a valid fuel type in customer vehicle details");
         if (isInvoice && (!Number.isFinite(Number(q("cess").value)) || Number(q("cess").value) < 0 || Number(q("cess").value) > 100)) issues.push("Valid cess rate");
         if (!isInvoice && !q("reason").value.trim()) issues.push("Delivery purpose");
         if (!q("confirm").checked) issues.push("Verification confirmation");
@@ -174,10 +177,10 @@
         issued = (saved.issued || []).find(item => item.type === type) || null;
         if (issued) {
           q("number").textContent = "Issued: " + issued.number;
-          q("hsn").value = issued.hsn || "";
+          q("hsn").textContent = issued.hsn || text(customer.hsnCode) || "Not provided";
           q("state").value = issued.buyerStateCode || q("state").value;
           if (isInvoice) {
-            q("rate").value = issued.rate ?? "";
+            q("rate").textContent = (issued.rate ?? configuredGst(customer.fuelType) ?? "—") + "%";
             q("cess").value = issued.cessRate ?? 0;
           }
         } else if (isInvoice && customer.invoiceNumber) q("number").textContent = "Saved invoice no: " + customer.invoiceNumber;
@@ -198,8 +201,8 @@
         }
         try {
           const payload = {
-            type, hsn: q("hsn").value.trim(), buyerStateCode: q("state").value.trim(),
-            buyerGstin: q("buyer-gstin").value.trim().toUpperCase(), rate: isInvoice ? Number(q("rate").value) : 0,
+            type, buyerStateCode: q("state").value.trim(),
+            buyerGstin: q("buyer-gstin").value.trim().toUpperCase(),
             cessRate: isInvoice ? Number(q("cess").value) : 0, reason: q("reason").value.trim(),
             confirmed: q("confirm").checked
           };
