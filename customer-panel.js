@@ -376,12 +376,17 @@
     const status = root.querySelector("[data-sub-status]");
     const list = root.querySelector("[data-sub-list]");
     const quota = root.querySelector("[data-sub-quota]");
+    const trQuota = root.querySelector("[data-tr-quota]");
     const form = root.querySelector("form");
     const photoInput = form.elements.profilePhoto;
     const photoPreview = root.querySelector("[data-sub-new-photo-preview]");
     photoInput.onchange=()=>{const file=photoInput.files?.[0];if(!photoPreview)return;photoPreview.hidden=!file;if(file){const url=URL.createObjectURL(file);photoPreview.onload=()=>URL.revokeObjectURL(url);photoPreview.onerror=()=>URL.revokeObjectURL(url);photoPreview.src=url;}};
     const createButton = form.querySelector("button");
     let limitsLoaded = false;
+    let roleCounts = {}, roleLimits = {}, creating = false;
+    const canCreate = () => { const role = form.elements.profession.value; return limitsLoaded && !creating && Object.hasOwn(roleLimits, role) && roleCounts[role] < roleLimits[role]; };
+    const syncCreate = () => { createButton.disabled = !canCreate(); };
+    form.elements.profession.addEventListener("change", syncCreate);
     let branchOptions = [];
     const branchList=root.querySelector("[data-branch-list]");
     const branchCreate=root.querySelector("[data-branch-create]");
@@ -419,10 +424,14 @@
         branchOptions=branchResponse.branches||[];
         renderBranches();
         const activityById=new Map((activityResponse.employees||[]).map(item=>[item.id,item]));
-        const used = data.employees.filter(x => !x.disabled).length;
-        quota.textContent = used + " / " + data.limit + " active sales executive IDs";
+        const active = data.employees.filter(x => !x.disabled);
+        roleCounts = {"TR Operator": active.filter(x => x.profession === "TR Operator").length, "Sales Executive": active.filter(x => x.profession !== "TR Operator").length};
+        roleLimits = {"TR Operator": data.limits?.trOperator, "Sales Executive": data.limits?.salesExecutive};
+        if (!Object.values(roleLimits).every(n => Number.isSafeInteger(n) && n >= 0)) throw Error("Role-specific account limits unavailable. Please update the server.");
+        quota.textContent = roleCounts["Sales Executive"] + " / " + roleLimits["Sales Executive"] + " active Sales Executive IDs";
+        trQuota.textContent = roleCounts["TR Operator"] + " / " + roleLimits["TR Operator"] + " active TR Operator IDs";
         limitsLoaded = true;
-        createButton.disabled = used >= data.limit;
+        syncCreate();
         list.replaceChildren();
         for (const person of data.employees) {
           const row = document.createElement("div");
@@ -491,19 +500,19 @@
            detail.append(editor);row.append(detail);
           list.append(row);
         }
-        if(!data.employees.length)list.textContent="No sales executive IDs yet.";
+        if(!data.employees.length)list.textContent="No employee IDs yet.";
       }catch(error){
         limitsLoaded = false;
         createButton.disabled = true;
-        quota.textContent = "Account limits unavailable.";
+        quota.textContent = "Sales Executive limit unavailable.";
+        trQuota.textContent = "TR Operator limit unavailable.";
         status.textContent = /\b404\b/.test(error.message) ? "Sales executive API unavailable (404). Please contact support or try again after the server update." : error.message;
       }
     };
     form.onsubmit=async event=>{
       event.preventDefault();
-      if (!limitsLoaded) return;
-      const button=form.querySelector("button");
-      button.disabled=true;status.textContent="Creating secure sales executive login…";
+      if (!canCreate()) return;
+      creating=true;syncCreate();status.textContent="Creating secure employee login…";
       try{
         const username=form.elements.username.value.trim();
         if(!photoInput.files?.[0])throw Error("Select a profile photo for this executive.");
@@ -514,9 +523,9 @@
            ...filledForm(form,["employeeId","branch","email","joiningDate","reportingManager","accountExpiresAt"]),
            permissions:Object.fromEntries(PERMISSIONS.map(key=>[key,form.elements["permission_"+key].checked]))
          })});
-        form.reset();if(photoPreview)photoPreview.hidden=true;status.textContent="Sales executive created. They can sign in to Cloud Workspace with their unique ID.";
+        form.reset();if(photoPreview)photoPreview.hidden=true;status.textContent="Employee created. They can sign in with their unique ID.";
         await refresh();
-      }catch(error){status.textContent=error.message;button.disabled=false;}
+      }catch(error){status.textContent=error.message;}finally{creating=false;syncCreate();}
     };
     await refresh();
   }
@@ -1385,9 +1394,9 @@
         <div id="ndcCloudDashboardSections">
         <div class="ndc-page-heading"><span class="ndc-eyebrow">CUSTOMER CLOUD</span><h1>Cloud Dashboard</h1><p>Buy a cloud record allowance once. Upload access pauses if your paid subscription expires, but the allowance remains on your account and is available again after renewal. Uploaded documents auto-delete after 30 days; customer records remain as usage history.</p></div>
         <section class="ndc-panel-card" id="ndcCloudSubUserSettings" style="padding:clamp(16px,4vw,28px)">
-          <span class="ndc-eyebrow">SALES EXECUTIVES</span><h2 style="margin:8px 0">Cloud Sub-User Logins</h2>
-          <p>Create individual IDs for dealership staff. Each ID uses one active device and shares your existing Cloud/extension session allowance. Only your administrator can manage employee passwords.</p>
-          <strong data-sub-quota>Loading account limits…</strong>
+          <span class="ndc-eyebrow">DEALERSHIP EMPLOYEES</span><h2 style="margin:8px 0">Cloud Sub-User Logins</h2>
+          <p>Create individual IDs for dealership staff. Sales Executives use one shared Cloud session. TR Operators may use one website, one APK and one extension session (subject to available extension slots). Only your administrator can manage employee passwords.</p>
+          <div style="display:flex;flex-direction:column;align-items:flex-start;gap:8px"><strong data-sub-quota>Loading Sales Executive limit…</strong><strong data-tr-quota style="display:inline-block;padding:8px 14px;border:1px solid #a88b45;border-radius:999px;color:#e1bf62;background:#302719">Loading TR Operator limit…</strong></div>
           <details style="margin:12px 0;padding:12px;border:1px solid #49412c;border-radius:12px"><summary>Manage dealership branches / outlets</summary>
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><input data-branch-name maxlength="80" placeholder="Branch / Outlet name" style="flex:1;min-width:150px"><button type="button" data-branch-create class="ndc-text-button">Add branch</button></div>
             <div data-branch-list style="margin-top:10px"></div>
@@ -1415,7 +1424,7 @@
               </div>
             </fieldset>
             <label>Executive photo (mandatory)<input name="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp" required><small>Admin-managed, optimized JPEG · max 110 KB stored</small><img data-sub-new-photo-preview hidden alt="Executive photo preview" style="width:84px;height:84px;border-radius:50%;object-fit:cover;border:2px solid #d4af37;margin-top:10px"></label>
-            <button type="submit" class="ndc-home-button" style="align-self:end">Create sales executive</button>
+            <button type="submit" class="ndc-home-button" style="align-self:end">Create employee</button>
           </form>
           <p data-sub-status role="status" aria-live="polite"></p>
           <div data-sub-list aria-live="polite"></div>
