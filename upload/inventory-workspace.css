@@ -36,7 +36,7 @@
 .ndc-inventory .inv-scroll{overflow-x:auto;border:1px solid #343636;border-radius:12px}
 .ndc-inventory .inv-table{width:100%;border-collapse:collapse;min-width:660px;font-size:12px}
 .ndc-inventory .inv-table th{background:#202222;color:var(--text);text-align:left;font-weight:750}
-.ndc-inventory .inv-table :is(th,td){padding:12px;border-bottom:1px solid #303232;vertical-align:top}
+.ndc-inventory .inv-table :is(th,td){padding:12px;border-bottom:1px solid #303232;vertical-align:middle}
 .ndc-inventory .inv-table td{overflow-wrap:anywhere}
 .ndc-inventory .inv-table tr:last-child td{border-bottom:0}
 .ndc-inventory .inv-available{color:#8fe5ae;font-weight:700}
