@@ -74,10 +74,10 @@
   }
   function applyGoogleDriveDashboardVisibility(status) {
     const account = dashboardData?.account;
-    const sections = $("ndcCloudDashboardSections");
-    if (!sections || account?.isGoogleDriveAllowed !== true) return;
+    const storageTools = $("ndcCloudStorageTools");
+    if (!storageTools || account?.isGoogleDriveAllowed !== true) return;
     if (status && typeof status.connected === "boolean") googleDriveConnected = status.connected;
-    sections.hidden = googleDriveDashboardSectionsHidden(account, { connected: googleDriveConnected });
+    storageTools.hidden = googleDriveDashboardSectionsHidden(account, { connected: googleDriveConnected });
   }
   function googleDriveLogoMarkup() {
     return '<img class="ndc-drive-logo" src="https://ssl.gstatic.com/images/branding/productlogos/drive_2026/v2/ico/drive_2026_256dp.ico" alt="Google Drive" style="display:block;object-fit:contain">';
@@ -1410,6 +1410,7 @@
           <div class="ndc-tr-dashboard-points"><span><b aria-hidden="true">✓</b> Fewer manual entries and typing errors</span><span><b aria-hidden="true">✓</b> Faster processing and improved productivity</span><span><b aria-hidden="true">✓</b> OTP entry and final confirmation stay under your control</span></div>
           <p class="ndc-tr-dashboard-requirement"><strong>Active Cloud subscription required</strong> to use the TR Entry Autofiller.</p>
         </section>
+        <div id="ndcCloudStorageTools">
         <div class="ndc-stat-grid">
           <article class="ndc-stat"><span>Cloud plan</span><strong>${esc(cloud.active ? cloud.planName || "Cloud Storage" : "No cloud records yet")}</strong><small>${cloud.active ? "Purchased once · allowance persists across paid-plan renewals" : "Cloud record allowance: 0"}</small></article>
           <article class="ndc-stat"><span>Customer records used</span><strong>${recordsUsed.toLocaleString("en-IN")} / ${recordLimit.toLocaleString("en-IN")}</strong><small>Total records used from your allowance</small></article>
@@ -1429,7 +1430,7 @@
           <div id="ndcCloudOffer"></div><div id="ndcCloudPurchaseTotal" class="ndc-checkout-payment-summary" aria-live="polite"></div>
           ${paymentTermsNotice()}
           <button type="button" class="ndc-home-button ndc-cloud-pay-button" id="ndcCloudPurchaseSubmit">Pay securely</button>${razorpaySecurityPanel()}<p id="ndcCloudPurchaseStatus" role="status" aria-live="polite"></p></div>
-        </section></div>${googleDriveSectionShell(account)}`;
+        </section></div></div>${googleDriveSectionShell(account)}`;
     }
 
     // =======================================================
