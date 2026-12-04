@@ -1702,7 +1702,7 @@
     if (["profile", "security", "payments"].includes(activeSection)) sectionHTML += emailSettings(account);
     if (activeSection === 'security') sectionHTML += '<aside class="ndc-security-note" aria-label="Security information"><span class="ndc-security-icon" aria-hidden="true">🔒</span><div><h2>Security information</h2><p><strong>VAHAN Cloud:</strong> Documents you upload are sent over HTTPS and stored encrypted at rest in the configured MongoDB Atlas storage. Signed-in users in your registered dealership account can retrieve them. Cloud records and files are retained for 30 days and then automatically deleted.</p><p><strong>Desktop extension workflow:</strong> When you select local customer folders directly in the extension, matching and preparation happen on your device. Account and subscription checks do not send those local document files to NDC. The extension submits selected files to the official VAHAN portal as part of your workflow.</p><p class="ndc-security-foot">Manage Cloud retention in workspace settings. Account, subscription and login security records are maintained separately. <a href="privacy-policy.html">Read our privacy policy ↗</a></p></div></aside>';
     content.innerHTML = sectionHTML;
-    if (activeSection === "cloud-storage") { void mountCloudSubUsers(); }
+    if (activeSection === "cloud-storage") { void mountCloudSubUsers(); void mountDealerLogo(); }
     if (activeSection === "cloud-storage" && account.isGoogleDriveAllowed === true) {
       applyGoogleDriveDashboardVisibility();
       void mountGoogleDriveIntegration();
