@@ -141,15 +141,15 @@
       let sellerMissing = ["Seller profile could not be loaded"], seller = null, issued = null, ready = false;
       const customerMissing = missingCustomer(customer);
       const renderIssues = () => {
-        const issues = [...sellerMissing, ...customerMissing];
-        if (isInvoice && !/^\d{4,8}$/.test(text(customer.hsnCode))) issues.push("Save a valid HSN code in customer vehicle details");
-        if (!/^\d{2}$/.test(q("state").value.trim())) issues.push("Buyer state code");
-        if (q("buyer-gstin").value.trim() && !validGstin(q("buyer-gstin").value)) issues.push("Valid buyer GSTIN");
-        if (isInvoice && configuredGst(customer.fuelType)===undefined) issues.push("Save a valid fuel type in customer vehicle details");
-        if (isInvoice && (!Number.isFinite(Number(q("cess").value)) || Number(q("cess").value) < 0 || Number(q("cess").value) > 100)) issues.push("Valid cess rate");
-        if (!isInvoice && !q("reason").value.trim()) issues.push("Delivery purpose");
-        if (!q("confirm").checked) issues.push("Verification confirmation");
-        if (isInvoice && text(customer.invoiceNumber) && !/^[A-Za-z0-9/-]{1,16}$/.test(text(customer.invoiceNumber))) issues.push("Invoice number must be at most 16 letters, numbers, / or -");
+        const issues = issued ? [] : [...sellerMissing, ...customerMissing];
+        if (!issued && isInvoice && !/^\d{4,8}$/.test(text(customer.hsnCode))) issues.push("Save a valid HSN code in customer vehicle details");
+        if (!issued && !/^\d{2}$/.test(q("state").value.trim())) issues.push("Buyer state code");
+        if (!issued && q("buyer-gstin").value.trim() && !validGstin(q("buyer-gstin").value)) issues.push("Valid buyer GSTIN");
+        if (!issued && isInvoice && configuredGst(customer.fuelType)===undefined) issues.push("Save a valid fuel type in customer vehicle details");
+        if (!issued && isInvoice && (!Number.isFinite(Number(q("cess").value)) || Number(q("cess").value) < 0 || Number(q("cess").value) > 100)) issues.push("Valid cess rate");
+        if (!issued && !isInvoice && !q("reason").value.trim()) issues.push("Delivery purpose");
+        if (!issued && !q("confirm").checked) issues.push("Verification confirmation");
+        if (!issued && isInvoice && text(customer.invoiceNumber) && !/^[A-Za-z0-9/-]{1,16}$/.test(text(customer.invoiceNumber))) issues.push("Invoice number must be at most 16 letters, numbers, / or -");
         print.disabled = !ready || issues.length > 0;
         warning.replaceChildren();
         if (issues.length) {
