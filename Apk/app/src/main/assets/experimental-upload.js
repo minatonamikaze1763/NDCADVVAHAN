@@ -243,6 +243,15 @@
     return sessionValidationPromise;
   }
 
+  // Document pickers and on-device capture stay usable when an already verified APK session loses connectivity.
+  function canWorkOffline() {
+    return Boolean(apkShell && apkProfile && token && sessionExpiry > Date.now()
+      && (!apkProfile.isSubUser || apkProfile.permissions?.uploadDocuments !== false));
+  }
+  async function ensureDocumentEditSession() {
+    if (canWorkOffline() && !navigator.onLine) return true;
+    return Boolean(await ensureActiveSession()) || canWorkOffline();
+  }
   // APK-only secure native queue: never claim a cloud save for a local-only copy.
   let offlineNoticePending = false;
   const offlineNoticeText = "No internet connection is currently available. Your documents have been securely saved on this device and will automatically upload to NDC Cloud once your internet connection is restored.";
@@ -1522,11 +1531,11 @@
     }
   }
   async function safeFileInput(category, isCamera) {
-    if (!(await ensureActiveSession())) return;
+    if (!(await ensureDocumentEditSession())) return;
     const input = document.createElement("input"); input.type = "file"; input.accept = isCamera ? "image/*" : "image/*,.pdf"; if (isCamera) input.capture = "environment";
     let nativeSelected = null;
     input.addEventListener("change", async () => {
-      if (!(await ensureActiveSession())) return;
+      if (!(await ensureDocumentEditSession())) return;
       const row = document.querySelector(`[data-doc="${category}"]`);
       if (!row || !input.files?.[0]) return;
       let selected = nativeSelected || input.files[0];
@@ -1562,7 +1571,7 @@
     }else input.click();
   }
   async function selectSmartScan(category, multiple = false) {
-    if (!smartScanEnabled || !(await ensureActiveSession())) return null;
+    if (!smartScanEnabled || !(await ensureDocumentEditSession())) return null;
     if(typeof window.NdcDownload?.scan === 'function') {
       const outputs=[]; const count=category==='form20' && multiple ? 3 : 1;
       for(let i=0;i<count;i++){const file=await withLoadingBarrier('Scanning document','Please wait while the scanned image is prepared.',()=>capturePhotoFromDefaultCamera());if(!file)return [];const max=count>1?Math.floor((390*1024-20*1024)/count):category==='form20'?390*1024:400000;if(file.ndcNativeScan)outputs.push(await withLoadingBarrier('Preparing scanned document','Please wait while the scanned image is prepared.',()=>prepareNativeScan(file,max)));else{await ensureSmartScanModule();const result=await window.NDCSmartScan.openEditor({file,category,maxBytes:max});if(!result||result.retake)return [];outputs.push(result);}}
@@ -1687,7 +1696,7 @@
     if(multiNative){
       const button=document.createElement('button');button.type='button';button.className='secondary native-multi-scan-action';button.style.cssText='width:100%;min-width:0;max-width:none;min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 16px;white-space:nowrap;box-sizing:border-box;';capturePages.style.cssText='display:flex;width:100%;min-width:0;max-width:none;flex:1 0 100%;grid-column:1 / -1;';progress.style.cssText='width:100%;flex:1 0 100%;grid-column:1 / -1;';
       button.addEventListener('click',async()=>{
-        if(capturing||saving||!((apkShell && !navigator.onLine && token && sessionExpiry > Date.now() && apkProfile) || await ensureActiveSession()))return;
+        if(capturing||saving||!(await ensureDocumentEditSession()))return;
         capturing=true;update();let message='';
         try{
           await withLoadingBarrier('Scanning and saving '+documentName,'Please wait while scanned photos are prepared, combined and saved.',async()=>{
@@ -1739,7 +1748,7 @@
     actions.append(capturePages);
     save.addEventListener("click", async () => {
       if (saving || capturing || saved || photos.some(photo => !photo)) return;
-      if (!((apkShell && !navigator.onLine && token && sessionExpiry > Date.now() && apkProfile) || await ensureActiveSession())) return;
+      if (!(await ensureDocumentEditSession())) return;
       saving = true;
       update();
       try {
@@ -2363,7 +2372,7 @@
     return Boolean(category);
   }
   async function queueFiles(files, host) {
-    if (!(await ensureActiveSession())) return;
+    if (!(await ensureDocumentEditSession())) return;
     const queue = host.querySelector(".bulk-queue");
     for (const file of files) {
       const item = document.createElement("div");
@@ -2569,7 +2578,7 @@
       if (id === "address-proof") {
         const updateAadhaarOption = () => { const visible = addressTypeSelect.value === "Aadhaar"; aadhaarCaptureControls.hidden = !visible; aadhaarCaptureHint.hidden = !visible; };
         addressTypeSelect.addEventListener("change", async () => {
-          if (!(await ensureActiveSession())) {
+          if (!(await ensureDocumentEditSession())) {
             addressTypeSelect.value = addressTypeSelect.dataset.savedValue || "";
             return;
           }
@@ -2591,8 +2600,8 @@
     });
     form20Actions.append(form20CaptureControls);
     const choose20 = document.createElement("button"); choose20.type = "button"; choose20.className = "secondary"; setIconButton(choose20, "upload", "Upload");
-    choose20.addEventListener("click", async () => { if (!(await ensureActiveSession())) return; const input = document.createElement("input"); input.type = "file"; input.accept = "application/pdf,image/*"; input.multiple = true; input.addEventListener("change", async () => {
-      if (!(await ensureActiveSession())) return;
+    choose20.addEventListener("click", async () => { if (!(await ensureDocumentEditSession())) return; const input = document.createElement("input"); input.type = "file"; input.accept = "application/pdf,image/*"; input.multiple = true; input.addEventListener("change", async () => {
+      if (!(await ensureDocumentEditSession())) return;
       const files = [...(input.files || [])]; const pdfs = files.filter(file => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
       if (pdfs.length) { if (pdfs.length !== 1 || files.length !== 1) { status($("saveStatus"), "Choose one Form 20 PDF by itself.", "error"); return; } form20._file = pdfs[0]; form20._pages = []; form20.querySelector(".doc-state").textContent = form20._savedDocument ? "Replacement selected" : "Form 20 file selected"; updateDocumentSaveButton(host); await loadSelectedFilePreview(form20, pdfs[0]); }
       else { form20._file = null; form20._pages = files.slice(0, 30); form20.querySelector(".doc-state").textContent = files.length ? `${files.length} Form 20 photos selected` : "Upload a PDF (3+ pages) or capture three photos"; updateDocumentSaveButton(host); if (files[0]) await loadSelectedFilePreview(form20, files[0]); else setPreview(form20._selectedPreview, null, "Selected"); }
