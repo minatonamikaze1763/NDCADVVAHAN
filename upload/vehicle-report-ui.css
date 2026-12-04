@@ -100,7 +100,7 @@
 
 /* NDC workspace controls: neutral navigation, semantic export, restrained gold focus. */
 header.topbar nav.topbar-actions{gap:6px;align-items:center}
-header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,#settingsToggle,#logout):not([hidden]){
+header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,#desktopReportsTab,#settingsToggle,#logout):not([hidden]){
  display:inline-flex;align-items:center;justify-content:center;gap:7px;
  min-height:36px;padding:8px 12px;border:1px solid transparent!important;
  border-radius:8px;background:#1b1c1c!important;color:var(--text)!important;
@@ -108,11 +108,11 @@ header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,
  box-shadow:none!important;text-shadow:none!important;transform:none;
  transition:background .15s,color .15s,border-color .15s;
 }
-header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,#settingsToggle,#logout) svg{width:16px;height:16px;flex:none;stroke-width:1.7;color:#aaaead}
+header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,#desktopReportsTab,#settingsToggle,#logout) svg{width:16px;height:16px;flex:none;stroke-width:1.7;color:#aaaead}
 header.topbar nav.topbar-actions button#logout svg{color:#e39a95}
-header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,#settingsToggle,#logout):hover{background:#292b2b!important;border-color:#393b3b!important}
-header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,#settingsToggle)[aria-current=page]{background:#24231e!important;color:var(--gold2)!important;border-color:#51472d!important}
-header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,#settingsToggle,#logout):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,#desktopReportsTab,#settingsToggle,#logout):hover{background:#292b2b!important;border-color:#393b3b!important}
+header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,#desktopReportsTab,#settingsToggle)[aria-current=page]{background:#24231e!important;color:var(--gold2)!important;border-color:#51472d!important}
+header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,#desktopReportsTab,#settingsToggle,#logout):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .customer-date-filter #exportCustomerExcel,.customer-date-filter .ndc-refresh-search-button,.customer-date-filter #customerDatePreset{
  min-height:40px;border-radius:8px;font:600 13px/1.2 "DM Sans",system-ui,sans-serif;
  box-shadow:none!important;text-shadow:none!important;transform:none;letter-spacing:0;
@@ -127,7 +127,7 @@ header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,
 .customer-date-filter :is(#exportCustomerExcel,#customerDatePreset,.ndc-refresh-search-button):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .customer-date-filter :is(#exportCustomerExcel,.ndc-refresh-search-button) svg{width:16px;height:16px}
 @media(max-width:680px){
- header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,#settingsToggle,#logout):not([hidden]){padding:7px 8px;font-size:11px;gap:4px}
+ header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,#desktopReportsTab,#settingsToggle,#logout):not([hidden]){padding:7px 8px;font-size:11px;gap:4px}
  .customer-date-filter #exportCustomerExcel,.customer-date-filter .ndc-refresh-search-button,.customer-date-filter #customerDatePreset{min-height:42px;font-size:12px}
  .customer-date-filter #customerDatePreset{padding-left:8px;padding-right:25px;background-position:right 6px center!important}
 }
