@@ -1302,23 +1302,29 @@
     } finally { stockLookupPending = false; }
   }
   stockChassis.addEventListener("keydown", event => {
-    if (!["Enter","Tab"].includes(event.key) || !/^\d{5}$/.test(stockChassis.value.trim()) || editingCustomerId) return;
-    if (event.key === "Enter") event.preventDefault();
-    void lookupStockSuffix();
+    if (event.key === "Enter" && /^\d{5}$/.test(stockChassis.value.trim())) event.preventDefault();
   });
-  stockChassis.addEventListener("change", () => void lookupStockSuffix());
   const stockLookupButton = document.createElement("button");
   stockLookupButton.type = "button";
   stockLookupButton.className = "secondary";
-  stockLookupButton.textContent = "Lookup stock";
-  stockLookupButton.style.cssText = "min-height:44px;margin-top:8px;touch-action:manipulation";
-  stockLookupButton.onclick = () => void lookupStockSuffix();
+  stockLookupButton.setAttribute("aria-label","Search available stock");
+  stockLookupButton.title="Search available stock";
+  stockLookupButton.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>';
+  stockLookupButton.style.cssText="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:calc(100% - 12px);min-height:0;padding:0;margin:0;display:grid;place-items:center;color:#f2d477;background:#302817;border:1px solid #8b712f;border-radius:8px;cursor:pointer;touch-action:manipulation";
+  stockLookupButton.onclick = () => {
+    if (!/^\d{5}$/.test(stockChassis.value.trim())) {stockLookupFeedback.textContent="Enter the last 5 chassis digits to search.";return;}
+    void lookupStockSuffix();
+  };
   const stockLookupFeedback=document.createElement("div");stockLookupFeedback.setAttribute("role","status");stockLookupFeedback.style.cssText="font-size:12px;color:var(--gold2,#e5c65c);margin-top:4px";
   const stockLookupChoices=document.createElement("div");stockLookupChoices.style.cssText="display:grid;gap:6px";
-  stockChassis.after(stockLookupButton,stockLookupFeedback,stockLookupChoices);
-  let suffixTimer;
-  stockChassis.addEventListener("input",()=>{clearTimeout(suffixTimer);stockLookupFeedback.textContent="";stockLookupChoices.replaceChildren();if(/^\d{5}$/.test(stockChassis.value.trim()))suffixTimer=setTimeout(()=>void lookupStockSuffix(),450);});
-  $("customerDialog").addEventListener("close",()=>{clearTimeout(suffixTimer);stockLookupFeedback.textContent="";stockLookupChoices.replaceChildren();});
+  const stockLookupGroup=document.createElement("div");
+  stockLookupGroup.style.cssText="position:relative;width:100%;min-width:0;box-sizing:border-box";
+  stockChassis.before(stockLookupGroup);
+  stockLookupGroup.append(stockChassis,stockLookupButton);
+  stockChassis.style.boxSizing="border-box";stockChassis.style.width="100%";stockChassis.style.paddingRight="58px";
+  stockLookupGroup.after(stockLookupFeedback,stockLookupChoices);
+  stockChassis.addEventListener("input",()=>{stockLookupFeedback.textContent="";stockLookupChoices.replaceChildren();});
+  $("customerDialog").addEventListener("close",()=>{stockLookupFeedback.textContent="";stockLookupChoices.replaceChildren();});
 
   function validateExShowroomPrice() {
     const field = $("exShowroomPrice");
