@@ -750,6 +750,10 @@
   $("settingsToggle").addEventListener("click", async () => {
     if (!(await ensureActiveSession())) return;
     if (apkTab==="home") apkShowAccount(); else showWorkspace();
+    if(!apkShell && !window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+      const panels=apkTab==="home"?[$("apkEmployeeStats"),$("apkStats"),...$("appView").querySelectorAll(".workspace-dashboard,.workspace-use-section")]:[$("apkAccount")];
+      for(const panel of panels){if(!panel||panel.hidden||!panel.animate)continue;panel.getAnimations().filter(a=>a.id==="desktop-view-switch").forEach(a=>a.cancel());const animation=panel.animate([{opacity:.35,transform:"translateY(7px)"},{opacity:1,transform:"translateY(0)"}],{duration:240,easing:"cubic-bezier(.2,.7,.2,1)"});animation.id="desktop-view-switch";}
+    }
   });
   $("backToWorkspace").addEventListener("click", async () => {
     if (await ensureActiveSession()) { apkShowAccount(); }
