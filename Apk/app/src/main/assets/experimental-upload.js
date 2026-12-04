@@ -430,7 +430,7 @@
       body.ndc-apk-shell #appView{align-content:start;gap:12px}
       #apkBrand{margin-top:0!important}
       .apk-action{gap:12px}.apk-action>span{flex:1}.apk-action-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:12px;background:#392e13;color:#efd17a}.apk-action-icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.apk-action-icon.logout{background:#382020;color:#ff7777}
-      #apkBottomNav{position:fixed;bottom:0;left:0;right:0;z-index:90;background:#10100f;border-top:1px solid #51452b;display:flex;padding:8px 0 calc(8px + env(safe-area-inset-bottom));}
+      .apk-activity-error{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;margin-top:10px;color:#f5ce88;font-size:13px;border:1px solid #86682f;border-radius:12px;background:#292318}\n      .apk-activity-error[hidden]{display:none!important}\n      .apk-activity-error button{background:#d4af37;color:#141414;border:0;border-radius:8px;padding:7px 12px;font-weight:700}\n      #apkBottomNav{position:fixed;bottom:0;left:0;right:0;z-index:90;background:#10100f;border-top:1px solid #51452b;display:flex;padding:8px 0 calc(8px + env(safe-area-inset-bottom));}
       #apkBottomNav[hidden],#apkAccount[hidden],#apkBrand[hidden],#apkStats[hidden],#apkEmployeeStats[hidden]{display:none!important}
       #apkBottomNav button{flex:1;background:none;border:0;color:#eee;display:grid;justify-items:center;gap:4px;font-size:13px;padding:6px}
       #apkBottomNav button[aria-current="page"]{color:#f2d477}
@@ -553,7 +553,7 @@
     const app=$("appView");
     const brand=document.createElement("div");brand.id="apkBrand";brand.innerHTML='<img src="/logo.png" alt=""><div><strong>VAHAN CLOUD</strong><small>NEXT DIMENSION CUSTOMS</small></div>';app.prepend(brand);
     const stats=document.createElement("div");stats.id="apkStats";stats.innerHTML='<div class="apk-stat"><small>Total customers</small><strong id="apkCustomerCount">—</strong></div><div class="apk-stat"><small>Saved documents</small><strong id="apkDocumentCount">—</strong></div><div class="apk-stat"><small>Cloud record limit</small><strong id="apkCloudLimit">—</strong></div>';app.querySelector(".workspace-dashboard").before(stats);
-    stats.insertAdjacentHTML("afterend", "<section id=\"apkEmployeeStats\" hidden><h2>My activity</h2><div class=\"apk-employee-stats\"><div class=\"apk-stat\"><small>Customers created</small><strong id=\"apkMyCustomers\">—</strong></div><div class=\"apk-stat\"><small>Customers today</small><strong id=\"apkMyToday\">—</strong></div><div class=\"apk-stat\"><small>Saved documents attributed</small><strong id=\"apkMyDocuments\">—</strong></div><div class=\"apk-stat\"><small>Completed cases</small><strong id=\"apkMyCompleted\">—</strong></div></div></section>");
+    stats.insertAdjacentHTML("afterend", "<section id=\"apkEmployeeStats\" hidden><h2>My activity</h2><div class=\"apk-employee-stats\"><div class=\"apk-stat\"><small>Customers created</small><strong id=\"apkMyCustomers\">—</strong></div><div class=\"apk-stat\"><small>Customers today</small><strong id=\"apkMyToday\">—</strong></div><div class=\"apk-stat\"><small>Saved documents attributed</small><strong id=\"apkMyDocuments\">—</strong></div><div class=\"apk-stat\"><small>Completed cases</small><strong id=\"apkMyCompleted\">—</strong></div></div><div id=\"apkActivityError\" class=\"apk-activity-error\" role=\"alert\" hidden></div></section>");
     const account=document.createElement("section");account.id="apkAccount";account.hidden=true;
     account.innerHTML='<div class="apk-account-hero"><div><h1>My Account</h1><p class="apk-muted">Sales executive workspace</p></div><button id="apkPhotoOpen" type="button" disabled aria-label="View sales executive profile photo"><span id="apkPhotoFallback"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2z"/></svg></span><img id="apkPhoto" alt="Sales executive profile photo" hidden></button></div><div class="apk-profile"><h2 id="apkName">—</h2><p class="apk-muted" id="apkRole">Sales Executive</p><dl><div><dt>Dealership</dt><dd id="apkDealer">—</dd></div><div><dt>User ID</dt><dd id="apkUserId">—</dd></div><div><dt>Mobile number</dt><dd id="apkMobile">—</dd></div><div><dt>Profession</dt><dd id="apkProfession">—</dd></div><div><dt>Employee ID</dt><dd id="apkEmployeeId">—</dd></div><div><dt>Branch / Outlet</dt><dd id="apkBranch">—</dd></div><div><dt>Email</dt><dd id="apkEmail">—</dd></div><div><dt>Joining date</dt><dd id="apkJoining">—</dd></div><div><dt>Reporting manager</dt><dd id="apkManager">—</dd></div><div><dt>Account expiry</dt><dd id="apkExpiry">—</dd></div><div><dt>Sub ID created on</dt><dd id="apkCreated">—</dd></div></dl></div><section id="apkEmployeeSection"><div class="apk-session-card"><h3>Session details</h3><div class="apk-session-grid"><div><small>Active devices</small><strong id="apkMyDevices">—</strong></div><div><small>Last login</small><strong id="apkLastLogin">—</strong></div></div></div><details class="apk-permissions-card"><summary>My access permissions</summary><div id="apkRights"></div></details></section><div class="apk-actions"><button class="apk-action" id="apkDealerShortcut" type="button"><span>Add dealership icon to Home screen<small>Use your saved dealer logo as an Android shortcut</small></span><b>›</b></button><button class="apk-action" id="apkSettings"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></svg></i><span>Settings<small>Existing workspace and app preferences</small></span><b>›</b></button><button class="apk-action" id="apkAbout"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg></i><span>About Account<small>Account access details</small></span><b>›</b></button><button class="apk-action" id="apkSupport"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.3-2 3M12 17v.1"/></svg></i><span>Help &amp; Support<small>Visit NDC support</small></span><b>›</b></button><button class="apk-action" id="apkLogout"><i aria-hidden="true" class="apk-action-icon logout"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg></i><span style="color:#ff7777">Log Out<small>Sign out from this device</small></span><b>›</b></button></div>';
     app.append(account);
@@ -639,15 +639,32 @@
     $("apkCreated").textContent=u.subUserCreatedAt?new Date(u.subUserCreatedAt).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):"Unavailable";
     $("apkCloudLimit").textContent=u.cloudRecordLimit??"—";
   }
+  let apkActivitySequence = 0;
   async function apkRefreshEmployeeActivity() {
-    if(!apkShell||!apkProfile?.isSubUser)return;
-    const profile=apkProfile;
+    if(!apkShell||!apkProfile?.isSubUser||!token)return;
+    const sequence=++apkActivitySequence;
+    const accountId=String(apkProfile.id||apkProfile.username||"");
+    const sessionToken=token;
+    const fields=[["apkMyCustomers","customersCreated"],["apkMyToday","customersToday"],["apkMyDocuments","savedDocumentsLastModified"],["apkMyCompleted","completedCases"],["apkMyDevices","activeDevices"]];
+    const current=()=>sequence===apkActivitySequence && token===sessionToken && apkProfile?.isSubUser && String(apkProfile.id||apkProfile.username||"")===accountId;
     try{
-      const data=await request("/api/upload-portal/my-activity");
-      if(apkProfile!==profile || !apkProfile?.isSubUser)return;
-      for(const [id,key] of [["apkMyCustomers","customersCreated"],["apkMyToday","customersToday"],["apkMyDocuments","savedDocumentsLastModified"],["apkMyCompleted","completedCases"],["apkMyDevices","activeDevices"]])
-        $(id).textContent=Number(data[key]||0).toLocaleString("en-IN");
-    }catch(error){if(apkProfile!==profile)return;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";}
+      const data=await request("/api/upload-portal/my-activity",{cache:"no-store"});
+      if(!current())return;
+      if(!data||typeof data!=="object"||fields.some(([,key])=>!Number.isFinite(Number(data[key]))))throw new Error("The activity response is incomplete.");
+      for(const [id,key] of fields)$(id).textContent=Number(data[key]).toLocaleString("en-IN");
+      const errorHost=$("apkActivityError");
+      if(errorHost){errorHost.hidden=true;errorHost.replaceChildren();}
+    }catch(error){
+      if(!current())return;
+      const errorHost=$("apkActivityError");
+      if(errorHost){
+        errorHost.replaceChildren();
+        const message=document.createElement("span");
+        message.textContent="Unable to load activity: "+(error?.message||"Connection error.");
+        const retry=document.createElement("button");retry.type="button";retry.textContent="Retry";retry.onclick=()=>void apkRefreshEmployeeActivity();
+        errorHost.append(message,retry);errorHost.hidden=false;
+      }
+    }
   }
   let apkStatsSequence = 0;
   async function apkRefreshStatistics() {
@@ -690,7 +707,7 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { applyEmployeeUiPermissions(null); if(apkShell){apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showLogin() { applyEmployeeUiPermissions(null); if(apkShell){apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
   function showApp() { const enteringWorkspace = $("appView").hidden; if(apkShell){apkInit();$("apkBottomNav").hidden=false;} $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); if(apkShell && enteringWorkspace) showWorkspace(); checkHomeUpdate(); }
   async function loadSettings() {
     const settingsToken = token;
@@ -1221,7 +1238,7 @@
     status($("createStatus"), id ? "Saving customer…" : "Creating customer…");
     const createCustomer = async () => {
     try {
-      if (!id && customerSmartScan?.pendingCustomerId) { const pendingId = customerSmartScan.pendingCustomerId; if (!customerSmartScan.attachmentsComplete) { const retry = await customerSmartScan.retryAttachments(); if (!retry.success) { status($("createStatus"), "Customer exists. Retry the pending document attachments above; do not submit again.", "error"); return; } } customerSmartScan.clear(); $("customerDialog").close(); await openCustomer(pendingId); await searchCustomers($("search").value); return; }
+      if (!id && customerSmartScan?.pendingCustomerId) { const pendingId = customerSmartScan.pendingCustomerId; if (!customerSmartScan.attachmentsComplete) { const retry = await customerSmartScan.retryAttachments(); if (!retry.success) { status($("createStatus"), "Customer exists. Retry the pending document attachments above; do not submit again.", "error"); return; } } customerSmartScan.clear(); $("customerDialog").close(); await openCustomer(pendingId); await searchCustomers($("search").value); if(apkShell&&apkProfile?.isSubUser)void apkRefreshEmployeeActivity(); return; }
       const customerPurpose = $("customerPurpose").value || "tr-and-documents-upload";
       const customerData = { chassisNumber: id ? $("chassisNumber").value : chassisNumber, customerName: $("customerName").value, registrationNumber: $("registrationNumber")?.value.trim().toUpperCase() || "" };
       if (!id) customerData.customerPurpose = customerPurpose;
@@ -1235,7 +1252,7 @@
       const body = JSON.stringify(customerData);
       const data = await request(id ? `/api/upload-portal/customers/${id}` : "/api/upload-portal/customers", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body });
       if (!id && customerSmartScan?.hasFiles()) { const attached = await customerSmartScan.afterCreate(data.customer._id, { request, prepareUploadFile }); if (!attached.success) { status($("createStatus"), "Customer was created, but attachments failed. Retry them above; do not submit again.", "error"); return; } customerSmartScan.clear(); }
-      $("customerDialog").close(); if (id) await openCustomer(id); else await openCustomer(data.customer._id); await searchCustomers($("search").value);
+      $("customerDialog").close(); if (id) await openCustomer(id); else await openCustomer(data.customer._id); await searchCustomers($("search").value); if(apkShell&&apkProfile?.isSubUser)void apkRefreshEmployeeActivity();
     } catch (error) { status($("createStatus"), error.message, "error"); }
     finally { button.disabled = false; }
     };
@@ -1771,6 +1788,7 @@
       else customer.documents = {...(customer.documents || {}), inspection:inspectionSaved};
     }
     refreshCustomerSummary(customer);
+    if(apkShell&&apkProfile?.isSubUser)void apkRefreshEmployeeActivity();
     status($("saveStatus"), inspectionCopyError ? `Form 20 PDF saved, but Inspection copy failed: ${inspectionCopyError}` : autoForm20AsInspection ? "Form 20 PDF saved and copied to Inspection." : "Form 20 saved as one PDF. Continue with the next document.", inspectionCopyError ? "error" : "success");
   }
   async function saveCapturedAadhaar(customer, host, row, photos, progress) {
@@ -2510,10 +2528,11 @@
     }
     try { const updated = await request(`/api/upload-portal/customers/${customer._id}`); currentCustomer = updated.customer; renderCustomer(currentCustomer); refreshCustomerSummary(currentCustomer); status($("saveStatus"), failures.length ? `${saved} saved. ${failures.join(" ")}` : `${saved ? `${saved} document${saved === 1 ? "" : "s"} saved and prepared for VAHAN.` : "No new documents selected."}`, failures.length ? "error" : "success"); }
     catch (error) { const response = host.querySelector("#saveStatus") || result; status(response, error.message, "error"); }
-    finally { setSaveBarrier(false); updateDocumentSaveButton(host); }
+    finally { if(saved&&apkShell&&apkProfile?.isSubUser)void apkRefreshEmployeeActivity(); setSaveBarrier(false); updateDocumentSaveButton(host); }
   }
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && token && sessionExpiry && Date.now() >= sessionExpiry) expireSession();
+    else if(!document.hidden&&apkShell&&apkProfile?.isSubUser&&!$("appView").hidden)void apkRefreshEmployeeActivity();
   });
   function closeDialogFromAndroidBack(dialog) {
     const cancel = new Event("cancel", { cancelable: true });
