@@ -102,7 +102,7 @@
     }
     async function loadMeta() {
       const meta = await request(API_BASE + "/meta", { cache: "no-store" });
-      fields = (meta.fields || []).filter(f => ['chassisNumber','engineNumber','vehicleModel','variant','manufacturer','vehicleColor','manufacturingMonthYear','invoiceAmount','exShowroomPrice'].includes(f.key)); branches = meta.branches || [];
+      fields = (meta.fields || []).filter(f => ['chassisNumber','engineNumber','vehicleModel','variant','vehicleColor','manufacturingMonthYear','invoiceAmount','exShowroomPrice'].includes(f.key)); branches = meta.branches || [];
       canCreateGrn = meta.canCreateGrn !== false; canCreateBranch = meta.canCreateBranch === true;
       branchOptions($("invBranch"), false); branchOptions($("invStockBranch"), true); branchOptions($("irBranch"), true);
       $("invAddBranch").hidden = !canCreateBranch;
