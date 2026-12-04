@@ -532,7 +532,29 @@
     style.textContent += "\n      #ndcMainIdNotice{display:flex;align-items:flex-start;gap:12px;margin:0 0 16px;padding:16px 18px;border:1px solid #a77c29;border-radius:14px;background:linear-gradient(115deg,#282015,#191715);color:#f4e7ce;box-shadow:0 3px 16px #00000020;max-width:100%;box-sizing:border-box}\n      #ndcMainIdNotice[hidden]{display:none!important}\n      #ndcMainIdNotice .ndc-policy-icon{flex:0 0 24px;width:24px;height:24px;color:#efbb50}\n      #ndcMainIdNotice .ndc-policy-icon svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}\n      #ndcMainIdNotice .ndc-policy-content{min-width:0;flex:1}\n      #ndcMainIdNotice h2{margin:0 0 8px;font-size:17px;line-height:1.35;font-weight:750;color:#ffcf6a}\n      #ndcMainIdNotice p{margin:0 0 9px;font-size:13px;line-height:1.6;color:#f0e4d3}\n      #ndcMainIdNotice strong{color:#ffdc86}\n      #ndcMainIdNotice .ndc-policy-deadline{display:inline-block;margin-top:2px;padding:5px 9px;border:1px solid #796028;border-radius:7px;background:#3a2e16;color:#fbd786;font-size:12px;font-weight:700}\n      @media(max-width:480px){#ndcMainIdNotice{padding:13px 12px;gap:9px}#ndcMainIdNotice h2{font-size:15px}#ndcMainIdNotice p{font-size:12px}}\n";
     document.head.append(style);
     
-    if(apkShell)document.body.classList.add("ndc-apk-shell");
+    if(apkShell){
+      document.body.classList.add("ndc-apk-shell");
+      const keyboardStyle=document.createElement("style");
+      keyboardStyle.textContent="body.ndc-ime-open #apkBottomNav{display:none!important} body.ndc-ime-open #ndcInventoryView{padding-bottom:16px!important} body.ndc-ime-open main{scroll-padding-bottom:16px}";
+      document.head.append(keyboardStyle);
+      const viewport=window.visualViewport;
+      const height=()=>viewport?.height||window.innerHeight;
+      let baseline=height(), width=window.innerWidth;
+      const editable=()=>{const el=document.activeElement;return !!el&&(el.isContentEditable||el.matches('textarea,input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([readonly])'));};
+      function syncKeyboard(){
+        const h=height();
+        if(Math.abs(window.innerWidth-width)>80){width=window.innerWidth;baseline=h;}
+        if(!editable())baseline=Math.max(baseline,h);
+        const open=baseline-h>Math.max(100,baseline*.15);
+        document.body.classList.toggle("ndc-ime-open",open);
+        if(!open)baseline=Math.max(baseline,h);
+      }
+      document.addEventListener("focusin",()=>{syncKeyboard();});
+      document.addEventListener("focusout",()=>requestAnimationFrame(syncKeyboard));
+      window.addEventListener("resize",syncKeyboard);
+      viewport?.addEventListener("resize",syncKeyboard);
+      syncKeyboard();
+    }
     const app=$("appView");
     const brand=document.createElement("div");brand.id="apkBrand";brand.innerHTML='<img src="/logo.png" alt=""><div><strong>VAHAN CLOUD</strong><small>NEXT DIMENSION CUSTOMS</small></div>';if(apkShell)app.prepend(brand);
     const stats=document.createElement("div");stats.id="apkStats";stats.innerHTML='<div class="apk-stat"><small>Total customers</small><strong id="apkCustomerCount">—</strong></div><div class="apk-stat"><small>Saved documents</small><strong id="apkDocumentCount">—</strong></div><div class="apk-stat"><small>Cloud record limit</small><strong id="apkCloudLimit">—</strong></div>';app.querySelector(".workspace-dashboard").before(stats);
