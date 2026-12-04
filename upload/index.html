@@ -10,7 +10,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>VAHAN Document Upload | NDC</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="upload.css?v=desktop-preview-20261203"><link rel="stylesheet" href="smart-scan/smart-scan.css">
-  <link rel="stylesheet" href="vehicle-report-ui.css?v=20261203">
+  <link rel="stylesheet" href="vehicle-report-ui.css?v=20261204-date-presets">
   <script>
     if (!window.NdcDownload) {
       let dismissed = false;
@@ -169,7 +169,7 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
             <label for="customerToDate">To date<input id="customerToDate" type="date" required></label>
             <button id="refreshSearchRecords" class="secondary ndc-refresh-search-button" type="submit" title="Refresh and search records" aria-label="Refresh and search records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 10a8 8 0 0 1 13.6-4.4L20 8M20 4v4h-4M19.8 14a8 8 0 0 1-13.6 4.4L4 16m0 4v-4h4"/><circle cx="11" cy="11" r="3.2"/><path d="m13.4 13.4 3 3"/></svg><span>Refresh</span></button>
             <button id="exportCustomerExcel" class="secondary ndc-export-excel-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l4 4v16H6zM15 2v5h4M8 11h9M8 15h9M8 19h9"/></svg><span>Export Excel</span></button>
-            <button id="todayDateFilter" class="quiet" type="button">Today</button>
+            <select id="customerDatePreset" class="ndc-date-preset" aria-label="Quick date range" title="Choose a date range"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="last7">Last 7 days</option><option value="last30">Last 30 days</option><option value="thisMonth">This month</option><option value="lastMonth">Last month</option><option value="custom">Custom range</option></select>
           </form>
           <p class="eyebrow recent-customers-label">RECENT CUSTOMERS</p>
           <div id="customerResults" class="customer-results"></div>
@@ -1151,7 +1151,7 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
   <script src="/upload/vendor/pdf.min.js?v=3.11.174-20261202a"></script>
   <script src="/upload/vendor/jspdf.umd.min.js?v=2.5.1"></script>
   <script src="telangana-district-mandals.js?v=mandal-values-20261203"></script>
-  <script src="vehicle-report-ui.js?v=20261203" defer></script>
+  <script src="vehicle-report-ui.js?v=20261204-date-presets" defer></script>
   <script src="upload.js?v=android-back-guards-20261202" defer></script>
 </body>
 </html>
