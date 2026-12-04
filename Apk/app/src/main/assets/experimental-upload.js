@@ -1905,6 +1905,17 @@
       headers:{"Content-Type":"application/octet-stream","X-NDC-Original-Type":"application/pdf","X-NDC-Upload-Type":preparedFile.type || file.type,"X-NDC-Original-Filename":file.name,"X-NDC-Original-Size":String(file.size),"X-NDC-Original-Last-Modified":String(file.lastModified || Date.now())},
       body:preparedFile
     });
+    if (result?.ndcQueued) {
+      markQueuedDocumentRow(row);
+      if (autoForm20AsInspection) {
+        try {
+          const copy = await copyForm20ToInspection(customer, preparedFile, file);
+          if (copy?.ndcQueued) markQueuedDocumentRow(host.querySelector('[data-doc="inspection"]'));
+        } catch (error) { status($("saveStatus"), "Form 20 saved on device; Inspection copy needs retry: " + error.message, "error"); }
+      }
+      status($("saveStatus"), "Form 20 saved securely on device · Pending cloud sync.", "success");
+      return result;
+    }
     const saved = {...result,contentType:"application/pdf",subcategory:null,uploadedAt:new Date().toISOString(),modifiedAt:result.modifiedAt || result.uploadedAt};
     let inspectionCopyError = "";
     let inspectionSaved = null;
@@ -1915,12 +1926,14 @@
     updateSavedDocumentRow(customer, host, row, "form20", saved);
     if (inspectionSaved) {
       const inspectionRow = host.querySelector('[data-doc="inspection"]');
-      if (inspectionRow) updateSavedDocumentRow(customer, host, inspectionRow, "inspection", inspectionSaved);
+      if (inspectionSaved.ndcQueued) markQueuedDocumentRow(inspectionRow);
+      else if (inspectionRow) updateSavedDocumentRow(customer, host, inspectionRow, "inspection", inspectionSaved);
       else customer.documents = {...(customer.documents || {}), inspection:inspectionSaved};
     }
     refreshCustomerSummary(customer);
     if(apkShell&&apkProfile?.isSubUser)void apkRefreshEmployeeActivity();
-    status($("saveStatus"), inspectionCopyError ? `Form 20 PDF saved, but Inspection copy failed: ${inspectionCopyError}` : autoForm20AsInspection ? "Form 20 PDF saved and copied to Inspection." : "Form 20 saved as one PDF. Continue with the next document.", inspectionCopyError ? "error" : "success");
+    status($("saveStatus"), inspectionCopyError ? `Form 20 PDF saved, but Inspection copy failed: ${inspectionCopyError}` : inspectionSaved?.ndcQueued ? "Form 20 saved to cloud; Inspection copy saved on device pending sync." : autoForm20AsInspection ? "Form 20 PDF saved and copied to Inspection." : "Form 20 saved as one PDF. Continue with the next document.", inspectionCopyError ? "error" : "success");
+    return result;
   }
   async function saveCapturedAadhaar(customer, host, row, photos, progress) {
     status(progress, "Combining Aadhaar front and back into one PDF…");
@@ -1931,11 +1944,17 @@
       headers:{"Content-Type":"application/octet-stream","X-NDC-Original-Type":"application/pdf","X-NDC-Upload-Type":preparedFile.type || file.type,"X-NDC-Original-Filename":file.name,"X-NDC-Original-Size":String(file.size),"X-NDC-Original-Last-Modified":String(file.lastModified || Date.now()),"X-NDC-Subcategory":"Aadhaar"},
       body:preparedFile
     });
+    if (result?.ndcQueued) {
+      markQueuedDocumentRow(row);
+      status($("saveStatus"), "Aadhaar front and back securely saved on device · Pending cloud sync.", "success");
+      return result;
+    }
     result.subcategory = "Aadhaar";
     result.uploadedAt = new Date().toISOString();
     updateSavedDocumentRow(customer, host, row, "address-proof", result);
     refreshCustomerSummary(customer);
     status($("saveStatus"), "Aadhaar front and back saved together as one PDF. Continue with the next document.", "success");
+    return result;
   }
   function safeFilenamePart(value) { return String(value || "customer").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80) || "customer"; }
   function classifyFile(name) {
