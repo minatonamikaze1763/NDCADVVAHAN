@@ -556,12 +556,14 @@
       body.ndc-apk-shell button:disabled{opacity:.48;box-shadow:none!important}
       body.ndc-apk-shell.apk-no-create #newCustomer,body.ndc-apk-shell.apk-no-export #exportCustomerExcel,body.ndc-apk-shell.apk-no-delete #customerView .doc-delete-action{display:none!important}
     `;
+    style.textContent += "\n      #ndcMainIdNotice{display:flex;align-items:flex-start;gap:12px;margin:0 0 16px;padding:16px 18px;border:1px solid #a77c29;border-radius:14px;background:linear-gradient(115deg,#282015,#191715);color:#f4e7ce;box-shadow:0 3px 16px #00000020;max-width:100%;box-sizing:border-box}\n      #ndcMainIdNotice[hidden]{display:none!important}\n      #ndcMainIdNotice .ndc-policy-icon{flex:0 0 24px;width:24px;height:24px;color:#efbb50}\n      #ndcMainIdNotice .ndc-policy-icon svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}\n      #ndcMainIdNotice .ndc-policy-content{min-width:0;flex:1}\n      #ndcMainIdNotice h2{margin:0 0 8px;font-size:17px;line-height:1.35;font-weight:750;color:#ffcf6a}\n      #ndcMainIdNotice p{margin:0 0 9px;font-size:13px;line-height:1.6;color:#f0e4d3}\n      #ndcMainIdNotice strong{color:#ffdc86}\n      #ndcMainIdNotice .ndc-policy-deadline{display:inline-block;margin-top:2px;padding:5px 9px;border:1px solid #796028;border-radius:7px;background:#3a2e16;color:#fbd786;font-size:12px;font-weight:700}\n      @media(max-width:480px){#ndcMainIdNotice{padding:13px 12px;gap:9px}#ndcMainIdNotice h2{font-size:15px}#ndcMainIdNotice p{font-size:12px}}\n";
     document.head.append(style);
     document.documentElement.classList.add("ndc-apk-theme");
     document.body.classList.add("ndc-apk-shell");
     const app=$("appView");
     const brand=document.createElement("div");brand.id="apkBrand";brand.innerHTML='<img src="/logo.png" alt=""><div><strong>VAHAN CLOUD</strong><small>NEXT DIMENSION CUSTOMS</small></div>';app.prepend(brand);
     const stats=document.createElement("div");stats.id="apkStats";stats.innerHTML='<div class="apk-stat"><small>Total customers</small><strong id="apkCustomerCount">—</strong></div><div class="apk-stat"><small>Saved documents</small><strong id="apkDocumentCount">—</strong></div><div class="apk-stat"><small>Cloud record limit</small><strong id="apkCloudLimit">—</strong></div>';app.querySelector(".workspace-dashboard").before(stats);
+    stats.insertAdjacentHTML("beforebegin", "<aside id=\"ndcMainIdNotice\" role=\"note\" aria-label=\"Important account login policy update\" hidden><span class=\"ndc-policy-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"M10.3 3.8 1.9 18.1A2 2 0 0 0 3.6 21h16.8a2 2 0 0 0 1.7-2.9L13.7 3.8a2 2 0 0 0-3.4 0Z\"/><path d=\"M12 9v5m0 3h.01\"/></svg></span><div class=\"ndc-policy-content\"><h2>Important: Account Login Policy Update</h2><p>You are currently using the dealership's main account credentials.</p><p>Starting <strong>8 December 2026</strong>, main account logins to the Cloud Workspace will be disabled.</p><p>Please contact your dealership administrator to create your unique <strong>Sales Executive or TR Operator ID</strong> at the earliest to ensure uninterrupted access to your workspace.</p><span class=\"ndc-policy-deadline\">Effective from 8 December 2026</span></div></aside>");
     stats.insertAdjacentHTML("afterend", "<section id=\"apkEmployeeStats\" hidden><h2>My activity</h2><div class=\"apk-employee-stats\"><div class=\"apk-stat\"><small>Customers created</small><strong id=\"apkMyCustomers\">—</strong></div><div class=\"apk-stat\"><small>Customers today</small><strong id=\"apkMyToday\">—</strong></div><div class=\"apk-stat\"><small>Saved documents attributed</small><strong id=\"apkMyDocuments\">—</strong></div><div class=\"apk-stat\"><small>Completed cases</small><strong id=\"apkMyCompleted\">—</strong></div></div><div id=\"apkActivityError\" class=\"apk-activity-error\" role=\"alert\" hidden></div></section>");
     const activityIcons=[
       '<circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M19 8v6m-3-3h6"/>',
@@ -618,10 +620,17 @@
       `;document.head.append(style);
     }
   }
+  function updateMainIdPolicyNotice(user) {
+    const notice = $("ndcMainIdNotice");
+    if (!notice) return;
+    // The account type comes from the authenticated server profile, never the typed login name.
+    notice.hidden = !user || user.isSubUser !== false || (apkShell && apkTab !== "home");
+  }
   function apkSetProfile(user) {
     applyEmployeeUiPermissions(user);
     if(!apkShell)return;
     apkInit();apkProfile=user||null;
+    updateMainIdPolicyNotice(user);
     const u=apkProfile||{};
     $("apkName").textContent=u.name||u.username||"—";
     const photo=typeof u.profilePhoto==="string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(u.profilePhoto)?u.profilePhoto:null;
@@ -706,6 +715,7 @@
     $("apkAccount").hidden=tab!=="account";
     $("apkStats").hidden=tab!=="home" || !!apkProfile?.isSubUser;
     $("apkEmployeeStats").hidden=tab!=="home" || !apkProfile?.isSubUser;
+    updateMainIdPolicyNotice(apkProfile);
     $("apkHomeTab").setAttribute("aria-current",tab==="home"?"page":"false");
     $("apkAccountTab").setAttribute("aria-current",tab!=="home"?"page":"false");
   }
@@ -726,7 +736,7 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { applyEmployeeUiPermissions(null); if(apkShell){apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showLogin() { applyEmployeeUiPermissions(null); if(apkShell){apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;updateMainIdPolicyNotice(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
   function showApp() { const enteringWorkspace = $("appView").hidden; if(apkShell){apkInit();$("apkBottomNav").hidden=false;} $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); if(apkShell && enteringWorkspace) showWorkspace(); checkHomeUpdate(); }
   async function loadSettings() {
     const settingsToken = token;
