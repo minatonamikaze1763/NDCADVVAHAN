@@ -432,7 +432,39 @@
       body.ndc-apk-shell .apk-date-controls > label:has(#customerFromDate),body.ndc-apk-shell .apk-date-controls > label:has(#customerToDate){grid-column:span 3}
       body.ndc-apk-shell .apk-date-controls > #refreshSearchRecords,body.ndc-apk-shell .apk-date-controls > #exportCustomerExcel,body.ndc-apk-shell .apk-date-controls > #apkDatePreset{grid-column:span 2!important;width:100%!important;min-width:0!important;max-width:none!important;box-sizing:border-box;justify-self:stretch;align-self:stretch;margin:0!important}
     `;
+    style.textContent += `
+      /* APK palette: neutral surfaces, restrained metallic accents. */
+      html.ndc-apk-theme{background:#090b10!important;scroll-padding-top:0}
+      body.ndc-apk-shell{--bg:#090b10;--panel:#111214;--panel2:#1b1d23;--gold:#d4af37;--gold2:#f3d77e;--text:#f5f5f5;--muted:#a3a7af;--line:#303238;--ok:#62c58a;--bad:#ff8177;background:#090b10!important;color:var(--text)}
+      body.ndc-apk-shell main,body.ndc-apk-shell #appView{background:transparent!important}
+      body.ndc-apk-shell :is(.card,.apk-profile,.apk-action,.apk-stat,.workspace-start-card,.doc-row,.dialog,.camera-dialog,.save-barrier-card){background:#111214!important;border-color:#303238!important;color:var(--text)}
+      body.ndc-apk-shell :is(.file-preview,.result-row,.bulk-file,.bulk-upload,.pdf-preview-thumb){background:#17191e!important;border-color:#34363d!important}
+      body.ndc-apk-shell :is(input:not([type=checkbox]):not([type=radio]),textarea,select){background:#0c0e13!important;border-color:#363942!important;color:var(--text)}
+      body.ndc-apk-shell :is(input,textarea,select):focus{border-color:var(--gold)!important}
+      body.ndc-apk-shell :is(.quiet,.secondary,.preview-open,.preview-fullscreen){background:#1b1d23!important;border-color:#393b42!important}
+      body.ndc-apk-shell :is(.quiet,.secondary,.result-row):hover{border-color:#d4af37!important}
+      body.ndc-apk-shell .primary{background:linear-gradient(120deg,#f3d77e,#d4af37)!important;color:#101014!important}
+      body.ndc-apk-shell .danger{background:#351e24!important;border-color:#70404a!important;color:#ffd7d1!important}
+      body.ndc-apk-shell #apkBrand{padding:16px 12px;border-radius:0 0 14px 14px;background:radial-gradient(ellipse at 100% 0%,#d4af3720,transparent 58%),#10131a!important;border-bottom:1px solid #d4af3750;color:#f5f5f5}
+      body.ndc-apk-shell #apkBrand small{color:#d4af37}
+      body.ndc-apk-shell .apk-stat{border-top:2px solid #d4af3780!important}
+      body.ndc-apk-shell .apk-stat strong{color:#f5f5f5}
+      body.ndc-apk-shell :is(.apk-stat small,.apk-muted,.apk-profile dt,.apk-action small){color:var(--muted)}
+      body.ndc-apk-shell .apk-action-icon{background:#d4af3718;color:#f3d77e}
+      body.ndc-apk-shell .apk-action-icon.logout{background:#ff777718;color:#ff7777}
+      body.ndc-apk-shell .apk-profile dl div{border-color:#303238}
+      body.ndc-apk-shell #apkBottomNav{background:#10131a;border-color:#303238}
+      body.ndc-apk-shell #apkBottomNav button{color:#a3a7af}
+      body.ndc-apk-shell #apkBottomNav button[aria-current="page"]{color:#f3d77e}
+      body.ndc-apk-shell #apkBottomNav button[aria-current="page"] svg{background:#d4af371c;border-radius:9px;box-shadow:0 0 0 5px #d4af371c}
+      body.ndc-apk-shell #customerView .customer-heading{background:#11141a!important;border-color:#d4af3760!important}
+      body.ndc-apk-shell .save-bar{background:#10131af5!important;border-color:#303238!important}
+      body.ndc-apk-shell .file-preview-title{background:#090b10!important;border-color:#34363d!important}
+      body.ndc-apk-shell .doc-state.saved{color:var(--ok)}
+      body.ndc-apk-shell .workspace-intro .mobile-intro-copy{color:var(--muted)}
+    `;
     document.head.append(style);
+    document.documentElement.classList.add("ndc-apk-theme");
     document.body.classList.add("ndc-apk-shell");
     const app=$("appView");
     const brand=document.createElement("div");brand.id="apkBrand";brand.innerHTML='<img src="/logo.png" alt=""><div><strong>VAHAN CLOUD</strong><small>NEXT DIMENSION CUSTOMS</small></div>';app.prepend(brand);
