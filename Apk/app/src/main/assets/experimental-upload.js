@@ -523,7 +523,31 @@
       }catch(error){void workspaceDialog("Unable to open profile photo.",{title:"Photo preview"});}
     };
   }
+  function applyEmployeeUiPermissions(user) {
+    const rights=user?.isSubUser?user.permissions:null;
+    const keys=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments"];
+    for(const key of keys)document.body.classList.toggle("ndc-deny-"+key,rights?.[key]===false);
+    if(!document.getElementById("ndcEmployeePermissionStyles")){
+      const style=document.createElement("style");style.id="ndcEmployeePermissionStyles";
+      style.textContent=`
+        body.ndc-deny-createCustomers #newCustomer,
+        body.ndc-deny-editCustomers [data-employee-action="editCustomers"],
+        body.ndc-deny-uploadDocuments [data-employee-action="uploadDocuments"],
+        body.ndc-deny-uploadDocuments .bulk-upload,
+        body.ndc-deny-uploadDocuments #customerView .save-bar,
+        body.ndc-deny-uploadDocuments #customerView .native-capture-group,
+        body.ndc-deny-uploadDocuments #customerView .subcat,
+        body.ndc-deny-uploadDocuments #ndcSmartScanCustomerHost,
+        body.ndc-deny-deleteDocuments #customerView .doc-delete-action,
+        body.ndc-deny-exportExcel #exportCustomerExcel,
+        body.ndc-deny-printDocuments .ndc-vehicle-print-actions-short,
+        body.ndc-deny-printDocuments .ndc-vehicle-print-dialog [data-vp-print],
+        body.ndc-deny-editCustomers .ndc-vehicle-print-dialog [data-vp-edit]{display:none!important}
+      `;document.head.append(style);
+    }
+  }
   function apkSetProfile(user) {
+    applyEmployeeUiPermissions(user);
     if(!apkShell)return;
     apkInit();apkProfile=user||null;
     const u=apkProfile||{};
@@ -602,7 +626,7 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { if(apkShell){apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showLogin() { applyEmployeeUiPermissions(null); if(apkShell){apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
   function showApp() { const enteringWorkspace = $("appView").hidden; if(apkShell){apkInit();$("apkBottomNav").hidden=false;} $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); if(apkShell && enteringWorkspace) showWorkspace(); checkHomeUpdate(); }
   async function loadSettings() {
     const settingsToken = token;
@@ -2155,6 +2179,8 @@
     upload: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M12 18v-7m-3 3 3-3 3 3"/></svg>'
   };
   function setIconButton(button, icon, label) {
+    if(icon==="edit")button.dataset.employeeAction="editCustomers";
+    if(icon==="camera"||icon==="upload")button.dataset.employeeAction="uploadDocuments";
     button.classList.add("icon-only");
     button.setAttribute("aria-label", label);
     button.title = label;
