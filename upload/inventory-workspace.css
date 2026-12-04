@@ -1,57 +1,57 @@
 /* Shared Android WebView and desktop inventory workspace */
 .ndc-inventory[hidden],.ndc-inventory [hidden]{display:none!important}
-.ndc-inventory{max-width:1120px;margin:0 auto;padding:16px 0 100px;color:#f5f1e7}
+.ndc-inventory{max-width:1120px;margin:0 auto;padding:16px 0 100px;color:var(--text)}
 .ndc-inventory .inv-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
 .ndc-inventory h1{margin:2px 0;font-size:clamp(26px,4vw,36px);letter-spacing:-.04em}
 .ndc-inventory h2{font-size:19px;margin:0 0 6px;letter-spacing:-.02em}
-.ndc-inventory .muted{font-size:13px;color:#b7aea0;margin:4px 0 10px}
+.ndc-inventory .muted{font-size:13px;color:var(--muted);margin:4px 0 10px}
 .ndc-inventory button{cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
 .ndc-inventory button:disabled{cursor:not-allowed;opacity:.52}
 .ndc-inventory button:not(:disabled):active{transform:scale(.98)}
 .ndc-inventory .inv-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
-.ndc-inventory .inv-stats>div{padding:18px 20px;background:linear-gradient(135deg,#211c12,#10100f);border:1px solid #4c3b20;border-radius:16px;display:grid;gap:6px}
-.ndc-inventory .inv-stats small{color:#cbc3b5;font-size:12px}
-.ndc-inventory .inv-stats strong{font-size:29px;color:#e8bc52;line-height:1.1}
-.ndc-inventory .inv-panel{background:#131310;border:1px solid #383127;border-radius:18px;padding:20px;margin:0 0 18px;box-shadow:0 8px 30px #0003}
+.ndc-inventory .inv-stats>div{padding:18px 20px;background:linear-gradient(135deg,#191b1b,#111212);border:1px solid #303333;border-radius:16px;display:grid;gap:6px}
+.ndc-inventory .inv-stats small{color:var(--muted);font-size:12px}
+.ndc-inventory .inv-stats strong{font-size:29px;color:var(--text);line-height:1.1}
+.ndc-inventory .inv-panel{background:var(--panel);border:1px solid #303130;border-radius:18px;padding:20px;margin:0 0 18px;box-shadow:0 8px 30px #0003}
 .ndc-inventory .inv-section-title{margin-bottom:16px}
 .ndc-inventory .inv-branch-bar,.ndc-inventory .inv-file-actions,.ndc-inventory .inv-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:10px 0 16px}
-.ndc-inventory :is(.inv-branch-bar,.inv-filters) label{display:grid;gap:7px;flex:1;min-width:165px;font-size:12px;color:#d9cba9;font-weight:650}
-.ndc-inventory :is(input,select){min-width:0;width:100%;min-height:42px;padding:9px 12px;background:#0c0d0d;border:1px solid #5a4a30;border-radius:9px;color:#f5f1e7;font:inherit}
+.ndc-inventory :is(.inv-branch-bar,.inv-filters) label{display:grid;gap:7px;flex:1;min-width:165px;font-size:12px;color:var(--text);font-weight:650}
+.ndc-inventory :is(input,select){min-width:0;width:100%;min-height:42px;padding:9px 12px;background:#0d0e0e;border:1px solid #393b3b;border-radius:9px;color:var(--text);font:inherit}
 .ndc-inventory input:focus,.ndc-inventory select:focus{outline:2px solid #d6a938;outline-offset:2px;border-color:#d6a938}
-.ndc-inventory .inv-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;background:#090909;border:1px solid #3b3325;padding:5px;border-radius:12px}
-.ndc-inventory .inv-switch button{border:0;border-radius:9px;background:transparent;color:#ccc0a8;padding:11px 8px;font-weight:750}
-.ndc-inventory .inv-switch button[aria-pressed=true]{background:#d4af37;color:#14110a;box-shadow:0 3px 14px #d4af3730}
+.ndc-inventory .inv-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;background:#090909;border:1px solid #303232;padding:5px;border-radius:12px}
+.ndc-inventory .inv-switch button{border:0;border-radius:9px;background:transparent;color:var(--muted);padding:11px 8px;font-weight:750}
+.ndc-inventory .inv-switch button[aria-pressed=true]{background:#292b2b;color:var(--gold2);box-shadow:inset 0 -2px var(--gold)}
 .ndc-inventory .inv-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
-.ndc-inventory .inv-field{display:grid;gap:7px;font-size:12px;color:#d9cba9;font-weight:650;min-width:0}
-.ndc-inventory .inv-optional{padding:12px 14px;border:1px solid #493d2a;border-radius:12px;margin:12px 0 16px}
-.ndc-inventory .inv-optional summary{color:#efd079;cursor:pointer;font-weight:700;list-style-position:inside;padding:2px 0}
+.ndc-inventory .inv-field{display:grid;gap:7px;font-size:12px;color:var(--text);font-weight:650;min-width:0}
+.ndc-inventory .inv-optional{padding:12px 14px;border:1px solid #343636;border-radius:12px;margin:12px 0 16px}
+.ndc-inventory .inv-optional summary{color:var(--text);cursor:pointer;font-weight:700;list-style-position:inside;padding:2px 0}
 .ndc-inventory .inv-optional .inv-fields{margin:16px 0 0}
 .ndc-inventory :is(.primary,.secondary){min-height:42px;border-radius:10px;font-size:13px;font-weight:750;padding:10px 15px}
 .ndc-inventory .primary{background:#d4af37;border:1px solid #d4af37;color:#15130d}
-.ndc-inventory .secondary{background:#292317;border:1px solid #786036;color:#f3db9a}
-.ndc-inventory .inv-file-picker{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:42px;border:1px dashed #a9894a;border-radius:9px;color:#f0d484;background:#211c14;padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.ndc-inventory .secondary{background:#202222;border:1px solid #3b3e3e;color:var(--text)}
+.ndc-inventory .inv-file-picker{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:42px;border:1px dashed #515555;border-radius:9px;color:var(--text);background:#191b1b;padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer}
 .ndc-inventory .inv-file-picker input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .ndc-inventory .inv-status{min-height:22px;font-size:13px;color:#7fde9b;font-weight:600;margin:12px 0 0}
 .ndc-inventory .inv-status.is-error{color:#ff9c89}
-.ndc-inventory .inv-scroll{overflow-x:auto;border:1px solid #3b3226;border-radius:12px}
+.ndc-inventory .inv-scroll{overflow-x:auto;border:1px solid #343636;border-radius:12px}
 .ndc-inventory .inv-table{width:100%;border-collapse:collapse;min-width:660px;font-size:12px}
-.ndc-inventory .inv-table th{background:#282113;color:#f0d079;text-align:left;font-weight:750}
-.ndc-inventory .inv-table :is(th,td){padding:12px;border-bottom:1px solid #312b21;vertical-align:top}
+.ndc-inventory .inv-table th{background:#202222;color:var(--text);text-align:left;font-weight:750}
+.ndc-inventory .inv-table :is(th,td){padding:12px;border-bottom:1px solid #303232;vertical-align:top}
 .ndc-inventory .inv-table td{overflow-wrap:anywhere}
 .ndc-inventory .inv-table tr:last-child td{border-bottom:0}
 .ndc-inventory .inv-available{color:#8fe5ae;font-weight:700}
-.ndc-inventory .inv-sold{color:#f1b681;font-weight:700}
-.ndc-inventory .inv-pager{display:flex;align-items:center;justify-content:end;gap:12px;margin-top:16px;font-size:12px;color:#cfc7b4}
-.inv-toast{position:fixed;z-index:11000;top:calc(18px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(90vw,440px);background:#262013;color:#f7dfa4;border:1px solid #b68d36;border-radius:12px;padding:12px 16px;box-shadow:0 8px 32px #0008;font-size:13px;text-align:center}
-.inv-dialog{max-height:85vh;overflow-y:auto;max-width:min(92vw,540px);width:100%;border:1px solid #b48c37;background:#161511;color:#f5e9cb;border-radius:16px;padding:22px;box-shadow:0 16px 50px #000c}
+.ndc-inventory .inv-sold{color:#93bdf7;font-weight:700}
+.ndc-inventory .inv-pager{display:flex;align-items:center;justify-content:end;gap:12px;margin-top:16px;font-size:12px;color:var(--muted)}
+.inv-toast{position:fixed;z-index:11000;top:calc(18px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(90vw,440px);background:#202323;color:var(--text);border:1px solid #454949;border-radius:12px;padding:12px 16px;box-shadow:0 8px 32px #0008;font-size:13px;text-align:center}
+.inv-dialog{max-height:85vh;overflow-y:auto;max-width:min(92vw,540px);width:100%;border:1px solid #454949;background:#171919;color:var(--text);border-radius:16px;padding:22px;box-shadow:0 16px 50px #000c}
 .inv-dialog::backdrop{background:#000b}
 .inv-dialog h2{font-size:20px;margin:0 0 16px}
-.inv-dialog input{display:block;width:100%;background:#10100f;border:1px solid #877047;color:#fff;padding:12px;border-radius:10px;margin:12px 0}
+.inv-dialog input{display:block;width:100%;background:#111212;border:1px solid #454949;color:#fff;padding:12px;border-radius:10px;margin:12px 0}
 .inv-dialog button{cursor:pointer;padding:11px 15px;border-radius:10px}
 .inv-dialog .primary{background:#d4af37;color:#18140a;border:0}
-.inv-dialog .secondary{background:#29241b;color:#e5d1a5;border:1px solid #5d4c30}
+.inv-dialog .secondary{background:#242626;color:var(--text);border:1px solid #454949}
 .inv-dialog .inv-dialog-actions{display:flex;justify-content:end;gap:12px}
-.inv-dialog .inv-choice{display:block;width:100%;text-align:left;background:#252015;color:#f4deb2;border:1px solid #6c5831;margin:8px 0;padding:13px}
+.inv-dialog .inv-choice{display:block;width:100%;text-align:left;background:#202222;color:var(--text);border:1px solid #454949;margin:8px 0;padding:13px}
 #desktopInventoryTab{display:inline-flex;align-items:center;gap:7px;cursor:pointer}
 #desktopInventoryTab[hidden]{display:none!important}
 #desktopInventoryTab[aria-current=page]{color:#dfb33a;border-color:#d4af37}
@@ -70,3 +70,44 @@ body:has(#ndcInventoryView:not([hidden])) #appView :is(.intro,.workspace-start-c
 
 /* No stock access for employees without customer creation permission. */
 body.ndc-deny-createCustomers #apkInventoryTab,body.ndc-deny-createCustomers #desktopInventoryTab{display:none!important}
+
+/* Compact workspace cards; gold is reserved for primary actions and focus. */
+.ndc-inventory{width:100%;min-width:0;font-family:inherit}
+.ndc-inventory .eyebrow{color:var(--muted);letter-spacing:.09em}
+.ndc-inventory .inv-stat-available strong{color:var(--ok)}
+.ndc-inventory .inv-stat-sold strong{color:#93bdf7}
+.ndc-inventory .inv-stat-available{border-left:3px solid var(--ok)}
+.ndc-inventory .inv-stat-sold{border-left:3px solid #78a9ef}
+.ndc-inventory .inv-status:empty{display:none}
+.ndc-inventory .inv-panel{box-shadow:none}
+.ndc-inventory .inv-field input{font-weight:400}
+.ndc-inventory .inv-optional summary{font-size:13px}
+.ndc-inventory .inv-filters>*{min-width:0}
+@media(max-width:680px){
+ .ndc-inventory{padding:8px 0 calc(88px + env(safe-area-inset-bottom));max-width:100%}
+ .ndc-inventory .inv-heading{gap:8px;margin-bottom:12px;align-items:center}
+ .ndc-inventory h1{font-size:24px}
+ .ndc-inventory h2{font-size:17px}
+ .ndc-inventory .inv-heading .muted{font-size:12px}
+ .ndc-inventory .inv-heading .secondary{flex-shrink:0;white-space:nowrap}
+ .ndc-inventory .inv-stats{gap:8px;margin-bottom:12px}
+ .ndc-inventory .inv-stats>div{padding:12px;border-radius:12px}
+ .ndc-inventory .inv-stats strong{font-size:25px}
+ .ndc-inventory .inv-panel{padding:12px;margin-bottom:12px}
+ .ndc-inventory .inv-branch-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+ .ndc-inventory .inv-branch-bar label{min-width:0}
+ .ndc-inventory .inv-fields{gap:10px}
+ .ndc-inventory .inv-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .ndc-inventory .inv-filters label{min-width:0}
+ .ndc-inventory .inv-filters label:last-child{grid-column:1/-1}
+ .ndc-inventory .inv-scroll{overflow:visible;border:0}
+ .ndc-inventory .inv-table,.ndc-inventory .inv-table tbody{display:block;width:100%;min-width:0}
+ .ndc-inventory .inv-table thead{display:none}
+ .ndc-inventory .inv-table tr{display:grid;gap:7px;padding:12px;margin-bottom:8px;border:1px solid #343636;border-radius:12px;background:var(--panel2)}
+ .ndc-inventory .inv-table td{display:grid;grid-template-columns:85px minmax(0,1fr);gap:8px;padding:0;border:0;overflow-wrap:anywhere}
+ .ndc-inventory .inv-table td[data-label]::before{content:attr(data-label);color:var(--muted);font-weight:500}
+ .ndc-inventory .inv-table td[colspan]{display:block}
+ .ndc-inventory #invManualSave,.ndc-inventory #invCsvSave{width:100%;min-height:44px}
+ .ndc-inventory .inv-file-actions{display:grid;grid-template-columns:1fr;gap:8px}
+ .ndc-inventory .inv-pager{justify-content:space-between;gap:6px}
+}
