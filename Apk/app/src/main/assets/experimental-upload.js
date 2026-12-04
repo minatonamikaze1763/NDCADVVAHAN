@@ -1205,36 +1205,47 @@
     if (from > to) { status($("searchStatus"), "From date must be on or before To date.", "error"); return; }
     searchCustomers($("search").value);
   });
-  if(apkShell){
-    const preset=document.createElement("select");
-    preset.id="apkDatePreset";preset.setAttribute("aria-label","Customer date range");
-    for(const [value,label] of [["today","Today"],["week","This week"],["lastWeek","Last week"],["month","This month"],["lastMonth","Last month"],["year","This year"],["lastYear","Last year"],["custom","Custom range"]]) preset.add(new Option(label,value));
-    $("todayDateFilter").parentElement.classList.add("apk-date-controls");
-    $("todayDateFilter").replaceWith(preset);
-    preset.addEventListener("change",()=>{
-      if(preset.value==="custom"){ $("customerFromDate").focus();return; }
-      const now=new Date(), y=now.getFullYear(), m=now.getMonth(), d=now.getDate();
-      let from=new Date(y,m,d),to=new Date(y,m,d);
-      const monday=new Date(y,m,d-(now.getDay()+6)%7);
-      switch(preset.value){
-        case "week":from=monday;break;
-        case "lastWeek":from=new Date(y,m,d-(now.getDay()+6)%7-7);to=new Date(y,m,d-(now.getDay()+6)%7-1);break;
-        case "month":from=new Date(y,m,1);break;
-        case "lastMonth":from=new Date(y,m-1,1);to=new Date(y,m,0);break;
-        case "year":from=new Date(y,0,1);break;
-        case "lastYear":from=new Date(y-1,0,1);to=new Date(y-1,11,31);break;
-      }
-      $("customerFromDate").value=localDateInputValue(from);
-      $("customerToDate").value=localDateInputValue(to);
-      searchCustomers($("search").value);
-    });
-    for(const id of ["customerFromDate","customerToDate"]) $(id).addEventListener("change",()=>{preset.value="custom";});
-  } else $("todayDateFilter").addEventListener("click", () => {
-    const today = localDateInputValue();
-    $("customerFromDate").value = today;
-    $("customerToDate").value = today;
+  const datePreset = $("customerDatePreset");
+  function applyCustomerDatePreset(preset) {
+    const todayDate = new Date();
+    const today = localDateInputValue(todayDate);
+    const offsetDate = offset => {
+      const date = new Date(todayDate);
+      date.setDate(date.getDate() + offset);
+      return localDateInputValue(date);
+    };
+    let from = today, to = today;
+    switch (preset) {
+      case "yesterday":
+        from = to = offsetDate(-1);
+        break;
+      case "last7":
+        from = offsetDate(-6);
+        break;
+      case "last30":
+        from = offsetDate(-29);
+        break;
+      case "thisMonth":
+        from = localDateInputValue(new Date(todayDate.getFullYear(), todayDate.getMonth(), 1));
+        break;
+      case "lastMonth":
+        from = localDateInputValue(new Date(todayDate.getFullYear(), todayDate.getMonth() - 1, 1));
+        to = localDateInputValue(new Date(todayDate.getFullYear(), todayDate.getMonth(), 0));
+        break;
+      case "custom":
+        $("customerFromDate").focus();
+        return;
+      case "today":
+      default:
+        break;
+    }
+    $("customerFromDate").value = from;
+    $("customerToDate").value = to;
     searchCustomers($("search").value);
-  });
+  }
+  datePreset?.addEventListener("change", () => applyCustomerDatePreset(datePreset.value));
+  $("customerFromDate").addEventListener("change", () => { if (datePreset) datePreset.value = "custom"; });
+  $("customerToDate").addEventListener("change", () => { if (datePreset) datePreset.value = "custom"; });
   $("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => searchCustomers($("search").value), 250); });
     window.NDCVehicleReports?.mountSearch({ request, downloadBlob });
   let customerSearchSequence = 0;
