@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'Apk/**'
+      - 'upload/upload.js'
       - 'logo.png'
       - '.github/workflows/build-apk.yml'
 permissions:
@@ -21,6 +22,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Validate workspace JavaScript
+        run: node --check upload/upload.js
       - name: Install required Android SDK packages
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
