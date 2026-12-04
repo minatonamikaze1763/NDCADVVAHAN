@@ -413,13 +413,17 @@
   const apkShell = !!window.NdcDownload;
   let apkProfile = null, apkTab = "home";
   function apkInit() {
-    if (!apkShell || $("apkBottomNav")) return;
+    if ($("apkAccount")) return;
     const style = document.createElement("style");
     style.textContent = `
-      body.ndc-apk-shell .topbar{display:none!important}
-      body.ndc-apk-shell main{padding-bottom:100px!important}
+      #apkAccount{max-width:1100px;margin:0 auto} #apkAccount .apk-actions{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))} #apkEmployeeStats .apk-stat{padding:16px} #settingsToggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8} body:has(#apkAccount:not([hidden])) .workspace-dashboard,body:has(#apkAccount:not([hidden])) .workspace-use-section,body:has(#settingsView:not([hidden])) .workspace-use-section{display:none!important}
+      #apkBrand{margin-top:0!important}
+      .apk-action{gap:12px}.apk-action>span{flex:1}.apk-action-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:12px;background:#392e13;color:#efd17a}.apk-action-icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.apk-action-icon.logout{background:#382020;color:#ff7777}
+      .apk-activity-error{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;margin-top:10px;color:#f5ce88;font-size:13px;border:1px solid #86682f;border-radius:12px;background:#292318}
+      .apk-activity-error[hidden]{display:none!important}
+      .apk-activity-error button{background:#d4af37;color:#141414;border:0;border-radius:8px;padding:7px 12px;font-weight:700}
       #apkBottomNav{position:fixed;bottom:0;left:0;right:0;z-index:90;background:#10100f;border-top:1px solid #51452b;display:flex;padding:8px 0 calc(8px + env(safe-area-inset-bottom));}
-      #apkBottomNav[hidden],#apkAccount[hidden],#apkBrand[hidden],#apkStats[hidden]{display:none!important}
+      #apkBottomNav[hidden],#apkAccount[hidden],#apkBrand[hidden],#apkStats[hidden],#apkEmployeeStats[hidden]{display:none!important}
       #apkBottomNav button{flex:1;background:none;border:0;color:#eee;display:grid;justify-items:center;gap:4px;font-size:13px;padding:6px}
       #apkBottomNav button[aria-current="page"]{color:#f2d477}
       #apkBottomNav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8}
@@ -428,31 +432,73 @@
       #apkBrand small{display:block;font-size:10px;letter-spacing:1px}
       #apkAccount{color:#f7f4ea;padding:8px 0}
       #apkAccount h1{font-size:28px;margin:12px 0}
+      .apk-account-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:10px 0 16px}
+      .apk-account-hero>div{min-width:0;flex:1}
+      #apkPhotoOpen{flex:0 0 98px;width:98px;height:98px;aspect-ratio:1 / 1;min-width:98px;min-height:98px;box-sizing:border-box;border-radius:50%;border:2px solid #d4af37;background:#1b1d23;padding:0;overflow:hidden;display:block;cursor:zoom-in;box-shadow:0 0 0 5px #d4af3715}
+      #apkPhotoOpen:disabled{cursor:default;opacity:1}
+      #apkPhoto{width:100%;height:100%;aspect-ratio:1 / 1;box-sizing:border-box;border-radius:50%;object-fit:cover;object-position:center;display:block}
+      #apkPhotoFallback{display:grid;place-items:center;color:#d4af37}
+      #apkPhotoFallback svg{width:48px;height:48px;fill:none;stroke:currentColor;stroke-width:1.6}
+      #apkPhoto[hidden],#apkPhotoFallback[hidden]{display:none!important}
       .apk-profile,.apk-action,.apk-stat{border:1px solid #51452b;border-radius:16px;background:linear-gradient(135deg,#171614,#211c12);padding:16px}
       .apk-profile dl{margin:12px 0 0}.apk-profile dl div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #39342a;padding:12px 0}.apk-profile dd{margin:0;text-align:right;overflow-wrap:anywhere}
       .apk-profile dt,.apk-muted{color:#bcb6a9;font-size:13px}
       .apk-actions{display:grid;gap:12px;margin-top:18px}.apk-action{display:flex;align-items:center;justify-content:space-between;text-align:left;color:#f4f0e5;width:100%}.apk-action small{display:block;color:#bcb6a9;margin-top:4px}.apk-action b{color:#e9ca70}
-      #apkStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.apk-stat{padding:12px 8px}.apk-stat strong{display:block;font-size:22px;color:#f3d77e}.apk-stat small{font-size:11px;color:#d0c8b7}
-      body.ndc-apk-shell:has(dialog[open]) #apkBottomNav,body.ndc-apk-shell:has(#customerView:not([hidden])) #apkBottomNav{display:none!important}
-      body.ndc-apk-shell .workspace-use-section{display:none!important}
-      body.ndc-apk-shell .workspace-intro .mobile-intro-copy{font-size:14px;line-height:1.5}
-      body.ndc-apk-shell .workspace-start-card{border:1px solid #66532b;border-radius:18px;background:linear-gradient(135deg,#171511,#30240e);padding:18px}
+      #apkStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+      #apkEmployeeStats{margin:12px 0;padding:14px;border:1px solid #d4af37;border-radius:18px;background:linear-gradient(135deg,#131416,#1d1c19)}
+      #apkEmployeeStats h2{margin:0 0 12px;font-size:19px;color:#f7f4ea}
+      #apkEmployeeStats .apk-employee-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+      #apkEmployeeStats .apk-stat{grid-template-rows:minmax(32px,auto) auto;border-top:2px solid #d4af37;border-radius:16px}.apk-stat{box-sizing:border-box;min-width:0;padding:12px 8px;display:grid;grid-template-rows:32px auto;align-content:center;gap:4px}.apk-stat strong{display:block;font-size:22px;line-height:1.2;color:#f3d77e;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.apk-stat small{display:block;font-size:11px;line-height:16px;color:#d0c8b7}
+      #apkEmployeeSection{margin:14px 0;display:grid;gap:12px}
+      #apkEmployeeSection[hidden]{display:none!important}
+      .apk-session-card,.apk-permissions-card{background:#141518;border:1px solid #50452b;border-radius:16px;padding:14px}
+      .apk-session-card h3,.apk-permissions-card summary{color:#efd078;font-size:16px;font-weight:650;margin:0}
+      .apk-session-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:12px}
+      .apk-session-grid>div{min-width:0;background:#101114;border:1px solid #303136;border-radius:12px;padding:10px}
+      .apk-session-grid small{display:block;color:#a9abb3;font-size:12px;margin-bottom:6px}
+      .apk-session-grid strong{display:block;color:#f5f5f5;font-size:14px;overflow-wrap:anywhere}
+      .apk-right-row{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid #303136;font-size:13px;color:#eee}
+      .apk-right-row:last-child{border-bottom:0}
+      .apk-right-icon{display:grid;place-items:center;width:26px;height:26px;flex:0 0 26px;border-radius:8px;background:#193027;color:#8cdeb1}
+      .apk-right-row[data-denied] .apk-right-icon{background:#382326;color:#f2a0a0}
+      .apk-right-state{margin-left:auto;color:#8cdeb1;font-size:11px;white-space:nowrap}
+      .apk-right-row[data-denied] .apk-right-state{color:#f2a0a0}
+
+    `;
+    style.textContent += `
+      /* APK palette: neutral surfaces, restrained metallic accents. */
+    `;
+    style.textContent += `
+      /* Shared visual system for every Android workspace surface. */
     `;
     document.head.append(style);
-    document.body.classList.add("ndc-apk-shell");
+    
+    if(apkShell)document.body.classList.add("ndc-apk-shell");
     const app=$("appView");
-    const brand=document.createElement("div");brand.id="apkBrand";brand.innerHTML='<img src="/logo.png" alt=""><div><strong>VAHAN CLOUD</strong><small>NEXT DIMENSION CUSTOMS</small></div>';app.prepend(brand);
+    const brand=document.createElement("div");brand.id="apkBrand";brand.innerHTML='<img src="/logo.png" alt=""><div><strong>VAHAN CLOUD</strong><small>NEXT DIMENSION CUSTOMS</small></div>';if(apkShell)app.prepend(brand);
     const stats=document.createElement("div");stats.id="apkStats";stats.innerHTML='<div class="apk-stat"><small>Total customers</small><strong id="apkCustomerCount">—</strong></div><div class="apk-stat"><small>Saved documents</small><strong id="apkDocumentCount">—</strong></div><div class="apk-stat"><small>Cloud record limit</small><strong id="apkCloudLimit">—</strong></div>';app.querySelector(".workspace-dashboard").before(stats);
+    stats.insertAdjacentHTML("afterend", "<section id=\"apkEmployeeStats\" hidden><h2>My activity</h2><div class=\"apk-employee-stats\"><div class=\"apk-stat\"><small>Customers created</small><strong id=\"apkMyCustomers\">—</strong></div><div class=\"apk-stat\"><small>Customers today</small><strong id=\"apkMyToday\">—</strong></div><div class=\"apk-stat\"><small>Saved documents attributed</small><strong id=\"apkMyDocuments\">—</strong></div><div class=\"apk-stat\"><small>Completed cases</small><strong id=\"apkMyCompleted\">—</strong></div></div><div id=\"apkActivityError\" class=\"apk-activity-error\" role=\"alert\" hidden></div></section>");
     const account=document.createElement("section");account.id="apkAccount";account.hidden=true;
-    account.innerHTML='<h1>My Account</h1><p class="apk-muted">Sales executive workspace</p><div class="apk-profile"><h2 id="apkName">—</h2><p class="apk-muted" id="apkRole">Sales Executive</p><dl><div><dt>Dealership</dt><dd id="apkDealer">—</dd></div><div><dt>User ID</dt><dd id="apkUserId">—</dd></div><div><dt>Sub ID created on</dt><dd id="apkCreated">—</dd></div></dl></div><div class="apk-actions"><button class="apk-action" id="apkSettings"><span>Settings<small>Existing workspace and app preferences</small></span><b>›</b></button><button class="apk-action" id="apkAbout"><span>About Account<small>Account access details</small></span><b>›</b></button><button class="apk-action" id="apkSupport"><span>Help &amp; Support<small>Visit NDC support</small></span><b>›</b></button><button class="apk-action" id="apkLogout"><span style="color:#ff7777">Log Out<small>Sign out from this device</small></span><b>›</b></button></div>';
+    account.innerHTML='<div class="apk-account-hero"><div><h1>My Account</h1><p class="apk-muted">Dealership workspace</p></div><button id="apkPhotoOpen" type="button" disabled aria-label="View sales executive profile photo"><span id="apkPhotoFallback"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2z"/></svg></span><img id="apkPhoto" alt="Sales executive profile photo" hidden></button></div><div class="apk-profile"><h2 id="apkName">—</h2><p class="apk-muted" id="apkRole">Sales Executive</p><dl><div><dt>Dealership</dt><dd id="apkDealer">—</dd></div><div><dt>User ID</dt><dd id="apkUserId">—</dd></div><div><dt>Mobile number</dt><dd id="apkMobile">—</dd></div><div><dt>Profession</dt><dd id="apkProfession">—</dd></div><div><dt>Employee ID</dt><dd id="apkEmployeeId">—</dd></div><div><dt>Branch / Outlet</dt><dd id="apkBranch">—</dd></div><div><dt>Email</dt><dd id="apkEmail">—</dd></div><div><dt>Joining date</dt><dd id="apkJoining">—</dd></div><div><dt>Reporting manager</dt><dd id="apkManager">—</dd></div><div><dt>Account expiry</dt><dd id="apkExpiry">—</dd></div><div><dt>Sub ID created on</dt><dd id="apkCreated">—</dd></div></dl></div><section id="apkEmployeeSection"><div class="apk-session-card"><h3>Session details</h3><div class="apk-session-grid"><div><small>Active devices</small><strong id="apkMyDevices">—</strong></div><div><small>Last login</small><strong id="apkLastLogin">—</strong></div></div></div><details class="apk-permissions-card"><summary>My access permissions</summary><div id="apkRights"></div></details></section><div class="apk-actions"><button class="apk-action" id="apkDealerShortcut" type="button"><span>Add dealership icon to Home screen<small>Use your saved dealer logo as an Android shortcut</small></span><b>›</b></button><button class="apk-action" id="apkSettings"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></svg></i><span>Settings<small>Existing workspace and app preferences</small></span><b>›</b></button><button class="apk-action" id="apkAbout"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg></i><span>About Account<small>Account access details</small></span><b>›</b></button><button class="apk-action" id="apkSupport"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.3-2 3M12 17v.1"/></svg></i><span>Help &amp; Support<small>Visit NDC support</small></span><b>›</b></button><button class="apk-action" id="apkLogout"><i aria-hidden="true" class="apk-action-icon logout"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg></i><span style="color:#ff7777">Log Out<small>Sign out from this device</small></span><b>›</b></button></div>';
     app.append(account);
-    const nav=document.createElement("nav");nav.id="apkBottomNav";nav.setAttribute("aria-label","App navigation");nav.hidden=true;nav.innerHTML='<button id="apkHomeTab" type="button" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>Home</button><button id="apkAccountTab" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>Account</button>';document.body.append(nav);
+    const nav=document.createElement("nav");nav.id="apkBottomNav";nav.setAttribute("aria-label","App navigation");nav.hidden=true;nav.innerHTML='<button id="apkHomeTab" type="button" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>Home</button><button id="apkAccountTab" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>Account</button>';document.body.append(nav); if(!apkShell)nav.hidden=true;
     $("apkHomeTab").onclick=()=>showWorkspace();
     $("apkAccountTab").onclick=()=>apkShowAccount();
+    $("apkDealerShortcut").hidden=true;
     $("apkSettings").onclick=async()=>{if(await ensureActiveSession())await showSettings();};
     $("apkLogout").onclick=()=>$("logout").click();
-    $("apkAbout").onclick=()=>workspaceDialog("Your sales executive ID shares the dealership cloud allowance. Each sub-ID supports one active device.",{title:"About Account"});
+    $("apkAbout").onclick=()=>workspaceDialog("Your account uses the dealership cloud allowance and the session limits assigned to your account type.",{title:"About Account"});
     $("apkSupport").onclick=()=>workspaceDialog("Contact your dealership administrator or NDC support through nextdimensioncustoms.in.",{title:"Help & Support"});
+    $("apkPhotoOpen").onclick=()=>{
+      const photo=apkProfile?.profilePhoto;
+      if(!photo || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))return;
+      try{
+        const binary=atob(photo.slice("data:image/jpeg;base64,".length));
+        const bytes=new Uint8Array(binary.length);
+        for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+        void showFullscreenPreview(new File([bytes],"Employee Profile.jpg",{type:"image/jpeg"}));
+      }catch(error){void workspaceDialog("Unable to open profile photo.",{title:"Photo preview"});}
+    };
   }
   function applyEmployeeUiPermissions(user) {
     const rights=user?.isSubUser?user.permissions:null;
@@ -479,19 +525,74 @@
   }
   function apkSetProfile(user) {
     applyEmployeeUiPermissions(user);
-    if(!apkShell)return;
+    
     apkInit();apkProfile=user||null;
     const u=apkProfile||{};
     $("apkName").textContent=u.name||u.username||"—";
-    $("apkRole").textContent=u.isSubUser?"Sales Executive (Sub ID)":"Cloud account";
+    const photo=typeof u.profilePhoto==="string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(u.profilePhoto)?u.profilePhoto:null;
+    $("apkPhotoOpen").disabled=!photo;
+    $("apkPhoto").hidden=!photo;
+    $("apkPhotoFallback").hidden=!!photo;
+    if(photo) $("apkPhoto").src=photo; else $("apkPhoto").removeAttribute("src");
+    $("apkRole").textContent=u.isSubUser?(u.profession||"Sub-user")+" (Sub ID)":"Cloud account";
+    $("apkMobile").textContent=u.isSubUser?(u.mobileNumber||"Unavailable"):"Not applicable";
+    $("apkProfession").textContent=u.isSubUser?(u.profession||"Unavailable"):"Not applicable";
+    for(const [id,key] of [["apkEmployeeId","employeeId"],["apkBranch","branch"],["apkEmail","email"],["apkManager","reportingManager"]])
+      $(id).textContent=u.isSubUser?(u[key]||"Not provided"):"Not applicable";
+    const formatDate=value=>value?new Date(value+"T12:00:00+05:30").toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):"Not provided";
+    $("apkJoining").textContent=formatDate(u.joiningDate);
+    $("apkExpiry").textContent=formatDate(u.accountExpiresAt);
+    $("apkLastLogin").textContent=u.lastLoginAt?new Date(u.lastLoginAt).toLocaleString("en-IN"):"—";
+    $("apkEmployeeSection").hidden=!u.isSubUser;
+    $("apkEmployeeStats").hidden=!u.isSubUser || apkTab!=="home";
+    $("apkStats").hidden=u.isSubUser || apkTab!=="home";
+    const labels={createCustomers:"Create customers",editCustomers:"Edit customer details",uploadDocuments:"Upload documents",deleteDocuments:"Delete documents",exportExcel:"Export Excel",printDocuments:"Print invoice / delivery challan"};
+    $("apkRights").replaceChildren(...Object.entries(labels).map(([key,label])=>{
+      const denied=u.permissions?.[key]===false;
+      const row=document.createElement("div");row.className="apk-right-row";if(denied)row.dataset.denied="";
+      const icon=document.createElement("span");icon.className="apk-right-icon";icon.setAttribute("aria-hidden","true");icon.textContent=denied?"🔒":"✓";
+      const name=document.createElement("span");name.textContent=label;
+      const state=document.createElement("span");state.className="apk-right-state";state.textContent=denied?"Restricted":"Allowed";
+      row.append(icon,name,state);return row;
+    }));
+    document.body.classList.toggle("apk-no-create",u.isSubUser&&u.permissions?.createCustomers===false);
+    document.body.classList.toggle("apk-no-export",u.isSubUser&&u.permissions?.exportExcel===false);
+    document.body.classList.toggle("apk-no-delete",u.isSubUser&&u.permissions?.deleteDocuments===false);
     $("apkDealer").textContent=u.dealershipName||(!u.isSubUser?u.name:null)||"Unavailable";
     $("apkUserId").textContent=u.username||"—";
     $("apkCreated").textContent=u.subUserCreatedAt?new Date(u.subUserCreatedAt).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):"Unavailable";
     $("apkCloudLimit").textContent=u.cloudRecordLimit??"—";
   }
+  let apkActivitySequence = 0;
+  async function apkRefreshEmployeeActivity() {
+    if(!apkProfile?.isSubUser||!token)return;
+    const sequence=++apkActivitySequence;
+    const accountId=String(apkProfile.id||apkProfile.username||"");
+    const sessionToken=token;
+    const fields=[["apkMyCustomers","customersCreated"],["apkMyToday","customersToday"],["apkMyDocuments","savedDocumentsLastModified"],["apkMyCompleted","completedCases"],["apkMyDevices","activeDevices"]];
+    const current=()=>sequence===apkActivitySequence && token===sessionToken && apkProfile?.isSubUser && String(apkProfile.id||apkProfile.username||"")===accountId;
+    try{
+      const data=await request("/api/upload-portal/my-activity",{cache:"no-store"});
+      if(!current())return;
+      if(!data||typeof data!=="object"||fields.some(([,key])=>!Number.isFinite(Number(data[key]))))throw new Error("The activity response is incomplete.");
+      for(const [id,key] of fields)$(id).textContent=Number(data[key]).toLocaleString("en-IN");
+      const errorHost=$("apkActivityError");
+      if(errorHost){errorHost.hidden=true;errorHost.replaceChildren();}
+    }catch(error){
+      if(!current())return;
+      const errorHost=$("apkActivityError");
+      if(errorHost){
+        errorHost.replaceChildren();
+        const message=document.createElement("span");
+        message.textContent="Unable to load activity: "+(error?.message||"Connection error.");
+        const retry=document.createElement("button");retry.type="button";retry.textContent="Retry";retry.onclick=()=>void apkRefreshEmployeeActivity();
+        errorHost.append(message,retry);errorHost.hidden=false;
+      }
+    }
+  }
   let apkStatsSequence = 0;
   async function apkRefreshStatistics() {
-    if (!apkShell) return;
+    if (apkProfile?.isSubUser) return;
     const sequence = ++apkStatsSequence;
     try {
       const data = await request("/api/upload-portal/statistics");
@@ -505,21 +606,22 @@
     }
   }
   function apkSelect(tab) {
-    if(!apkShell)return;
+    
     apkInit();apkTab=tab;
     $("apkAccount").hidden=tab!=="account";
-    $("apkStats").hidden=tab!=="home";
+    $("apkStats").hidden=tab!=="home" || !!apkProfile?.isSubUser;
+    $("apkEmployeeStats").hidden=tab!=="home" || !apkProfile?.isSubUser;
     $("apkHomeTab").setAttribute("aria-current",tab==="home"?"page":"false");
     $("apkAccountTab").setAttribute("aria-current",tab!=="home"?"page":"false");
   }
   function apkShowAccount(){
-    if(!apkShell)return;
+    
     $("settingsView").hidden=true;
     $("customerResults").closest(".search-card").hidden=true;
     $("appView").querySelector(".intro").hidden=true;
     $("appView").querySelector(".workspace-start-card").hidden=true;
     $("customerView").hidden=true;
-    apkSelect("account");window.scrollTo(0,0);
+    apkSelect("account");$("settingsToggle").textContent="Workspace";window.scrollTo(0,0);void apkRefreshEmployeeActivity();
   }
 
   function setWelcomeBack(username) {
@@ -529,8 +631,8 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { applyEmployeeUiPermissions(null); if(apkShell){apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
-  function showApp() { if(apkShell){apkInit();$("apkBottomNav").hidden=false;} $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate(); }
+  function showLogin() { applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showApp() { apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate(); if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else if(apkProfile)void apkRefreshStatistics(); }
   async function loadSettings() {
     const settingsToken = token;
     const data = await request("/api/upload-portal/settings", { cache: "no-store" });
@@ -544,12 +646,12 @@
     status($("settingsStatus"), "");
   }
   function showWorkspace() {
-    if(apkShell){apkSelect("home");$("appView").querySelector(".workspace-start-card").hidden=false;void apkRefreshStatistics();}
+    apkSelect("home");$("appView").querySelector(".workspace-start-card").hidden=false;if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else void apkRefreshStatistics();
     $("settingsView").hidden = true;
     $("customerResults").closest(".search-card").hidden = false;
     $("appView").querySelector(".intro").hidden = false;
     if (currentCustomer) $("customerView").hidden = false;
-    $("settingsToggle").textContent = "Settings";
+    $("settingsToggle").innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account';
   }
   let updateToastTimer=null, updateHomeChecked=false, updateToastVersion="";
   function dismissUpdateToast(){clearTimeout(updateToastTimer);$("ndcUpdateToast")?.remove();}
@@ -590,8 +692,8 @@
     }catch(error){latest.textContent="Latest version: Unavailable";action.textContent="Retry update check";action.disabled=false;action.onclick=()=>void loadAppUpdates();message.textContent="Could not check the latest release. Please retry.";}
   }
   async function showSettings() {
-    if(apkShell){apkSelect("settings");$("appView").querySelector(".workspace-start-card").hidden=true;$("backToWorkspace").textContent="Back to account";}
-    void loadAppUpdates();
+    {apkSelect("settings");$("appView").querySelector(".workspace-start-card").hidden=true;$("backToWorkspace").textContent="Back to account";}
+    if(apkShell)void loadAppUpdates();
     $("settingsView").hidden = false;
     $("customerResults").closest(".search-card").hidden = true;
     $("customerView").hidden = true;
@@ -602,10 +704,10 @@
   }
   $("settingsToggle").addEventListener("click", async () => {
     if (!(await ensureActiveSession())) return;
-    if ($("settingsView").hidden) await showSettings(); else showWorkspace();
+    if (apkTab==="home") apkShowAccount(); else showWorkspace();
   });
   $("backToWorkspace").addEventListener("click", async () => {
-    if (await ensureActiveSession()) { if(apkShell)apkShowAccount();else showWorkspace(); }
+    if (await ensureActiveSession()) { apkShowAccount(); }
   });
   const settingsChanges = () => {
     const changes = {};
@@ -2295,6 +2397,7 @@
   }
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && token && sessionExpiry && Date.now() >= sessionExpiry) expireSession();
+    else if(!document.hidden&&apkProfile?.isSubUser&&!$("appView").hidden)void apkRefreshEmployeeActivity();
   });
   function closeDialogFromAndroidBack(dialog) {
     const cancel = new Event("cancel", { cancelable: true });
@@ -2326,7 +2429,7 @@
     if(apkShell && !$("appView").hidden && apkTab!=="home"){if(apkTab==="settings")apkShowAccount();else showWorkspace();return true;}
     return false;
   };
-  if(apkShell)apkInit();
+  apkInit();
   void validate();
 })();
 
