@@ -448,6 +448,11 @@
       body.ndc-apk-shell #apkDatePreset{min-width:0!important;width:100%!important;max-width:none!important;flex:1 1 0!important;grid-column:auto;justify-self:stretch;align-self:stretch;box-sizing:border-box;background:#171614;color:#f4f0e5;border:1px solid #66532b;border-radius:10px;padding:8px 6px;font-size:13px}
       body.ndc-apk-shell .apk-date-controls{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important}
       body.ndc-apk-shell .apk-date-controls > *{grid-column:1/-1}
+      body.ndc-apk-shell #exportCustomerExcel{background:#1c1d21!important;color:#efd078!important;border:1px solid #a88b40!important;box-shadow:none!important;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+      body.ndc-apk-shell #exportCustomerExcel span{color:inherit!important}
+      body.ndc-apk-shell #exportCustomerExcel svg{color:inherit!important;stroke:currentColor!important;fill:none!important;flex-shrink:0}
+      body.ndc-apk-shell #exportCustomerExcel:active:not(:disabled){background:#30291a!important}
+      body.ndc-apk-shell #exportCustomerExcel:disabled{color:#a6a19a!important;border-color:#444!important;opacity:.65!important;cursor:not-allowed}
       body.ndc-apk-shell .apk-date-controls > label:has(#customerFromDate),body.ndc-apk-shell .apk-date-controls > label:has(#customerToDate){grid-column:span 3}
       body.ndc-apk-shell .apk-date-controls > #refreshSearchRecords,body.ndc-apk-shell .apk-date-controls > #exportCustomerExcel,body.ndc-apk-shell .apk-date-controls > #apkDatePreset{grid-column:span 2!important;width:100%!important;min-width:0!important;max-width:none!important;box-sizing:border-box;justify-self:stretch;align-self:stretch;margin:0!important}
     `;
