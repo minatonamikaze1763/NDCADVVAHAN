@@ -3017,3 +3017,47 @@ main {
 .topbar{background:#111214!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .save-bar{background:#141517!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .camera-dialog::backdrop,.dialog::backdrop,.customer-backdrop,.save-barrier{background:rgba(9,10,12,.86)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
+/* Keep the create/edit action reachable while the long customer form scrolls. */
+dialog.customer-dialog[open]{
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+dialog.customer-dialog .customer-form-grid{
+  flex:1 1 auto;
+  min-height:0;
+  max-height:none;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scroll-padding-bottom:18px;
+}
+dialog.customer-dialog .customer-dialog-footer{
+  flex:0 0 auto;
+  display:grid;
+  gap:8px;
+  padding:12px 26px max(14px,env(safe-area-inset-bottom));
+  border-top:1px solid #343539;
+  background:#141515;
+  position:relative;
+  z-index:3;
+}
+dialog.customer-dialog .customer-dialog-footer #createStatus{
+  margin:0;
+  min-height:0;
+  max-height:82px;
+  overflow:auto;
+}
+dialog.customer-dialog .customer-dialog-footer #createStatus:empty{display:none}
+dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
+  display:block;
+  width:100%;
+  margin:0;
+  min-height:48px;
+}
+@media(max-width:600px){
+  dialog.customer-dialog .customer-dialog-footer{
+    padding:10px 17px max(12px,env(safe-area-inset-bottom));
+  }
+}
