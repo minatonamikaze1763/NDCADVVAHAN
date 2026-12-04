@@ -39,7 +39,17 @@ public class MainActivity extends Activity {
  }
  private String pendingMime;
  private boolean trustedPage(){
-  Uri u=Uri.parse(web.getUrl()==null?"":web.getUrl());
+  // JavascriptInterface methods execute on a WebView bridge thread, not the UI thread.
+  if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return trustedPageOnUi();
+  java.util.concurrent.FutureTask<Boolean> check = new java.util.concurrent.FutureTask<>(() -> trustedPageOnUi());
+  runOnUiThread(check);
+  try { return check.get(5, java.util.concurrent.TimeUnit.SECONDS); }
+  catch (Exception error) { android.util.Log.w("NDCOffline", "Unable to verify WebView origin", error); return false; }
+ }
+ private boolean trustedPageOnUi(){
+  if (web == null) return false;
+  String url = web.getUrl();
+  Uri u=Uri.parse(url==null?"":url);
   return "https".equals(u.getScheme()) && "vahan.nextdimensioncustoms.in".equals(u.getHost());
  }
  private int requestedPages=1;
