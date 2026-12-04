@@ -1130,9 +1130,11 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
         <input id="paymentRemarks" data-finance-field maxlength="500">
       </label>
 
-      <p id="createStatus" class="status full" role="status"></p>
-      <button class="primary full customer-form-submit" type="submit">Create customer</button>
     </form>
+    <footer class="customer-dialog-footer">
+      <p id="createStatus" class="status" role="status" aria-live="polite"></p>
+      <button id="customerFormSubmit" class="primary customer-form-submit" type="submit" form="customerForm">Create customer</button>
+    </footer>
   </dialog>
   <dialog id="logoutDialog" class="dialog logout-dialog" aria-labelledby="logoutTitle" aria-describedby="logoutMessage">
     <div class="logout-content">
