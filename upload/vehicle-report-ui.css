@@ -8,7 +8,7 @@
 .ndc-vehicle-print-actions-short button{flex:1;min-width:140px;min-height:42px;padding:9px 14px;border:1px solid #8a7544;border-radius:10px;color:#f1dca2}
 .ndc-vehicle-print-actions-short button:hover{background:#302919}
 .ndc-vehicle-print-dialog{position:fixed;inset:0;width:min(700px,calc(100vw - 28px));max-width:700px;max-height:min(90vh,900px);max-height:min(90dvh,900px);overflow-y:auto;margin:auto;padding:0;border:1px solid #514328;border-radius:20px;background:#101011;color:#f6f2e8;box-shadow:0 25px 90px #000b}
-.ndc-vehicle-print-dialog::backdrop{background:#000c;backdrop-filter:blur(3px)}
+.ndc-vehicle-print-dialog::backdrop{background:rgba(9,10,12,.86);backdrop-filter:none;-webkit-backdrop-filter:none}
 .ndc-vehicle-print-shell{padding:clamp(16px,4vw,28px)}
 .ndc-vehicle-print-shell header{display:flex;justify-content:space-between;gap:12px;align-items:start;margin-bottom:20px}
 .ndc-vehicle-print-shell header h2{font-size:clamp(1.3rem,4vw,1.8rem);margin:7px 0}
