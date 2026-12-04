@@ -108,7 +108,7 @@
     }
     $("irPdf").onclick=()=>exportInventory("pdf");$("irExcel").onclick=()=>exportInventory("xlsx");
 
-    let fields = [], branches = [], canCreateGrn = true, canCreateBranch = false, csvRows = [], page = 1, lastPage = 1, searchTimer;
+    let fields = [], branches = [], canCreateGrn = true, canCreateBranch = false, csvRows = [], page = 1, lastPage = 1, searchTimer, editingVehicle = null;
     const message = (copy, error = false) => {
       $("invGrnStatus").textContent = copy;
       $("invGrnStatus").classList.toggle("is-error", error);
@@ -163,15 +163,32 @@
       message("");
     }
     $("invManualTab").onclick = () => switchMode("manual");
-    $("invCsvTab").onclick = () => switchMode("csv");
+    const cancelEdit=node("button","Cancel edit","secondary");cancelEdit.type="button";cancelEdit.hidden=true;$("invManualSave").after(cancelEdit);
+    function resetEditor(){editingVehicle=null;$("invManualForm").reset();$("invManualSave").textContent="Save GRN";cancelEdit.hidden=true;}
+    cancelEdit.onclick=()=>{resetEditor();message("Edit cancelled.");};
+    $("invCsvTab").onclick = () => {if(editingVehicle)resetEditor();switchMode("csv");};
+    function editVehicle(v){
+      if(!canCreateGrn||v.status!=="available"||!v.id)return;
+      editingVehicle=v.id;switchMode("manual");$("invBranch").value=v.branchId||"";
+      for(const f of fields){$("invField_"+f.key).value=v[f.key]??v.fields?.[f.key]??"";}
+      $("invManualForm").querySelector("details").open=true;
+      $("invManualSave").textContent="Save changes";cancelEdit.hidden=false;message("Editing "+v.chassisNumber);
+      const control=$("invField_chassisNumber");control.scrollIntoView({block:"center"});control.focus({preventScroll:true});
+    }
     $("invManualForm").addEventListener("submit", async event => {
       event.preventDefault();
       const button = $("invManualSave"); button.disabled = true; message("Saving vehicle...");
       try {
         const row = {};
-        for (const f of fields) { const v = $("invField_" + f.key).value.trim(); if (v) row[f.key] = v; }
-        const result = await request(API_BASE + "/grn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ branchId: $("invBranch").value, rows: [row] }) });
-        $("invManualForm").reset(); message("GRN saved. " + result.imported + " vehicle received.");
+        for (const f of fields) { const v = $("invField_" + f.key).value.trim(); if (v || editingVehicle) row[f.key] = v; }
+        if(editingVehicle){
+          const result=await request(API_BASE+"/vehicles/"+encodeURIComponent(editingVehicle),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({...row,branchId:$("invBranch").value})});
+          if(!result?.success)throw Error("Vehicle update not confirmed.");
+          resetEditor();message("Vehicle details updated.");
+        }else{
+          const result = await request(API_BASE + "/grn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ branchId: $("invBranch").value, rows: [row] }) });
+          resetEditor();message("GRN saved. " + result.imported + " vehicle received.");
+        }
         await loadStock();
       } catch (error) { message(error.message, true); } finally { button.disabled = false; }
     });
@@ -288,6 +305,8 @@
               else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
             }catch(e){toast(e.message||"Unable to download ZIP.");}finally{zip.disabled=false;zipLabel.textContent="ZIP";}};
             zip.hidden=false;actions.append(zip);docs.append(actions);
+          }else if(v.status==="available"&&canCreateGrn&&tbody.id==="invRows"){
+            const actions=node("div",null,"inv-document-actions");const edit=node("button","Edit vehicle","inv-document-button inv-document-edit");edit.type="button";edit.onclick=()=>editVehicle(v);actions.append(edit);docs.append(actions);
           }else docs.classList.add("inv-empty-field");
           tr.append(docs);tbody.append(tr);
         }
