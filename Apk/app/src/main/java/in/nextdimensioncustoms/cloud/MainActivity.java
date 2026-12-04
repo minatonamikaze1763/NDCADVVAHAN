@@ -551,7 +551,21 @@ public class MainActivity extends Activity {
   if(request==100 && chooser!=null){chooser.onReceiveValue(cameraUri!=null?(result==RESULT_OK?new Uri[]{cameraUri}:null):WebChromeClient.FileChooserParams.parseResult(result,data));chooser=null;cameraUri=null;}
  }
  @Override protected void onSaveInstanceState(Bundle out){web.saveState(out);super.onSaveInstanceState(out);}
- @Override protected void onPause(){CookieManager.getInstance().flush();super.onPause();}
+ @Override protected void onPause(){if(web!=null)web.onPause();CookieManager.getInstance().flush();super.onPause();}
+ @Override protected void onResume(){
+  super.onResume();
+  if(web!=null){web.onResume();web.post(()->restoreWorkspaceInput());}
+ }
+ @Override public void onWindowFocusChanged(boolean focused){
+  super.onWindowFocusChanged(focused);
+  if(focused&&web!=null)web.post(()->restoreWorkspaceInput());
+ }
+ private void restoreWorkspaceInput(){
+  if(web==null||isFinishing()||isDestroyed()||!hasWindowFocus())return;
+  web.requestApplyInsets();
+  web.invalidate();
+  web.evaluateJavascript("if(window.ndcRestoreWorkspaceInput)window.ndcRestoreWorkspaceInput()",null);
+ }
  private boolean backExitArmed;
  private long backExitStartedAt;
  private final Handler backHandler=new Handler(Looper.getMainLooper());
