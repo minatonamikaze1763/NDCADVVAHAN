@@ -132,3 +132,6 @@ body.ndc-deny-createCustomers #apkInventoryTab,body.ndc-deny-createCustomers #de
  #ndcInventoryView{width:100%;max-width:none;box-sizing:border-box}
  #ndcInventoryView .inv-scroll{max-width:100%;overflow-x:auto}
 }
+
+.ndc-inventory .inv-table .inv-serial{width:52px;min-width:44px;text-align:center;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
+@media(max-width:680px){.ndc-inventory .inv-table td.inv-serial{width:auto;text-align:right}}
