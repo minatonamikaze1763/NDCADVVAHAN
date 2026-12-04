@@ -141,6 +141,10 @@
     } else {
       if (barrier.open) barrier.close();
       barrier.hidden = true;
+      if (offlineNoticePending) {
+        offlineNoticePending = false;
+        setTimeout(() => { void workspaceDialog(offlineNoticeText, {title:"Saved on Device",confirmLabel:"Okay"}); }, 0);
+      }
     }
     document.body.classList.toggle("save-active", active);
     if (active) barrier.focus({preventScroll:true});
@@ -237,9 +241,88 @@
     }
     return sessionValidationPromise;
   }
+
+  // APK-only secure native queue: never claim a cloud save for a local-only copy.
+  let offlineNoticePending = false;
+  const offlineNoticeText = "No internet connection is currently available. Your documents have been securely saved on this device and will automatically upload to NDC Cloud once your internet connection is restored.";
+  async function queueNativeUpload(path, options) {
+    if (!apkShell || typeof window.NdcDownload?.saveOfflineUpload !== "function") throw new Error("Offline storage is unavailable in this APK version.");
+    if (!token || sessionExpiry <= Date.now()) throw new Error("Sign in again before saving documents offline.");
+    const profile = apkProfile;
+    const accountId = String(profile?.id || profile?.username || ""), username = String(profile?.username || "");
+    if (!accountId || !username || (profile?.isSubUser && profile.permissions?.uploadDocuments === false))
+      throw new Error("Offline save requires a verified account with document upload permission.");
+    const headers = new Headers(options.headers || {}), recordHeaders = {};
+    headers.forEach((value, name) => { recordHeaders[name] = value; });
+    const body = options.body;
+    if (!(body instanceof Blob) || !body.size || body.size > 1024 * 1024) throw new Error("Invalid offline document size.");
+    const base64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+      reader.onerror = () => reject(new Error("Unable to read the selected document."));
+      reader.readAsDataURL(body);
+    });
+    let stored;
+    try {
+      stored = JSON.parse(window.NdcDownload.saveOfflineUpload(JSON.stringify({
+        path, accountId, username, token, expires: sessionExpiry,
+        name: headers.get("X-NDC-Original-Filename") || "Customer document", headers: recordHeaders
+      }), base64));
+    } catch (_) { throw new Error("Android encrypted offline storage is not responding."); }
+    if (!stored?.id || stored?.error) throw new Error(stored?.error || "The document could not be saved securely on your device.");
+    offlineNoticePending = true;
+    refreshOfflineQueue();
+    return { ndcQueued: true, offlineId: stored.id };
+  }
+  function markQueuedDocumentRow(row) {
+    if (!row) return;
+    row._file = null; row._pages = []; row._nativeCameraPhotos = [];
+    const state = row.querySelector(".doc-state");
+    if (state) { state.textContent = "Saved on device · Pending cloud sync"; state.classList.remove("saved"); }
+  }
+  function resumeNativeOfflineSync() {
+    if (!apkShell || !token || sessionExpiry <= Date.now() || !apkProfile) return;
+    try { window.NdcDownload?.resumeOfflineSync?.(String(apkProfile.id || apkProfile.username || ""),
+      String(apkProfile.username || ""), token, sessionExpiry); } catch (_) {}
+    refreshOfflineQueue();
+  }
+  function refreshOfflineQueue() {
+    if (!apkShell) return;
+    const card = $("apkOfflineQueue");
+    if (!card) return;
+    const profile = apkProfile;
+    if (!profile) { card.hidden = true; return; }
+    let items = [];
+    try { items = JSON.parse(window.NdcDownload?.offlineQueue?.() || "[]"); } catch (_) {}
+    const accountId = String(profile.id || profile.username || ""), username = String(profile.username || "");
+    items = Array.isArray(items) ? items.filter(item => item.accountId === accountId && item.username === username) : [];
+    card.hidden = apkTab !== "home" || items.length === 0;
+    $("apkOfflineCount").textContent = String(items.length) + " pending";
+    const list = $("apkOfflineItems"); list.replaceChildren();
+    const statuses = { queued:"Saved on device · Waiting for internet", uploading:"Syncing to cloud",
+      authentication:"Sign in again to resume", attention:"Sync requires attention" };
+    for (const item of items) {
+      const line = document.createElement("div"); line.className = "apk-offline-item";
+      const name = document.createElement("strong"); name.textContent = item.name || "Customer document";
+      const state = document.createElement("small"); state.textContent = statuses[item.status] || statuses.queued;
+      if (item.status === "attention" || item.status === "authentication") state.className = "apk-offline-alert";
+      line.append(name, state); list.append(line);
+    }
+    const hint = $("apkOfflineHint");
+    if (hint) hint.textContent = items.some(item => ["attention","authentication"].includes(item.status))
+      ? "Some files need renewed access or administrator assistance. They remain encrypted on this device."
+      : navigator.onLine ? "Automatic background cloud sync enabled." : "Waiting for internet connection.";
+  }
+  window.ndcOfflineQueueRefresh = refreshOfflineQueue;
+
   async function request(path, options = {}, binary = false) {
     const isAuthCheck = path === "/api/cloud/auth/login" || path === "/api/cloud/auth/me";
+    const nativeDocumentPut = apkShell && options.method === "PUT" && options.body instanceof Blob
+      && /^\/api\/upload-portal\/customers\/[A-Za-z0-9_-]+\/documents\/[a-z0-9-]+$/.test(path);
+    if (nativeDocumentPut && token && sessionExpiry > Date.now() && !navigator.onLine)
+      return queueNativeUpload(path, options);
     if (!isAuthCheck && !(await ensureActiveSession())) {
+      if (nativeDocumentPut && token && sessionExpiry > Date.now()) return queueNativeUpload(path, options);
       throw new Error(token
         ? "Session could not be verified. Check your connection and retry."
         : "Your session is no longer valid. Sign in again to continue.");
@@ -260,7 +343,12 @@
         return previous.result;
       }
     }
-    const response = await fetch(API + path, { ...options, headers });
+    let response;
+    try { response = await fetch(API + path, { ...options, headers }); }
+    catch (error) {
+      if (nativeDocumentPut && token && sessionExpiry > Date.now()) return queueNativeUpload(path, options);
+      throw error;
+    }
     const type = response.headers.get("content-type") || "";
     if (!response.ok) {
       const data = type.includes("application/json") ? await response.json().catch(() => ({})) : null;
@@ -565,6 +653,13 @@
     const stats=document.createElement("div");stats.id="apkStats";stats.innerHTML='<div class="apk-stat"><small>Total customers</small><strong id="apkCustomerCount">—</strong></div><div class="apk-stat"><small>Saved documents</small><strong id="apkDocumentCount">—</strong></div><div class="apk-stat"><small>Cloud record limit</small><strong id="apkCloudLimit">—</strong></div>';app.querySelector(".workspace-dashboard").before(stats);
     stats.insertAdjacentHTML("beforebegin", "<aside id=\"ndcMainIdNotice\" role=\"note\" aria-label=\"Important account login policy update\" hidden><span class=\"ndc-policy-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"M10.3 3.8 1.9 18.1A2 2 0 0 0 3.6 21h16.8a2 2 0 0 0 1.7-2.9L13.7 3.8a2 2 0 0 0-3.4 0Z\"/><path d=\"M12 9v5m0 3h.01\"/></svg></span><div class=\"ndc-policy-content\"><h2>Important: Account Login Policy Update</h2><p>You are currently using the dealership's main account credentials.</p><p>Starting <strong>8 December 2026</strong>, main account logins to the Cloud Workspace will be disabled.</p><p>Please contact your dealership administrator to create your unique <strong>Sales Executive or TR Operator ID</strong> at the earliest to ensure uninterrupted access to your workspace.</p><span class=\"ndc-policy-deadline\">Effective from 8 December 2026</span></div></aside>");
     stats.insertAdjacentHTML("afterend", "<section id=\"apkEmployeeStats\" hidden><h2>My activity</h2><div class=\"apk-employee-stats\"><div class=\"apk-stat\"><small>Customers created</small><strong id=\"apkMyCustomers\">—</strong></div><div class=\"apk-stat\"><small>Customers today</small><strong id=\"apkMyToday\">—</strong></div><div class=\"apk-stat\"><small>Saved documents attributed</small><strong id=\"apkMyDocuments\">—</strong></div><div class=\"apk-stat\"><small>Completed cases</small><strong id=\"apkMyCompleted\">—</strong></div></div><div id=\"apkActivityError\" class=\"apk-activity-error\" role=\"alert\" hidden></div></section>");
+    const offlineCard=document.createElement("section");
+    offlineCard.id="apkOfflineQueue";offlineCard.hidden=true;
+    offlineCard.setAttribute("aria-label","Pending Cloud Sync");
+    offlineCard.innerHTML='<div class="apk-offline-head"><h2>☁ Pending Cloud Sync</h2><span id="apkOfflineCount">0 pending</span></div><div id="apkOfflineItems"></div><p id="apkOfflineHint">Waiting for internet connection.</p><button class="secondary" type="button" id="apkOfflineRetry">Retry sync</button>';
+    stats.after(offlineCard);
+    $("apkOfflineRetry").onclick=()=>{resumeNativeOfflineSync();try{window.NdcDownload?.scheduleOfflineSync?.();}catch(_){}refreshOfflineQueue();};
+    style.textContent += '#apkOfflineQueue{padding:15px;border:1px solid #766031;border-radius:14px;background:#151515;color:#f5eee0;margin:12px 0}#apkOfflineQueue[hidden]{display:none!important}.apk-offline-head{display:flex;justify-content:space-between;gap:9px;align-items:center}.apk-offline-head h2{font-size:16px;margin:0;color:#e6c66b}.apk-offline-head span{font-size:12px;color:#e6c66b;white-space:nowrap}.apk-offline-item{display:grid;gap:4px;padding:11px 0;border-bottom:1px solid #38322a;overflow-wrap:anywhere}.apk-offline-item strong{font-size:13px}.apk-offline-item small,#apkOfflineHint{font-size:12px;color:#b8b4aa}.apk-offline-item small.apk-offline-alert{color:#ffb587}#apkOfflineRetry{margin-top:8px;font-size:13px}';
     const activityIcons=[
       '<circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M19 8v6m-3-3h6"/>',
       '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5h6"/>',
@@ -715,6 +810,7 @@
     $("apkAccount").hidden=tab!=="account";
     $("apkStats").hidden=tab!=="home" || !!apkProfile?.isSubUser;
     $("apkEmployeeStats").hidden=tab!=="home" || !apkProfile?.isSubUser;
+    refreshOfflineQueue();
     updateMainIdPolicyNotice(apkProfile);
     $("apkHomeTab").setAttribute("aria-current",tab==="home"?"page":"false");
     $("apkAccountTab").setAttribute("aria-current",tab!=="home"?"page":"false");
@@ -737,7 +833,7 @@
     welcome.hidden = false;
   }
   function showLogin() { applyEmployeeUiPermissions(null); if(apkShell){apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;updateMainIdPolicyNotice(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
-  function showApp() { const enteringWorkspace = $("appView").hidden; if(apkShell){apkInit();$("apkBottomNav").hidden=false;} $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); if(apkShell && enteringWorkspace) showWorkspace(); checkHomeUpdate(); }
+  function showApp() { const enteringWorkspace = $("appView").hidden; if(apkShell){apkInit();$("apkBottomNav").hidden=false;refreshOfflineQueue();} $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); if(apkShell && enteringWorkspace) showWorkspace(); checkHomeUpdate(); }
   async function loadSettings() {
     const settingsToken = token;
     const data = await request("/api/upload-portal/settings", { cache: "no-store" });
