@@ -250,7 +250,7 @@
           const fields = v.fields || {};
           const labels = ["S.No.","Chassis","Engine","Vehicle model","Variant","Vehicle colour","Registration number","Branch","GRN date","Sale date","Status","Customer name"];
           const values = [String((page-1)*data.limit+index+1),v.chassisNumber,v.engineNumber,fields.vehicleModel,fields.variant,fields.vehicleColor,v.customer?.registrationNumber,branch,date(v.createdAt),v.status==="sold"?date(v.soldAt):"",v.status==="sold"?"Sold":"Available",v.customer?.name];
-          values.forEach((text,i)=>{const cell=node("td",text??"",i===10?(v.status==="sold"?"inv-sold":"inv-available"):i===0?"inv-serial":"");cell.dataset.label=labels[i];tr.append(cell);});
+          values.forEach((text,i)=>{const cell=node("td",text??"",i===10?(v.status==="sold"?"inv-sold":"inv-available"):i===0?"inv-serial":"");cell.dataset.label=labels[i];if(!String(text??"").trim())cell.classList.add("inv-empty-field");tr.append(cell);});
           tbody.append(tr);
         }
         $("invStockInfo").textContent = (data.total ? ((page-1)*data.limit+1)+"–"+Math.min(page*data.limit,data.total)+" of " : "") + data.total + " matching vehicles · " + data.counts.available + " available, " + data.counts.sold + " sold";
