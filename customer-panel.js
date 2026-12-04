@@ -532,8 +532,26 @@
     function show(data,label,details){preview.src=data||"/logo.png";name.textContent=label;meta.textContent=details;}
     function saved(){show(current,current?"Saved dealership logo":"Default NDC logo",current?size(bytes(current))+" · Custom branding":"Original branding");}
     function busy(value){file.disabled=value;save.disabled=value||!pending;reset.disabled=value||!current;}
+    async function loadSavedLogo(){
+      const token=sessionStorage.getItem(TOKEN_KEY);
+      if(!token)throw new Error("Your session has expired. Please sign in again.");
+      const response=await fetch(API_BASE+"/api/panel/dealer-logo/image",{
+        headers:{Accept:"image/*",Authorization:"Bearer "+token},
+        credentials:"omit",cache:"no-store"
+      });
+      if(response.status===401){await redirectToLogin();throw new Error("Your session has expired. Please sign in again.");}
+      if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||"Saved dealer logo could not be loaded.");}
+      const blob=await response.blob();
+      return await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(new Error("Saved dealer logo could not be read."));
+        reader.onerror=()=>reject(reader.error||new Error("Saved dealer logo could not be read."));
+        reader.readAsDataURL(blob);
+      });
+    }
     busy(true);
-    try {const info=await api("/api/panel/dealer-logo");current=info.logo||null;saved();}catch(e){status.textContent=e.message;return;}
+    try {const info=await api("/api/panel/dealer-logo");current=info.hasLogo?await loadSavedLogo():null;saved();}
+    catch(e){status.textContent=e.message;return;}
     busy(false);
     file.onchange=async()=>{
       const id=++generation, selected=file.files?.[0];pending=null;save.disabled=true;
@@ -554,7 +572,17 @@
         status.textContent="Preview ready. Save to apply your new logo.";save.disabled=false;
       }catch(e){if(id!==generation)return;saved();status.textContent=e.message;file.value="";}
     };
-    async function store(logo){++generation;busy(true);status.textContent="Saving branding…";try{await api("/api/panel/dealer-logo",{method:"PUT",body:JSON.stringify({logo})});current=logo;pending=null;file.value="";saved();status.textContent=logo?"Logo saved. It will sync on Cloud sign-in.":"Default NDC logo restored.";}catch(e){status.textContent=e.message;}finally{busy(false);}}
+    async function store(logo){
+      ++generation;busy(true);status.textContent="Saving branding…";
+      try{
+        const result=logo
+          ? await api("/api/panel/dealer-logo",{method:"PUT",body:JSON.stringify({imageData:logo})})
+          : await api("/api/panel/dealer-logo",{method:"DELETE"});
+        current=result.hasLogo?logo:null;pending=null;file.value="";saved();
+        status.textContent=logo?"Logo saved. It will sync on Cloud sign-in.":"Default NDC logo restored.";
+      }catch(e){status.textContent=e.message;}
+      finally{busy(false);}
+    }
     save.onclick=()=>{if(pending)void store(pending);};
     reset.onclick=()=>void store(null);
   }
