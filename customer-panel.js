@@ -434,7 +434,13 @@
                await refresh();
              }catch(error){status.textContent=error.message;}finally{replacePhoto.disabled=false;chooser.value="";}
            };
-           row.append(avatar,details,toggle,reset,replacePhoto,chooser);
+           const mobile=document.createElement("input");mobile.type="tel";mobile.inputMode="numeric";mobile.maxLength=10;mobile.placeholder="Mobile number";mobile.value=person.mobileNumber||"";mobile.setAttribute("aria-label","Mobile number for "+person.username);
+           const profession=document.createElement("select");profession.setAttribute("aria-label","Profession for "+person.username);
+           for(const value of ["","TR Operator","Sales Executive"]){const option=document.createElement("option");option.value=value;option.textContent=value||"Select profession";profession.append(option);}
+           profession.value=person.profession||"";
+           const saveDetails=document.createElement("button");saveDetails.type="button";saveDetails.className="ndc-text-button";saveDetails.textContent="Save profile details";
+           saveDetails.onclick=async()=>{if(!/^[6-9][0-9]{9}$/.test(mobile.value.trim())||!profession.value){status.textContent="Enter a valid mobile number and select a profession.";return;}saveDetails.disabled=true;try{await api("/api/panel/cloud-sub-users/"+encodeURIComponent(person.id),{method:"PATCH",body:JSON.stringify({mobileNumber:mobile.value.trim(),profession:profession.value})});status.textContent="Profile details saved.";await refresh();}catch(error){status.textContent=error.message;}finally{saveDetails.disabled=false;}};
+           row.append(avatar,details,toggle,reset,replacePhoto,chooser,mobile,profession,saveDetails);
           list.append(row);
         }
         if(!data.employees.length)list.textContent="No sales executive IDs yet.";
@@ -454,7 +460,7 @@
         const username=form.elements.username.value.trim();
         if(!photoInput.files?.[0])throw Error("Select a profile photo for this executive.");
          const profilePhoto=await optimizeExecutivePhoto(photoInput.files[0]);
-         await api("/api/panel/cloud-sub-users",{method:"POST",body:JSON.stringify({username,name:form.elements.name.value.trim(),password:form.elements.password.value,profilePhoto})});
+         await api("/api/panel/cloud-sub-users",{method:"POST",body:JSON.stringify({username,name:form.elements.name.value.trim(),password:form.elements.password.value,profilePhoto,mobileNumber:form.elements.mobileNumber.value.trim(),profession:form.elements.profession.value})});
         form.reset();if(photoPreview)photoPreview.hidden=true;status.textContent="Sales executive created. They can sign in to Cloud Workspace with their unique ID.";
         await refresh();
       }catch(error){status.textContent=error.message;button.disabled=false;}
@@ -1305,6 +1311,8 @@
             <label>Executive name<input name="name" maxlength="80" placeholder="Sales executive name" required></label>
             <label>Unique user ID<input name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,31}" autocapitalize="off" spellcheck="false" placeholder="sales_exec01" required></label>
             <label>Password<input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" placeholder="Minimum 12 characters" required></label>
+            <label>Mobile number<input name="mobileNumber" type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit mobile number" required></label>
+            <label>Profession<select name="profession" required><option value="">Select profession</option><option>TR Operator</option><option>Sales Executive</option></select></label>
             <label>Executive photo (mandatory)<input name="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp" required><small>Admin-managed, optimized JPEG · max 110 KB stored</small><img data-sub-new-photo-preview hidden alt="Executive photo preview" style="width:84px;height:84px;border-radius:50%;object-fit:cover;border:2px solid #d4af37;margin-top:10px"></label>
             <button type="submit" class="ndc-home-button" style="align-self:end">Create sales executive</button>
           </form>
