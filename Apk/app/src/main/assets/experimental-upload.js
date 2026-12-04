@@ -2655,9 +2655,12 @@
     const result = $("saveStatus");
     let saved = 0, queued = 0;
     const failures = [];
-    const recordOutcome = (outcome, row) => {
+    const recordOutcome = (outcome, row, category) => {
       if (outcome?.ndcQueued) { queued++; markQueuedDocumentRow(row); }
-      else { saved++; }
+      else {
+        saved++;
+        if (row && category && outcome) updateSavedDocumentRow(customer, host, row, category, outcome);
+      }
     };
     for (const [category] of categories.filter(([id]) => id !== "form20")) {
       const row = host.querySelector('[data-doc="' + category + '"]');
@@ -2682,7 +2685,7 @@
           },
           body: prepared
         });
-        recordOutcome(outcome, row);
+        recordOutcome(outcome, row, category);
       } catch (error) { failures.push(row.querySelector("h3").textContent + ": " + error.message); }
     }
     const form20Row = host.querySelector('[data-doc="form20"]');
@@ -2701,11 +2704,11 @@
         },
         body:prepared
       });
-      recordOutcome(outcome, form20Row);
+      recordOutcome(outcome, form20Row, "form20");
       if (autoForm20AsInspection) {
         try {
           const copy = await copyForm20ToInspection(customer, prepared, original);
-          recordOutcome(copy, host.querySelector('[data-doc="inspection"]'));
+          recordOutcome(copy, host.querySelector('[data-doc="inspection"]'), "inspection");
         } catch (error) { failures.push("Form 20 Inspection copy: " + error.message); }
       }
     };
