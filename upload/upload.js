@@ -498,6 +498,7 @@
       .desktop-activity-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
       @media(max-width:480px){body:not(.ndc-apk-shell) #apkEmployeeStats .apk-stat{padding:14px;grid-template-columns:minmax(0,1fr) 30px;gap:8px;min-height:110px}.desktop-activity-icon{width:30px;height:30px}body:not(.ndc-apk-shell) #apkEmployeeStats .apk-stat strong{font-size:27px}}
     `;
+    style.textContent += "\n#apkAccount .desktop-account-layout .apk-action:not(:disabled),#apkAccount .desktop-account-layout .apk-action:not(:disabled) *{cursor:pointer}";
     document.head.append(style);
     
     if(apkShell)document.body.classList.add("ndc-apk-shell");
