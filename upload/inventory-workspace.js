@@ -40,6 +40,37 @@
     root.id = "ndcInventoryView"; root.hidden = true;
     root.innerHTML = '<header class="inv-heading"><div><p class="eyebrow">DEALERSHIP VEHICLE STOCK</p><h1>Inventory</h1><p class="muted">Goods Receipt Notes, branches and live available stock.</p></div><button id="invReload" type="button" class="secondary">Refresh stock</button></header><div class="inv-stats"><div class="inv-stat-available"><small>Available vehicles</small><strong id="invAvailable">—</strong></div><div class="inv-stat-sold"><small>Sold vehicles</small><strong id="invSold">—</strong></div></div><section class="inv-panel"><div class="inv-section-title"><h2>Goods Receipt Note (GRN)</h2><p class="muted">Only chassis and engine number are mandatory. All other fields are optional.</p></div><div class="inv-branch-bar"><label>Receiving branch<select id="invBranch"></select></label><button id="invAddBranch" type="button" class="secondary">+ New branch</button></div><div class="inv-switch"><button id="invManualTab" type="button" aria-pressed="true">+ Manual GRN</button><button id="invCsvTab" type="button" aria-pressed="false">Import CSV</button></div><form id="invManualForm"><div id="invManualRequired" class="inv-fields"></div><details class="inv-optional"><summary>Additional vehicle details (optional)</summary><div id="invManualOptional" class="inv-fields"></div></details><button id="invManualSave" type="submit" class="primary">Save GRN</button></form><section id="invCsvPanel" hidden><p class="muted">Download the vehicle CSV template, fill chassis and engine numbers, and import. Optional columns may be left empty or omitted.</p><div class="inv-file-actions"><button id="invTemplate" type="button" class="secondary">Download CSV template</button><label class="inv-file-picker">Choose CSV file<input id="invCsvFile" type="file" accept=".csv,text/csv"></label></div><p id="invCsvInfo" class="muted">No CSV selected.</p><button id="invCsvSave" type="button" class="primary" disabled>Import GRN</button></section><p id="invGrnStatus" role="status" class="inv-status"></p></section><section class="inv-panel"><div class="inv-section-title"><h2>Vehicle stock register</h2><p class="muted">Stock automatically becomes sold when a matching customer is successfully created.</p></div><div class="inv-filters"><label>Stock status<select id="invStatus"><option value="available">Available stock</option><option value="sold">Sold vehicles</option><option value="">All vehicles</option></select></label><label>Branch<select id="invStockBranch"></select></label><label>Search<input id="invSearch" placeholder="Chassis, engine or model" autocomplete="off"></label></div><div class="inv-scroll"><table class="inv-table"><thead><tr><th>Chassis</th><th>Engine</th><th>Model / variant</th><th>Branch</th><th>Status / customer</th></tr></thead><tbody id="invRows"></tbody></table></div><p id="invStockInfo" class="muted" role="status"></p><div class="inv-pager"><button id="invPrev" class="secondary" type="button">Previous</button><span id="invPage">Page 1</span><button id="invNext" class="secondary" type="button">Next</button></div></section>';
     $("appView").append(root);
+
+    const reports=node("section",null,"inv-panel");
+    reports.innerHTML='<h2>Inventory reports</h2><p class="muted">Export all matching vehicles, not just the current page. Sold reports use sale dates; other reports use GRN dates.</p><div class="inv-fields"><label class="inv-field">Report type<select id="irType"><option value="grn">GRN register</option><option value="available">Available stock</option><option value="sold">Sold vehicles</option><option value="all">Complete inventory</option></select></label><label class="inv-field">Period<select id="irPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option><option value="month">This month</option><option value="previous">Last month</option><option value="custom">Custom dates</option><option value="all">All time</option></select></label><label class="inv-field">From<input type="date" id="irFrom"></label><label class="inv-field">To<input type="date" id="irTo"></label><label class="inv-field">Branch<select id="irBranch"></select></label><label class="inv-field">Manufacturer<input id="irManufacturer" placeholder="All manufacturers"></label><label class="inv-field">Model<input id="irModel" placeholder="All models"></label><label class="inv-field">Variant<input id="irVariant" placeholder="All variants"></label></div><div class="inv-file-actions"><button type="button" id="irPdf" class="secondary">Export PDF</button><button type="button" id="irExcel" class="secondary" style="color:#9ed7b3;border-color:#365543">Export Excel</button></div><p id="irStatus" class="muted" role="status"></p>';
+    root.append(reports);
+    function reportDates(){
+      const p=$("irPeriod").value,d=new Date(Date.now()+19800000),today=d.toISOString().slice(0,10),shift=n=>new Date(d.getTime()+n*86400000).toISOString().slice(0,10);
+      let from=today,to=today;
+      if(p==="yesterday")from=to=shift(-1);
+      if(p==="week")from=shift(-6);
+      if(p==="month")from=today.slice(0,7)+"-01";
+      if(p==="previous"){const end=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),0));to=end.toISOString().slice(0,10);from=to.slice(0,7)+"-01";}
+      if(p==="all")from=to="";
+      if(p!=="custom"){$("irFrom").value=from;$("irTo").value=to;}
+      $("irFrom").disabled=$("irTo").disabled=p!=="custom";
+    }
+    $("irPeriod").onchange=reportDates;reportDates();
+    async function exportInventory(format){
+      const from=$("irFrom").value,to=$("irTo").value,status=$("irStatus");
+      if($("irPeriod").value!=="all"&&(!from||!to||from>to)){status.textContent="Select a valid date range.";return;}
+      $("irPdf").disabled=$("irExcel").disabled=true;status.textContent="Preparing report…";
+      try{
+        const params=new URLSearchParams({format,type:$("irType").value,from,to,branchId:$("irBranch").value,manufacturer:$("irManufacturer").value,vehicleModel:$("irModel").value,variant:$("irVariant").value});
+        const blob=await request(API_BASE+"/report?"+params,{},true);
+        const filename="NDC-Inventory-"+$("irType").value+"-"+(from||"all-time")+"."+format;
+        if(window.NdcDownload?.save){const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob);});window.NdcDownload.save(data,filename);}
+        else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+        status.textContent="Report prepared.";
+      }catch(e){status.textContent=e.message||"Export failed.";}finally{$("irPdf").disabled=$("irExcel").disabled=false;}
+    }
+    $("irPdf").onclick=()=>exportInventory("pdf");$("irExcel").onclick=()=>exportInventory("xlsx");
+
     let fields = [], branches = [], canCreateGrn = true, canCreateBranch = false, csvRows = [], page = 1, lastPage = 1, searchTimer;
     const message = (copy, error = false) => {
       $("invGrnStatus").textContent = copy;
@@ -73,7 +104,7 @@
       const meta = await request(API_BASE + "/meta", { cache: "no-store" });
       fields = (meta.fields || []).filter(f => ['chassisNumber','engineNumber','vehicleModel','variant','manufacturer','vehicleColor','manufacturingMonthYear','invoiceAmount','exShowroomPrice'].includes(f.key)); branches = meta.branches || [];
       canCreateGrn = meta.canCreateGrn !== false; canCreateBranch = meta.canCreateBranch === true;
-      branchOptions($("invBranch"), false); branchOptions($("invStockBranch"), true);
+      branchOptions($("invBranch"), false); branchOptions($("invStockBranch"), true); branchOptions($("irBranch"), true);
       $("invAddBranch").hidden = !canCreateBranch;
       $("invManualTab").disabled = !canCreateGrn;
       $("invCsvTab").disabled = !canCreateGrn;
