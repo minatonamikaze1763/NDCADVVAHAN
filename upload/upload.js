@@ -573,7 +573,8 @@
     const notice = $("ndcMainIdNotice");
     if (!notice) return;
     // The account type comes from the authenticated server profile, never the typed login name.
-    notice.hidden = !user || user.isSubUser !== false || (apkShell && apkTab !== "home");
+    // Main accounts may omit isSubUser; only authenticated Sub IDs should be excluded.
+    notice.hidden = !user || user.isSubUser === true || apkTab !== "home";
   }
   function apkSetProfile(user) {
     applyEmployeeUiPermissions(user);
