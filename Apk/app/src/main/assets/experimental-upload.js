@@ -427,7 +427,7 @@
     document.body.classList.add("ndc-apk-shell");
     const app=$("appView");
     const brand=document.createElement("div");brand.id="apkBrand";brand.innerHTML='<img src="/logo.png" alt=""><div><strong>VAHAN CLOUD</strong><small>NEXT DIMENSION CUSTOMS</small></div>';app.prepend(brand);
-    const stats=document.createElement("div");stats.id="apkStats";stats.innerHTML='<div class="apk-stat"><small>Customers found</small><strong id="apkCustomerCount">—</strong></div><div class="apk-stat"><small>Saved documents</small><strong id="apkDocumentCount">—</strong></div><div class="apk-stat"><small>Cloud record limit</small><strong id="apkCloudLimit">—</strong></div>';app.querySelector(".workspace-dashboard").before(stats);
+    const stats=document.createElement("div");stats.id="apkStats";stats.innerHTML='<div class="apk-stat"><small>Total customers</small><strong id="apkCustomerCount">—</strong></div><div class="apk-stat"><small>Saved documents</small><strong id="apkDocumentCount">—</strong></div><div class="apk-stat"><small>Cloud record limit</small><strong id="apkCloudLimit">—</strong></div>';app.querySelector(".workspace-dashboard").before(stats);
     const account=document.createElement("section");account.id="apkAccount";account.hidden=true;
     account.innerHTML='<h1>My Account</h1><p class="apk-muted">Sales executive workspace</p><div class="apk-profile"><h2 id="apkName">—</h2><p class="apk-muted" id="apkRole">Sales Executive</p><dl><div><dt>Dealership</dt><dd id="apkDealer">—</dd></div><div><dt>User ID</dt><dd id="apkUserId">—</dd></div><div><dt>Sub ID created on</dt><dd id="apkCreated">—</dd></div></dl></div><div class="apk-actions"><button class="apk-action" id="apkSettings"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></svg></i><span>Settings<small>Existing workspace and app preferences</small></span><b>›</b></button><button class="apk-action" id="apkAbout"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg></i><span>About Account<small>Account access details</small></span><b>›</b></button><button class="apk-action" id="apkSupport"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.3-2 3M12 17v.1"/></svg></i><span>Help &amp; Support<small>Visit NDC support</small></span><b>›</b></button><button class="apk-action" id="apkLogout"><i aria-hidden="true" class="apk-action-icon logout"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg></i><span style="color:#ff7777">Log Out<small>Sign out from this device</small></span><b>›</b></button></div>';
     app.append(account);
@@ -449,6 +449,21 @@
     $("apkUserId").textContent=u.username||"—";
     $("apkCreated").textContent=u.subUserCreatedAt?new Date(u.subUserCreatedAt).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):"Unavailable";
     $("apkCloudLimit").textContent=u.cloudRecordLimit??"—";
+  }
+  let apkStatsSequence = 0;
+  async function apkRefreshStatistics() {
+    if (!apkShell) return;
+    const sequence = ++apkStatsSequence;
+    try {
+      const data = await request("/api/upload-portal/statistics");
+      if (sequence !== apkStatsSequence || $("appView").hidden) return;
+      $("apkCustomerCount").textContent = Number(data.totalCustomers).toLocaleString("en-IN");
+      $("apkDocumentCount").textContent = Number(data.savedDocuments).toLocaleString("en-IN");
+    } catch (_) {
+      if (sequence !== apkStatsSequence) return;
+      $("apkCustomerCount").textContent = "—";
+      $("apkDocumentCount").textContent = "—";
+    }
   }
   function apkSelect(tab) {
     if(!apkShell)return;
@@ -475,7 +490,7 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { if(apkShell){apkInit();$("apkBottomNav").hidden=true;apkProfile=null;apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showLogin() { if(apkShell){apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
   function showApp() { if(apkShell){apkInit();$("apkBottomNav").hidden=false;} $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate(); }
   async function loadSettings() {
     const settingsToken = token;
@@ -490,7 +505,7 @@
     status($("settingsStatus"), "");
   }
   function showWorkspace() {
-    if(apkShell){apkSelect("home");$("appView").querySelector(".workspace-start-card").hidden=false;}
+    if(apkShell){apkSelect("home");$("appView").querySelector(".workspace-start-card").hidden=false;void apkRefreshStatistics();}
     $("settingsView").hidden = true;
     $("customerResults").closest(".search-card").hidden = false;
     $("appView").querySelector(".intro").hidden = false;
@@ -1100,7 +1115,7 @@
       if (requestSequence !== customerSearchSequence) return;
       host.replaceChildren();
       host.removeAttribute("aria-busy");
-      if(apkShell){$("apkCustomerCount").textContent=data.customers.length;$("apkDocumentCount").textContent=data.customers.some(c=>c.storageUnavailable)?"—":data.customers.reduce((n,c)=>n+Object.keys(c.documents||{}).length,0);}
+
       data.customers.forEach(customer => {
         const button = document.createElement("button"); button.type = "button"; button.className = "result-row"; button.dataset.customerId=String(customer._id);
         const title = document.createElement("span"); title.textContent = customer.customerName; const meta = document.createElement("small"); meta.textContent = customer.storageUnavailable
