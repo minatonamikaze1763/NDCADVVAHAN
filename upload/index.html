@@ -12,7 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="upload.css?v=desktop-preview-20261203"><link rel="stylesheet" href="smart-scan/smart-scan.css">
   <link rel="stylesheet" href="vehicle-report-ui.css?v=20261203">
   <script>
-    if (!window.NdcDownload) document.documentElement.classList.add("ndc-mobile-web");
+    if (!window.NdcDownload) {
+      let dismissed = false;
+      try { dismissed = sessionStorage.getItem("ndcMobileAppNoticeDismissed") === "1"; } catch (_) {}
+      if (!dismissed) document.documentElement.classList.add("ndc-mobile-web");
+    }
   </script>
   <style>
     #ndcMobileAppNotice{display:none}
@@ -21,6 +25,8 @@
       html.ndc-mobile-web body > :not(#ndcMobileAppNotice):not(script):not(style){display:none!important}
       html.ndc-mobile-web #ndcMobileAppNotice{position:fixed;inset:0;z-index:2147483647;display:flex!important;align-items:center;justify-content:center;overflow:auto;box-sizing:border-box;padding:24px;background:#10100e;color:#f6f1e4;font-family:system-ui,sans-serif}
       #ndcMobileAppNotice .ndc-notice-card{width:100%;max-width:420px;box-sizing:border-box;border:1px solid #66532b;border-radius:22px;padding:28px 22px;background:#191711;text-align:center}
+      #ndcMobileAppNotice .ndc-notice-card{position:relative;padding-top:48px}
+      #ndcMobileAppNotice #ndcMobileNoticeClose{position:absolute;top:8px;right:8px;width:40px;height:40px;min-height:0;padding:0;display:grid;place-items:center;border:1px solid #66532b;border-radius:10px;background:#191711;color:#e9ca70;font-size:26px;line-height:1}
       #ndcMobileAppNotice img{width:64px;height:64px;object-fit:contain;border-radius:12px}
       #ndcMobileAppNotice h1{font-size:25px;line-height:1.25;margin:18px 0 12px;color:#f6f1e4}
       #ndcMobileAppNotice p{font-size:15px;line-height:1.6;color:#cfc6b4;margin:12px 0}
@@ -32,15 +38,23 @@
 <body>
   <section id="ndcMobileAppNotice" aria-labelledby="ndcMobileAppTitle">
     <div class="ndc-notice-card">
+      <button id="ndcMobileNoticeClose" type="button" aria-label="Close notice and continue on website">×</button>
       <img src="/logo.png" alt="NDC">
       <p style="color:#e9ca70;font-weight:700;letter-spacing:2px">VAHAN CLOUD</p>
       <h1 id="ndcMobileAppTitle">Switch to the VAHAN Cloud App</h1>
       <p>We are no longer updating the mobile browser interface of our Cloud workspace. All new mobile features, improvements and updates are being developed for our Android app.</p>
       <p>For the best experience, please download the app and sign in with your existing Cloud user ID.</p>
       <a href="https://github.com/minatonamikaze1763/NDCADVVAHAN/releases/latest/download/NDC-Cloud.apk">Download Android App (APK)</a>
-      <small>Desktop users can continue using the Cloud workspace on the website. If you cannot install Android apps, please use a desktop browser.</small>
+      <small>Desktop users can continue using the Cloud workspace on the website. iPhone and other users who cannot install Android apps can close this notice and continue on the website.</small>
     </div>
   </section>
+  <script>
+    document.getElementById("ndcMobileNoticeClose").addEventListener("click", function () {
+      document.documentElement.classList.remove("ndc-mobile-web");
+      try { sessionStorage.setItem("ndcMobileAppNoticeDismissed", "1"); } catch (_) {}
+      window.dispatchEvent(new Event("resize"));
+    });
+  </script>
 
   <header class="topbar"><div class="brand" aria-label="Next Dimension Customs, VAHAN Cloud"><img src="/logo.png" alt="Next Dimension Customs"><span class="brand-copy"><strong>VAHAN CLOUD</strong><small>NEXT DIMENSION CUSTOMS</small></span></div><nav class="topbar-actions" aria-label="Account"><button id="settingsToggle" class="quiet" type="button" hidden>Settings</button><button id="logout" class="quiet" hidden>Log out</button></nav></header>
   <dialog id="saveBarrier" class="save-barrier" hidden role="alertdialog" aria-modal="true" aria-labelledby="saveBarrierTitle" aria-describedby="saveBarrierDescription" tabindex="-1">
