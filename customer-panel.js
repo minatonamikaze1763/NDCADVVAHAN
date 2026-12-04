@@ -382,12 +382,43 @@
     photoInput.onchange=()=>{const file=photoInput.files?.[0];if(!photoPreview)return;photoPreview.hidden=!file;if(file){const url=URL.createObjectURL(file);photoPreview.onload=()=>URL.revokeObjectURL(url);photoPreview.onerror=()=>URL.revokeObjectURL(url);photoPreview.src=url;}};
     const createButton = form.querySelector("button");
     let limitsLoaded = false;
+    let branchOptions = [];
+    const branchList=root.querySelector("[data-branch-list]");
+    const branchCreate=root.querySelector("[data-branch-create]");
+    const branchName=root.querySelector("[data-branch-name]");
+    const newBranchSelect=form.elements.branch;
+    const PERMISSIONS=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments"];
+    const DEFAULTS={createCustomers:true,editCustomers:true,uploadDocuments:true,deleteDocuments:false,exportExcel:false,printDocuments:true};
+    const filledForm=(form,keys)=>Object.fromEntries(keys.map(key=>[key,form.elements[key]?.value.trim()||""]));
+    const renderBranches=()=>{
+      newBranchSelect.replaceChildren(new Option("No branch selected",""));
+      for(const branch of branchOptions)newBranchSelect.add(new Option(branch.name,branch.name));
+      branchList.replaceChildren();
+      for(const branch of branchOptions){
+        const line=document.createElement("div");line.style.cssText="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0";
+        const name=document.createElement("strong");name.textContent=branch.name;name.style.flex="1";
+        const edit=document.createElement("button");edit.type="button";edit.className="ndc-text-button";edit.textContent="Rename";
+        edit.onclick=async()=>{const next=prompt("Rename branch",branch.name);if(next===null||!next.trim()||next.trim()===branch.name)return;try{await api("/api/panel/cloud-sub-user-branches/"+encodeURIComponent(branch.id),{method:"PATCH",body:JSON.stringify({name:next.trim()})});status.textContent="Branch renamed and employee assignments updated.";await refresh();}catch(e){status.textContent=e.message;}};
+        const remove=document.createElement("button");remove.type="button";remove.className="ndc-text-button";remove.textContent="Delete";
+        remove.onclick=async()=>{if(!confirm("Delete branch "+branch.name+"? Employees must be reassigned first."))return;try{await api("/api/panel/cloud-sub-user-branches/"+encodeURIComponent(branch.id),{method:"DELETE"});status.textContent="Branch removed.";await refresh();}catch(e){status.textContent=e.message;}};
+        line.append(name,edit,remove);branchList.append(line);
+      }
+      if(!branchOptions.length)branchList.textContent="No branches added yet.";
+    };
+    branchCreate.onclick=async()=>{const name=branchName.value.trim();if(!name)return;branchCreate.disabled=true;try{await api("/api/panel/cloud-sub-user-branches",{method:"POST",body:JSON.stringify({name})});branchName.value="";status.textContent="Branch added.";await refresh();}catch(e){status.textContent=e.message;}finally{branchCreate.disabled=false;}};
     createButton.disabled = true;
     const refresh = async () => {
       limitsLoaded = false;
       createButton.disabled = true;
       try {
-        const data = await api("/api/panel/cloud-sub-users");
+        const [data,branchResponse,activityResponse]=await Promise.all([
+          api("/api/panel/cloud-sub-users"),
+          api("/api/panel/cloud-sub-user-branches"),
+          api("/api/panel/cloud-sub-users/activity").catch(()=>({employees:[]}))
+        ]);
+        branchOptions=branchResponse.branches||[];
+        renderBranches();
+        const activityById=new Map((activityResponse.employees||[]).map(item=>[item.id,item]));
         const used = data.employees.filter(x => !x.disabled).length;
         quota.textContent = used + " / " + data.limit + " active sales executive IDs";
         limitsLoaded = true;
@@ -440,7 +471,30 @@
            profession.value=person.profession||"";
            const saveDetails=document.createElement("button");saveDetails.type="button";saveDetails.className="ndc-text-button";saveDetails.textContent="Save profile details";
            saveDetails.onclick=async()=>{if(!/^[6-9][0-9]{9}$/.test(mobile.value.trim())||!profession.value){status.textContent="Enter a valid mobile number and select a profession.";return;}saveDetails.disabled=true;try{await api("/api/panel/cloud-sub-users/"+encodeURIComponent(person.id),{method:"PATCH",body:JSON.stringify({mobileNumber:mobile.value.trim(),profession:profession.value})});status.textContent="Profile details saved.";await refresh();}catch(error){status.textContent=error.message;}finally{saveDetails.disabled=false;}};
-           row.append(avatar,details,toggle,reset,replacePhoto,chooser,mobile,profession,saveDetails);
+           row.append(avatar,details,toggle,reset,replacePhoto,chooser);
+           const logout=document.createElement("button");logout.type="button";logout.className="ndc-text-button";logout.textContent="Force logout";
+           logout.onclick=async()=>{logout.disabled=true;try{const result=await api("/api/panel/cloud-sub-users/"+encodeURIComponent(person.id)+"/force-logout",{method:"POST",body:"{}"});status.textContent="Logged out "+(result.revokedSessions||0)+" active sessions.";await refresh();}catch(error){status.textContent=error.message;logout.disabled=false;}};
+           row.append(logout);
+           const metrics=activityById.get(person.id);
+           const metricsLine=document.createElement("p");metricsLine.style.cssText="width:100%;color:#bcb6a9;font-size:12px;margin:4px 0";
+           metricsLine.textContent=metrics ? "Customers: "+metrics.customersCreated+" · Today: "+metrics.customersToday+" · Saved documents attributed: "+metrics.savedDocumentsLastModified+" · Completed (12 slots): "+metrics.completedCases+" · Active devices: "+metrics.activeDevices+" · Last login: "+(metrics.lastLoginAt?new Date(metrics.lastLoginAt).toLocaleString("en-IN"):"Never")+" · "+metrics.status : "Activity metrics unavailable";
+           row.append(metricsLine);
+           const detail=document.createElement("details");detail.style.cssText="width:100%;padding:10px;border:1px solid #38342a;border-radius:10px";
+           const summary=document.createElement("summary");summary.textContent="Edit employee profile & permissions";detail.append(summary);
+           const editor=document.createElement("form");editor.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;padding:12px 0";
+           const field=(name,label,type="text")=>{const wrap=document.createElement("label");wrap.textContent=label;const input=document.createElement("input");input.name=name;input.type=type;input.value=person[name]||"";wrap.append(input);editor.append(wrap);return input;};
+           field("employeeId","Employee ID");field("email","Email address","email");field("joiningDate","Joining date","date");field("reportingManager","Reporting manager");field("accountExpiresAt","Account expiry date","date");
+           const mobileEdit=field("mobileNumber","Mobile number","tel");mobileEdit.maxLength=10;
+           const prof=document.createElement("label");prof.textContent="Profession";const profSelect=document.createElement("select");profSelect.name="profession";for(const value of ["","TR Operator","Sales Executive"])profSelect.add(new Option(value||"Select profession",value));profSelect.value=person.profession||"";prof.append(profSelect);editor.append(prof);
+           const branchWrap=document.createElement("label");branchWrap.textContent="Branch / Outlet";const branchSelect=document.createElement("select");branchSelect.name="branch";branchSelect.add(new Option("No branch selected",""));for(const branch of branchOptions)branchSelect.add(new Option(branch.name,branch.name));branchSelect.value=person.branch||"";branchWrap.append(branchSelect);editor.append(branchWrap);
+           const rights=document.createElement("fieldset");rights.style.cssText="grid-column:1/-1;padding:12px;border:1px solid #49412c;border-radius:10px";
+           const legend=document.createElement("legend");legend.textContent="Access permissions";rights.append(legend);
+           const rightsInput={};
+           for(const key of PERMISSIONS){const label=document.createElement("label");label.style.cssText="display:inline-flex;align-items:center;gap:6px;margin:6px 14px 6px 0";const check=document.createElement("input");check.type="checkbox";check.checked=person.permissions?.[key]!==false;rightsInput[key]=check;label.append(check,document.createTextNode(key.replace(/([A-Z])/g," $1")));rights.append(label);}
+           editor.append(rights);
+           const save=document.createElement("button");save.type="submit";save.className="ndc-home-button";save.textContent="Save employee details";editor.append(save);
+           editor.onsubmit=async event=>{event.preventDefault();if(!/^[6-9][0-9]{9}$/.test(mobileEdit.value.trim())||!profSelect.value){status.textContent="Valid mobile number and profession required.";return;}save.disabled=true;try{const body={...filledForm(editor,["employeeId","branch","email","joiningDate","reportingManager","accountExpiresAt","mobileNumber","profession"]),permissions:Object.fromEntries(PERMISSIONS.map(key=>[key,rightsInput[key].checked]))};await api("/api/panel/cloud-sub-users/"+encodeURIComponent(person.id),{method:"PATCH",body:JSON.stringify(body)});status.textContent="Employee profile and access permissions updated.";await refresh();}catch(error){status.textContent=error.message;save.disabled=false;}};
+           detail.append(editor);row.append(detail);
           list.append(row);
         }
         if(!data.employees.length)list.textContent="No sales executive IDs yet.";
@@ -460,7 +514,12 @@
         const username=form.elements.username.value.trim();
         if(!photoInput.files?.[0])throw Error("Select a profile photo for this executive.");
          const profilePhoto=await optimizeExecutivePhoto(photoInput.files[0]);
-         await api("/api/panel/cloud-sub-users",{method:"POST",body:JSON.stringify({username,name:form.elements.name.value.trim(),password:form.elements.password.value,profilePhoto,mobileNumber:form.elements.mobileNumber.value.trim(),profession:form.elements.profession.value})});
+         await api("/api/panel/cloud-sub-users",{method:"POST",body:JSON.stringify({
+           username,name:form.elements.name.value.trim(),password:form.elements.password.value,profilePhoto,
+           mobileNumber:form.elements.mobileNumber.value.trim(),profession:form.elements.profession.value,
+           ...filledForm(form,["employeeId","branch","email","joiningDate","reportingManager","accountExpiresAt"]),
+           permissions:Object.fromEntries(PERMISSIONS.map(key=>[key,form.elements["permission_"+key].checked]))
+         })});
         form.reset();if(photoPreview)photoPreview.hidden=true;status.textContent="Sales executive created. They can sign in to Cloud Workspace with their unique ID.";
         await refresh();
       }catch(error){status.textContent=error.message;button.disabled=false;}
@@ -1307,12 +1366,32 @@
           <span class="ndc-eyebrow">SALES EXECUTIVES</span><h2 style="margin:8px 0">Cloud Sub-User Logins</h2>
           <p>Create individual IDs for dealership staff. Each ID uses one active device and shares your existing Cloud/extension session allowance. Only your administrator can manage employee passwords.</p>
           <strong data-sub-quota>Loading account limits…</strong>
+          <details style="margin:12px 0;padding:12px;border:1px solid #49412c;border-radius:12px"><summary>Manage dealership branches / outlets</summary>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><input data-branch-name maxlength="80" placeholder="Branch / Outlet name" style="flex:1;min-width:150px"><button type="button" data-branch-create class="ndc-text-button">Add branch</button></div>
+            <div data-branch-list style="margin-top:10px"></div>
+          </details>
           <form autocomplete="off" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0">
             <label>Executive name<input name="name" maxlength="80" placeholder="Sales executive name" required></label>
             <label>Unique user ID<input name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,31}" autocapitalize="off" spellcheck="false" placeholder="sales_exec01" required></label>
             <label>Password<input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" placeholder="Minimum 12 characters" required></label>
             <label>Mobile number<input name="mobileNumber" type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit mobile number" required></label>
             <label>Profession<select name="profession" required><option value="">Select profession</option><option>TR Operator</option><option>Sales Executive</option></select></label>
+            <label>Employee ID (optional)<input name="employeeId" maxlength="40" placeholder="EMP001"></label>
+            <label>Branch / Outlet<select name="branch"><option value="">No branch selected</option></select></label>
+            <label>Email address<input name="email" type="email" maxlength="150" placeholder="employee@example.com"></label>
+            <label>Joining date<input name="joiningDate" type="date"></label>
+            <label>Reporting manager<input name="reportingManager" maxlength="80" placeholder="Manager name"></label>
+            <label>Account expiry date<input name="accountExpiresAt" type="date"></label>
+            <fieldset style="grid-column:1/-1;border:1px solid #49412c;border-radius:12px;padding:12px"><legend>Access permissions</legend>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">
+              <label><input type="checkbox" name="permission_createCustomers" checked> Create customers</label>
+              <label><input type="checkbox" name="permission_editCustomers" checked> Edit customer details</label>
+              <label><input type="checkbox" name="permission_uploadDocuments" checked> Upload documents</label>
+              <label><input type="checkbox" name="permission_deleteDocuments"> Delete documents</label>
+              <label><input type="checkbox" name="permission_exportExcel"> Export Excel</label>
+              <label><input type="checkbox" name="permission_printDocuments" checked> Print invoice / delivery challan</label>
+              </div>
+            </fieldset>
             <label>Executive photo (mandatory)<input name="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp" required><small>Admin-managed, optimized JPEG · max 110 KB stored</small><img data-sub-new-photo-preview hidden alt="Executive photo preview" style="width:84px;height:84px;border-radius:50%;object-fit:cover;border:2px solid #d4af37;margin-top:10px"></label>
             <button type="submit" class="ndc-home-button" style="align-self:end">Create sales executive</button>
           </form>
