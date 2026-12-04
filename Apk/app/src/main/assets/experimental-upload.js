@@ -418,11 +418,15 @@
       .apk-profile dl{margin:12px 0 0}.apk-profile dl div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #39342a;padding:12px 0}.apk-profile dd{margin:0;text-align:right;overflow-wrap:anywhere}
       .apk-profile dt,.apk-muted{color:#bcb6a9;font-size:13px}
       .apk-actions{display:grid;gap:12px;margin-top:18px}.apk-action{display:flex;align-items:center;justify-content:space-between;text-align:left;color:#f4f0e5;width:100%}.apk-action small{display:block;color:#bcb6a9;margin-top:4px}.apk-action b{color:#e9ca70}
-      #apkStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.apk-stat{padding:12px 8px}.apk-stat strong{display:block;font-size:22px;color:#f3d77e}.apk-stat small{font-size:11px;color:#d0c8b7}
+      #apkStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.apk-stat{box-sizing:border-box;min-width:0;padding:12px 8px;display:grid;grid-template-rows:32px auto;align-content:center;gap:4px}.apk-stat strong{display:block;font-size:22px;line-height:1.2;color:#f3d77e;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.apk-stat small{display:block;font-size:11px;line-height:16px;color:#d0c8b7}
       body.ndc-apk-shell:has(dialog[open]) #apkBottomNav,body.ndc-apk-shell:has(#customerView:not([hidden])) #apkBottomNav{display:none!important}
       body.ndc-apk-shell .workspace-use-section{display:none!important}
       body.ndc-apk-shell .workspace-intro .mobile-intro-copy{font-size:14px;line-height:1.5}
-      body.ndc-apk-shell .workspace-start-card{border:1px solid #66532b;border-radius:18px;background:linear-gradient(135deg,#171511,#30240e);padding:18px}
+      body.ndc-apk-shell .workspace-start-card{border:1px solid #66532b;border-radius:18px;background:linear-gradient(135deg,#171511,#30240e);padding:12px;display:flex;flex-direction:column;gap:0;min-height:0!important;justify-content:center}
+      body.ndc-apk-shell .workspace-start-card[hidden]{display:none!important}
+      body.ndc-apk-shell .workspace-start-card .workspace-start-heading,body.ndc-apk-shell .workspace-start-card .workspace-guide{display:none!important}
+      body.ndc-apk-shell #newCustomer{width:100%;margin:0!important}
+      body.ndc-apk-shell #apkDatePreset{min-width:0;width:100%;box-sizing:border-box;background:#171614;color:#f4f0e5;border:1px solid #66532b;border-radius:10px;padding:8px 4px;font-size:13px}
     `;
     document.head.append(style);
     document.body.classList.add("ndc-apk-shell");
@@ -1054,7 +1058,30 @@
     if (from > to) { status($("searchStatus"), "From date must be on or before To date.", "error"); return; }
     searchCustomers($("search").value);
   });
-  $("todayDateFilter").addEventListener("click", () => {
+  if(apkShell){
+    const preset=document.createElement("select");
+    preset.id="apkDatePreset";preset.setAttribute("aria-label","Customer date range");
+    for(const [value,label] of [["today","Today"],["week","This week"],["lastWeek","Last week"],["month","This month"],["lastMonth","Last month"],["year","This year"],["lastYear","Last year"],["custom","Custom range"]]) preset.add(new Option(label,value));
+    $("todayDateFilter").replaceWith(preset);
+    preset.addEventListener("change",()=>{
+      if(preset.value==="custom"){ $("customerFromDate").focus();return; }
+      const now=new Date(), y=now.getFullYear(), m=now.getMonth(), d=now.getDate();
+      let from=new Date(y,m,d),to=new Date(y,m,d);
+      const monday=new Date(y,m,d-(now.getDay()+6)%7);
+      switch(preset.value){
+        case "week":from=monday;break;
+        case "lastWeek":from=new Date(y,m,d-(now.getDay()+6)%7-7);to=new Date(y,m,d-(now.getDay()+6)%7-1);break;
+        case "month":from=new Date(y,m,1);break;
+        case "lastMonth":from=new Date(y,m-1,1);to=new Date(y,m,0);break;
+        case "year":from=new Date(y,0,1);break;
+        case "lastYear":from=new Date(y-1,0,1);to=new Date(y-1,11,31);break;
+      }
+      $("customerFromDate").value=localDateInputValue(from);
+      $("customerToDate").value=localDateInputValue(to);
+      searchCustomers($("search").value);
+    });
+    for(const id of ["customerFromDate","customerToDate"]) $(id).addEventListener("change",()=>{preset.value="custom";});
+  } else $("todayDateFilter").addEventListener("click", () => {
     const today = localDateInputValue();
     $("customerFromDate").value = today;
     $("customerToDate").value = today;
