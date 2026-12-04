@@ -227,6 +227,7 @@
             expireSession();
             return false;
           }
+          resumeNativeOfflineSync();
           setWelcomeBack(data.user?.username || "");
           showApp();
           return true;
@@ -975,6 +976,7 @@
       if (!hasCloudSubscription(data.user)) return rejectCloudSubscription();
       applyDocumentRetentionPermission(data.user); void syncDealerLogo(data.user); apkSetProfile(data.user);
       if (!saveSessionExpiry(data.sessionExpiresAt)) return expireSession();
+      resumeNativeOfflineSync();
       showApp();
       setSessionBarrier(false);
       await Promise.all([
@@ -1058,6 +1060,7 @@
         localStorage.setItem(tokenKey, token);
         sessionStorage.removeItem(tokenKey);
         if (!saveSessionExpiry(data.expiresAt)) throw new Error("The server did not return a valid 24-hour session expiry.");
+         resumeNativeOfflineSync();
         saveRememberedAccount(username);
         setWelcomeBack(data.user?.username || username); $("password").value = ""; showApp();
         await Promise.all([
@@ -1131,6 +1134,9 @@
       logoutRequest = fetch(API + "/api/cloud/auth/logout", { method: "POST", headers });
     } catch (error) {
       logoutWarning = "This device was signed out, but the server could not confirm session revocation. Reconnect and sign out again.";
+    }
+    if (apkShell && apkProfile) {
+      try { window.NdcDownload?.suspendOfflineSync?.(String(apkProfile.id || apkProfile.username || ""), String(apkProfile.username || "")); } catch (_) {}
     }
     clearClientSession();
     try {
@@ -2713,6 +2719,7 @@
     }
   }
   document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshOfflineQueue();
     if (!document.hidden && token && sessionExpiry && Date.now() >= sessionExpiry) expireSession();
     else if(!document.hidden&&apkShell&&apkProfile?.isSubUser&&!$("appView").hidden)void apkRefreshEmployeeActivity();
   });
@@ -2746,7 +2753,12 @@
     if(apkShell && !$("appView").hidden && apkTab!=="home"){if(apkTab==="settings")apkShowAccount();else showWorkspace();return true;}
     return false;
   };
-  if(apkShell)apkInit();
+  if(apkShell) {
+    apkInit();
+    window.addEventListener("online", () => { try { window.NdcDownload?.scheduleOfflineSync?.(); } catch (_) {} refreshOfflineQueue(); });
+    window.addEventListener("offline", refreshOfflineQueue);
+    setInterval(() => { if (!document.hidden && apkProfile) refreshOfflineQueue(); }, 15000);
+  }
   void validate();
 })();
 
