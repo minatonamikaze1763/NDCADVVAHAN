@@ -268,6 +268,13 @@
         expireSession("Cloud subscription not taken. Choose a Cloud Storage add-on in your customer panel to use /upload.");
       } else if (data?.code === "SESSION_REVOKED") expireSession("This Cloud Workspace session was signed out or revoked. Sign in again to continue.");
       else if (data?.code === "SESSION_EXPIRED" || response.status === 401 || (response.status === 403 && (isAuthCheck || ["ACCOUNT_ACCESS_DENIED", "SESSION_SCOPE_MISMATCH", "SUB_USER_EXPIRED", "SUB_USER_DISABLED"].includes(data?.code)))) expireSession("Your Cloud Workspace session is no longer valid. Sign in again to continue.");
+      else if (response.status === 403) {
+        if (!document.querySelector(".ndc-workspace-message[data-access-denied]")) {
+          void workspaceDialog("Your account is not authorized to perform this action. Please contact your dealership administrator if you require additional access permissions.", {title:"Access Denied",confirmLabel:"OK"});
+          const dialogs = document.querySelectorAll(".ndc-workspace-message");
+          dialogs[dialogs.length - 1]?.setAttribute("data-access-denied", "");
+        }
+      }
       const error = new Error(data?.error || `Request failed (${response.status}).`);
       error.code = data?.code || null;
       throw error;
