@@ -385,18 +385,37 @@
       reader.readAsDataURL(blob);
     });
   }
-  let dealerLogoGeneration=0;
+  let dealerLogoGeneration=0, currentDealerLogo=null, currentDealerShortcutName="Dealer Cloud";
+  const validDealerLogo=v=>typeof v==="string"&&v.length<=200000&&/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
   function displayDealerLogo(logo) {
     const img=document.querySelector(".topbar .brand img");
     if(img){img.src=logo||"/logo.png";img.alt=logo?"Dealer logo":"Next Dimension Customs";img.style.objectFit="contain";img.onerror=()=>{img.onerror=null;img.src="/logo.png";};}
+    const apkBrand=document.querySelector("#apkBrand img");
+    if(apkBrand){apkBrand.src=logo||"/logo.png";apkBrand.style.objectFit="contain";apkBrand.onerror=()=>{apkBrand.onerror=null;apkBrand.src="/logo.png";};}
   }
-  function clearDealerLogo(){dealerLogoGeneration++;displayDealerLogo(null);}
+  function clearDealerLogo(){
+    dealerLogoGeneration++;currentDealerLogo=null;currentDealerShortcutName="Dealer Cloud";displayDealerLogo(null);
+  }
+  function dealerShortcutName(user){
+    return String(user?.dealershipName||user?.dealerName||user?.dealership||"Dealer Cloud").trim().slice(0,40)||"Dealer Cloud";
+  }
   async function syncDealerLogo(user){
     if(!user?.id)return;
     const generation=++dealerLogoGeneration,key="ndcDealerLogo:"+user.id;
-    const valid=v=>typeof v==="string"&&v.length<=200000&&/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
-    try{const cached=localStorage.getItem(key);displayDealerLogo(valid(cached)?cached:null);}catch{displayDealerLogo(null);}
-    try{const result=await request("/api/cloud/dealer-logo");if(generation!==dealerLogoGeneration)return;const logo=valid(result.logo)?result.logo:null;displayDealerLogo(logo);try{if(logo)localStorage.setItem(key,logo);else localStorage.removeItem(key);}catch{}}catch{}
+    currentDealerShortcutName=dealerShortcutName(user);
+    try{const cached=localStorage.getItem(key);currentDealerLogo=validDealerLogo(cached)?cached:null;displayDealerLogo(currentDealerLogo);}catch{currentDealerLogo=null;displayDealerLogo(null);}
+    try{
+      const result=await request("/api/cloud/dealer-logo");
+      if(generation!==dealerLogoGeneration)return;
+      const logo=validDealerLogo(result.logo)?result.logo:null;
+      currentDealerLogo=logo;displayDealerLogo(logo);
+      try{if(logo)localStorage.setItem(key,logo);else localStorage.removeItem(key);}catch{}
+      if(window.NdcDownload?.syncDealerShortcut)window.NdcDownload.syncDealerShortcut(logo||"",currentDealerShortcutName);
+    }catch{}
+  }
+  function pinDealerLogoShortcut(){
+    if(!window.NdcDownload?.pinDealerShortcut)return;
+    window.NdcDownload.pinDealerShortcut(currentDealerLogo||"",currentDealerShortcutName);
   }
   // Android WebView only: keep browser workspace and existing dialogs unchanged.
   const apkShell = !!window.NdcDownload;
@@ -536,11 +555,12 @@
     const stats=document.createElement("div");stats.id="apkStats";stats.innerHTML='<div class="apk-stat"><small>Total customers</small><strong id="apkCustomerCount">—</strong></div><div class="apk-stat"><small>Saved documents</small><strong id="apkDocumentCount">—</strong></div><div class="apk-stat"><small>Cloud record limit</small><strong id="apkCloudLimit">—</strong></div>';app.querySelector(".workspace-dashboard").before(stats);
     stats.insertAdjacentHTML("afterend", "<section id=\"apkEmployeeStats\" hidden><h2>My activity</h2><div class=\"apk-employee-stats\"><div class=\"apk-stat\"><small>Customers created</small><strong id=\"apkMyCustomers\">—</strong></div><div class=\"apk-stat\"><small>Customers today</small><strong id=\"apkMyToday\">—</strong></div><div class=\"apk-stat\"><small>Saved documents attributed</small><strong id=\"apkMyDocuments\">—</strong></div><div class=\"apk-stat\"><small>Completed cases</small><strong id=\"apkMyCompleted\">—</strong></div></div></section>");
     const account=document.createElement("section");account.id="apkAccount";account.hidden=true;
-    account.innerHTML='<div class="apk-account-hero"><div><h1>My Account</h1><p class="apk-muted">Sales executive workspace</p></div><button id="apkPhotoOpen" type="button" disabled aria-label="View sales executive profile photo"><span id="apkPhotoFallback"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2z"/></svg></span><img id="apkPhoto" alt="Sales executive profile photo" hidden></button></div><div class="apk-profile"><h2 id="apkName">—</h2><p class="apk-muted" id="apkRole">Sales Executive</p><dl><div><dt>Dealership</dt><dd id="apkDealer">—</dd></div><div><dt>User ID</dt><dd id="apkUserId">—</dd></div><div><dt>Mobile number</dt><dd id="apkMobile">—</dd></div><div><dt>Profession</dt><dd id="apkProfession">—</dd></div><div><dt>Employee ID</dt><dd id="apkEmployeeId">—</dd></div><div><dt>Branch / Outlet</dt><dd id="apkBranch">—</dd></div><div><dt>Email</dt><dd id="apkEmail">—</dd></div><div><dt>Joining date</dt><dd id="apkJoining">—</dd></div><div><dt>Reporting manager</dt><dd id="apkManager">—</dd></div><div><dt>Account expiry</dt><dd id="apkExpiry">—</dd></div><div><dt>Sub ID created on</dt><dd id="apkCreated">—</dd></div></dl></div><section id="apkEmployeeSection"><div class="apk-session-card"><h3>Session details</h3><div class="apk-session-grid"><div><small>Active devices</small><strong id="apkMyDevices">—</strong></div><div><small>Last login</small><strong id="apkLastLogin">—</strong></div></div></div><details class="apk-permissions-card"><summary>My access permissions</summary><div id="apkRights"></div></details></section><div class="apk-actions"><button class="apk-action" id="apkSettings"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></svg></i><span>Settings<small>Existing workspace and app preferences</small></span><b>›</b></button><button class="apk-action" id="apkAbout"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg></i><span>About Account<small>Account access details</small></span><b>›</b></button><button class="apk-action" id="apkSupport"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.3-2 3M12 17v.1"/></svg></i><span>Help &amp; Support<small>Visit NDC support</small></span><b>›</b></button><button class="apk-action" id="apkLogout"><i aria-hidden="true" class="apk-action-icon logout"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg></i><span style="color:#ff7777">Log Out<small>Sign out from this device</small></span><b>›</b></button></div>';
+    account.innerHTML='<div class="apk-account-hero"><div><h1>My Account</h1><p class="apk-muted">Sales executive workspace</p></div><button id="apkPhotoOpen" type="button" disabled aria-label="View sales executive profile photo"><span id="apkPhotoFallback"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2z"/></svg></span><img id="apkPhoto" alt="Sales executive profile photo" hidden></button></div><div class="apk-profile"><h2 id="apkName">—</h2><p class="apk-muted" id="apkRole">Sales Executive</p><dl><div><dt>Dealership</dt><dd id="apkDealer">—</dd></div><div><dt>User ID</dt><dd id="apkUserId">—</dd></div><div><dt>Mobile number</dt><dd id="apkMobile">—</dd></div><div><dt>Profession</dt><dd id="apkProfession">—</dd></div><div><dt>Employee ID</dt><dd id="apkEmployeeId">—</dd></div><div><dt>Branch / Outlet</dt><dd id="apkBranch">—</dd></div><div><dt>Email</dt><dd id="apkEmail">—</dd></div><div><dt>Joining date</dt><dd id="apkJoining">—</dd></div><div><dt>Reporting manager</dt><dd id="apkManager">—</dd></div><div><dt>Account expiry</dt><dd id="apkExpiry">—</dd></div><div><dt>Sub ID created on</dt><dd id="apkCreated">—</dd></div></dl></div><section id="apkEmployeeSection"><div class="apk-session-card"><h3>Session details</h3><div class="apk-session-grid"><div><small>Active devices</small><strong id="apkMyDevices">—</strong></div><div><small>Last login</small><strong id="apkLastLogin">—</strong></div></div></div><details class="apk-permissions-card"><summary>My access permissions</summary><div id="apkRights"></div></details></section><div class="apk-actions"><button class="apk-action" id="apkDealerShortcut" type="button"><span>Add dealership icon to Home screen<small>Use your saved dealer logo as an Android shortcut</small></span><b>›</b></button><button class="apk-action" id="apkSettings"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></svg></i><span>Settings<small>Existing workspace and app preferences</small></span><b>›</b></button><button class="apk-action" id="apkAbout"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg></i><span>About Account<small>Account access details</small></span><b>›</b></button><button class="apk-action" id="apkSupport"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.3-2 3M12 17v.1"/></svg></i><span>Help &amp; Support<small>Visit NDC support</small></span><b>›</b></button><button class="apk-action" id="apkLogout"><i aria-hidden="true" class="apk-action-icon logout"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg></i><span style="color:#ff7777">Log Out<small>Sign out from this device</small></span><b>›</b></button></div>';
     app.append(account);
     const nav=document.createElement("nav");nav.id="apkBottomNav";nav.setAttribute("aria-label","App navigation");nav.hidden=true;nav.innerHTML='<button id="apkHomeTab" type="button" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>Home</button><button id="apkAccountTab" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>Account</button>';document.body.append(nav);
     $("apkHomeTab").onclick=()=>showWorkspace();
     $("apkAccountTab").onclick=()=>apkShowAccount();
+    $("apkDealerShortcut").onclick=pinDealerLogoShortcut;
     $("apkSettings").onclick=async()=>{if(await ensureActiveSession())await showSettings();};
     $("apkLogout").onclick=()=>$("logout").click();
     $("apkAbout").onclick=()=>workspaceDialog("Your sales executive ID shares the dealership cloud allowance. Each sub-ID supports one active device.",{title:"About Account"});

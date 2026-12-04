@@ -85,6 +85,13 @@ public class MainActivity extends Activity {
     }catch(Exception e){android.widget.Toast.makeText(MainActivity.this,"Unable to download update",android.widget.Toast.LENGTH_LONG).show();}
    });
   }
+
+  @JavascriptInterface public void syncDealerShortcut(String logo,String label){
+   runOnUiThread(()->{if(trustedPage())updateDealerShortcut(logo,label);});
+  }
+  @JavascriptInterface public void pinDealerShortcut(String logo,String label){
+   runOnUiThread(()->{if(trustedPage())requestDealerShortcut(logo,label);});
+  }
   @JavascriptInterface public void lock(){runOnUiThread(()->{if(trustedPage())lockApp();});}
   @JavascriptInterface public void updates(){runOnUiThread(()->{if(trustedPage())checkUpdates();});}
   @JavascriptInterface public void busy(boolean active,String title){runOnUiThread(()->{if(!trustedPage())return;if(nativeBusy!=null){nativeBusy.dismiss();nativeBusy=null;}if(active){nativeBusy=new ProgressDialog(MainActivity.this);nativeBusy.setMessage(title);nativeBusy.setCancelable(false);nativeBusy.show();}});}
@@ -219,6 +226,80 @@ public class MainActivity extends Activity {
    });
   }
  }
+
+ private static final String DEALER_SHORTCUT_ID="ndc-dealer-workspace";
+ private static final String DEALER_SHORTCUT_PREFS="ndc_dealer_shortcut";
+ private android.graphics.Bitmap shortcutBitmap(String encoded){
+  if(encoded==null||encoded.length()>200000||!encoded.startsWith("data:image/png;base64,"))return null;
+  try{
+   byte[] bytes=android.util.Base64.decode(encoded.substring("data:image/png;base64,".length()),android.util.Base64.DEFAULT);
+   if(bytes.length==0||bytes.length>150000)return null;
+   android.graphics.BitmapFactory.Options bounds=new android.graphics.BitmapFactory.Options();
+   bounds.inJustDecodeBounds=true;
+   android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,bounds);
+   if(bounds.outWidth<1||bounds.outHeight<1||bounds.outWidth>2048||bounds.outHeight>2048)return null;
+   android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+   options.inSampleSize=1;
+   while(Math.max(bounds.outWidth, bounds.outHeight)/options.inSampleSize>256)options.inSampleSize*=2;
+   android.graphics.Bitmap original=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
+   if(original==null)return null;
+   try{
+    int side=192;
+    android.graphics.Bitmap icon=android.graphics.Bitmap.createBitmap(side,side,android.graphics.Bitmap.Config.ARGB_8888);
+    android.graphics.Canvas canvas=new android.graphics.Canvas(icon);
+    canvas.drawColor(0xff111214);
+    float scale=Math.min((side-20f)/original.getWidth(),(side-20f)/original.getHeight());
+    float w=original.getWidth()*scale,h=original.getHeight()*scale;
+    android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG|android.graphics.Paint.FILTER_BITMAP_FLAG);
+    canvas.drawBitmap(original,null,new android.graphics.RectF((side-w)/2,(side-h)/2,(side+w)/2,(side+h)/2),paint);
+    return icon;
+   }finally{original.recycle();}
+  }catch(Exception error){return null;}
+ }
+ private android.content.pm.ShortcutInfo buildDealerShortcut(String logo,String label){
+  String name=label==null?"Dealer Cloud":label.trim();
+  if(name.length()==0)name="Dealer Cloud";
+  if(name.length()>40)name=name.substring(0,40);
+  Intent launch=new Intent(this,MainActivity.class).setAction(Intent.ACTION_MAIN)
+   .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+  android.content.pm.ShortcutInfo.Builder builder=new android.content.pm.ShortcutInfo.Builder(this,DEALER_SHORTCUT_ID)
+   .setShortLabel(name).setLongLabel(name+" - VAHAN Cloud").setIntent(launch);
+  android.graphics.Bitmap icon=shortcutBitmap(logo);
+  if(icon!=null)builder.setIcon(android.graphics.drawable.Icon.createWithBitmap(icon));
+  else builder.setIcon(android.graphics.drawable.Icon.createWithResource(this,R.drawable.ndc_logo));
+  return builder.build();
+ }
+ private void updateDealerShortcut(String logo,String label){
+  if(Build.VERSION.SDK_INT<26)return;
+  android.content.pm.ShortcutManager manager=getSystemService(android.content.pm.ShortcutManager.class);
+  if(manager==null)return;
+  try{
+   for(android.content.pm.ShortcutInfo shortcut:manager.getPinnedShortcuts()){
+    if(DEALER_SHORTCUT_ID.equals(shortcut.getId())){
+     manager.updateShortcuts(java.util.Collections.singletonList(buildDealerShortcut(logo,label)));
+     return;
+    }
+   }
+  }catch(Exception error){android.util.Log.w("NDCShortcut","Unable to refresh dealer shortcut",error);}
+ }
+ private void requestDealerShortcut(String logo,String label){
+  if(Build.VERSION.SDK_INT<26)return;
+  android.content.pm.ShortcutManager manager=getSystemService(android.content.pm.ShortcutManager.class);
+  if(manager==null||!manager.isRequestPinShortcutSupported()){
+   Toast.makeText(this,"Your launcher does not support home screen shortcuts",Toast.LENGTH_LONG).show();return;
+  }
+  try{
+   for(android.content.pm.ShortcutInfo shortcut:manager.getPinnedShortcuts()){
+    if(DEALER_SHORTCUT_ID.equals(shortcut.getId())){
+     manager.updateShortcuts(java.util.Collections.singletonList(buildDealerShortcut(logo,label)));
+     Toast.makeText(this,"Dealer home screen shortcut updated",Toast.LENGTH_SHORT).show();
+     return;
+    }
+   }
+   manager.requestPinShortcut(buildDealerShortcut(logo,label),null);
+  }catch(Exception error){Toast.makeText(this,"Unable to add dealership shortcut",Toast.LENGTH_LONG).show();}
+ }
+
  private static final String HOME="https://vahan.nextdimensioncustoms.in/upload";
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
