@@ -1237,3 +1237,28 @@ body.ndc-dashboard-v2 {
     font-size: 12px;
   }
 }
+
+
+/* Place employee permissions and photo together on desktop, with submit below. */
+@media (min-width: 761px) {
+  .ndc-dashboard-v2 #ndcCloudSubUserSettings > form > fieldset {
+    grid-column: span 2 !important;
+    min-width: 0;
+  }
+
+  .ndc-dashboard-v2 #ndcCloudSubUserSettings > form > fieldset > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .ndc-dashboard-v2 #ndcCloudSubUserSettings > form > label:has(input[type="file"]) {
+    grid-column: span 2;
+    align-self: stretch;
+  }
+
+  .ndc-dashboard-v2 #ndcCloudSubUserSettings > form > button[type="submit"] {
+    grid-column: 1 / -1 !important;
+    justify-self: start;
+    align-self: start !important;
+    margin-top: 0;
+  }
+}
