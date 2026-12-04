@@ -426,7 +426,11 @@
       body.ndc-apk-shell .workspace-start-card[hidden]{display:none!important}
       body.ndc-apk-shell .workspace-start-card .workspace-start-heading,body.ndc-apk-shell .workspace-start-card .workspace-guide{display:none!important}
       body.ndc-apk-shell #newCustomer{width:100%;margin:0!important}
-      body.ndc-apk-shell #apkDatePreset{min-width:0;width:100%;box-sizing:border-box;background:#171614;color:#f4f0e5;border:1px solid #66532b;border-radius:10px;padding:8px 4px;font-size:13px}
+      body.ndc-apk-shell #apkDatePreset{min-width:0!important;width:100%!important;max-width:none!important;flex:1 1 0!important;grid-column:auto;justify-self:stretch;align-self:stretch;box-sizing:border-box;background:#171614;color:#f4f0e5;border:1px solid #66532b;border-radius:10px;padding:8px 6px;font-size:13px}
+      body.ndc-apk-shell .apk-date-controls{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important}
+      body.ndc-apk-shell .apk-date-controls > *{grid-column:1/-1}
+      body.ndc-apk-shell .apk-date-controls > label:has(#customerFromDate),body.ndc-apk-shell .apk-date-controls > label:has(#customerToDate){grid-column:span 3}
+      body.ndc-apk-shell .apk-date-controls > #refreshSearchRecords,body.ndc-apk-shell .apk-date-controls > #exportCustomerExcel,body.ndc-apk-shell .apk-date-controls > #apkDatePreset{grid-column:span 2!important;width:100%!important;min-width:0!important;max-width:none!important;box-sizing:border-box;justify-self:stretch;align-self:stretch;margin:0!important}
     `;
     document.head.append(style);
     document.body.classList.add("ndc-apk-shell");
@@ -1062,6 +1066,7 @@
     const preset=document.createElement("select");
     preset.id="apkDatePreset";preset.setAttribute("aria-label","Customer date range");
     for(const [value,label] of [["today","Today"],["week","This week"],["lastWeek","Last week"],["month","This month"],["lastMonth","Last month"],["year","This year"],["lastYear","Last year"],["custom","Custom range"]]) preset.add(new Option(label,value));
+    $("todayDateFilter").parentElement.classList.add("apk-date-controls");
     $("todayDateFilter").replaceWith(preset);
     preset.addEventListener("change",()=>{
       if(preset.value==="custom"){ $("customerFromDate").focus();return; }
