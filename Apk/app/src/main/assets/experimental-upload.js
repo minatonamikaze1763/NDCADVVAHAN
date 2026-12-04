@@ -1672,8 +1672,8 @@
       });
       save.disabled = saving || capturing || saved || captured !== photos.length;
       if (saved) {
-        save.textContent = "PDF saved";
-        progress.textContent = `${documentName} PDF saved successfully.`;
+        save.textContent = savedOnDevice ? "Saved on device" : "PDF saved";
+        progress.textContent = savedOnDevice ? `${documentName} PDF saved on device · Pending cloud sync.` : `${documentName} PDF saved successfully.`;
       } else {
         save.textContent = saveLabel;
         progress.textContent = captured === photos.length
@@ -1683,10 +1683,11 @@
     };
     let saving = false;
     let saved = false;
+    let savedOnDevice = false;
     if(multiNative){
       const button=document.createElement('button');button.type='button';button.className='secondary native-multi-scan-action';button.style.cssText='width:100%;min-width:0;max-width:none;min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 16px;white-space:nowrap;box-sizing:border-box;';capturePages.style.cssText='display:flex;width:100%;min-width:0;max-width:none;flex:1 0 100%;grid-column:1 / -1;';progress.style.cssText='width:100%;flex:1 0 100%;grid-column:1 / -1;';
       button.addEventListener('click',async()=>{
-        if(capturing||saving||!(await ensureActiveSession()))return;
+        if(capturing||saving||!((apkShell && !navigator.onLine && token && sessionExpiry > Date.now() && apkProfile) || await ensureActiveSession()))return;
         capturing=true;update();let message='';
         try{
           await withLoadingBarrier('Scanning and saving '+documentName,'Please wait while scanned photos are prepared, combined and saved.',async()=>{
@@ -1696,7 +1697,7 @@
           const prepared=await withLoadingBarrier('Preparing '+documentName,'Preparing scanned pages for the PDF.',()=>Promise.all(files.map(file=>prepareNativeScan(file,max))));
           if(!row.isConnected)return;
           photos.splice(0,photos.length,...prepared);saved=false;
-          await onSave(photos.slice(),progress);saved=true;
+          const outcome=await onSave(photos.slice(),progress);savedOnDevice=!!outcome?.ndcQueued;saved=true;
           });
         }catch(error){message=error.message||'Unable to scan. Please retry.';}finally{capturing=false;update();if(message)progress.textContent=message;}
       });captureButtons.push(button);capturePages.append(button);
@@ -1738,12 +1739,12 @@
     actions.append(capturePages);
     save.addEventListener("click", async () => {
       if (saving || capturing || saved || photos.some(photo => !photo)) return;
-      if (!(await ensureActiveSession())) return;
+      if (!((apkShell && !navigator.onLine && token && sessionExpiry > Date.now() && apkProfile) || await ensureActiveSession())) return;
       saving = true;
       update();
       try {
-        await withLoadingBarrier('Combining '+documentName+' PDF','Please wait while the scanned pages are combined and saved.',()=>onSave(photos.slice(),progress));
-        saved = true;
+        const outcome=await withLoadingBarrier('Combining '+documentName+' PDF','Please wait while the scanned pages are combined and saved.',()=>onSave(photos.slice(),progress));
+        savedOnDevice=!!outcome?.ndcQueued;saved = true;
       } catch (error) {
         progress.textContent = error.message || `Could not save the ${documentName} PDF. Try again.`;
       } finally {
