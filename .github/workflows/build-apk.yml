@@ -23,7 +23,10 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Validate workspace JavaScript
-        run: node --check upload/upload.js
+        run: |
+          node --check upload/upload.js
+          node --check Apk/app/src/main/assets/experimental-upload.js
+          grep -q 'function apkShowAccount' Apk/app/src/main/assets/experimental-upload.js
       - name: Install required Android SDK packages
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
