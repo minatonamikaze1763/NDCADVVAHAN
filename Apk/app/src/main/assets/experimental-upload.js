@@ -2609,51 +2609,108 @@
   async function saveDocuments(customer, host, button) {
     if (!hasPendingDocumentChanges(host)) return;
     button.disabled = true;
-    if (!(await ensureActiveSession())) { updateDocumentSaveButton(host); return; }
-    setSaveBarrier(true); const result = $("saveStatus"); let saved = 0; const failures = [];
+    const canStoreOffline = apkShell && token && sessionExpiry > Date.now() && apkProfile
+      && (!apkProfile.isSubUser || apkProfile.permissions?.uploadDocuments !== false);
+    if (!(canStoreOffline && !navigator.onLine) && !(await ensureActiveSession()) && !canStoreOffline) {
+      updateDocumentSaveButton(host); return;
+    }
+    setSaveBarrier(true);
+    const result = $("saveStatus");
+    let saved = 0, queued = 0;
+    const failures = [];
+    const recordOutcome = (outcome, row) => {
+      if (outcome?.ndcQueued) { queued++; markQueuedDocumentRow(row); }
+      else { saved++; }
+    };
     for (const [category] of categories.filter(([id]) => id !== "form20")) {
-      const row = host.querySelector(`[data-doc="${category}"]`); const file = row?._file; if (!file) continue;
-      const subcategory = row.querySelector("[data-subcategory]")?.value || ""; if (category === "address-proof" && !subcategory) { failures.push("Address Proof: select a type."); continue; }
-      try { status(result, `Preparing ${row.querySelector("h3").textContent}…`); const prepared = await prepareUploadFile(file, category); await request(`/api/upload-portal/customers/${customer._id}/documents/${category}`, { method: "PUT", headers: { "Content-Type": "application/octet-stream", "X-NDC-Original-Type": file.type || "application/octet-stream", "X-NDC-Upload-Type": prepared.type || file.type, "X-NDC-Original-Filename": file.name, "X-NDC-Original-Size": String(file.size), "X-NDC-Original-Last-Modified": String(file.lastModified || Date.now()), ...(file.ndcSmartScan ? {"X-NDC-Processed":"smartscan-v1"} : {}), ...(subcategory ? { "X-NDC-Subcategory": subcategory } : {}) }, body: prepared }); saved++; }
-      catch (error) { failures.push(`${row.querySelector("h3").textContent}: ${error.message}`); }
+      const row = host.querySelector('[data-doc="' + category + '"]');
+      const file = row?._file;
+      if (!file) continue;
+      const subcategory = row.querySelector("[data-subcategory]")?.value || "";
+      if (category === "address-proof" && !subcategory) { failures.push("Address Proof: select a type."); continue; }
+      try {
+        status(result, "Preparing " + row.querySelector("h3").textContent + "…");
+        const prepared = await prepareUploadFile(file, category);
+        const outcome = await request("/api/upload-portal/customers/" + customer._id + "/documents/" + category, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/octet-stream",
+            "X-NDC-Original-Type": file.type || "application/octet-stream",
+            "X-NDC-Upload-Type": prepared.type || file.type,
+            "X-NDC-Original-Filename": file.name,
+            "X-NDC-Original-Size": String(file.size),
+            "X-NDC-Original-Last-Modified": String(file.lastModified || Date.now()),
+            ...(file.ndcSmartScan ? {"X-NDC-Processed":"smartscan-v1"} : {}),
+            ...(subcategory ? {"X-NDC-Subcategory":subcategory} : {})
+          },
+          body: prepared
+        });
+        recordOutcome(outcome, row);
+      } catch (error) { failures.push(row.querySelector("h3").textContent + ": " + error.message); }
     }
     const form20Row = host.querySelector('[data-doc="form20"]');
     const form20File = form20Row?._file;
     const pages = form20Row?._pages || [];
+    const saveForm20 = async (prepared, original) => {
+      const outcome = await request("/api/upload-portal/customers/" + customer._id + "/documents/form20", {
+        method:"PUT",
+        headers: {
+          "Content-Type":"application/octet-stream",
+          "X-NDC-Original-Type":original.type || "application/pdf",
+          "X-NDC-Upload-Type":prepared.type || original.type,
+          "X-NDC-Original-Filename":original.name,
+          "X-NDC-Original-Size":String(original.size),
+          "X-NDC-Original-Last-Modified":String(original.lastModified || Date.now())
+        },
+        body:prepared
+      });
+      recordOutcome(outcome, form20Row);
+      if (autoForm20AsInspection) {
+        try {
+          const copy = await copyForm20ToInspection(customer, prepared, original);
+          recordOutcome(copy, host.querySelector('[data-doc="inspection"]'));
+        } catch (error) { failures.push("Form 20 Inspection copy: " + error.message); }
+      }
+    };
     if (form20File) {
       try {
         status(result, "Preparing Form 20 PDF…");
-        const preparedForm20 = await prepareUploadFile(form20File, "form20");
-        await request(`/api/upload-portal/customers/${customer._id}/documents/form20`, { method: "PUT", headers: { "Content-Type": "application/octet-stream", "X-NDC-Original-Type": form20File.type || "application/pdf", "X-NDC-Upload-Type": preparedForm20.type || form20File.type, "X-NDC-Original-Filename": form20File.name, "X-NDC-Original-Size": String(form20File.size), "X-NDC-Original-Last-Modified": String(form20File.lastModified || Date.now()) }, body: preparedForm20 }); saved++;
-        if (autoForm20AsInspection) {
-          try { await copyForm20ToInspection(customer, preparedForm20, form20File); saved++; }
-          catch (error) { failures.push(`Form 20 Inspection copy: ${error.message}`); }
-        }
-      } catch (error) { failures.push(`Form 20: ${error.message}`); }
+        await saveForm20(await prepareUploadFile(form20File, "form20"), form20File);
+      } catch (error) { failures.push("Form 20: " + error.message); }
     }
     if (pages.length) {
       if (pages.length < 3) failures.push("Form 20: choose or capture at least three photos.");
       else {
         try {
-          status(result, "Combining Form 20 photos into one PDF in this browser…");
+          status(result, "Combining Form 20 photos into one PDF…");
           const form20Pdf = await createCapturedPhotoPdf(pages, safeFilenamePart(customer.customerName) + "_form20.pdf", MAX_FORM20_UPLOAD_BYTES, "Form 20");
-          const preparedForm20 = await prepareUploadFile(form20Pdf, "form20");
-          await request(`/api/upload-portal/customers/${customer._id}/documents/form20`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/octet-stream", "X-NDC-Original-Type": "application/pdf", "X-NDC-Upload-Type": preparedForm20.type || form20Pdf.type, "X-NDC-Original-Filename": form20Pdf.name, "X-NDC-Original-Size": String(form20Pdf.size), "X-NDC-Original-Last-Modified": String(form20Pdf.lastModified || Date.now()) },
-            body: preparedForm20
-          });
-          saved++;
-          if (autoForm20AsInspection) {
-            try { await copyForm20ToInspection(customer, preparedForm20, form20Pdf); saved++; }
-            catch (error) { failures.push(`Form 20 Inspection copy: ${error.message}`); }
-          }
-        } catch (error) { failures.push(`Form 20: ${error.message}`); }
+          await saveForm20(await prepareUploadFile(form20Pdf, "form20"), form20Pdf);
+        } catch (error) { failures.push("Form 20: " + error.message); }
       }
     }
-    try { const updated = await request(`/api/upload-portal/customers/${customer._id}`); currentCustomer = updated.customer; renderCustomer(currentCustomer); refreshCustomerSummary(currentCustomer); status($("saveStatus"), failures.length ? `${saved} saved. ${failures.join(" ")}` : `${saved ? `${saved} document${saved === 1 ? "" : "s"} saved and prepared for VAHAN.` : "No new documents selected."}`, failures.length ? "error" : "success"); }
-    catch (error) { const response = host.querySelector("#saveStatus") || result; status(response, error.message, "error"); }
-    finally { if(saved&&apkShell&&apkProfile?.isSubUser)void apkRefreshEmployeeActivity(); setSaveBarrier(false); updateDocumentSaveButton(host); }
+    try {
+      if (queued) {
+        const summary = queued + " saved securely on device, pending cloud sync."
+          + (saved ? " " + saved + " already saved to cloud." : "")
+          + (failures.length ? " " + failures.join(" ") : "");
+        status(result, summary, failures.length ? "error" : "success");
+      } else {
+        const updated = await request("/api/upload-portal/customers/" + customer._id);
+        currentCustomer = updated.customer;
+        renderCustomer(currentCustomer);
+        refreshCustomerSummary(currentCustomer);
+        status($("saveStatus"), failures.length ? saved + " saved. " + failures.join(" ")
+          : saved ? saved + " document" + (saved === 1 ? "" : "s") + " saved and prepared for VAHAN."
+          : "No new documents selected.", failures.length ? "error" : "success");
+      }
+    } catch (error) {
+      status(host.querySelector("#saveStatus") || result, error.message, "error");
+    } finally {
+      if (saved && apkShell && apkProfile?.isSubUser) void apkRefreshEmployeeActivity();
+      setSaveBarrier(false);
+      updateDocumentSaveButton(host);
+      refreshOfflineQueue();
+    }
   }
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && token && sessionExpiry && Date.now() >= sessionExpiry) expireSession();
