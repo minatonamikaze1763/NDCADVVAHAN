@@ -344,6 +344,32 @@
   // API REQUEST
   // ---------------------------------------------------------
 
+
+  async function optimizeExecutivePhoto(file) {
+    if (!file || !["image/png","image/jpeg","image/webp"].includes(file.type) || file.size > 10000000)
+      throw Error("Choose a JPG, PNG or WebP photo smaller than 10 MB.");
+    const bitmap = await createImageBitmap(file);
+    try {
+      let width = bitmap.width, height = bitmap.height;
+      const scale = Math.min(1, 640 / Math.max(width,height));
+      width = Math.max(1,Math.round(width*scale)); height = Math.max(1,Math.round(height*scale));
+      const canvas = document.createElement("canvas");
+      const bytes = value => Math.floor(value.split(",")[1].length*3/4) - (value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0);
+      for(let attempt=0;attempt<16;attempt++){
+        canvas.width = width; canvas.height = height;
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#ffffff";context.fillRect(0,0,width,height);
+        context.drawImage(bitmap,0,0,width,height);
+        for(const quality of [0.8,0.65,0.5,0.38]){
+          const jpeg = canvas.toDataURL("image/jpeg",quality);
+          if(jpeg.startsWith("data:image/jpeg;base64,") && bytes(jpeg)<=110000 && jpeg.length<=155000) return jpeg;
+        }
+        width=Math.max(1,Math.round(width*.78));height=Math.max(1,Math.round(height*.78));
+      }
+      throw Error("Unable to optimize photo below 110 KB. Choose another image.");
+    } finally { bitmap.close(); }
+  }
+
   async function mountCloudSubUsers() {
     const root = $("ndcCloudSubUserSettings");
     if (!root) return;
@@ -351,6 +377,9 @@
     const list = root.querySelector("[data-sub-list]");
     const quota = root.querySelector("[data-sub-quota]");
     const form = root.querySelector("form");
+    const photoInput = form.elements.profilePhoto;
+    const photoPreview = root.querySelector("[data-sub-new-photo-preview]");
+    photoInput.onchange=()=>{const file=photoInput.files?.[0];if(!photoPreview)return;photoPreview.hidden=!file;if(file){const url=URL.createObjectURL(file);photoPreview.onload=()=>URL.revokeObjectURL(url);photoPreview.onerror=()=>URL.revokeObjectURL(url);photoPreview.src=url;}};
     const createButton = form.querySelector("button");
     let limitsLoaded = false;
     createButton.disabled = true;
@@ -367,7 +396,11 @@
         for (const person of data.employees) {
           const row = document.createElement("div");
           row.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #373329";
-          const details = document.createElement("span");
+          const avatar = document.createElement("img");
+           avatar.alt = person.name + " profile photo";
+           avatar.src = person.profilePhoto || "/logo.png";
+           avatar.style.cssText = "width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #d4af37;background:#181818;flex:none";
+           const details = document.createElement("span");
           details.style.cssText = "flex:1;min-width:130px;overflow-wrap:anywhere";
           details.textContent = person.name + " (" + person.username + ") · " + (person.disabled ? "Disabled" : "Active");
           const toggle = document.createElement("button");
@@ -387,7 +420,21 @@
             try{await api("/api/panel/cloud-sub-users/" + encodeURIComponent(person.id),{method:"PATCH",body:JSON.stringify({password})});status.textContent="Password changed and active login revoked.";}
             catch(error){status.textContent=error.message;}finally{reset.disabled=false;}
           };
-          row.append(details,toggle,reset);
+          const replacePhoto = document.createElement("button");
+           replacePhoto.type="button";replacePhoto.className="ndc-text-button";replacePhoto.textContent=person.profilePhoto?"Replace photo":"Add photo";
+           const chooser=document.createElement("input");chooser.type="file";chooser.accept="image/jpeg,image/png,image/webp";chooser.hidden=true;
+           replacePhoto.onclick=()=>chooser.click();
+           chooser.onchange=async()=>{
+             const file=chooser.files?.[0];if(!file)return;
+             replacePhoto.disabled=true;status.textContent="Optimizing and saving executive photo…";
+             try{
+               const profilePhoto=await optimizeExecutivePhoto(file);
+               await api("/api/panel/cloud-sub-users/"+encodeURIComponent(person.id),{method:"PATCH",body:JSON.stringify({profilePhoto})});
+               status.textContent="Employee photo updated. The new photo appears on account refresh.";
+               await refresh();
+             }catch(error){status.textContent=error.message;}finally{replacePhoto.disabled=false;chooser.value="";}
+           };
+           row.append(avatar,details,toggle,reset,replacePhoto,chooser);
           list.append(row);
         }
         if(!data.employees.length)list.textContent="No sales executive IDs yet.";
@@ -405,8 +452,10 @@
       button.disabled=true;status.textContent="Creating secure sales executive login…";
       try{
         const username=form.elements.username.value.trim();
-        await api("/api/panel/cloud-sub-users",{method:"POST",body:JSON.stringify({username,name:form.elements.name.value.trim(),password:form.elements.password.value})});
-        form.reset();status.textContent="Sales executive created. They can sign in to Cloud Workspace with their unique ID.";
+        if(!photoInput.files?.[0])throw Error("Select a profile photo for this executive.");
+         const profilePhoto=await optimizeExecutivePhoto(photoInput.files[0]);
+         await api("/api/panel/cloud-sub-users",{method:"POST",body:JSON.stringify({username,name:form.elements.name.value.trim(),password:form.elements.password.value,profilePhoto})});
+        form.reset();if(photoPreview)photoPreview.hidden=true;status.textContent="Sales executive created. They can sign in to Cloud Workspace with their unique ID.";
         await refresh();
       }catch(error){status.textContent=error.message;button.disabled=false;}
     };
@@ -1256,6 +1305,7 @@
             <label>Executive name<input name="name" maxlength="80" placeholder="Sales executive name" required></label>
             <label>Unique user ID<input name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,31}" autocapitalize="off" spellcheck="false" placeholder="sales_exec01" required></label>
             <label>Password<input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" placeholder="Minimum 12 characters" required></label>
+            <label>Executive photo (mandatory)<input name="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp" required><small>Admin-managed, optimized JPEG · max 110 KB stored</small><img data-sub-new-photo-preview hidden alt="Executive photo preview" style="width:84px;height:84px;border-radius:50%;object-fit:cover;border:2px solid #d4af37;margin-top:10px"></label>
             <button type="submit" class="ndc-home-button" style="align-self:end">Create sales executive</button>
           </form>
           <p data-sub-status role="status" aria-live="polite"></p>
