@@ -120,9 +120,10 @@
     }
     function branchOptions(selector, includeAll) {
       const current = selector.value;
-      selector.replaceChildren(new Option(includeAll ? "All branches" : "Unassigned / no branch", ""));
+      selector.replaceChildren();
+      if(includeAll)selector.add(new Option("All branches",""));
       branches.forEach(b => selector.add(new Option(b.name, b.id)));
-      if(includeAll)selector.add(new Option("Unassigned / no branch","unassigned"));
+      if(!includeAll){const ho=branches.find(b=>b.name.trim().toLowerCase()==="ho");if(ho)selector.value=ho.id;}
       selector.value = [...selector.options].some(option => option.value === current) ? current : "";
     }
     function createField(field, required) {
@@ -169,7 +170,7 @@
     $("invCsvTab").onclick = () => {if(editingVehicle)resetEditor();switchMode("csv");};
     function editVehicle(v){
       if(!canCreateGrn||v.status!=="available"||!v.id)return;
-      editingVehicle=v.id;switchMode("manual");$("invBranch").value=v.branchId||"";
+      editingVehicle=v.id;switchMode("manual");$("invBranch").value=v.branchId||branches.find(b=>b.name.trim().toLowerCase()==="ho")?.id||"";
       for(const f of fields){$("invField_"+f.key).value=v[f.key]??v.fields?.[f.key]??"";}
       $("invManualForm").querySelector("details").open=true;
       $("invManualSave").textContent="Save changes";cancelEdit.hidden=false;message("Editing "+v.chassisNumber);
@@ -278,7 +279,7 @@
           cell.colSpan = 13; empty.append(cell); tbody.append(empty);
         }
         for (const [index,v] of data.vehicles.entries()) {
-          const tr = node("tr"); const branch = branches.find(b => b.id === v.branchId)?.name || "";
+          const tr = node("tr"); const branch = branches.find(b => b.id === v.branchId)?.name || (v.branchId ? "Unknown branch" : "HO");
           const date = d => d && Number.isFinite(new Date(d).getTime()) ? new Date(d).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"2-digit",year:"numeric"}) : "";
           const fields = v.fields || {};
           const labels = ["S.No.","Chassis","Engine","Vehicle model","Variant","Vehicle colour","Registration number","Branch","GRN date","Sale date","Status","Customer name"];
