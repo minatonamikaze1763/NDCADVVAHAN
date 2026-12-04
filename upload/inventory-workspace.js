@@ -123,8 +123,12 @@
       selector.replaceChildren();
       if(includeAll)selector.add(new Option("All branches",""));
       branches.forEach(b => selector.add(new Option(b.name, b.id)));
-      if(!includeAll){const ho=branches.find(b=>b.name.trim().toLowerCase()==="ho");if(ho)selector.value=ho.id;}
-      selector.value = [...selector.options].some(option => option.value === current) ? current : "";
+      const ho=branches.find(b=>b.name.trim().toLowerCase()==="ho");
+      if(includeAll)selector.value=[...selector.options].some(o=>o.value===current)?current:"";
+      else {
+        selector.required=true;
+        selector.value=branches.some(b=>b.id===current)?current:(ho?.id||branches[0]?.id||"");
+      }
     }
     function createField(field, required) {
       const wrap = node("label", null, "inv-field");
