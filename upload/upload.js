@@ -420,7 +420,11 @@
     desktopInventoryTab.type = "button";
     desktopInventoryTab.hidden = true;
     desktopInventoryTab.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Inventory';
-    $("settingsToggle").before(desktopInventoryTab);
+    const home = document.createElement("button");
+    home.id = "desktopHomeTab"; home.className = "quiet"; home.type = "button"; home.hidden = true;
+    home.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/></svg> Home';
+    home.onclick = async () => { if (await ensureActiveSession()) { showWorkspace(); window.scrollTo(0,0); } };
+    $("settingsToggle").before(home, desktopInventoryTab);
     desktopInventoryTab.onclick = () => void showInventory();
   }
   function apkInit() {
@@ -698,6 +702,15 @@
     $("apkAccountTab").setAttribute("aria-current",tab==="account"||tab==="settings"?"page":"false");
     $("apkInventoryTab").setAttribute("aria-current",tab==="inventory"?"page":"false");
   }
+  function desktopNav(view) {
+    if (apkShell) return;
+    const account = $("settingsToggle");
+    account.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account';
+    for (const [id,key] of [["desktopHomeTab","home"],["desktopInventoryTab","inventory"],["settingsToggle","account"]]) {
+      const el = $(id); if (!el) continue;
+      if (view === key) el.setAttribute("aria-current","page"); else el.removeAttribute("aria-current");
+    }
+  }
   async function showInventory() {
     if (!(await ensureActiveSession())) return;
     try {
@@ -711,7 +724,7 @@
       $("customerView").hidden = true;
       if (apkShell) apkSelect("inventory");
       else { apkTab = "inventory"; if ($("apkAccount")) $("apkAccount").hidden = true; $("desktopInventoryTab")?.setAttribute("aria-current","page"); }
-      $("settingsToggle").textContent = "Workspace";
+      $("settingsToggle").textContent = "Workspace"; desktopNav("inventory");
       inventoryWorkspace.root.hidden = false;
       window.scrollTo(0,0);
       await inventoryWorkspace.show();
@@ -728,7 +741,7 @@
     $("appView").querySelector(".intro").hidden=true;
     $("appView").querySelector(".workspace-start-card").hidden=true;
     $("customerView").hidden=true;
-    apkSelect("account");$("apkAccount").desktopSelectProfile?.();$("settingsToggle").textContent="Workspace";window.scrollTo(0,0);void apkRefreshEmployeeActivity();
+    apkSelect("account");$("apkAccount").desktopSelectProfile?.();$("settingsToggle").textContent="Workspace";desktopNav("account");window.scrollTo(0,0);void apkRefreshEmployeeActivity();
   }
 
   function setWelcomeBack(username) {
@@ -738,8 +751,8 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
-  function showApp() { if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = false; apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate(); if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else if(apkProfile)void apkRefreshStatistics(); }
+  function showLogin() { if ($("desktopHomeTab")) $("desktopHomeTab").hidden = true; desktopNav(""); inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showApp() { if ($("desktopHomeTab")) $("desktopHomeTab").hidden = false; desktopNav(apkTab === "inventory" ? "inventory" : apkTab === "home" ? "home" : "account"); if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = false; apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate(); if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else if(apkProfile)void apkRefreshStatistics(); }
   async function loadSettings() {
     const settingsToken = token;
     const data = await request("/api/upload-portal/settings", { cache: "no-store" });
@@ -753,6 +766,7 @@
     status($("settingsStatus"), "");
   }
   function showWorkspace() {
+    desktopNav("home");
     inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
     apkSelect("home");$("appView").querySelector(".workspace-start-card").hidden=false;if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else void apkRefreshStatistics();
     $("settingsView").hidden = true;
@@ -807,14 +821,14 @@
     $("customerResults").closest(".search-card").hidden = true;
     $("customerView").hidden = true;
     $("appView").querySelector(".intro").hidden = true;
-    $("settingsToggle").textContent = "Workspace";
+    $("settingsToggle").textContent = "Workspace"; desktopNav("account");
     try { await loadSettings(); status($("settingsStatus"), ""); }
     catch (error) { status($("settingsStatus"), error.message, "error"); }
     finally {if(!apkShell)$("apkAccount").desktopFinishSettings?.();}
   }
   $("settingsToggle").addEventListener("click", async () => {
     if (!(await ensureActiveSession())) return;
-    if (apkTab==="home") apkShowAccount(); else showWorkspace();
+    if (!apkShell || apkTab==="home") apkShowAccount(); else showWorkspace();
     if(!apkShell && !window.matchMedia("(prefers-reduced-motion: reduce)").matches){
       const panels=apkTab==="home"?[$("apkEmployeeStats"),$("apkStats"),...$("appView").querySelectorAll(".workspace-dashboard,.workspace-use-section")]:[$("apkAccount")];
       for(const panel of panels){if(!panel||panel.hidden||!panel.animate)continue;panel.getAnimations().filter(a=>a.id==="desktop-view-switch").forEach(a=>a.cancel());const animation=panel.animate([{opacity:.35,transform:"translateY(7px)"},{opacity:1,transform:"translateY(0)"}],{duration:240,easing:"cubic-bezier(.2,.7,.2,1)"});animation.id="desktop-view-switch";}
