@@ -34,6 +34,28 @@
       #ndcMobileAppNotice small{display:block;margin-top:16px;color:#cfc6b4;line-height:1.5}
     }
   </style>
+<style>
+@media(max-width:680px){
+#loginView.login-card{width:100%;max-width:440px;box-sizing:border-box;margin:8px auto!important;padding:0!important;display:block;overflow:hidden;border:1px solid #54452a;border-radius:20px;background:#141414;box-shadow:0 12px 36px #0005}
+#loginView[hidden]{display:none!important}
+#loginView .login-showcase{min-height:0!important;padding:18px 20px 12px!important;background:linear-gradient(145deg,#292318,#141414)!important;border:0!important}
+#loginView .login-showcase h1{font-size:26px!important;line-height:1.12;margin:5px 0!important;color:#f6e3ac}
+#loginView .login-showcase .muted,#loginView .login-workflow-copy{display:none!important}
+#loginView .login-form-panel{padding:14px 20px 18px!important;background:#141414!important}
+#loginView .login-form-heading{margin:0 0 12px!important}
+#loginView .login-form-heading .eyebrow,#loginView .login-form-heading h2{display:none!important}
+#loginView .login-form-heading p{font-size:13px;margin:0!important;color:#c6bfae}
+#loginView .login-form{gap:10px!important}
+#loginView .login-form label{font-size:13px;gap:5px!important}
+#loginView .login-form input:not([type=checkbox]),#loginView .login-form select{min-height:44px!important;padding:10px 12px!important;background:#202020;color:#fff;border:1px solid #54452a;border-radius:10px;font-size:16px}
+#loginView .login-form button[type=submit]{min-height:46px;background:linear-gradient(110deg,#e7c66e,#b88a38)!important;color:#17120a!important;border:0;font-weight:750;border-radius:10px}
+#loginView .login-footnote{font-size:11px;line-height:1.35;margin:8px 0 0!important}
+#loginView .login-policy-detail{font-size:0!important;line-height:0!important}
+#loginView .login-policy-detail strong{display:none}
+#loginView .login-policy-detail a{font-size:12px;line-height:1.4;color:#e7c66e}
+#loginView .login-status:empty{display:none}
+}
+</style>
 </head>
 <body>
   <section id="ndcMobileAppNotice" aria-labelledby="ndcMobileAppTitle">
@@ -90,17 +112,17 @@
         </div>
       </div>
       <div class="login-form-panel">
-        <div class="login-form-heading"><p class="eyebrow">SECURE ACCESS</p><h2>Sign in</h2><p class="muted">Use your VAHAN NDC TOOL account credentials.</p></div>
+        <div class="login-form-heading"><p class="eyebrow">SECURE ACCESS</p><h2>Sign in</h2><p class="muted">Use your User ID or registered employee email.</p></div>
         <form id="loginForm" class="form-grid login-form">
           <label id="savedAccountsField" for="savedAccounts" hidden>Saved account<select id="savedAccounts"><option value="">Choose a saved account</option></select></label>
-          <label for="username">Username<input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+          <label for="username">User ID or email<input id="username" placeholder="Enter user ID or employee email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
           <label for="password">Password<div class="password-field"><input id="password" type="password" autocomplete="current-password" required><button id="togglePassword" class="password-toggle secondary" type="button" aria-label="Show password" aria-pressed="false" title="Show password"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
           <label class="remember-account"><input id="rememberAccount" type="checkbox"><span>Remember my account</span></label>
-          <button class="primary full" type="submit">Continue →</button>
+          <button class="primary full" type="submit">Sign in →</button>
         </form>
         <p id="loginStatus" class="status login-status" role="status" aria-live="polite"></p>
         <p class="login-footnote">Cloud access requires an active subscription and valid Cloud Storage entitlement.</p>
-        <p class="login-footnote"><strong>Cloud device login policy:</strong> Standard accounts include one dedicated cloud login. Additional logins may use unused extension device slots. Extension logins take priority and may sign out the oldest excess cloud session. 12-month custom-made offer packs include a higher dedicated Cloud Workspace device login allowance. <a href="/privacy-policy.html#cloud-workspace-authentication">Read the policy</a>.</p>
+        <p class="login-footnote login-policy-detail"><strong>Cloud device login policy:</strong> Standard accounts include one dedicated cloud login. Additional logins may use unused extension device slots. Extension logins take priority and may sign out the oldest excess cloud session. 12-month custom-made offer packs include a higher dedicated Cloud Workspace device login allowance. <a href="/privacy-policy.html#cloud-workspace-authentication">Read the policy</a>.</p>
       </div>
     </section>
     <section id="appView" hidden>
