@@ -395,7 +395,8 @@ public class MainActivity extends Activity {
   long now=SystemClock.elapsedRealtime();
   if(backExitArmed && now-backExitStartedAt<=2000){
    resetBackExitPrompt();
-   super.onBackPressed();
+   CookieManager.getInstance().flush();
+   moveTaskToBack(true);
    return;
   }
   backExitArmed=true;

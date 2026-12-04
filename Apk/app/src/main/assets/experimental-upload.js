@@ -267,7 +267,7 @@
       if (data?.code === "CLOUD_ENTITLEMENT_REQUIRED" || data?.code === "CLOUD_SUBSCRIPTION_REQUIRED") {
         expireSession("Cloud subscription not taken. Choose a Cloud Storage add-on in your customer panel to use /upload.");
       } else if (data?.code === "SESSION_REVOKED") expireSession("This Cloud Workspace session was signed out or revoked. Sign in again to continue.");
-      else if (data?.code === "SESSION_EXPIRED" || response.status === 401 || response.status === 403) expireSession("Your Cloud Workspace session is no longer valid. Sign in again to continue.");
+      else if (data?.code === "SESSION_EXPIRED" || response.status === 401 || (response.status === 403 && (isAuthCheck || ["ACCOUNT_ACCESS_DENIED", "SESSION_SCOPE_MISMATCH", "SUB_USER_EXPIRED", "SUB_USER_DISABLED"].includes(data?.code)))) expireSession("Your Cloud Workspace session is no longer valid. Sign in again to continue.");
       const error = new Error(data?.error || `Request failed (${response.status}).`);
       error.code = data?.code || null;
       throw error;
