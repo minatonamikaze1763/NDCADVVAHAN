@@ -134,7 +134,10 @@ public class MainActivity extends Activity {
   }
   @JavascriptInterface public String updateState(){return trustedPage()?updateState:"{}";}
   @JavascriptInterface public void downloadUpdate(String url,String version){
-   if(!trustedPage()||version==null||!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")||url==null||!url.matches("https://github\\.com/minatonamikaze1763/NDCADVVAHAN/releases/download/ndc-cloud-v"+java.util.regex.Pattern.quote(version)+"-[0-9]+/NDC-Cloud\\.apk"))return;
+   if(!trustedPage())return;
+   if(version==null||!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")||url==null||!url.matches("https://github\\.com/minatonamikaze1763/NDCADVVAHAN/releases/download/ndc-cloud-v"+java.util.regex.Pattern.quote(version)+"-[0-9]+/NDC-Cloud\\.apk")){
+    synchronized(MainActivity.this){if(!updateRunning)setUpdate("error",0,0,"Invalid update release URL or version.",version==null?"":version);}return;
+   }
    synchronized(MainActivity.this){if(updateRunning)return;updateRunning=true;setUpdate("downloading",0,0,"",version);}
    new Thread(()->{
     java.io.File dir=new java.io.File(getFilesDir(),"updates"),part=new java.io.File(dir,"update.part"),apk=new java.io.File(dir,"NDC-Cloud.apk");
