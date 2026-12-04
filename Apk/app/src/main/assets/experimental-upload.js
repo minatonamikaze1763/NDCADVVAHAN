@@ -463,6 +463,30 @@
       body.ndc-apk-shell .doc-state.saved{color:var(--ok)}
       body.ndc-apk-shell .workspace-intro .mobile-intro-copy{color:var(--muted)}
     `;
+    style.textContent += `
+      /* Shared visual system for every Android workspace surface. */
+      body.ndc-apk-shell :is(#customerView,#settingsView,#apkAccount,.customer-form-grid){color:var(--text)}
+      body.ndc-apk-shell :is(#customerView,#settingsView){background:#111214!important;border-color:#303238!important}
+      body.ndc-apk-shell :is(.form20-section,.setting-toggle,.retention-control,.customer-field,.file-details>div){background:#17191e!important;border-color:#34363d!important}
+      body.ndc-apk-shell :is(.customer-form-heading,.settings-heading,.form20-section-heading,.doc-toolbar,.customer-fields){border-color:#303238!important}
+      body.ndc-apk-shell :is(.customer-form-heading h2,.settings-heading h2,.doc-row-header h3,.apk-profile h2,.apk-action span,.form20-section-heading h2){color:#f5f5f5}
+      body.ndc-apk-shell :is(.customer-form-note,.customer-created-date,.doc-state,.file-preview-hint,.file-preview-size,.customer-expiry,.settings-heading .muted){color:#a3a7af}
+      body.ndc-apk-shell :is(.doc-modified,.file-preview-title,.preview-open-icon){background:#d4af3710!important;border-color:#d4af3740!important;color:#f3d77e!important}
+      body.ndc-apk-shell #customerView :is(.doc-actions,.form20-action-strip,.customer-controls) button:not(.danger):not(.primary):not(.doc-delete-action):not(:last-child.customer-dialog-close){background:#1b1d23!important;border-color:#393b42!important;color:#f3d77e}
+      body.ndc-apk-shell #customerView :is(.doc-delete-action,.danger),body.ndc-apk-shell #customerView .customer-controls>button:last-child{background:#351e24!important;border-color:#70404a!important;color:#ffd7d1!important}
+      body.ndc-apk-shell :is(.cloud-saved-indicator,.customer-expiry-shield){background:#62c58a18!important;border-color:#62c58a55!important;color:#62c58a!important}
+      body.ndc-apk-shell .doc-state.saved{color:#62c58a!important}
+      body.ndc-apk-shell :is(.native-preview-dialog,.native-preview-header,.native-preview-content){background:#090b10!important;border-color:#303238!important}
+      body.ndc-apk-shell :is(.customer-dialog-close,.native-preview-close,.camera-flash-toggle){background:#1b1d23!important;border-color:#393b42!important}
+      body.ndc-apk-shell .camera-flash-toggle[aria-pressed="true"]{color:#f3d77e;background:#d4af3720!important;border-color:#d4af37!important}
+      body.ndc-apk-shell input:is([type=checkbox],[type=radio]){accent-color:#d4af37}
+      body.ndc-apk-shell .apk-profile{background:radial-gradient(ellipse at 100% 0%,#d4af3712,transparent 65%),#111214!important;border-top-color:#d4af3770!important}
+      body.ndc-apk-shell .apk-action{box-shadow:none}
+      body.ndc-apk-shell #apkLogout span{color:#ff8177!important}
+      body.ndc-apk-shell :is(#settingsView,#apkAccount) :is(section,fieldset){border-color:#34363d}
+      body.ndc-apk-shell :is(button,input,select,textarea):focus-visible{outline:2px solid #d4af37;outline-offset:2px}
+      body.ndc-apk-shell button:disabled{opacity:.48;box-shadow:none!important}
+    `;
     document.head.append(style);
     document.documentElement.classList.add("ndc-apk-theme");
     document.body.classList.add("ndc-apk-shell");
