@@ -471,6 +471,21 @@
     style.textContent += `
       /* Shared visual system for every Android workspace surface. */
     `;
+    style.textContent += `
+      #settingsToggle,#logout{display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.2}
+      #settingsToggle[hidden],#logout[hidden],#apkDealerShortcut[hidden],.desktop-account-content>[hidden]{display:none!important}
+      #settingsToggle svg,#logout svg{width:15px;height:15px;flex:0 0 15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+      body:not(.ndc-apk-shell) #apkEmployeeStats{padding:10px 12px;margin:10px 0 16px}
+      body:not(.ndc-apk-shell) #apkEmployeeStats .apk-stat{padding:10px 14px;grid-template-rows:auto auto;gap:6px}
+      body:not(.ndc-apk-shell) #apkEmployeeStats h2{font-size:16px;margin-bottom:8px}
+      @media(min-width:800px){body:not(.ndc-apk-shell) #apkEmployeeStats .apk-employee-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+      #apkAccount .desktop-account-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:22px;align-items:start}
+      #apkAccount .desktop-account-layout .apk-actions{display:grid;grid-template-columns:1fr;margin:0;gap:8px;position:sticky;top:90px}
+      #apkAccount .desktop-account-layout .apk-action{padding:10px;min-height:58px}
+      #apkAccount .desktop-account-layout .apk-action[aria-current=page]{border-color:#d4af37;background:#302719}
+      .desktop-account-content{min-width:0}.desktop-account-content .apk-account-hero{margin-top:0}
+      @media(max-width:700px){#apkAccount .desktop-account-layout{grid-template-columns:1fr}#apkAccount .desktop-account-layout .apk-actions{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}}
+    `;
     document.head.append(style);
     
     if(apkShell)document.body.classList.add("ndc-apk-shell");
@@ -481,14 +496,29 @@
     const account=document.createElement("section");account.id="apkAccount";account.hidden=true;
     account.innerHTML='<div class="apk-account-hero"><div><h1>My Account</h1><p class="apk-muted">Dealership workspace</p></div><button id="apkPhotoOpen" type="button" disabled aria-label="View sales executive profile photo"><span id="apkPhotoFallback"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2z"/></svg></span><img id="apkPhoto" alt="Sales executive profile photo" hidden></button></div><div class="apk-profile"><h2 id="apkName">—</h2><p class="apk-muted" id="apkRole">Sales Executive</p><dl><div><dt>Dealership</dt><dd id="apkDealer">—</dd></div><div><dt>User ID</dt><dd id="apkUserId">—</dd></div><div><dt>Mobile number</dt><dd id="apkMobile">—</dd></div><div><dt>Profession</dt><dd id="apkProfession">—</dd></div><div><dt>Employee ID</dt><dd id="apkEmployeeId">—</dd></div><div><dt>Branch / Outlet</dt><dd id="apkBranch">—</dd></div><div><dt>Email</dt><dd id="apkEmail">—</dd></div><div><dt>Joining date</dt><dd id="apkJoining">—</dd></div><div><dt>Reporting manager</dt><dd id="apkManager">—</dd></div><div><dt>Account expiry</dt><dd id="apkExpiry">—</dd></div><div><dt>Sub ID created on</dt><dd id="apkCreated">—</dd></div></dl></div><section id="apkEmployeeSection"><div class="apk-session-card"><h3>Session details</h3><div class="apk-session-grid"><div><small>Active devices</small><strong id="apkMyDevices">—</strong></div><div><small>Last login</small><strong id="apkLastLogin">—</strong></div></div></div><details class="apk-permissions-card"><summary>My access permissions</summary><div id="apkRights"></div></details></section><div class="apk-actions"><button class="apk-action" id="apkDealerShortcut" type="button"><span>Add dealership icon to Home screen<small>Use your saved dealer logo as an Android shortcut</small></span><b>›</b></button><button class="apk-action" id="apkSettings"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></svg></i><span>Settings<small>Existing workspace and app preferences</small></span><b>›</b></button><button class="apk-action" id="apkAbout"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg></i><span>About Account<small>Account access details</small></span><b>›</b></button><button class="apk-action" id="apkSupport"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.3-2 3M12 17v.1"/></svg></i><span>Help &amp; Support<small>Visit NDC support</small></span><b>›</b></button><button class="apk-action" id="apkLogout"><i aria-hidden="true" class="apk-action-icon logout"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg></i><span style="color:#ff7777">Log Out<small>Sign out from this device</small></span><b>›</b></button></div>';
     app.append(account);
+    if(!apkShell){
+      const layout=document.createElement("div");layout.className="desktop-account-layout";
+      const menu=account.querySelector(".apk-actions");menu.setAttribute("aria-label","Account sections");
+      const profileButton=document.createElement("button");profileButton.type="button";profileButton.className="apk-action";profileButton.innerHTML='<i class="apk-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg></i><span>My profile<small>Employee and session details</small></span><b>›</b>';menu.prepend(profileButton);
+      const content=document.createElement("div");content.className="desktop-account-content";
+      const profile=document.createElement("div");profile.id="desktopAccountProfile";profile.append(account.querySelector(".apk-account-hero"),account.querySelector(".apk-profile"),$("apkEmployeeSection"));
+      const info=document.createElement("section");info.id="desktopAccountInfo";info.className="apk-profile";info.hidden=true;
+      content.append(profile,info,$("settingsView"));layout.append(menu,content);account.append(layout);
+      const select=(page,button)=>{profile.hidden=page!=="profile";info.hidden=page!=="info";$("settingsView").hidden=page!=="settings";for(const item of menu.querySelectorAll("button"))item.removeAttribute("aria-current");button.setAttribute("aria-current","page");};
+      profileButton.onclick=()=>select("profile",profileButton);
+      account.desktopSelectProfile=profileButton.onclick;
+      account.desktopSelectSettings=()=>select("settings",$("apkSettings"));
+      account.desktopShowInfo=(title,copy,button)=>{info.replaceChildren();const h=document.createElement("h2");h.textContent=title;const p=document.createElement("p");p.textContent=copy;info.append(h,p);select("info",button);};
+      const logout=$("logout");logout.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg><span>Log out</span>';
+    }
     const nav=document.createElement("nav");nav.id="apkBottomNav";nav.setAttribute("aria-label","App navigation");nav.hidden=true;nav.innerHTML='<button id="apkHomeTab" type="button" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>Home</button><button id="apkAccountTab" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>Account</button>';document.body.append(nav); if(!apkShell)nav.hidden=true;
     $("apkHomeTab").onclick=()=>showWorkspace();
     $("apkAccountTab").onclick=()=>apkShowAccount();
     $("apkDealerShortcut").hidden=true;
     $("apkSettings").onclick=async()=>{if(await ensureActiveSession())await showSettings();};
     $("apkLogout").onclick=()=>$("logout").click();
-    $("apkAbout").onclick=()=>workspaceDialog("Your account uses the dealership cloud allowance and the session limits assigned to your account type.",{title:"About Account"});
-    $("apkSupport").onclick=()=>workspaceDialog("Contact your dealership administrator or NDC support through nextdimensioncustoms.in.",{title:"Help & Support"});
+    $("apkAbout").onclick=()=>!apkShell?account.desktopShowInfo("About Account","Your account uses the dealership cloud allowance and the session limits assigned to your account type.",$("apkAbout")):workspaceDialog("Your account uses the dealership cloud allowance and the session limits assigned to your account type.",{title:"About Account"});
+    $("apkSupport").onclick=()=>!apkShell?account.desktopShowInfo("Help & Support","Contact your dealership administrator or NDC support through nextdimensioncustoms.in.",$("apkSupport")):workspaceDialog("Contact your dealership administrator or NDC support through nextdimensioncustoms.in.",{title:"Help & Support"});
     $("apkPhotoOpen").onclick=()=>{
       const photo=apkProfile?.profilePhoto;
       if(!photo || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))return;
@@ -621,7 +651,7 @@
     $("appView").querySelector(".intro").hidden=true;
     $("appView").querySelector(".workspace-start-card").hidden=true;
     $("customerView").hidden=true;
-    apkSelect("account");$("settingsToggle").textContent="Workspace";window.scrollTo(0,0);void apkRefreshEmployeeActivity();
+    apkSelect("account");$("apkAccount").desktopSelectProfile?.();$("settingsToggle").textContent="Workspace";window.scrollTo(0,0);void apkRefreshEmployeeActivity();
   }
 
   function setWelcomeBack(username) {
@@ -692,7 +722,7 @@
     }catch(error){latest.textContent="Latest version: Unavailable";action.textContent="Retry update check";action.disabled=false;action.onclick=()=>void loadAppUpdates();message.textContent="Could not check the latest release. Please retry.";}
   }
   async function showSettings() {
-    {apkSelect("settings");$("appView").querySelector(".workspace-start-card").hidden=true;$("backToWorkspace").textContent="Back to account";}
+    {apkSelect(apkShell?"settings":"account");if(!apkShell)$("apkAccount").desktopSelectSettings();$("appView").querySelector(".workspace-start-card").hidden=true;$("backToWorkspace").textContent="Back to account";}
     if(apkShell)void loadAppUpdates();
     $("settingsView").hidden = false;
     $("customerResults").closest(".search-card").hidden = true;
