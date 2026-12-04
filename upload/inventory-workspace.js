@@ -97,6 +97,7 @@
       const current = selector.value;
       selector.replaceChildren(new Option(includeAll ? "All branches" : "Unassigned / no branch", ""));
       branches.forEach(b => selector.add(new Option(b.name, b.id)));
+      if(includeAll)selector.add(new Option("Unassigned / no branch","unassigned"));
       selector.value = [...selector.options].some(option => option.value === current) ? current : "";
     }
     function createField(field, required) {
