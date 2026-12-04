@@ -35,6 +35,7 @@
   let customerSmartScanModulePromise = null;
   let customerSmartScan = null;
   let sessionValidationPromise = null;
+  let cloudUnreachable = !navigator.onLine;
   let logoutInProgress = false;
 
   const customerSmartScanVisibility = () => ({ enabled: customerOCREnabled, isNew: !editingCustomerId, purpose: $("customerPurpose").value });
@@ -119,7 +120,11 @@
   }
   function updateDocumentSaveButton(host) {
     const button = host?.querySelector(".save-bar .primary");
-    if (button) button.disabled = !hasPendingDocumentChanges(host);
+    if (button) {
+      const pending = hasPendingDocumentChanges(host);
+      button.disabled = !pending;
+      button.textContent = pending ? (canWorkOffline() && (cloudUnreachable || !navigator.onLine) ? "Save on Device" : "Save selected") : (host.querySelector(".doc-state.ndc-queued") ? "Saved on Device" : "Save selected");
+    }
   }
   let loadingBarrierDepth = 0;
   function setSaveBarrier(active, title = "Preparing your documents", description = "Please wait. Documents are being renamed, compressed, and saved to the cloud.", onCancel = null) {
@@ -218,6 +223,8 @@
       sessionValidationPromise = (async () => {
         try {
           const data = await request("/api/cloud/auth/me");
+          cloudUnreachable = false;
+          updateDocumentSaveButton($("customerView"));
           if (!hasCloudSubscription(data.user)) {
             await rejectCloudSubscription();
             return false;
@@ -233,7 +240,9 @@
           return true;
         } catch (error) {
           if (!token || (sessionExpiry && Date.now() >= sessionExpiry)) return false;
-          status($("searchStatus"), "Could not verify your session because the server is unreachable. Reconnect and retry; your saved session is still available.", "error");
+          cloudUnreachable = error instanceof TypeError || !navigator.onLine;
+          updateDocumentSaveButton($("customerView"));
+          if (!canWorkOffline() || !cloudUnreachable) status($("searchStatus"), "Could not verify your session. Reconnect and retry.", "error");
           return false;
         } finally {
           sessionValidationPromise = null;
@@ -249,8 +258,8 @@
       && (!apkProfile.isSubUser || apkProfile.permissions?.uploadDocuments !== false));
   }
   async function ensureDocumentEditSession() {
-    if (canWorkOffline() && !navigator.onLine) return true;
-    return Boolean(await ensureActiveSession()) || canWorkOffline();
+    if (canWorkOffline() && (cloudUnreachable || !navigator.onLine)) return true;
+    return Boolean(await ensureActiveSession()) || (canWorkOffline() && cloudUnreachable);
   }
   // APK-only secure native queue: never claim a cloud save for a local-only copy.
   let offlineNoticePending = false;
@@ -288,7 +297,7 @@
     if (!row) return;
     row._file = null; row._pages = []; row._nativeCameraPhotos = [];
     const state = row.querySelector(".doc-state");
-    if (state) { state.textContent = "Saved on device · Pending cloud sync"; state.classList.remove("saved"); }
+    if (state) { state.textContent = "Saved on device · Queued"; state.classList.remove("saved"); state.classList.add("ndc-queued"); state.style.color = "#e6c66b"; }
   }
   function resumeNativeOfflineSync() {
     if (!apkShell || !token || sessionExpiry <= Date.now() || !apkProfile) return;
@@ -331,10 +340,10 @@
     const isAuthCheck = path === "/api/cloud/auth/login" || path === "/api/cloud/auth/me";
     const nativeDocumentPut = apkShell && options.method === "PUT" && options.body instanceof Blob
       && /^\/api\/upload-portal\/customers\/[A-Za-z0-9_-]+\/documents\/[a-z0-9-]+$/.test(path);
-    if (nativeDocumentPut && token && sessionExpiry > Date.now() && !navigator.onLine)
+    if (nativeDocumentPut && canWorkOffline() && (cloudUnreachable || !navigator.onLine))
       return queueNativeUpload(path, options);
     if (!isAuthCheck && !(await ensureActiveSession())) {
-      if (nativeDocumentPut && token && sessionExpiry > Date.now()) return queueNativeUpload(path, options);
+      if (nativeDocumentPut && canWorkOffline() && cloudUnreachable) return queueNativeUpload(path, options);
       throw new Error(token
         ? "Session could not be verified. Check your connection and retry."
         : "Your session is no longer valid. Sign in again to continue.");
@@ -358,7 +367,7 @@
     let response;
     try { response = await fetch(API + path, { ...options, headers }); }
     catch (error) {
-      if (nativeDocumentPut && token && sessionExpiry > Date.now()) return queueNativeUpload(path, options);
+      if (nativeDocumentPut && canWorkOffline()) { cloudUnreachable = true; return queueNativeUpload(path, options); }
       throw error;
     }
     const type = response.headers.get("content-type") || "";
@@ -2647,9 +2656,7 @@
   async function saveDocuments(customer, host, button) {
     if (!hasPendingDocumentChanges(host)) return;
     button.disabled = true;
-    const canStoreOffline = apkShell && token && sessionExpiry > Date.now() && apkProfile
-      && (!apkProfile.isSubUser || apkProfile.permissions?.uploadDocuments !== false);
-    if (!(canStoreOffline && !navigator.onLine) && !(await ensureActiveSession()) && !canStoreOffline) {
+    if (!(canWorkOffline() && (cloudUnreachable || !navigator.onLine)) && !(await ensureActiveSession()) && !(canWorkOffline() && cloudUnreachable)) {
       updateDocumentSaveButton(host); return;
     }
     setSaveBarrier(true);
@@ -2790,8 +2797,8 @@
   };
   if(apkShell) {
     apkInit();
-    window.addEventListener("online", () => { try { window.NdcDownload?.scheduleOfflineSync?.(); } catch (_) {} refreshOfflineQueue(); });
-    window.addEventListener("offline", refreshOfflineQueue);
+    window.addEventListener("online", () => { cloudUnreachable = false; updateDocumentSaveButton($("customerView")); try { window.NdcDownload?.scheduleOfflineSync?.(); } catch (_) {} refreshOfflineQueue(); });
+    window.addEventListener("offline", () => { cloudUnreachable = true; updateDocumentSaveButton($("customerView")); refreshOfflineQueue(); });
     setInterval(() => { if (!document.hidden && apkProfile) refreshOfflineQueue(); }, 15000);
   }
   void validate();
