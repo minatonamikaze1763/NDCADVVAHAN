@@ -8,6 +8,20 @@ import android.view.*;
 import android.widget.*;
 public class MainActivity extends Activity {
  private WebView web;
+ private volatile boolean updateRunning;
+ private volatile String updateState="{}";
+ private void setUpdate(String status,long done,long total,String error,String version){
+  try{updateState=new org.json.JSONObject().put("status",status).put("done",done).put("total",total).put("error",error==null?"":error).put("version",version).toString();}catch(Exception ignored){}
+ }
+ private void verifyUpdate(java.io.File file,String version)throws Exception{
+  android.content.pm.PackageManager pm=getPackageManager();
+  int flags=Build.VERSION.SDK_INT>=28?android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES:android.content.pm.PackageManager.GET_SIGNATURES;
+  android.content.pm.PackageInfo candidate=pm.getPackageArchiveInfo(file.getAbsolutePath(),flags),current=pm.getPackageInfo(getPackageName(),flags);
+  if(candidate==null||!getPackageName().equals(candidate.packageName)||!version.equals(candidate.versionName)||candidate.versionCode<=current.versionCode)throw new java.io.IOException("Invalid update package or version");
+  android.content.pm.Signature[] a=Build.VERSION.SDK_INT>=28?candidate.signingInfo.getApkContentsSigners():candidate.signatures,b=Build.VERSION.SDK_INT>=28?current.signingInfo.getApkContentsSigners():current.signatures;
+  if(a==null||b==null||!new java.util.HashSet<>(java.util.Arrays.asList(a)).equals(new java.util.HashSet<>(java.util.Arrays.asList(b))))throw new java.io.IOException("Update signature does not match installed app");
+ }
+
  private ProgressDialog nativeBusy;
  private boolean locked;
  private final java.util.concurrent.ConcurrentHashMap<String,byte[]> transientFiles=new java.util.concurrent.ConcurrentHashMap<>();
@@ -118,15 +132,41 @@ public class MainActivity extends Activity {
   @JavascriptInterface public String installedVersion(){
    try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "";}
   }
+  @JavascriptInterface public String updateState(){return trustedPage()?updateState:"{}";}
   @JavascriptInterface public void downloadUpdate(String url,String version){
-   runOnUiThread(()->{
-    if(!trustedPage()||version==null||!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")||url==null||!url.matches("https://github\\.com/minatonamikaze1763/NDCADVVAHAN/releases/download/ndc-cloud-v"+java.util.regex.Pattern.quote(version)+"-[0-9]+/NDC-Cloud\\.apk"))return;
+   if(!trustedPage()||version==null||!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")||url==null||!url.matches("https://github\\.com/minatonamikaze1763/NDCADVVAHAN/releases/download/ndc-cloud-v"+java.util.regex.Pattern.quote(version)+"-[0-9]+/NDC-Cloud\\.apk"))return;
+   synchronized(MainActivity.this){if(updateRunning)return;updateRunning=true;setUpdate("downloading",0,0,"",version);}
+   new Thread(()->{
+    java.io.File dir=new java.io.File(getFilesDir(),"updates"),part=new java.io.File(dir,"update.part"),apk=new java.io.File(dir,"NDC-Cloud.apk");
     try{
-     Intent browser=new Intent(Intent.ACTION_VIEW,Uri.parse(url));
-     browser.addCategory(Intent.CATEGORY_BROWSABLE);
-     browser.setPackage("com.android.chrome");
-     try{startActivity(browser);}catch(android.content.ActivityNotFoundException missingChrome){browser.setPackage(null);startActivity(browser);}
-    }catch(Exception e){android.widget.Toast.makeText(MainActivity.this,"Unable to download update",android.widget.Toast.LENGTH_LONG).show();}
+     if(!dir.exists()&&!dir.mkdirs())throw new java.io.IOException("Cannot create update folder");
+     java.net.URL target=new java.net.URL(url);java.net.HttpURLConnection c=null;
+     try{
+      for(int redirects=0;;redirects++){
+       String host=target.getHost();
+       if(!"https".equals(target.getProtocol())||!("github.com".equals(host)||"release-assets.githubusercontent.com".equals(host)||"objects.githubusercontent.com".equals(host)))throw new java.io.IOException("Untrusted download host");
+       c=(java.net.HttpURLConnection)target.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(30000);
+       int code=c.getResponseCode();if(code>=300&&code<400){String next=c.getHeaderField("Location");c.disconnect();c=null;if(next==null||redirects>=5)throw new java.io.IOException("Invalid redirect");target=new java.net.URL(target,next);continue;}if(code!=200)throw new java.io.IOException("Download failed ("+code+")");break;
+      }
+      long total=c.getContentLengthLong(),done=0,last=0;
+      try(java.io.InputStream in=c.getInputStream();java.io.FileOutputStream out=new java.io.FileOutputStream(part)){byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1){done+=n;if(done>300000000L)throw new java.io.IOException("Update too large");out.write(buf,0,n);if(android.os.SystemClock.elapsedRealtime()-last>250){setUpdate("downloading",done,total,"",version);last=android.os.SystemClock.elapsedRealtime();}}}
+      if(total>0&&done!=total)throw new java.io.IOException("Incomplete download");
+      verifyUpdate(part,version);
+      if(apk.exists()&&!apk.delete())throw new java.io.IOException("Cannot replace update");
+      if(!part.renameTo(apk))throw new java.io.IOException("Cannot save update");
+      setUpdate("ready",done,done,"",version);
+     }finally{if(c!=null)c.disconnect();}
+    }catch(Exception e){part.delete();setUpdate("error",0,0,e.getMessage(),version);}finally{updateRunning=false;}
+   }).start();
+  }
+  @JavascriptInterface public void installUpdate(){
+   runOnUiThread(()->{if(!trustedPage()||updateRunning)return;
+    try{
+     org.json.JSONObject state=new org.json.JSONObject(updateState);if(!"ready".equals(state.optString("status")))return;
+     java.io.File apk=new java.io.File(getFilesDir(),"updates/NDC-Cloud.apk");verifyUpdate(apk,state.getString("version"));
+     if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));return;}
+     Uri uri=tempUri(apk);Intent install=new Intent(Intent.ACTION_VIEW);install.setDataAndType(uri,"application/vnd.android.package-archive");install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);install.setClipData(ClipData.newRawUri("NDC update",uri));startActivity(install);
+    }catch(Exception e){Toast.makeText(MainActivity.this,"Cannot open installer: "+e.getMessage(),Toast.LENGTH_LONG).show();}
    });
   }
 
