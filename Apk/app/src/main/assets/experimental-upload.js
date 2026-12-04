@@ -416,9 +416,9 @@
       #apkAccount h1{font-size:28px;margin:12px 0}
       .apk-account-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:10px 0 16px}
       .apk-account-hero>div{min-width:0;flex:1}
-      #apkPhotoOpen{flex:0 0 98px;width:98px;height:98px;border-radius:50%;border:2px solid #d4af37;background:#1b1d23;padding:3px;overflow:hidden;display:grid;place-items:center;cursor:zoom-in;box-shadow:0 0 0 5px #d4af3715}
+      #apkPhotoOpen{flex:0 0 98px;width:98px;height:98px;aspect-ratio:1 / 1;min-width:98px;min-height:98px;box-sizing:border-box;border-radius:50%;border:2px solid #d4af37;background:#1b1d23;padding:0;overflow:hidden;display:block;cursor:zoom-in;box-shadow:0 0 0 5px #d4af3715}
       #apkPhotoOpen:disabled{cursor:default;opacity:1}
-      #apkPhoto{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+      #apkPhoto{width:100%;height:100%;aspect-ratio:1 / 1;box-sizing:border-box;border-radius:50%;object-fit:cover;object-position:center;display:block}
       #apkPhotoFallback{display:grid;place-items:center;color:#d4af37}
       #apkPhotoFallback svg{width:48px;height:48px;fill:none;stroke:currentColor;stroke-width:1.6}
       #apkPhoto[hidden],#apkPhotoFallback[hidden]{display:none!important}
