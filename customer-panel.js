@@ -1438,7 +1438,7 @@
           <p data-sub-status role="status" aria-live="polite"></p>
           <div data-sub-list aria-live="polite"></div>
         </section>
-        <section class="ndc-panel-card ndc-dealer-logo-card" id="ndcDealerLogoSettings" style="padding:clamp(16px,4vw,28px)">
+        <section class="ndc-panel-card ndc-dealer-logo-card" id="ndcDealerLogoSettings" hidden style="display:none!important">
           <span class="ndc-eyebrow">DEALERSHIP BRANDING</span><h2 style="margin:8px 0">Custom Dealer Logo</h2><p>Personalize your VAHAN Cloud workspace across your devices.</p>
           <div style="display:flex;align-items:center;gap:16px;padding:16px;border:1px solid #39352a;border-radius:14px;background:#101010;margin:16px 0">
             <img data-dealer-logo-preview src="/logo.png" alt="Dealership logo preview" style="width:88px;height:88px;flex:none;object-fit:contain;border-radius:12px;background:#202020">
@@ -1702,7 +1702,7 @@
     if (["profile", "security", "payments"].includes(activeSection)) sectionHTML += emailSettings(account);
     if (activeSection === 'security') sectionHTML += '<aside class="ndc-security-note" aria-label="Security information"><span class="ndc-security-icon" aria-hidden="true">🔒</span><div><h2>Security information</h2><p><strong>VAHAN Cloud:</strong> Documents you upload are sent over HTTPS and stored encrypted at rest in the configured MongoDB Atlas storage. Signed-in users in your registered dealership account can retrieve them. Cloud records and files are retained for 30 days and then automatically deleted.</p><p><strong>Desktop extension workflow:</strong> When you select local customer folders directly in the extension, matching and preparation happen on your device. Account and subscription checks do not send those local document files to NDC. The extension submits selected files to the official VAHAN portal as part of your workflow.</p><p class="ndc-security-foot">Manage Cloud retention in workspace settings. Account, subscription and login security records are maintained separately. <a href="privacy-policy.html">Read our privacy policy ↗</a></p></div></aside>';
     content.innerHTML = sectionHTML;
-    if (activeSection === "cloud-storage") { void mountDealerLogo(); void mountCloudSubUsers(); }
+    if (activeSection === "cloud-storage") { void mountCloudSubUsers(); }
     if (activeSection === "cloud-storage" && account.isGoogleDriveAllowed === true) {
       applyGoogleDriveDashboardVisibility();
       void mountGoogleDriveIntegration();
