@@ -535,7 +535,7 @@
     if(apkShell){
       document.body.classList.add("ndc-apk-shell");
       const keyboardStyle=document.createElement("style");
-      keyboardStyle.textContent="body.ndc-ime-open #apkBottomNav{display:none!important} body.ndc-ime-open #ndcInventoryView{padding-bottom:16px!important} body.ndc-ime-open main{scroll-padding-bottom:16px}";
+      keyboardStyle.textContent="body.ndc-ime-open #apkBottomNav{display:none!important} body.ndc-ime-open #customerDialog{max-height:calc(100dvh - 24px)} body.ndc-ime-open #ndcInventoryView{padding-bottom:16px!important} body.ndc-ime-open main{scroll-padding-bottom:16px}";
       document.head.append(keyboardStyle);
       const viewport=window.visualViewport;
       const height=()=>viewport?.height||window.innerHeight;
@@ -1240,14 +1240,27 @@
   // A five-digit VIN suffix retrieves only stock owned by the active dealership.
   const stockChassis = $("chassisNumber");
   let stockLookupPending = false;
-  async function lookupStockSuffix() {
+  async function lookupStockSuffix(selectedVehicle = null) {
     const last5 = stockChassis.value.trim();
     if (editingCustomerId || stockLookupPending || !/^\d{5}$/.test(last5)) return;
     stockLookupPending = true;
     try {
-      if (!window.NdcInventory?.create) throw Error("Inventory unavailable.");
-      if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request });
-      const vehicle = await inventoryWorkspace.lookup(last5);
+      stockLookupFeedback.textContent = "Searching available stock…";
+      const data = await request("/api/upload-portal/inventory/lookup?last5="+encodeURIComponent(last5),{cache:"no-store"});
+      if(stockChassis.value.trim()!==last5 || !$("customerDialog").open)return;
+      if(data.truncated)throw Error("Too many matches. Enter the full chassis number.");
+      if(!data.matches?.length)throw Error("No available vehicle matches "+last5+".");
+      let vehicle=data.matches[0];
+      if(data.matches.length>1){
+        stockLookupFeedback.textContent="Select matching vehicle:";
+        stockLookupChoices.replaceChildren();
+        for(const match of data.matches){
+          const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=match.chassisNumber+" · "+match.engineNumber;
+          button.onclick=()=>{stockLookupChoices.replaceChildren();void lookupStockSuffix(match);};stockLookupChoices.append(button);
+        }
+        if(!selectedVehicle)return;
+        vehicle=selectedVehicle;
+      }
       if (!vehicle || stockChassis.value.trim() !== last5 || !$("customerDialog").open) return;
       if (vehicle.engineNumber) $("engineNumber").value = vehicle.engineNumber;
       const values = vehicle.fields || {};
@@ -1283,9 +1296,9 @@
         control.dispatchEvent(new Event("input",{bubbles:true}));
       }
       $("chassisNumber").value = vehicle.chassisNumber;
-      inventoryWorkspace.toast("Vehicle found in stock. Available GRN fields were filled.");
+      stockLookupChoices.replaceChildren(); stockLookupFeedback.textContent = "Vehicle found. Stock details filled.";
     } catch (error) {
-      status($("createStatus"), error.message || "Inventory lookup unavailable.", "error");
+      stockLookupFeedback.textContent = error.message || "Inventory lookup unavailable.";
     } finally { stockLookupPending = false; }
   }
   stockChassis.addEventListener("keydown", event => {
@@ -1300,7 +1313,12 @@
   stockLookupButton.textContent = "Lookup stock";
   stockLookupButton.style.cssText = "min-height:44px;margin-top:8px;touch-action:manipulation";
   stockLookupButton.onclick = () => void lookupStockSuffix();
-  stockChassis.after(stockLookupButton);
+  const stockLookupFeedback=document.createElement("div");stockLookupFeedback.setAttribute("role","status");stockLookupFeedback.style.cssText="font-size:12px;color:var(--gold2,#e5c65c);margin-top:4px";
+  const stockLookupChoices=document.createElement("div");stockLookupChoices.style.cssText="display:grid;gap:6px";
+  stockChassis.after(stockLookupButton,stockLookupFeedback,stockLookupChoices);
+  let suffixTimer;
+  stockChassis.addEventListener("input",()=>{clearTimeout(suffixTimer);stockLookupFeedback.textContent="";stockLookupChoices.replaceChildren();if(/^\d{5}$/.test(stockChassis.value.trim()))suffixTimer=setTimeout(()=>void lookupStockSuffix(),450);});
+  $("customerDialog").addEventListener("close",()=>{clearTimeout(suffixTimer);stockLookupFeedback.textContent="";stockLookupChoices.replaceChildren();});
 
   function validateExShowroomPrice() {
     const field = $("exShowroomPrice");
