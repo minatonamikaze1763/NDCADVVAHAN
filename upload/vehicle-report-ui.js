@@ -93,7 +93,8 @@
     dialog.addEventListener("close", () => dialog.remove(), { once: true });
     return dialog;
   }
-  function mountCustomer({ customer, toolbar, request, downloadBlob, onEdit }) {
+  function mountCustomer({ customer, toolbar, request, downloadBlob, onEdit, downloadType }) {
+    if (downloadType) return openPrint(downloadType, true);
     if (!toolbar || toolbar.querySelector(".ndc-vehicle-print-actions-short")) return;
     const group = document.createElement("div");
     group.className = "ndc-vehicle-print-actions-short";
@@ -130,6 +131,7 @@
       q("state").value = /^telangana$/i.test(text(customer.stateName)) ? "36" : /^andhra pradesh$/i.test(text(customer.stateName)) ? "37" : "";
       const dismiss = () => { if (dialog.open) dialog.close(); };
       q("close").onclick = dismiss; q("cancel").onclick = dismiss;
+      q("edit").hidden = !onEdit;
       q("edit").onclick = () => { dismiss(); onEdit?.(); };
       const warning = q("warning"), print = q("print");
       if (downloadOnly) print.textContent = "Download PDF";
