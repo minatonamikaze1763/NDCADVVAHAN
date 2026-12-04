@@ -280,14 +280,14 @@
             zip.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>';const zipLabel=node("span","ZIP");zip.append(zipLabel);
             zip.onclick=async()=>{zip.disabled=true;zipLabel.textContent="Preparing…";try{
               const id=encodeURIComponent(v.customer.id),data=await request("/api/upload-portal/customers/"+id),customer=data.customer;
-              if(!customer||!Object.keys(customer.documents||{}).length)throw Error("No uploaded documents available for this customer.");
+              if(!customer)throw Error("Customer record unavailable.");
               const blob=await request("/api/upload-portal/customers/"+id+"/documents.zip",{},true);
               const safe=value=>String(value||"customer").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,80)||"customer";
               const filename=safe(customer.customerName)+"_"+safe(customer.chassisNumber)+".zip";
               if(typeof window.NdcDownload?.save==="function"){const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});window.NdcDownload.save(dataUrl,filename);}
               else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
             }catch(e){toast(e.message||"Unable to download ZIP.");}finally{zip.disabled=false;zipLabel.textContent="ZIP";}};
-            actions.append(zip);docs.append(actions);
+            zip.hidden=false;actions.append(zip);docs.append(actions);
           }else docs.classList.add("inv-empty-field");
           tr.append(docs);tbody.append(tr);
         }
