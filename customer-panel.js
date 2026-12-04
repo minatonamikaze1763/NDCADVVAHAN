@@ -395,15 +395,15 @@
       for(const branch of branchOptions)newBranchSelect.add(new Option(branch.name,branch.name));
       branchList.replaceChildren();
       for(const branch of branchOptions){
-        const line=document.createElement("div");line.style.cssText="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0";
-        const name=document.createElement("strong");name.textContent=branch.name;name.style.flex="1";
-        const edit=document.createElement("button");edit.type="button";edit.className="ndc-text-button";edit.textContent="Rename";
+        const line=document.createElement("div");line.className="ndc-branch-row";
+        const name=document.createElement("strong");name.className="ndc-branch-name";name.textContent=branch.name;
+        const edit=document.createElement("button");edit.type="button";edit.className="ndc-text-button ndc-branch-edit";edit.textContent="Rename";
         edit.onclick=async()=>{const next=prompt("Rename branch",branch.name);if(next===null||!next.trim()||next.trim()===branch.name)return;try{await api("/api/panel/cloud-sub-user-branches/"+encodeURIComponent(branch.id),{method:"PATCH",body:JSON.stringify({name:next.trim()})});status.textContent="Branch renamed and employee assignments updated.";await refresh();}catch(e){status.textContent=e.message;}};
-        const remove=document.createElement("button");remove.type="button";remove.className="ndc-text-button";remove.textContent="Delete";
+        const remove=document.createElement("button");remove.type="button";remove.className="ndc-text-button ndc-branch-delete";remove.textContent="Delete";
         remove.onclick=async()=>{if(!confirm("Delete branch "+branch.name+"? Employees must be reassigned first."))return;try{await api("/api/panel/cloud-sub-user-branches/"+encodeURIComponent(branch.id),{method:"DELETE"});status.textContent="Branch removed.";await refresh();}catch(e){status.textContent=e.message;}};
         line.append(name,edit,remove);branchList.append(line);
       }
-      if(!branchOptions.length)branchList.textContent="No branches added yet.";
+      if(!branchOptions.length){const empty=document.createElement("div");empty.className="ndc-branch-empty";empty.textContent="No branches added yet.";branchList.append(empty);}
     };
     branchCreate.onclick=async()=>{const name=branchName.value.trim();if(!name)return;branchCreate.disabled=true;try{await api("/api/panel/cloud-sub-user-branches",{method:"POST",body:JSON.stringify({name})});branchName.value="";status.textContent="Branch added.";await refresh();}catch(e){status.textContent=e.message;}finally{branchCreate.disabled=false;}};
     createButton.disabled = true;
