@@ -576,6 +576,8 @@
       .apk-profile,.apk-action,.apk-stat{border:1px solid #51452b;border-radius:16px;background:linear-gradient(135deg,#171614,#211c12);padding:16px}
       .apk-profile dl{margin:12px 0 0}.apk-profile dl div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #39342a;padding:12px 0}.apk-profile dd{margin:0;text-align:right;overflow-wrap:anywhere}
       .apk-profile dt,.apk-muted{color:#bcb6a9;font-size:13px}
+      #apkGeneralContent > .apk-actions:first-child{margin-top:0}
+      #apkGeneralContent #apkDealerShortcut{margin-top:12px}
       .apk-actions{display:grid;gap:12px;margin-top:18px}.apk-action{display:flex;align-items:center;justify-content:space-between;text-align:left;color:#f4f0e5;width:100%}.apk-action small{display:block;color:#bcb6a9;margin-top:4px}.apk-action b{color:#e9ca70}
       #apkStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
       #apkEmployeeStats{margin:12px 0;padding:14px;border:1px solid #d4af37;border-radius:18px;background:linear-gradient(135deg,#131416,#1d1c19)}
