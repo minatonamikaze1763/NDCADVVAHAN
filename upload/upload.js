@@ -1241,13 +1241,13 @@
   const stockChassis = $("chassisNumber");
   let stockLookupPending = false;
   async function lookupStockSuffix(selectedVehicle = null) {
-    const last5 = stockChassis.value.trim();
-    if (editingCustomerId || stockLookupPending || !/^\d{5}$/.test(last5)) return;
+    const last5 = stockChassis.value.trim().toUpperCase();
+    if (editingCustomerId || stockLookupPending || !/^[A-Z0-9]{5}$/.test(last5)) return;
     stockLookupPending = true;
     try {
       stockLookupFeedback.textContent = "Searching available stock…";
       const data = await request("/api/upload-portal/inventory/lookup?last5="+encodeURIComponent(last5),{cache:"no-store"});
-      if(stockChassis.value.trim()!==last5 || !$("customerDialog").open)return;
+      if(stockChassis.value.trim().toUpperCase()!==last5 || !$("customerDialog").open)return;
       if(data.truncated)throw Error("Too many matches. Enter the full chassis number.");
       if(!data.matches?.length)throw Error("No available vehicle matches "+last5+".");
       let vehicle=data.matches[0];
@@ -1261,7 +1261,7 @@
         if(!selectedVehicle)return;
         vehicle=selectedVehicle;
       }
-      if (!vehicle || stockChassis.value.trim() !== last5 || !$("customerDialog").open) return;
+      if (!vehicle || stockChassis.value.trim().toUpperCase() !== last5 || !$("customerDialog").open) return;
       if (vehicle.engineNumber) $("engineNumber").value = vehicle.engineNumber;
       const values = vehicle.fields || {};
       // Resolve either stored option codes or human-readable CSV labels.
@@ -1302,7 +1302,7 @@
     } finally { stockLookupPending = false; }
   }
   stockChassis.addEventListener("keydown", event => {
-    if (event.key === "Enter" && /^\d{5}$/.test(stockChassis.value.trim())) event.preventDefault();
+    if (event.key === "Enter" && /^[A-Z0-9]{5}$/.test(stockChassis.value.trim().toUpperCase())) event.preventDefault();
   });
   const stockLookupButton = document.createElement("button");
   stockLookupButton.type = "button";
@@ -1312,7 +1312,7 @@
   stockLookupButton.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>';
   stockLookupButton.style.cssText="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:calc(100% - 12px);min-height:0;padding:0;margin:0;display:grid;place-items:center;color:#f2d477;background:#302817;border:1px solid #8b712f;border-radius:8px;cursor:pointer;touch-action:manipulation";
   stockLookupButton.onclick = () => {
-    if (!/^\d{5}$/.test(stockChassis.value.trim())) {stockLookupFeedback.textContent="Enter the last 5 chassis digits to search.";return;}
+    if (!/^[A-Z0-9]{5}$/.test(stockChassis.value.trim().toUpperCase())) {stockLookupFeedback.textContent="Enter the last 5 chassis characters to search.";return;}
     void lookupStockSuffix();
   };
   const stockLookupFeedback=document.createElement("div");stockLookupFeedback.setAttribute("role","status");stockLookupFeedback.style.cssText="font-size:12px;color:var(--gold2,#e5c65c);margin-top:4px";
