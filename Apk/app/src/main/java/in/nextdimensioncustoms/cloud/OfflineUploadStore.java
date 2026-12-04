@@ -22,8 +22,13 @@ final class OfflineUploadStore {
  private static final int MAX_DOCUMENT_BYTES = 1024 * 1024;
  private static final int MAX_PENDING = 150;
  private final Context context;
+ private static OfflineUploadStore instance;
 
- OfflineUploadStore(Context context) { this.context = context.getApplicationContext(); }
+ static synchronized OfflineUploadStore get(Context context) {
+  if (instance == null) instance = new OfflineUploadStore(context);
+  return instance;
+ }
+ private OfflineUploadStore(Context context) { this.context = context.getApplicationContext(); }
 
  private File directory() throws IOException {
   File directory = new File(context.getFilesDir(), "offline-uploads");
