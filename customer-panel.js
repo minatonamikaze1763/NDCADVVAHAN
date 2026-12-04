@@ -1438,7 +1438,7 @@
           <p data-sub-status role="status" aria-live="polite"></p>
           <div data-sub-list aria-live="polite"></div>
         </section>
-        <section class="ndc-panel-card ndc-dealer-logo-card" id="ndcDealerLogoSettings" hidden style="display:none!important">
+        <section class="ndc-panel-card ndc-dealer-logo-card" id="ndcDealerLogoSettings">
           <span class="ndc-eyebrow">DEALERSHIP BRANDING</span><h2 style="margin:8px 0">Custom Dealer Logo</h2><p>Personalize your VAHAN Cloud workspace across your devices.</p>
           <div style="display:flex;align-items:center;gap:16px;padding:16px;border:1px solid #39352a;border-radius:14px;background:#101010;margin:16px 0">
             <img data-dealer-logo-preview src="/logo.png" alt="Dealership logo preview" style="width:88px;height:88px;flex:none;object-fit:contain;border-radius:12px;background:#202020">
