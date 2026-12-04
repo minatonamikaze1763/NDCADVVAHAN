@@ -1180,8 +1180,18 @@
       const vehicle = await inventoryWorkspace.lookup(last5);
       if (!vehicle) return;
       const values = vehicle.fields || {};
+      // Resolve either stored option codes or human-readable CSV labels.
+      const choose = (control, raw) => {
+        if (!control || raw == null || String(raw).trim() === "") return false;
+        if (control.tagName !== "SELECT") { control.value = String(raw); return true; }
+        const wanted = String(raw).trim().toLowerCase();
+        const option = [...control.options].find(o =>
+          o.value.toLowerCase() === wanted || o.textContent.trim().toLowerCase() === wanted);
+        if (!option) return false;
+        control.value = option.value; return true;
+      };
       // Changing the state/district first preserves the existing dependent mandal options.
-      if (values.stateName && $("stateName")) $("stateName").value = values.stateName;
+      if (values.stateName) choose($("stateName"), values.stateName);
       if (values.stateName || values.districtCode || values.talukaCode || values.talukaName) {
         const districts = (window.NDC_TELANGANA_DISTRICT_MANDALS || []).filter(x => x.stateName === $("stateName").value);
         const district = districts.find(x => String(x.districtCode) === String(values.districtCode) || x.district.toLowerCase() === String(values.districtCode || "").toLowerCase());
@@ -1191,14 +1201,14 @@
           x.name.toLowerCase() === String(values.talukaName || values.talukaCode || "").toLowerCase());
         syncDistrictOptions(code, mandal?.value || values.talukaCode || $("talukaCode").value);
       }
-      if (values.addressFillType && $("addressFillType")) { $("addressFillType").value = values.addressFillType; syncAddressFields(); }
-      if (values.paymentMode && $("paymentMode")) { $("paymentMode").value = values.paymentMode; syncFinancerField(); }
+      if (choose($("addressFillType"), values.addressFillType)) syncAddressFields();
+      if (choose($("paymentMode"), values.paymentMode)) syncFinancerField();
       for (const [key, raw] of Object.entries(values)) {
         if (["stateName","districtCode","talukaCode","talukaName","addressFillType","customerPurpose","paymentMode","invoiceNumber","invoiceDate"].includes(key)) continue;
         const control = $(key);
         if (!control || !control.closest("#customerForm") || raw === null || raw === undefined || String(raw).trim() === "") continue;
         const val = key === "aadhaarNumber" ? String(raw).replace(/\D/g,"").replace(/(.{4})(?=.)/g,"$1 ") : String(raw);
-        control.value = val;
+        if (!choose(control, val)) continue;
         control.dispatchEvent(new Event("input",{bubbles:true}));
       }
       $("chassisNumber").value = vehicle.chassisNumber;
