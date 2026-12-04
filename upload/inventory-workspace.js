@@ -236,7 +236,7 @@
     }
     return {
       root, toast, lookup,
-      async show() { root.hidden = false; await loadMeta(); await loadStock(); },
+      async show() { root.hidden = false; root.setAttribute("aria-busy","true"); $("invStockInfo").textContent = "Loading inventory…"; try { await loadMeta(); if (!root.hidden) await loadStock(); } finally { root.removeAttribute("aria-busy"); } },
       hide() { root.hidden = true; }
     };
   }
