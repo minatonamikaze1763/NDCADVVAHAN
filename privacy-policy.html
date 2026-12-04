@@ -564,7 +564,8 @@
               </li>
               <li>
                 <strong>Login and security information:</strong> Session tokens
-                or identifiers, IP addresses, browser information and login
+                or identifiers, IP addresses, browser information, device identifiers,
+                login platform (website or Android app), session timestamps, revocation status and login
                 activity used to verify access, manage sessions and protect
                 accounts.
               </li>
@@ -667,7 +668,7 @@
               keeps no account or login records.
             </p>
             <p>
-              Security measures include HTTPS, password hashing, server-side session validation, permission checks, access restrictions and operational backups. Account and billing records are maintained separately from cloud document storage. Authorized service providers may process information to operate the service. We take reasonable measures to protect information handled by the service. No method of electronic storage or transmission can
+              Security measures include HTTPS, password hashing, hashed server-side session token storage, server-side session validation, login rate limiting, role and permission checks, device capacity enforcement, access restrictions and operational backups. Account and billing records are maintained separately from cloud document storage. Authorized service providers may process information to operate the service. We take reasonable measures to protect information handled by the service. No method of electronic storage or transmission can
               guarantee absolute security.
             </p>
           </section>
@@ -755,7 +756,7 @@
             <h2>Dealership Employee Accounts, Permissions &amp; Activity</h2>
             <p>Eligible dealership administrators may create individual Sub IDs, assign professions, branches and access permissions, manage employee credentials, and disable or revoke access. Employee profile photos and account information are used for identification and administration. Administrators must inform staff about the processing and activity records associated with their accounts.</p>
             <p>Access to customer creation, document operations, previews, downloads, exports and other workspace functions is subject to assigned permissions and server authorization. The interface may hide unavailable functions. Authorized administrators may review employee activity, login information and document modification attribution. Branch assignments organize dealership activity; they do not guarantee separate data isolation unless expressly enforced by the service.</p>
-            <p>Each Sub ID is intended for one individual. TR Operator Sub IDs may use one extension session and one Cloud Workspace session concurrently, subject to the dealership's applicable device limits. Sales Executive and other non-TR Operator Sub IDs are not eligible for extension access. Extension capacity includes active main-account and TR Operator extension sessions. A new employee extension login is denied when no slot is available; replacing that employee's own extension session may be allowed without evicting another user. Main-account logins may replace older main-account sessions where available. Cloud and extension sessions are separately managed. Password changes, disabling an employee, profession changes, expiry or administrator revocation may invalidate relevant sessions.</p>
+            <p>Each Sub ID is intended for one individual and must not be shared. Active TR Operator Sub ID creation is limited by the dealership's applicable extension device entitlement; active Sales Executive Sub ID creation is limited by its configured Cloud login allowance. These role-based limits also apply when reactivating accounts or changing professions. Eligible TR Operators may maintain up to three simultaneous sessions: one website Cloud Workspace session, one Android APK Cloud Workspace session and one VAHAN Extension session, provided an extension slot is available. Signing in again on the same platform replaces only that operator's previous session on that platform. Dedicated TR Operator Cloud sessions do not consume general Cloud login slots or increase purchased extension capacity. Sales Executive and other non-TR Operator Sub IDs are not eligible for extension access. Extension capacity includes active main-account and TR Operator extension sessions. A new employee extension login is denied when no slot is available; replacing that employee's own extension session may be allowed without evicting another user. Main-account logins may replace older main-account sessions where available. Cloud and extension sessions are separately managed. Password changes, disabling an employee, profession changes, expiry or administrator revocation may invalidate relevant sessions across platforms. Explicit logout ends the applicable session. The server validates account eligibility and permissions independently of the interface; platform identification does not grant additional permissions.</p>
           </section>
           <section class="section" id="service-limitations">
             <h2>Automation, Document Limits &amp; Service Availability</h2>
@@ -933,8 +934,8 @@
                 An active paid subscription is required to use cloud upload
                 access. If paid access expires, cloud uploads pause; the
                 purchased cloud record allowance remains on the account and is
-                available again after paid access is renewed. Cloud Workspace
-                device sessions use a separate dedicated allowance first and may
+                available again after paid access is renewed. General Cloud Workspace
+                device sessions (main accounts and Sales Executives) use a separate dedicated allowance first and may
                 consume only unused extension device slots after that allowance is exhausted.
               </li>
             </ul>
@@ -949,9 +950,10 @@
               cannot be used for VAHAN NDC TOOL extension logins. Once the dedicated
               Cloud Workspace allowance is exhausted, additional simultaneous cloud
               logins may borrow only unused VAHAN NDC TOOL extension device slots.
-              The total cloud capacity equals the dedicated cloud allowance plus
+              The general Cloud session capacity equals the dedicated cloud allowance plus
               unused extension slots. Extension logins take priority and may
-              reclaim borrowed slots by revoking the oldest excess cloud sessions.
+              reclaim borrowed slots by revoking the oldest excess general Cloud sessions.
+              Dedicated TR Operator website and APK sessions are excluded from this general eviction pool.
               Cloud logins do not revoke active extension sessions. For
               security purposes, Cloud Workspace sessions use independently
               managed authentication credentials and server-enforced
@@ -962,7 +964,7 @@
               security changes, loss of eligibility or when the maximum
               simultaneous session allowance is exceeded. When the maximum
               Cloud Workspace device allowance is reached, a new login may
-              revoke the oldest active Cloud Workspace session. NDC maintains
+              revoke the oldest active general Cloud Workspace session. Sales Executive Sub IDs retain one shared Cloud session across website and APK. TR Operator sessions instead follow the independent platform limits described above. A TR Operator extension login cannot evict a main-account extension session to obtain a slot. Existing unlabelled Cloud sessions are treated as website sessions during migration; older app versions may require an update and fresh sign-in to use independent APK sessions. NDC maintains
               appropriate session security controls to protect dealership
               accounts and customer documents against unauthorized access.
             </p>
