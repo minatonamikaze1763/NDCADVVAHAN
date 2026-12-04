@@ -1182,7 +1182,15 @@
       const values = vehicle.fields || {};
       // Changing the state/district first preserves the existing dependent mandal options.
       if (values.stateName && $("stateName")) $("stateName").value = values.stateName;
-      syncDistrictOptions(values.districtCode || "", values.talukaCode || "");
+      if (values.stateName || values.districtCode || values.talukaCode || values.talukaName) {
+        const districts = (window.NDC_TELANGANA_DISTRICT_MANDALS || []).filter(x => x.stateName === $("stateName").value);
+        const district = districts.find(x => String(x.districtCode) === String(values.districtCode) || x.district.toLowerCase() === String(values.districtCode || "").toLowerCase());
+        const code = district?.districtCode || values.districtCode || $("districtCode").value;
+        const mandals = (district || districts.find(x => String(x.districtCode) === String(code)))?.mandals || [];
+        const mandal = mandals.find(x => String(x.value) === String(values.talukaCode) ||
+          x.name.toLowerCase() === String(values.talukaName || values.talukaCode || "").toLowerCase());
+        syncDistrictOptions(code, mandal?.value || values.talukaCode || $("talukaCode").value);
+      }
       if (values.addressFillType && $("addressFillType")) { $("addressFillType").value = values.addressFillType; syncAddressFields(); }
       if (values.paymentMode && $("paymentMode")) { $("paymentMode").value = values.paymentMode; syncFinancerField(); }
       for (const [key, raw] of Object.entries(values)) {
