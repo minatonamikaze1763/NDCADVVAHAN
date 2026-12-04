@@ -124,3 +124,11 @@ body.ndc-deny-createCustomers #apkInventoryTab,body.ndc-deny-createCustomers #de
 .ndc-inventory #irFinanceStatus:empty{display:none}
 @media(max-width:600px){.ndc-inventory #irFields{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.ndc-inventory #irFields .inv-export-check{font-size:12px;min-height:40px;padding:5px;gap:7px}}
 @media(max-width:340px){.ndc-inventory #irFields{grid-template-columns:1fr}}
+
+/* Align desktop inventory with the actual topbar bounds, without changing other views. */
+@media(min-width:681px){
+ body:has(#ndcInventoryView:not([hidden])) main{width:var(--inventory-nav-width,100%);max-width:none!important;box-sizing:border-box;padding-inline:0!important;margin-inline:auto}
+ body:has(#ndcInventoryView:not([hidden])) #appView{width:100%;max-width:none!important;min-width:0;margin-inline:auto}
+ #ndcInventoryView{width:100%;max-width:none;box-sizing:border-box}
+ #ndcInventoryView .inv-scroll{max-width:100%;overflow-x:auto}
+}
