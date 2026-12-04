@@ -374,8 +374,8 @@
     const root = $("ndcCloudSubUserSettings");
     if (!root) return;
     if(!root.querySelector("[data-manufacturer-config]")){
-      const section=document.createElement("section");section.dataset.manufacturerConfig="true";section.className="ndc-branch-section";
-      section.innerHTML='<h3>Configure Manufacturer</h3><p>Automatically applied to new customers and vehicle GRNs.</p><label>Manufacturer name<input maxlength="40" data-manufacturer-name></label><button type="button" data-manufacturer-save>Save Manufacturer</button><p role="status" data-manufacturer-status></p>';
+      const section=document.createElement("section");section.dataset.manufacturerConfig="true";section.className="ndc-manufacturer-config";
+      section.innerHTML='<header><span class="ndc-manufacturer-kicker">DEALERSHIP SETTINGS</span><h3>Configure Manufacturer</h3><p>Applies to existing and future customer records and vehicle GRNs.</p></header><div class="ndc-manufacturer-row"><label>Manufacturer name<input maxlength="40" data-manufacturer-name placeholder="Enter manufacturer name"></label><button type="button" data-manufacturer-save>Save Manufacturer</button></div><p class="ndc-manufacturer-hint">Only dealership administrators can change this setting.</p><p role="status" data-manufacturer-status></p>';
       root.prepend(section);
       const input=section.querySelector("input"),save=section.querySelector("button"),notice=section.querySelector("[role=status]");
       save.disabled=true;
