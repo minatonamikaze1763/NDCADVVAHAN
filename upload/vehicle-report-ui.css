@@ -131,3 +131,12 @@ header.topbar nav.topbar-actions button:is(#desktopHomeTab,#desktopInventoryTab,
  .customer-date-filter #exportCustomerExcel,.customer-date-filter .ndc-refresh-search-button,.customer-date-filter #customerDatePreset{min-height:42px;font-size:12px}
  .customer-date-filter #customerDatePreset{padding-left:8px;padding-right:25px;background-position:right 6px center!important}
 }
+
+header.topbar .brand[role=button]{cursor:pointer; -webkit-tap-highlight-color:transparent}
+header.topbar .brand[role=button]:focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:8px}
+#apkBottomNav button{transition:background .15s,color .15s,opacity .15s;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#apkBottomNav button:active{opacity:.65}
+#apkInventoryTab[aria-busy=true] svg{animation:ndc-nav-pulse .65s ease-in-out infinite alternate}
+#ndcInventoryView[aria-busy=true] #invStockInfo{animation:ndc-nav-pulse .65s ease-in-out infinite alternate}
+@keyframes ndc-nav-pulse{to{opacity:.4}}
+@media(prefers-reduced-motion:reduce){#apkBottomNav button{transition:none}#apkInventoryTab[aria-busy=true] svg,#ndcInventoryView[aria-busy=true] #invStockInfo{animation:none}}
