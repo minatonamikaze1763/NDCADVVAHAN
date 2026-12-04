@@ -6,6 +6,9 @@ on:
     paths:
       - 'Apk/**'
       - 'upload/upload.js'
+      - 'upload/inventory-workspace.js'
+      - 'upload/inventory-workspace.css'
+      - 'upload/index.html'
       - 'logo.png'
       - '.github/workflows/build-apk.yml'
 permissions:
@@ -26,6 +29,8 @@ jobs:
         run: |
           node --check upload/upload.js
           node --check Apk/app/src/main/assets/experimental-upload.js
+          node --check upload/inventory-workspace.js
+          grep -q 'id="apkReportsTab"' Apk/app/src/main/assets/experimental-upload.js
           grep -q 'function apkShowAccount' Apk/app/src/main/assets/experimental-upload.js
       - name: Install required Android SDK packages
         run: |
