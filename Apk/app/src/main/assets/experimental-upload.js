@@ -2958,7 +2958,16 @@
       refreshOfflineQueue();
     }
   }
+  window.ndcRestoreWorkspaceInput = () => {
+    if(document.hidden)return;
+    const barrier=$("saveBarrier");
+    if(loadingBarrierDepth===0 && barrier && (barrier.open || !barrier.hidden || document.body.classList.contains("save-active")))setSaveBarrier(false);
+    const view=$("appView");
+    view?.getAnimations?.().filter(a=>a.id==="ndc-nav").forEach(a=>a.cancel());
+    window.dispatchEvent(new Event("resize"));
+  };
   document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) window.ndcRestoreWorkspaceInput();
     if (!document.hidden) refreshOfflineQueue();
     if (!document.hidden && token && sessionExpiry && Date.now() >= sessionExpiry) expireSession();
     else if(!document.hidden&&apkShell&&apkProfile?.isSubUser&&!$("appView").hidden)void apkRefreshEmployeeActivity();
