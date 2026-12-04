@@ -351,12 +351,18 @@
     const list = root.querySelector("[data-sub-list]");
     const quota = root.querySelector("[data-sub-quota]");
     const form = root.querySelector("form");
+    const createButton = form.querySelector("button");
+    let limitsLoaded = false;
+    createButton.disabled = true;
     const refresh = async () => {
+      limitsLoaded = false;
+      createButton.disabled = true;
       try {
         const data = await api("/api/panel/cloud-sub-users");
         const used = data.employees.filter(x => !x.disabled).length;
         quota.textContent = used + " / " + data.limit + " active sales executive IDs";
-        form.querySelector("button").disabled = used >= data.limit;
+        limitsLoaded = true;
+        createButton.disabled = used >= data.limit;
         list.replaceChildren();
         for (const person of data.employees) {
           const row = document.createElement("div");
@@ -385,10 +391,16 @@
           list.append(row);
         }
         if(!data.employees.length)list.textContent="No sales executive IDs yet.";
-      }catch(error){status.textContent=error.message;}
+      }catch(error){
+        limitsLoaded = false;
+        createButton.disabled = true;
+        quota.textContent = "Account limits unavailable.";
+        status.textContent = /\b404\b/.test(error.message) ? "Sales executive API unavailable (404). Please contact support or try again after the server update." : error.message;
+      }
     };
     form.onsubmit=async event=>{
       event.preventDefault();
+      if (!limitsLoaded) return;
       const button=form.querySelector("button");
       button.disabled=true;status.textContent="Creating secure sales executive login…";
       try{
