@@ -266,7 +266,7 @@
   const offlineNoticeText = "No internet connection is currently available. Your documents have been securely saved on this device and will automatically upload to NDC Cloud once your internet connection is restored.";
   async function queueNativeUpload(path, options) {
     if (!apkShell || typeof window.NdcDownload?.saveOfflineUpload !== "function") throw new Error("Offline storage is unavailable in this APK version.");
-    if (!token || sessionExpiry <= Date.now()) throw new Error("Sign in again before saving documents offline.");
+    if (!canWorkOffline()) throw new Error("Sign in again with an authorized account before saving documents offline.");
     const profile = apkProfile;
     const accountId = String(profile?.id || profile?.username || ""), username = String(profile?.username || "");
     if (!accountId || !username || (profile?.isSubUser && profile.permissions?.uploadDocuments === false))
@@ -340,7 +340,7 @@
     const isAuthCheck = path === "/api/cloud/auth/login" || path === "/api/cloud/auth/me";
     const nativeDocumentPut = apkShell && options.method === "PUT" && options.body instanceof Blob
       && /^\/api\/upload-portal\/customers\/[A-Za-z0-9_-]+\/documents\/[a-z0-9-]+$/.test(path);
-    if (nativeDocumentPut && canWorkOffline() && (cloudUnreachable || !navigator.onLine))
+    if (nativeDocumentPut && canWorkOffline() && (options.ndcLocalOnly || cloudUnreachable || !navigator.onLine))
       return queueNativeUpload(path, options);
     if (!isAuthCheck && !(await ensureActiveSession())) {
       if (nativeDocumentPut && canWorkOffline() && cloudUnreachable) return queueNativeUpload(path, options);
@@ -2655,12 +2655,14 @@
   }
   async function saveDocuments(customer, host, button) {
     if (!hasPendingDocumentChanges(host)) return;
+    const localOnly = canWorkOffline() && (button.textContent.trim() === "Save on Device" || cloudUnreachable || !navigator.onLine);
     button.disabled = true;
-    if (!(canWorkOffline() && (cloudUnreachable || !navigator.onLine)) && !(await ensureActiveSession()) && !(canWorkOffline() && cloudUnreachable)) {
+    if (!localOnly && !(await ensureActiveSession()) && !(canWorkOffline() && cloudUnreachable)) {
       updateDocumentSaveButton(host); return;
     }
     setSaveBarrier(true);
     const result = $("saveStatus");
+    const saveDocument = (path, options) => localOnly ? queueNativeUpload(path, options) : request(path, options);
     let saved = 0, queued = 0;
     const failures = [];
     const recordOutcome = (outcome, row, category) => {
@@ -2679,7 +2681,7 @@
       try {
         status(result, "Preparing " + row.querySelector("h3").textContent + "…");
         const prepared = await prepareUploadFile(file, category);
-        const outcome = await request("/api/upload-portal/customers/" + customer._id + "/documents/" + category, {
+        const outcome = await saveDocument("/api/upload-portal/customers/" + customer._id + "/documents/" + category, {
           method: "PUT",
           headers: {
             "Content-Type": "application/octet-stream",
@@ -2700,7 +2702,7 @@
     const form20File = form20Row?._file;
     const pages = form20Row?._pages || [];
     const saveForm20 = async (prepared, original) => {
-      const outcome = await request("/api/upload-portal/customers/" + customer._id + "/documents/form20", {
+      const outcome = await saveDocument("/api/upload-portal/customers/" + customer._id + "/documents/form20", {
         method:"PUT",
         headers: {
           "Content-Type":"application/octet-stream",
@@ -2742,6 +2744,8 @@
           + (saved ? " " + saved + " already saved to cloud." : "")
           + (failures.length ? " " + failures.join(" ") : "");
         status(result, summary, failures.length ? "error" : "success");
+      } else if (failures.length || localOnly || cloudUnreachable) {
+        status(result, failures.join(" ") || "No documents were saved. Please retry.", "error");
       } else {
         const updated = await request("/api/upload-portal/customers/" + customer._id);
         currentCustomer = updated.customer;
