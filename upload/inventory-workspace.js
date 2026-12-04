@@ -133,7 +133,16 @@
     function createField(field, required) {
       const wrap = node("label", null, "inv-field");
       wrap.append(node("span", field.label + (required ? " *" : "")));
-      const el = input("text", "invField_" + field.key, required ? "Required" : "Optional");
+      const el = field.key === "fuelType" ? node("select") : input("text", "invField_" + field.key, required ? "Required" : "Optional");
+      if (field.key === "fuelType") {
+        el.id = "invField_fuelType";
+        for (const [name,code] of [["Select fuel type",""],["Petrol","petrol"],["Ethanol","ethanol"],["Electric (EV)","electric"]]) el.add(new Option(name,code));
+        const rate=node("small", "GST rate: select fuel type", "inv-tax-preview");
+        const showRate=()=>{rate.textContent="GST rate: "+(el.value==="electric"?"5%":["petrol","ethanol"].includes(el.value)?"18%":"select fuel type")+" (configured vehicle rate)";};
+        el.addEventListener("change",showRate);
+        wrap.append(el,rate);
+        return wrap;
+      }
       el.name = field.key; el.maxLength = field.key === "chassisNumber" ? 17 : field.key === "engineNumber" ? 100 : field.key === "paymentRemarks" ? 500 : field.key === "email" ? 254 : 160;
       el.required = required;
       if (field.key === "chassisNumber" || field.key === "engineNumber") el.autocapitalize = "characters";
@@ -141,6 +150,7 @@
       if (field.key === "dateOfBirth" || field.key === "invoiceDate" || field.key === "saleDate" || field.key === "insuranceStartDate" || field.key === "financierDisbursementDate") el.placeholder = "YYYY-MM-DD";
       if (["invoiceAmount","exShowroomPrice"].includes(field.key)) { el.inputMode = "decimal"; el.placeholder = "Amount in ₹"; }
       if (field.key === "manufacturingMonthYear") el.placeholder = "MM/YYYY";
+      if (field.key === "hsnCode") { el.maxLength=8; el.inputMode="numeric"; el.pattern="[0-9]{4,8}"; el.placeholder="4–8 digits"; }
       wrap.append(el); return wrap;
     }
     async function loadMeta() {
@@ -149,7 +159,7 @@
       if (!$("irFields").children.length) for(const f of meta.reportCustomerFields||[]){const label=node("label",null,"inv-export-check"),check=node("input");check.type="checkbox";check.value=f.key;check.checked=true;label.append(check,node("span",f.label));$("irFields").append(label);}
       $("irSelectAll").onclick=()=> $("irFields").querySelectorAll("input").forEach(x=>x.checked=true);
       $("irSelectNone").onclick=()=> $("irFields").querySelectorAll("input").forEach(x=>x.checked=false);
-      fields = (meta.fields || []).filter(f => ['chassisNumber','engineNumber','vehicleModel','variant','vehicleColor','manufacturingMonthYear','invoiceAmount','exShowroomPrice'].includes(f.key)); branches = meta.branches || [];
+      fields = (meta.fields || []).filter(f => ['chassisNumber','engineNumber','vehicleModel','variant','vehicleColor','manufacturingMonthYear','invoiceAmount','exShowroomPrice','hsnCode','fuelType'].includes(f.key)); branches = meta.branches || [];
       canCreateGrn = meta.canCreateGrn !== false; canCreateBranch = meta.canCreateBranch === true;
       branchOptions($("invBranch"), false); branchOptions($("invStockBranch"), true); branchOptions($("irBranch"), true);
       $("invAddBranch").hidden = !canCreateBranch;
@@ -176,6 +186,7 @@
       if(!canCreateGrn||v.status!=="available"||!v.id)return;
       editingVehicle=v.id;switchMode("manual");$("invBranch").value=v.branchId||branches.find(b=>b.name.trim().toLowerCase()==="ho")?.id||"";
       for(const f of fields){$("invField_"+f.key).value=v[f.key]??v.fields?.[f.key]??"";}
+      $("invField_fuelType")?.dispatchEvent(new Event("change"));
       $("invManualForm").querySelector("details").open=true;
       $("invManualSave").textContent="Save changes";cancelEdit.hidden=false;message("Editing "+v.chassisNumber);
       const control=$("invField_chassisNumber");control.scrollIntoView({block:"center"});control.focus({preventScroll:true});
@@ -222,6 +233,9 @@
           const row = {};
           fields.forEach((f, index) => { if (fieldColumns[index] >= 0) row[f.key] = String(cells[fieldColumns[index]] || "").trim(); });
           const ch = String(row.chassisNumber || "").toUpperCase(), en = normalizeKey(row.engineNumber);
+          if(row.hsnCode && !/^\d{4,8}$/.test(row.hsnCode))throw new Error("CSV row "+(i+2)+": HSN must contain 4–8 digits.");
+          if(row.fuelType){const fuel=row.fuelType.toLowerCase();row.fuelType=["ev","electric (ev)","electric vehicle"].includes(fuel)?"electric":fuel;
+            if(!["petrol","ethanol","electric"].includes(row.fuelType))throw new Error("CSV row "+(i+2)+": unknown fuel type.");}
           if (!/^[A-Z0-9]{17}$/.test(ch) || !en) throw new Error("CSV row " + (i + 2) + ": chassis (17 characters) and engine number required.");
           if (known.has(ch) || knownEngines.has(en)) throw new Error("Duplicate chassis or engine number at CSV row " + (i + 2) + ".");
           known.add(ch); knownEngines.add(en); return row;
