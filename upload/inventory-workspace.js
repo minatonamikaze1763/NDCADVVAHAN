@@ -275,7 +275,19 @@
               button.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>';button.append(node("span",label));
               button.onclick=async()=>{if(document.body.classList.contains("ndc-deny-printDocuments"))return;button.disabled=true;try{const data=await request("/api/upload-portal/customers/"+encodeURIComponent(v.customer.id));if(!data.customer?._id)throw Error("Customer record unavailable.");if(!window.NDCVehicleReports)throw Error("Document tools unavailable. Refresh and retry.");await window.NDCVehicleReports.mountCustomer({customer:data.customer,request,downloadType:type,downloadBlob:(blob,filename)=>{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}});}catch(e){toast(e.message||"Unable to prepare document.");}finally{button.disabled=false;}};
               actions.append(button);
-            }docs.append(actions);
+            }
+            const zip=node("button",null,"inv-document-button inv-document-zip");zip.type="button";zip.title="Download uploaded documents as ZIP";zip.setAttribute("aria-label",zip.title);
+            zip.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>';const zipLabel=node("span","ZIP");zip.append(zipLabel);
+            zip.onclick=async()=>{zip.disabled=true;zipLabel.textContent="Preparing…";try{
+              const id=encodeURIComponent(v.customer.id),data=await request("/api/upload-portal/customers/"+id),customer=data.customer;
+              if(!customer||!Object.keys(customer.documents||{}).length)throw Error("No uploaded documents available for this customer.");
+              const blob=await request("/api/upload-portal/customers/"+id+"/documents.zip",{},true);
+              const safe=value=>String(value||"customer").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,80)||"customer";
+              const filename=safe(customer.customerName)+"_"+safe(customer.chassisNumber)+".zip";
+              if(typeof window.NdcDownload?.save==="function"){const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});window.NdcDownload.save(dataUrl,filename);}
+              else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+            }catch(e){toast(e.message||"Unable to download ZIP.");}finally{zip.disabled=false;zipLabel.textContent="ZIP";}};
+            actions.append(zip);docs.append(actions);
           }else docs.classList.add("inv-empty-field");
           tr.append(docs);tbody.append(tr);
         }
