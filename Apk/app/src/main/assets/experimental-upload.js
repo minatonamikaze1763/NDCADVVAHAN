@@ -980,8 +980,20 @@
       const compare=(a,b)=>{const x=a.split(".").map(Number),y=b.split(".").map(Number);for(let i=0;i<3;i++){if(x[i]!==y[i])return x[i]-y[i];}return 0;};
       if(version&&compare(version,newest)>=0){action.textContent="Up to date";message.textContent="You already have the latest available version.";return;}
       action.disabled=false;action.textContent=(window.NdcDownload?"Update to v":"Download v")+newest;
-      action.onclick=()=>{if(typeof window.NdcDownload?.downloadUpdate==="function"){window.NdcDownload.downloadUpdate(asset.browser_download_url,newest);message.textContent="Opening browser download. Tap Open after the APK finishes downloading to install."; }else{const link=document.createElement("a");link.href=asset.browser_download_url;link.download="NDC-Cloud.apk";link.click();}};
-      if(homeCheck&&version&&compare(version,newest)<0)showUpdateToast(newest,action.onclick);
+      const progress=document.createElement("progress");progress.max=100;progress.hidden=true;progress.style.cssText="width:100%;height:12px;accent-color:#d7b64f";action.before(progress);
+      const native=window.NdcDownload;
+      const render=()=>{
+        if(!panel.contains(action))return;
+        let state={};try{state=JSON.parse(native.updateState());}catch(_){}
+        if(state.version!==newest)return;
+        if(state.status==="downloading"){progress.hidden=false;action.disabled=true;action.textContent="Downloading update…";if(state.total>0){progress.value=Math.min(100,100*state.done/state.total);message.textContent=Math.floor(progress.value)+"% · "+(state.done/1048576).toFixed(1)+" MB downloaded";}else{progress.removeAttribute("value");message.textContent=(state.done/1048576).toFixed(1)+" MB downloaded";}setTimeout(render,350);}
+        else if(state.status==="ready"){progress.hidden=false;progress.value=100;action.disabled=false;action.textContent="↻ Sync / Install update";message.textContent="Download verified. Tap Sync to open Android installer. If prompted, allow installs from NDC Cloud, then return and tap Sync again.";action.onclick=()=>native.installUpdate();}
+        else if(state.status==="error"){progress.hidden=true;action.disabled=false;action.textContent="Retry download";message.textContent=state.error||"Download failed. Please retry.";}
+      };
+      action.onclick=()=>{if(typeof native?.updateState==="function"){native.downloadUpdate(asset.browser_download_url,newest);render();}else if(native){message.textContent="This app version requires a one-time manual APK upgrade to enable native updates."; }else{const link=document.createElement("a");link.href=asset.browser_download_url;link.download="NDC-Cloud.apk";link.click();}};
+      if(typeof native?.updateState==="function")render();
+      if(homeCheck&&version&&compare(version,newest)<0)showUpdateToast(newest,()=>apkShowAccount());
+
     }catch(error){latest.textContent="Latest version: Unavailable";action.textContent="Retry update check";action.disabled=false;action.onclick=()=>void loadAppUpdates();message.textContent="Could not check the latest release. Please retry.";}
   }
   async function showSettings() {
