@@ -480,7 +480,7 @@
     $("appView").querySelector(".intro").hidden=true;
     $("appView").querySelector(".workspace-start-card").hidden=true;
     $("customerView").hidden=true;
-    apkSelect("account");window.scrollTo(0,0);
+    apkSelect("account");window.scrollTo(0,0);void loadAppUpdates();
   }
 
   function setWelcomeBack(username) {
@@ -525,9 +525,10 @@
   }
   function checkHomeUpdate(){if(updateHomeChecked||typeof window.NdcDownload?.installedVersion!=="function")return;updateHomeChecked=true;void loadAppUpdates(true);}
   async function loadAppUpdates(homeCheck=false) {
-    const host=$("settingsView");
+    const host=apkShell?$("apkAccount"):$("settingsView");
     let panel=$("ndcAppUpdates");
     if(!panel){panel=document.createElement("section");panel.id="ndcAppUpdates";panel.style.cssText="margin-top:20px;padding:16px;border:1px solid #a78b42;border-radius:12px;display:grid;gap:10px";host.append(panel);}
+    if(apkShell && panel.nextElementSibling!==host.querySelector(".apk-actions")) host.insertBefore(panel,host.querySelector(".apk-actions"));
     panel.replaceChildren();
     const heading=document.createElement("h3");heading.textContent="App Updates";
     const installed=document.createElement("div"),latest=document.createElement("div"),message=document.createElement("p");
@@ -552,7 +553,7 @@
   }
   async function showSettings() {
     if(apkShell){apkSelect("settings");$("appView").querySelector(".workspace-start-card").hidden=true;$("backToWorkspace").textContent="Back to account";}
-    void loadAppUpdates();
+    if(!apkShell) void loadAppUpdates();
     $("settingsView").hidden = false;
     $("customerResults").closest(".search-card").hidden = true;
     $("customerView").hidden = true;
