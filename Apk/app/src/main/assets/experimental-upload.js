@@ -1353,16 +1353,31 @@
   }
   $("customerPurpose").addEventListener("change", syncCustomerPurpose);
   // A five-digit VIN suffix retrieves only stock owned by the active dealership.
-  $("chassisNumber").addEventListener("keydown", async event => {
-    if (editingCustomerId || !["Enter","Tab"].includes(event.key)) return;
-    const last5 = event.currentTarget.value.trim();
-    if (!/^\d{5}$/.test(last5)) return;
-    if (event.key === "Enter") event.preventDefault();
+  const stockChassis = $("chassisNumber");
+  let stockLookupPending = false;
+  async function lookupStockSuffix(selectedVehicle = null) {
+    const last5 = stockChassis.value.trim();
+    if (editingCustomerId || stockLookupPending || !/^\d{5}$/.test(last5)) return;
+    stockLookupPending = true;
     try {
-      if (!window.NdcInventory?.create) return;
-      if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request });
-      const vehicle = await inventoryWorkspace.lookup(last5);
-      if (!vehicle) return;
+      stockLookupFeedback.textContent = "Searching available stock…";
+      const data = await request("/api/upload-portal/inventory/lookup?last5="+encodeURIComponent(last5),{cache:"no-store"});
+      if(stockChassis.value.trim()!==last5 || !$("customerDialog").open)return;
+      if(data.truncated)throw Error("Too many matches. Enter the full chassis number.");
+      if(!data.matches?.length)throw Error("No available vehicle matches "+last5+".");
+      let vehicle=data.matches[0];
+      if(data.matches.length>1){
+        stockLookupFeedback.textContent="Select matching vehicle:";
+        stockLookupChoices.replaceChildren();
+        for(const match of data.matches){
+          const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=match.chassisNumber+" · "+match.engineNumber;
+          button.onclick=()=>{stockLookupChoices.replaceChildren();void lookupStockSuffix(match);};stockLookupChoices.append(button);
+        }
+        if(!selectedVehicle)return;
+        vehicle=selectedVehicle;
+      }
+      if (!vehicle || stockChassis.value.trim() !== last5 || !$("customerDialog").open) return;
+      if (vehicle.engineNumber) $("engineNumber").value = vehicle.engineNumber;
       const values = vehicle.fields || {};
       // Resolve either stored option codes or human-readable CSV labels.
       const choose = (control, raw) => {
@@ -1396,11 +1411,35 @@
         control.dispatchEvent(new Event("input",{bubbles:true}));
       }
       $("chassisNumber").value = vehicle.chassisNumber;
-      inventoryWorkspace.toast("Vehicle found in stock. Available GRN fields were filled.");
+      stockLookupChoices.replaceChildren(); stockLookupFeedback.textContent = "Vehicle found. Stock details filled.";
     } catch (error) {
-      inventoryWorkspace?.toast(error.message || "Inventory lookup unavailable.");
-    }
+      stockLookupFeedback.textContent = error.message || "Inventory lookup unavailable.";
+    } finally { stockLookupPending = false; }
+  }
+  stockChassis.addEventListener("keydown", event => {
+    if (event.key === "Enter" && /^\d{5}$/.test(stockChassis.value.trim())) event.preventDefault();
   });
+  const stockLookupButton = document.createElement("button");
+  stockLookupButton.type = "button";
+  stockLookupButton.className = "secondary";
+  stockLookupButton.setAttribute("aria-label","Search available stock");
+  stockLookupButton.title="Search available stock";
+  stockLookupButton.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>';
+  stockLookupButton.style.cssText="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:calc(100% - 12px);min-height:0;padding:0;margin:0;display:grid;place-items:center;color:#f2d477;background:#302817;border:1px solid #8b712f;border-radius:8px;cursor:pointer;touch-action:manipulation";
+  stockLookupButton.onclick = () => {
+    if (!/^\d{5}$/.test(stockChassis.value.trim())) {stockLookupFeedback.textContent="Enter the last 5 chassis digits to search.";return;}
+    void lookupStockSuffix();
+  };
+  const stockLookupFeedback=document.createElement("div");stockLookupFeedback.setAttribute("role","status");stockLookupFeedback.style.cssText="font-size:12px;color:var(--gold2,#e5c65c);margin-top:4px";
+  const stockLookupChoices=document.createElement("div");stockLookupChoices.style.cssText="display:grid;gap:6px";
+  const stockLookupGroup=document.createElement("div");
+  stockLookupGroup.style.cssText="position:relative;width:100%;min-width:0;box-sizing:border-box";
+  stockChassis.before(stockLookupGroup);
+  stockLookupGroup.append(stockChassis,stockLookupButton);
+  stockChassis.style.boxSizing="border-box";stockChassis.style.width="100%";stockChassis.style.paddingRight="58px";
+  stockLookupGroup.after(stockLookupFeedback,stockLookupChoices);
+  stockChassis.addEventListener("input",()=>{stockLookupFeedback.textContent="";stockLookupChoices.replaceChildren();});
+  $("customerDialog").addEventListener("close",()=>{stockLookupFeedback.textContent="";stockLookupChoices.replaceChildren();});
 
   function validateExShowroomPrice() {
     const field = $("exShowroomPrice");
