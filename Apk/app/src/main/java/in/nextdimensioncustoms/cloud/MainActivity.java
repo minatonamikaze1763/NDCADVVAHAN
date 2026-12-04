@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface public String saveOfflineUpload(String metadata, String base64) {
    if (!trustedPage()) return "{\"error\":\"Untrusted page\"}";
    try {
-    String id = new OfflineUploadStore(MainActivity.this).save(metadata, base64);
+    String id = OfflineUploadStore.get(MainActivity.this).save(metadata, base64);
     OfflineUploadWorker.schedule(MainActivity.this);
     return new org.json.JSONObject().put("id", id).put("status", "queued").toString();
    } catch (Exception error) {
@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
   }
   @JavascriptInterface public String offlineQueue() {
    if (!trustedPage()) return "[]";
-   try { return new OfflineUploadStore(MainActivity.this).listing().toString(); }
+   try { return OfflineUploadStore.get(MainActivity.this).listing().toString(); }
    catch (Exception error) { android.util.Log.e("NDCOffline", "Cannot read offline queue", error); return "[]"; }
   }
   @JavascriptInterface public void scheduleOfflineSync() {
@@ -69,13 +69,13 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void resumeOfflineSync(String accountId, String username, String token, long expires) {
    if (!trustedPage()) return;
    try {
-    new OfflineUploadStore(MainActivity.this).updateSession(accountId, username, token, expires);
+    OfflineUploadStore.get(MainActivity.this).updateSession(accountId, username, token, expires);
     OfflineUploadWorker.schedule(MainActivity.this);
    } catch (Exception error) { android.util.Log.e("NDCOffline", "Cannot restore pending uploads", error); }
   }
   @JavascriptInterface public void suspendOfflineSync(String accountId, String username) {
    if (!trustedPage()) return;
-   try { new OfflineUploadStore(MainActivity.this).suspendSession(accountId, username); }
+   try { OfflineUploadStore.get(MainActivity.this).suspendSession(accountId, username); }
    catch (Exception error) { android.util.Log.e("NDCOffline", "Cannot suspend uploads", error); }
   }
 
