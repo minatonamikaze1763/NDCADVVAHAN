@@ -414,6 +414,14 @@
       #apkBrand small{display:block;font-size:10px;letter-spacing:1px}
       #apkAccount{color:#f7f4ea;padding:8px 0}
       #apkAccount h1{font-size:28px;margin:12px 0}
+      .apk-account-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:10px 0 16px}
+      .apk-account-hero>div{min-width:0;flex:1}
+      #apkPhotoOpen{flex:0 0 98px;width:98px;height:98px;border-radius:50%;border:2px solid #d4af37;background:#1b1d23;padding:3px;overflow:hidden;display:grid;place-items:center;cursor:zoom-in;box-shadow:0 0 0 5px #d4af3715}
+      #apkPhotoOpen:disabled{cursor:default;opacity:1}
+      #apkPhoto{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+      #apkPhotoFallback{display:grid;place-items:center;color:#d4af37}
+      #apkPhotoFallback svg{width:48px;height:48px;fill:none;stroke:currentColor;stroke-width:1.6}
+      #apkPhoto[hidden],#apkPhotoFallback[hidden]{display:none!important}
       .apk-profile,.apk-action,.apk-stat{border:1px solid #51452b;border-radius:16px;background:linear-gradient(135deg,#171614,#211c12);padding:16px}
       .apk-profile dl{margin:12px 0 0}.apk-profile dl div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #39342a;padding:12px 0}.apk-profile dd{margin:0;text-align:right;overflow-wrap:anywhere}
       .apk-profile dt,.apk-muted{color:#bcb6a9;font-size:13px}
@@ -494,7 +502,7 @@
     const brand=document.createElement("div");brand.id="apkBrand";brand.innerHTML='<img src="/logo.png" alt=""><div><strong>VAHAN CLOUD</strong><small>NEXT DIMENSION CUSTOMS</small></div>';app.prepend(brand);
     const stats=document.createElement("div");stats.id="apkStats";stats.innerHTML='<div class="apk-stat"><small>Total customers</small><strong id="apkCustomerCount">—</strong></div><div class="apk-stat"><small>Saved documents</small><strong id="apkDocumentCount">—</strong></div><div class="apk-stat"><small>Cloud record limit</small><strong id="apkCloudLimit">—</strong></div>';app.querySelector(".workspace-dashboard").before(stats);
     const account=document.createElement("section");account.id="apkAccount";account.hidden=true;
-    account.innerHTML='<h1>My Account</h1><p class="apk-muted">Sales executive workspace</p><div class="apk-profile"><h2 id="apkName">—</h2><p class="apk-muted" id="apkRole">Sales Executive</p><dl><div><dt>Dealership</dt><dd id="apkDealer">—</dd></div><div><dt>User ID</dt><dd id="apkUserId">—</dd></div><div><dt>Sub ID created on</dt><dd id="apkCreated">—</dd></div></dl></div><div class="apk-actions"><button class="apk-action" id="apkSettings"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></svg></i><span>Settings<small>Existing workspace and app preferences</small></span><b>›</b></button><button class="apk-action" id="apkAbout"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg></i><span>About Account<small>Account access details</small></span><b>›</b></button><button class="apk-action" id="apkSupport"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.3-2 3M12 17v.1"/></svg></i><span>Help &amp; Support<small>Visit NDC support</small></span><b>›</b></button><button class="apk-action" id="apkLogout"><i aria-hidden="true" class="apk-action-icon logout"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg></i><span style="color:#ff7777">Log Out<small>Sign out from this device</small></span><b>›</b></button></div>';
+    account.innerHTML='<div class="apk-account-hero"><div><h1>My Account</h1><p class="apk-muted">Sales executive workspace</p></div><button id="apkPhotoOpen" type="button" disabled aria-label="View sales executive profile photo"><span id="apkPhotoFallback"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2z"/></svg></span><img id="apkPhoto" alt="Sales executive profile photo" hidden></button></div><div class="apk-profile"><h2 id="apkName">—</h2><p class="apk-muted" id="apkRole">Sales Executive</p><dl><div><dt>Dealership</dt><dd id="apkDealer">—</dd></div><div><dt>User ID</dt><dd id="apkUserId">—</dd></div><div><dt>Sub ID created on</dt><dd id="apkCreated">—</dd></div></dl></div><div class="apk-actions"><button class="apk-action" id="apkSettings"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></svg></i><span>Settings<small>Existing workspace and app preferences</small></span><b>›</b></button><button class="apk-action" id="apkAbout"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg></i><span>About Account<small>Account access details</small></span><b>›</b></button><button class="apk-action" id="apkSupport"><i aria-hidden="true" class="apk-action-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.3-2 3M12 17v.1"/></svg></i><span>Help &amp; Support<small>Visit NDC support</small></span><b>›</b></button><button class="apk-action" id="apkLogout"><i aria-hidden="true" class="apk-action-icon logout"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg></i><span style="color:#ff7777">Log Out<small>Sign out from this device</small></span><b>›</b></button></div>';
     app.append(account);
     const nav=document.createElement("nav");nav.id="apkBottomNav";nav.setAttribute("aria-label","App navigation");nav.hidden=true;nav.innerHTML='<button id="apkHomeTab" type="button" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>Home</button><button id="apkAccountTab" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>Account</button>';document.body.append(nav);
     $("apkHomeTab").onclick=()=>showWorkspace();
@@ -503,12 +511,27 @@
     $("apkLogout").onclick=()=>$("logout").click();
     $("apkAbout").onclick=()=>workspaceDialog("Your sales executive ID shares the dealership cloud allowance. Each sub-ID supports one active device.",{title:"About Account"});
     $("apkSupport").onclick=()=>workspaceDialog("Contact your dealership administrator or NDC support through nextdimensioncustoms.in.",{title:"Help & Support"});
+    $("apkPhotoOpen").onclick=()=>{
+      const photo=apkProfile?.profilePhoto;
+      if(!photo || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))return;
+      try{
+        const binary=atob(photo.slice("data:image/jpeg;base64,".length));
+        const bytes=new Uint8Array(binary.length);
+        for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+        void showFullscreenPreview(new File([bytes],"Sales Executive Profile.jpg",{type:"image/jpeg"}));
+      }catch(error){void workspaceDialog("Unable to open profile photo.",{title:"Photo preview"});}
+    };
   }
   function apkSetProfile(user) {
     if(!apkShell)return;
     apkInit();apkProfile=user||null;
     const u=apkProfile||{};
     $("apkName").textContent=u.name||u.username||"—";
+    const photo=typeof u.profilePhoto==="string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(u.profilePhoto)?u.profilePhoto:null;
+    $("apkPhotoOpen").disabled=!photo;
+    $("apkPhoto").hidden=!photo;
+    $("apkPhotoFallback").hidden=!!photo;
+    if(photo) $("apkPhoto").src=photo; else $("apkPhoto").removeAttribute("src");
     $("apkRole").textContent=u.isSubUser?"Sales Executive (Sub ID)":"Cloud account";
     $("apkDealer").textContent=u.dealershipName||(!u.isSubUser?u.name:null)||"Unavailable";
     $("apkUserId").textContent=u.username||"—";
