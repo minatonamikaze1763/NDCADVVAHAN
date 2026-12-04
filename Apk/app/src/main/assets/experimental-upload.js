@@ -980,17 +980,33 @@
       const compare=(a,b)=>{const x=a.split(".").map(Number),y=b.split(".").map(Number);for(let i=0;i<3;i++){if(x[i]!==y[i])return x[i]-y[i];}return 0;};
       if(version&&compare(version,newest)>=0){action.textContent="Up to date";message.textContent="You already have the latest available version.";return;}
       action.disabled=false;action.textContent=(window.NdcDownload?"Update to v":"Download v")+newest;
-      const progress=document.createElement("progress");progress.max=100;progress.hidden=true;progress.style.cssText="width:100%;height:12px;accent-color:#d7b64f";action.before(progress);
+      panel.querySelectorAll("[data-ndc-update-progress]").forEach(el=>el.remove());
+      const progress=document.createElement("progress");progress.dataset.ndcUpdateProgress="1";progress.max=100;progress.hidden=true;progress.style.cssText="width:100%;height:12px;accent-color:#d7b64f";action.before(progress);
       const native=window.NdcDownload;
-      const render=()=>{
-        if(!panel.contains(action))return;
-        let state={};try{state=JSON.parse(native.updateState());}catch(_){}
-        if(state.version!==newest)return;
-        if(state.status==="downloading"){progress.hidden=false;action.disabled=true;action.textContent="Downloading update…";if(state.total>0){progress.value=Math.min(100,100*state.done/state.total);message.textContent=Math.floor(progress.value)+"% · "+(state.done/1048576).toFixed(1)+" MB downloaded";}else{progress.removeAttribute("value");message.textContent=(state.done/1048576).toFixed(1)+" MB downloaded";}setTimeout(render,350);}
-        else if(state.status==="ready"){progress.hidden=false;progress.value=100;action.disabled=false;action.textContent="↻ Sync / Install update";message.textContent="Download verified. Tap Sync to open Android installer. If prompted, allow installs from NDC Cloud, then return and tap Sync again.";action.onclick=()=>native.installUpdate();}
-        else if(state.status==="error"){progress.hidden=true;action.disabled=false;action.textContent="Retry download";message.textContent=state.error||"Download failed. Please retry.";}
-      };
-      action.onclick=()=>{if(typeof native?.updateState==="function"){native.downloadUpdate(asset.browser_download_url,newest);render();}else if(native){message.textContent="This app version requires a one-time manual APK upgrade to enable native updates."; }else{const link=document.createElement("a");link.href=asset.browser_download_url;link.download="NDC-Cloud.apk";link.click();}};
+      let waitingUntil=0,timer;
+      const fail=msg=>{clearTimeout(timer);waitingUntil=0;progress.hidden=true;action.disabled=false;action.textContent="Retry download";message.textContent=msg;action.onclick=start;};
+      function render(){
+        clearTimeout(timer);
+        if(!progress.isConnected)return;
+        let state;
+        try{state=JSON.parse(native.updateState());}catch(e){if(waitingUntil)fail("Cannot read native updater status. Please retry.");return;}
+        if(state.version!==newest){
+          if(waitingUntil&&Date.now()<waitingUntil){timer=setTimeout(render,350);return;}
+          if(waitingUntil)fail("Native downloader did not accept the update. Please retry.");
+          return;
+        }
+        if(state.status==="downloading"){waitingUntil=0;progress.hidden=false;action.disabled=true;action.textContent="Downloading update…";if(state.total>0){progress.value=Math.min(100,100*state.done/state.total);message.textContent=Math.floor(progress.value)+"% · "+(state.done/1048576).toFixed(1)+" MB downloaded";}else{progress.removeAttribute("value");message.textContent=(state.done/1048576).toFixed(1)+" MB downloaded";}timer=setTimeout(render,350);}
+        else if(state.status==="ready"){waitingUntil=0;progress.hidden=false;progress.value=100;action.disabled=false;action.textContent="↻ Sync / Install update";message.textContent="Download verified. Tap Sync to open Android installer. If prompted, allow installs from NDC Cloud, then return and tap Sync again.";action.onclick=()=>{try{native.installUpdate();}catch(e){message.textContent="Could not open Android installer: "+e.message;}};}
+        else if(state.status==="error"){fail(state.error||"Download failed. Please retry.");}
+        else if(waitingUntil&&Date.now()<waitingUntil)timer=setTimeout(render,350);
+        else if(waitingUntil)fail("Native downloader did not start. Please retry.");
+      }
+      function start(){
+        if(typeof native?.updateState!=="function"||typeof native?.downloadUpdate!=="function"){message.textContent="Native updater unavailable in this installed APK. Install the latest signed APK manually once.";return;}
+        waitingUntil=Date.now()+12000;progress.hidden=false;progress.removeAttribute("value");action.disabled=true;action.textContent="Starting download…";message.textContent="Connecting to update server…";
+        try{native.downloadUpdate(asset.browser_download_url,newest);render();}catch(e){fail("Unable to start download: "+e.message);}
+      }
+      action.onclick=start;
       if(typeof native?.updateState==="function")render();
       if(homeCheck&&version&&compare(version,newest)<0)showUpdateToast(newest,()=>apkShowAccount());
 
