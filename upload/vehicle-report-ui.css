@@ -140,3 +140,17 @@ header.topbar .brand[role=button]:focus-visible{outline:2px solid var(--gold);ou
 #ndcInventoryView[aria-busy=true] #invStockInfo{animation:ndc-nav-pulse .65s ease-in-out infinite alternate}
 @keyframes ndc-nav-pulse{to{opacity:.4}}
 @media(prefers-reduced-motion:reduce){#apkBottomNav button{transition:none}#apkInventoryTab[aria-busy=true] svg,#ndcInventoryView[aria-busy=true] #invStockInfo{animation:none}}
+
+/* Verified vehicle classification is saved on the customer, not re-entered at printing. */
+.ndc-vehicle-print-fields .ndc-vp-saved-field{
+  display:flex;flex-direction:column;gap:7px;min-width:0;
+  padding:11px 13px;border-radius:10px;
+  border:1px solid #3e392e;background:#191918;
+}
+.ndc-vehicle-print-fields .ndc-vp-saved-field small{
+  font-size:.76rem;color:#c7c1b5;font-weight:600;
+}
+.ndc-vehicle-print-fields .ndc-vp-saved-field strong{
+  color:#f0d27b;font-size:1rem;overflow-wrap:anywhere;
+}
+.ndc-vehicle-print-fields .ndc-vp-saved-field[hidden]{display:none!important}
