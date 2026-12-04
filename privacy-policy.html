@@ -380,6 +380,13 @@
           color: #665000;
         }
       }
+    
+      .cloud-policy-update { margin: 18px 0 24px; padding: 20px; border: 1px solid #a77c29; border-left: 4px solid #efbb50; border-radius: 12px; background: #211b12; color: var(--text); }
+      .cloud-policy-update .cloud-policy-date { display: inline-block; padding: 4px 9px; border-radius: 6px; background: #392c15; color: #ffcf6a; font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+      .section .cloud-policy-update h3 { color: #ffcf6a; margin: 10px 0; }
+      .section .cloud-policy-update p, .section .cloud-policy-update li { color: #f0e4d3; }
+      .section .cloud-policy-update strong { color: #ffdc86; }
+      @media (max-width: 600px) { .cloud-policy-update { padding: 14px; } }
     </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -952,14 +959,26 @@
                 access. If paid access expires, cloud uploads pause; the
                 purchased cloud record allowance remains on the account and is
                 available again after paid access is renewed. General Cloud Workspace
-                device sessions (main accounts and Sales Executives) use a separate dedicated allowance first and may
+                device sessions (Sales Executives and, until 8 December 2026, main accounts) use a separate dedicated allowance first and may
                 consume only unused extension device slots after that allowance is exhausted.
               </li>
             </ul>
             <h3 id="cloud-workspace-authentication">Cloud Workspace Authentication and Device Login Policy</h3>
+            <aside id="cloud-individual-login-policy" class="cloud-policy-update" aria-labelledby="cloud-individual-login-title">
+              <span class="cloud-policy-date">EFFECTIVE FROM 8 DECEMBER 2026 (IST)</span>
+              <h3 id="cloud-individual-login-title">Important: Mandatory Individual Cloud Workspace IDs</h3>
+              <p>From <strong>8 December 2026</strong>, direct sign-in to the Cloud Workspace website (including desktop and mobile browsers) and Android application using the dealership's main account credentials will be disabled. Authorized employees must use their own unique Sales Executive or TR Operator Sub ID, created by their dealership administrator.</p>
+              <ul>
+                <li>Employees currently using main account credentials should contact their administrator and obtain their individual ID before the effective date to avoid interruption.</li>
+                <li>Existing Sales Executive and TR Operator Sub IDs remain eligible for access subject to their assigned permissions, account status, subscription and applicable device limits.</li>
+                <li>Dealership administrators retain main-account access to the customer administration panel to create and manage employee IDs. Main-account VAHAN extension access remains subject to its existing login rules.</li>
+                <li>Individual credentials must not be shared. The change supports employee-level access control, accountability and protection of customer documents.</li>
+              </ul>
+              <p>This change concerns Cloud Workspace sign-in eligibility; it does not itself reduce purchased device or cloud record entitlements. Until the effective date, the existing main-account Cloud Workspace login rules continue to apply.</p>
+            </aside>
             <p>
               NDC Cloud Workspace provides eligible registered dealership
-              accounts with authenticated device sessions, subject to an active
+              accounts and authorized employee Sub IDs with authenticated device sessions, subject to the sign-in eligibility rules above, an active
               subscription and valid
               cloud storage entitlement. All active paid subscription users receive
               one dedicated Cloud Workspace device login by default, subject to the account's configured entitlement and any applicable offer.
