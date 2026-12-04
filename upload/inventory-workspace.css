@@ -67,3 +67,6 @@ body:has(#ndcInventoryView:not([hidden])) #appView :is(.intro,.workspace-start-c
   .ndc-inventory .inv-filters label{min-width:125px}
   .ndc-inventory .inv-file-actions>*{flex:1}
 }
+
+/* No stock access for employees without customer creation permission. */
+body.ndc-deny-createCustomers #apkInventoryTab,body.ndc-deny-createCustomers #desktopInventoryTab{display:none!important}
