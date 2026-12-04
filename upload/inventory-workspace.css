@@ -43,7 +43,7 @@
 .ndc-inventory .inv-sold{color:#f1b681;font-weight:700}
 .ndc-inventory .inv-pager{display:flex;align-items:center;justify-content:end;gap:12px;margin-top:16px;font-size:12px;color:#cfc7b4}
 .inv-toast{position:fixed;z-index:11000;top:calc(18px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(90vw,440px);background:#262013;color:#f7dfa4;border:1px solid #b68d36;border-radius:12px;padding:12px 16px;box-shadow:0 8px 32px #0008;font-size:13px;text-align:center}
-.inv-dialog{max-width:min(92vw,540px);width:100%;border:1px solid #b48c37;background:#161511;color:#f5e9cb;border-radius:16px;padding:22px;box-shadow:0 16px 50px #000c}
+.inv-dialog{max-height:85vh;overflow-y:auto;max-width:min(92vw,540px);width:100%;border:1px solid #b48c37;background:#161511;color:#f5e9cb;border-radius:16px;padding:22px;box-shadow:0 16px 50px #000c}
 .inv-dialog::backdrop{background:#000b}
 .inv-dialog h2{font-size:20px;margin:0 0 16px}
 .inv-dialog input{display:block;width:100%;background:#10100f;border:1px solid #877047;color:#fff;padding:12px;border-radius:10px;margin:12px 0}
