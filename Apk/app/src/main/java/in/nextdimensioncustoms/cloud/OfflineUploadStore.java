@@ -129,7 +129,7 @@ final class OfflineUploadStore {
    if (existing.optString("path").equals(path) && existing.optString("accountId").equals(accountId)
       && existing.optString("username").equals(username) && existing.optString("sha256").equals(sha)
       && existing.optJSONObject("headers") != null
-      && existing.optJSONObject("headers").optString("X-NDC-Subcategory", "").equals(headers.optString("X-NDC-Subcategory", "")))
+      && existing.optJSONObject("headers").optString("x-ndc-subcategory", existing.optJSONObject("headers").optString("X-NDC-Subcategory", "")).equals(headers.optString("x-ndc-subcategory", headers.optString("X-NDC-Subcategory", ""))))
     return existing.getString("id");
   }
   if (current.size() >= MAX_PENDING) throw new IOException("Offline queue is full; reconnect to upload existing documents");
@@ -138,7 +138,7 @@ final class OfflineUploadStore {
   JSONObject item = new JSONObject();
   item.put("id", id).put("accountId", accountId).put("username", username).put("token", token)
     .put("expires", expires).put("path", path).put("headers", headers).put("sha256", sha)
-    .put("name", name.substring(0, Math.min(120, name.length())))
+    .put("name", name.substring(0, Math.min(120, name.length()))).put("bytes", body.length)
     .put("created", System.currentTimeMillis()).put("status", "queued");
   File dataFile = new File(directory(), id + ".data");
   File itemFile = new File(directory(), id + ".json");
@@ -152,7 +152,7 @@ final class OfflineUploadStore {
   for (JSONObject item : records()) {
    if (!new File(directory(), item.optString("id") + ".data").isFile()) continue;
    JSONObject publicItem = new JSONObject();
-   for (String key : new String[]{"id", "accountId", "username", "path", "name", "created", "status"})
+   for (String key : new String[]{"id", "accountId", "username", "path", "name", "bytes", "created", "status"})
     publicItem.put(key, item.opt(key));
    result.put(publicItem);
   }
