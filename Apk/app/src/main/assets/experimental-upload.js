@@ -925,7 +925,7 @@
     const username = $("username").value.trim();
     try {
       await withLoadingBarrier("Signing in", "Please wait while we sign in to your VAHAN Cloud workspace.", async () => {
-        const data = await request("/api/cloud/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password: $("password").value, deviceId: sessionDevice }) });
+        const data = await request("/api/cloud/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password: $("password").value, deviceId: sessionDevice, platform: window.NdcDownload ? "apk" : "website" }) });
         token = data.token;
         if (!hasCloudSubscription(data.user)) {
           await rejectCloudSubscription();
