@@ -373,6 +373,15 @@
   async function mountCloudSubUsers() {
     const root = $("ndcCloudSubUserSettings");
     if (!root) return;
+    if(!root.querySelector("[data-manufacturer-config]")){
+      const section=document.createElement("section");section.dataset.manufacturerConfig="true";section.className="ndc-branch-section";
+      section.innerHTML='<h3>Configure Manufacturer</h3><p>Automatically applied to new customers and vehicle GRNs.</p><label>Manufacturer name<input maxlength="40" data-manufacturer-name></label><button type="button" data-manufacturer-save>Save Manufacturer</button><p role="status" data-manufacturer-status></p>';
+      root.prepend(section);
+      const input=section.querySelector("input"),save=section.querySelector("button"),notice=section.querySelector("[role=status]");
+      save.disabled=true;
+      api("/api/panel/manufacturer").then(data=>{input.value=data.manufacturer||"";save.disabled=false;}).catch(e=>notice.textContent=e.message);
+      save.onclick=async()=>{if(!input.value.trim())return;save.disabled=true;try{const data=await api("/api/panel/manufacturer",{method:"PUT",body:JSON.stringify({manufacturer:input.value.trim()})});input.value=data.manufacturer;notice.textContent="Manufacturer saved.";}catch(e){notice.textContent=e.message;}finally{save.disabled=false;}};
+    }
     const status = root.querySelector("[data-sub-status]");
     const list = root.querySelector("[data-sub-list]");
     const quota = root.querySelector("[data-sub-quota]");
