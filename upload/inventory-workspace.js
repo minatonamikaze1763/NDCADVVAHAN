@@ -337,7 +337,7 @@
       if (matches.length === 1) return matches[0];
       return new Promise(resolve => {
         const dialog = node("dialog", null, "inv-dialog"); const wrap = node("div");
-        wrap.append(node("h2", "Select matching vehicle"), node("p", "Multiple vehicles end with the same five digits. Choose the correct chassis."));
+        wrap.append(node("h2", "Select matching vehicle"), node("p", "Multiple vehicles end with the same five characters. Choose the correct chassis."));
         for (const vehicle of matches) {
           const button = node("button", vehicle.chassisNumber + " · " + (vehicle.fields.vehicleModel || vehicle.engineNumber), "inv-choice");
           button.type = "button"; button.onclick = () => { resolve(vehicle); dialog.close(); };
