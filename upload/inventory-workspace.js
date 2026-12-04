@@ -60,7 +60,7 @@
       const wrap = node("label", null, "inv-field");
       wrap.append(node("span", field.label + (required ? " *" : "")));
       const el = input("text", "invField_" + field.key, required ? "Required" : "Optional");
-      el.name = field.key; el.maxLength = field.key === "chassisNumber" ? 17 : field.key === "engineNumber" ? 100 : 160;
+      el.name = field.key; el.maxLength = field.key === "chassisNumber" ? 17 : field.key === "engineNumber" ? 100 : field.key === "paymentRemarks" ? 500 : field.key === "email" ? 254 : 160;
       el.required = required;
       if (field.key === "chassisNumber" || field.key === "engineNumber") el.autocapitalize = "characters";
       if (field.key === "chassisNumber") el.pattern = "[A-Za-z0-9]{17}";
@@ -138,10 +138,19 @@
       const button = $("invCsvSave"); button.disabled = true;
       let imported = 0;
       try {
-        for (let i = 0; i < csvRows.length; i += 100) {
-          message("Receiving vehicles " + (i + 1) + "–" + Math.min(i + 100, csvRows.length) + " of " + csvRows.length + "...");
-          const result = await request(API_BASE + "/grn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ branchId: $("invBranch").value, rows: csvRows.slice(i, i + 100) }) });
+        for (let i = 0; i < csvRows.length;) {
+          // Server JSON requests are limited to 256 KB; keep even fully populated CSV batches below that.
+          let count = Math.min(100, csvRows.length - i), body;
+          do {
+            body = JSON.stringify({ branchId: $("invBranch").value, rows: csvRows.slice(i, i + count) });
+            if (new Blob([body]).size <= 190000) break;
+            count = Math.floor(count / 2);
+          } while (count > 0);
+          if (!count) throw new Error("One vehicle row exceeds the safe GRN request size.");
+          message("Receiving vehicles " + (i + 1) + "–" + (i + count) + " of " + csvRows.length + "...");
+          const result = await request(API_BASE + "/grn", { method: "POST", headers: { "Content-Type": "application/json" }, body });
           imported += result.imported;
+          i += count;
         }
         message("GRN completed: " + imported + " vehicles received.");
         csvRows = []; $("invCsvFile").value = ""; $("invCsvInfo").textContent = "Import completed.";
