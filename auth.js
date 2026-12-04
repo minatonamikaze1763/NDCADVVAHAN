@@ -64,8 +64,8 @@
   }
   async function login(username, password) {
     const cleanUsername = String(username || "").trim().toLowerCase();
-    if (!cleanUsername.endsWith("_admin")) {
-      throw new Error("Use your customer-panel username ending in _admin.");
+    if (!cleanUsername.endsWith("_admin") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanUsername)) {
+      throw new Error("Use your registered email or customer-panel username ending in _admin.");
     }
     if (!password) throw new Error("Enter your password.");
     const data = await request("/api/panel/auth/login", {
