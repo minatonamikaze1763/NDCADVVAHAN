@@ -45,6 +45,40 @@ public class MainActivity extends Activity {
  private int requestedPages=1;
  private int requestedScanBytes=400000;
  private class DownloadBridge {
+  // Calls below are available only to the trusted NDC Cloud workspace WebView.
+  @JavascriptInterface public String saveOfflineUpload(String metadata, String base64) {
+   if (!trustedPage()) return "{\"error\":\"Untrusted page\"}";
+   try {
+    String id = new OfflineUploadStore(MainActivity.this).save(metadata, base64);
+    OfflineUploadWorker.schedule(MainActivity.this);
+    return new org.json.JSONObject().put("id", id).put("status", "queued").toString();
+   } catch (Exception error) {
+    android.util.Log.e("NDCOffline", "Encrypted local save failed", error);
+    try { return new org.json.JSONObject().put("error", "Unable to save on device: " + error.getMessage()).toString(); }
+    catch (Exception ignored) { return "{\"error\":\"Local save failed\"}"; }
+   }
+  }
+  @JavascriptInterface public String offlineQueue() {
+   if (!trustedPage()) return "[]";
+   try { return new OfflineUploadStore(MainActivity.this).listing().toString(); }
+   catch (Exception error) { android.util.Log.e("NDCOffline", "Cannot read offline queue", error); return "[]"; }
+  }
+  @JavascriptInterface public void scheduleOfflineSync() {
+   if (trustedPage()) OfflineUploadWorker.schedule(MainActivity.this);
+  }
+  @JavascriptInterface public void resumeOfflineSync(String accountId, String username, String token, long expires) {
+   if (!trustedPage()) return;
+   try {
+    new OfflineUploadStore(MainActivity.this).updateSession(accountId, username, token, expires);
+    OfflineUploadWorker.schedule(MainActivity.this);
+   } catch (Exception error) { android.util.Log.e("NDCOffline", "Cannot restore pending uploads", error); }
+  }
+  @JavascriptInterface public void suspendOfflineSync(String accountId, String username) {
+   if (!trustedPage()) return;
+   try { new OfflineUploadStore(MainActivity.this).suspendSession(accountId, username); }
+   catch (Exception error) { android.util.Log.e("NDCOffline", "Cannot suspend uploads", error); }
+  }
+
   @JavascriptInterface public void recognizeSmartScanImage(String id,String data){
    runOnUiThread(()->{
     if(!trustedPage() || id==null || !id.matches("[a-zA-Z0-9-]{1,80}"))return;
@@ -303,6 +337,7 @@ public class MainActivity extends Activity {
  private static final String HOME="https://vahan.nextdimensioncustoms.in/upload";
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
+  OfflineUploadWorker.schedule(this);
   web=new WebView(this);
   android.widget.FrameLayout root=new android.widget.FrameLayout(this);
   root.setBackgroundColor(0xff111111);
