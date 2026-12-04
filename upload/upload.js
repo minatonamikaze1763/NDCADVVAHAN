@@ -918,7 +918,7 @@
     const field = document.createElement("label");
     field.className = "customer-field";
     field.innerHTML = '<span class="customer-field-heading"><span>Registration Number</span><span class="optional">Optional</span></span><input id="registrationNumber" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter vehicle registration number">';
-    $("chassisNumber").closest(".customer-field").after(field);
+    $("createStatus").before(field);
   }
   $("customerPurpose").addEventListener("change", syncCustomerPurpose);
   function validateExShowroomPrice() {
