@@ -1,0 +1,69 @@
+/* Shared Android WebView and desktop inventory workspace */
+.ndc-inventory[hidden],.ndc-inventory [hidden]{display:none!important}
+.ndc-inventory{max-width:1120px;margin:0 auto;padding:16px 0 100px;color:#f5f1e7}
+.ndc-inventory .inv-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
+.ndc-inventory h1{margin:2px 0;font-size:clamp(26px,4vw,36px);letter-spacing:-.04em}
+.ndc-inventory h2{font-size:19px;margin:0 0 6px;letter-spacing:-.02em}
+.ndc-inventory .muted{font-size:13px;color:#b7aea0;margin:4px 0 10px}
+.ndc-inventory button{cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.ndc-inventory button:disabled{cursor:not-allowed;opacity:.52}
+.ndc-inventory button:not(:disabled):active{transform:scale(.98)}
+.ndc-inventory .inv-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ndc-inventory .inv-stats>div{padding:18px 20px;background:linear-gradient(135deg,#211c12,#10100f);border:1px solid #4c3b20;border-radius:16px;display:grid;gap:6px}
+.ndc-inventory .inv-stats small{color:#cbc3b5;font-size:12px}
+.ndc-inventory .inv-stats strong{font-size:29px;color:#e8bc52;line-height:1.1}
+.ndc-inventory .inv-panel{background:#131310;border:1px solid #383127;border-radius:18px;padding:20px;margin:0 0 18px;box-shadow:0 8px 30px #0003}
+.ndc-inventory .inv-section-title{margin-bottom:16px}
+.ndc-inventory .inv-branch-bar,.ndc-inventory .inv-file-actions,.ndc-inventory .inv-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:10px 0 16px}
+.ndc-inventory :is(.inv-branch-bar,.inv-filters) label{display:grid;gap:7px;flex:1;min-width:165px;font-size:12px;color:#d9cba9;font-weight:650}
+.ndc-inventory :is(input,select){min-width:0;width:100%;min-height:42px;padding:9px 12px;background:#0c0d0d;border:1px solid #5a4a30;border-radius:9px;color:#f5f1e7;font:inherit}
+.ndc-inventory input:focus,.ndc-inventory select:focus{outline:2px solid #d6a938;outline-offset:2px;border-color:#d6a938}
+.ndc-inventory .inv-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;background:#090909;border:1px solid #3b3325;padding:5px;border-radius:12px}
+.ndc-inventory .inv-switch button{border:0;border-radius:9px;background:transparent;color:#ccc0a8;padding:11px 8px;font-weight:750}
+.ndc-inventory .inv-switch button[aria-pressed=true]{background:#d4af37;color:#14110a;box-shadow:0 3px 14px #d4af3730}
+.ndc-inventory .inv-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.ndc-inventory .inv-field{display:grid;gap:7px;font-size:12px;color:#d9cba9;font-weight:650;min-width:0}
+.ndc-inventory .inv-optional{padding:12px 14px;border:1px solid #493d2a;border-radius:12px;margin:12px 0 16px}
+.ndc-inventory .inv-optional summary{color:#efd079;cursor:pointer;font-weight:700;list-style-position:inside;padding:2px 0}
+.ndc-inventory .inv-optional .inv-fields{margin:16px 0 0}
+.ndc-inventory :is(.primary,.secondary){min-height:42px;border-radius:10px;font-size:13px;font-weight:750;padding:10px 15px}
+.ndc-inventory .primary{background:#d4af37;border:1px solid #d4af37;color:#15130d}
+.ndc-inventory .secondary{background:#292317;border:1px solid #786036;color:#f3db9a}
+.ndc-inventory .inv-file-picker{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:42px;border:1px dashed #a9894a;border-radius:9px;color:#f0d484;background:#211c14;padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.ndc-inventory .inv-file-picker input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.ndc-inventory .inv-status{min-height:22px;font-size:13px;color:#7fde9b;font-weight:600;margin:12px 0 0}
+.ndc-inventory .inv-status.is-error{color:#ff9c89}
+.ndc-inventory .inv-scroll{overflow-x:auto;border:1px solid #3b3226;border-radius:12px}
+.ndc-inventory .inv-table{width:100%;border-collapse:collapse;min-width:660px;font-size:12px}
+.ndc-inventory .inv-table th{background:#282113;color:#f0d079;text-align:left;font-weight:750}
+.ndc-inventory .inv-table :is(th,td){padding:12px;border-bottom:1px solid #312b21;vertical-align:top}
+.ndc-inventory .inv-table td{overflow-wrap:anywhere}
+.ndc-inventory .inv-table tr:last-child td{border-bottom:0}
+.ndc-inventory .inv-available{color:#8fe5ae;font-weight:700}
+.ndc-inventory .inv-sold{color:#f1b681;font-weight:700}
+.ndc-inventory .inv-pager{display:flex;align-items:center;justify-content:end;gap:12px;margin-top:16px;font-size:12px;color:#cfc7b4}
+.inv-toast{position:fixed;z-index:11000;top:calc(18px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(90vw,440px);background:#262013;color:#f7dfa4;border:1px solid #b68d36;border-radius:12px;padding:12px 16px;box-shadow:0 8px 32px #0008;font-size:13px;text-align:center}
+.inv-dialog{max-width:min(92vw,540px);width:100%;border:1px solid #b48c37;background:#161511;color:#f5e9cb;border-radius:16px;padding:22px;box-shadow:0 16px 50px #000c}
+.inv-dialog::backdrop{background:#000b}
+.inv-dialog h2{font-size:20px;margin:0 0 16px}
+.inv-dialog input{display:block;width:100%;background:#10100f;border:1px solid #877047;color:#fff;padding:12px;border-radius:10px;margin:12px 0}
+.inv-dialog button{cursor:pointer;padding:11px 15px;border-radius:10px}
+.inv-dialog .primary{background:#d4af37;color:#18140a;border:0}
+.inv-dialog .secondary{background:#29241b;color:#e5d1a5;border:1px solid #5d4c30}
+.inv-dialog .inv-dialog-actions{display:flex;justify-content:end;gap:12px}
+.inv-dialog .inv-choice{display:block;width:100%;text-align:left;background:#252015;color:#f4deb2;border:1px solid #6c5831;margin:8px 0;padding:13px}
+#desktopInventoryTab{display:inline-flex;align-items:center;gap:7px;cursor:pointer}
+#desktopInventoryTab[hidden]{display:none!important}
+#desktopInventoryTab[aria-current=page]{color:#dfb33a;border-color:#d4af37}
+body:has(#ndcInventoryView:not([hidden])) #appView :is(.intro,.workspace-start-card,.search-card,#customerView,#settingsView,#apkAccount,.workspace-dashboard,.workspace-use-section,#apkStats,#apkEmployeeStats,#ndcMainIdNotice){display:none!important}
+@media(max-width:680px){
+  .ndc-inventory{padding:12px 0 118px}
+  .ndc-inventory .inv-panel{padding:14px;border-radius:14px}
+  .ndc-inventory .inv-stats>div{padding:14px}
+  .ndc-inventory .inv-fields{grid-template-columns:1fr}
+  .ndc-inventory .inv-heading{align-items:start}
+  .ndc-inventory .inv-heading .secondary{font-size:12px;padding:9px}
+  .ndc-inventory .inv-branch-bar label{min-width:100%}
+  .ndc-inventory .inv-filters label{min-width:125px}
+  .ndc-inventory .inv-file-actions>*{flex:1}
+}
