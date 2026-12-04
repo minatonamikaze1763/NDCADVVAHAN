@@ -47,6 +47,31 @@
     const reports=node("section",null,"inv-panel");
     reports.innerHTML='<h1>Reports</h1><p class="muted">Export all matching vehicles, not just the current page. Sold reports use sale dates; GRN and available reports use receipt dates; complete inventory uses sale date when available.</p><div class="inv-fields"><label class="inv-field">Report type<select id="irType"><option value="all">Complete inventory</option><option value="grn">GRN register</option><option value="available">Available stock</option><option value="sold">Sold vehicles</option></select></label><label class="inv-field">Period<select id="irPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option><option value="month">This month</option><option value="previous">Last month</option><option value="custom">Custom dates</option><option value="all">All time</option></select></label><label class="inv-field">From<input type="date" id="irFrom"></label><label class="inv-field">To<input type="date" id="irTo"></label><label class="inv-field">Branch<select id="irBranch"></select></label><label class="inv-field">Model<input id="irModel" placeholder="All models"></label><label class="inv-field">Variant<input id="irVariant" placeholder="All variants"></label><label class="inv-field">Colour<input id="irColour"></label><label class="inv-field">Payment mode<select id="irPayment"><option value="">All payment modes</option><option value="cash">Cash</option><option value="finance">Finance</option><option value="unspecified">Not specified</option></select></label><label class="inv-field">Finance company<select id="irFinancer"><option value="">All finance companies</option></select></label><p id="irFinanceStatus" class="muted" role="status"></p><label class="inv-field">Registration number<input id="irRegistration"></label><label class="inv-field">Customer name<input id="irCustomer"></label></div><details class="inv-optional"><summary>Choose customer fields to export</summary><div class="inv-file-actions"><button type="button" id="irSelectAll" class="secondary">Select all</button><button type="button" id="irSelectNone" class="secondary">Clear all</button></div><div id="irFields" class="inv-export-grid"></div></details><div class="inv-file-actions"><button type="button" id="irPdf" class="secondary">Export PDF</button><button type="button" id="irExcel" class="secondary" style="color:#9ed7b3;border-color:#365543">Export Excel</button></div><p id="irStatus" class="muted" role="status"></p>';
     root.append(reports);
+    const preview=node("section",null,"inv-panel");
+    preview.hidden=true;
+    preview.innerHTML='<div class="inv-section-title"><h2>Report preview</h2><p class="muted">Matching vehicles for the selected report filters.</p></div>';
+    const table=root.querySelector(".inv-scroll").cloneNode(true);table.querySelector("tbody").id="irRows";preview.append(table);
+    preview.insertAdjacentHTML("beforeend",'<p id="irPreviewInfo" class="muted" role="status"></p><div class="inv-pager"><button id="irPrev" class="secondary" type="button">Previous</button><span id="irPage">Page 1</span><button id="irNext" class="secondary" type="button">Next</button></div>');
+    root.append(preview);
+    let reportPage=1,reportLast=1,previewSeq=0,previewTimer;
+    function reportParams(){return new URLSearchParams({type:$("irType").value,from:$("irFrom").value,to:$("irTo").value,branchId:$("irBranch").value,vehicleModel:$("irModel").value,variant:$("irVariant").value,vehicleColor:$("irColour").value,registrationNumber:$("irRegistration").value,customerName:$("irCustomer").value,paymentMode:$("irPayment").value,financerName:$("irFinancer").value});}
+    async function loadPreview(){
+      const seq=++previewSeq,info=$("irPreviewInfo"),params=reportParams();
+      $("irRows").replaceChildren();$("irPrev").disabled=$("irNext").disabled=true;
+      if($("irPeriod").value!=="all"&&(!params.get("from")||!params.get("to")||params.get("from")>params.get("to"))){info.textContent="Select a valid date range.";return;}
+      params.set("page",String(reportPage));params.set("limit","10");info.textContent="Loading matching vehicles…";
+      try{const data=await request(API_BASE+"/vehicles?"+params,{cache:"no-store"});if(seq!==previewSeq||root.hidden||root.dataset.mode!=="reports")return;
+        reportLast=Math.max(1,Math.ceil(data.total/data.limit));if(reportPage>reportLast){reportPage=reportLast;return loadPreview();}
+        renderRows($("irRows"),data,reportPage);
+        info.textContent=(data.total?((reportPage-1)*data.limit+1)+"–"+Math.min(reportPage*data.limit,data.total)+" of ":"")+data.total+" matching vehicles";
+        $("irPage").textContent="Page "+reportPage+" of "+reportLast;$("irPrev").disabled=reportPage<=1;$("irNext").disabled=reportPage>=reportLast;
+      }catch(e){if(seq===previewSeq)info.textContent=e.message||"Unable to load report preview.";}
+    }
+    function refreshPreview(){reportPage=1;++previewSeq;clearTimeout(previewTimer);previewTimer=setTimeout(()=>{if(!root.hidden&&root.dataset.mode==="reports")void loadPreview();},300);}
+    reports.addEventListener("change",e=>{if(e.target.closest(".inv-fields"))refreshPreview();});
+    reports.addEventListener("input",e=>{if(e.target.closest(".inv-fields"))refreshPreview();});
+    $("irPrev").onclick=()=>{if(reportPage>1){reportPage--;void loadPreview();}};
+    $("irNext").onclick=()=>{if(reportPage<reportLast){reportPage++;void loadPreview();}};
     function reportDates(){
       const p=$("irPeriod").value,d=new Date(Date.now()+19800000),today=d.toISOString().slice(0,10),shift=n=>new Date(d.getTime()+n*86400000).toISOString().slice(0,10);
       let from=today,to=today;
@@ -229,6 +254,23 @@
       };
       dialog.showModal(); field.focus();
     };
+    function renderRows(tbody,data,currentPage){
+        tbody.replaceChildren();
+        if (!data.vehicles.length) {
+          const empty = node("tr"); const cell = node("td", "No vehicles found for these filters.");
+          cell.colSpan = 12; empty.append(cell); tbody.append(empty);
+        }
+        for (const [index,v] of data.vehicles.entries()) {
+          const tr = node("tr"); const branch = branches.find(b => b.id === v.branchId)?.name || "";
+          const date = d => d && Number.isFinite(new Date(d).getTime()) ? new Date(d).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"2-digit",year:"numeric"}) : "";
+          const fields = v.fields || {};
+          const labels = ["S.No.","Chassis","Engine","Vehicle model","Variant","Vehicle colour","Registration number","Branch","GRN date","Sale date","Status","Customer name"];
+          const values = [String((currentPage-1)*data.limit+index+1),v.chassisNumber,v.engineNumber,fields.vehicleModel,fields.variant,fields.vehicleColor,v.customer?.registrationNumber,branch,date(v.createdAt),v.status==="sold"?date(v.soldAt):"",v.status==="sold"?"Sold":"Available",v.customer?.name];
+          values.forEach((text,i)=>{const cell=node("td",text??"",i===10?(v.status==="sold"?"inv-sold":"inv-available"):i===0?"inv-serial":"");cell.dataset.label=labels[i];if(!String(text??"").trim())cell.classList.add("inv-empty-field");tr.append(cell);});
+          tbody.append(tr);
+        }
+
+    }
     async function loadStock() {
       const query = new URLSearchParams({ status: $("invStatus").value, branchId: $("invStockBranch").value, search: $("invSearch").value.trim(), page: String(page), limit: "10" });
       $("invStockInfo").textContent = "Loading stock...";
@@ -239,20 +281,7 @@
         $("invSold").textContent = data.counts.sold;
         lastPage = Math.max(1, Math.ceil(data.total / data.limit));
         if(page>lastPage){page=lastPage;return loadStock();}
-        const tbody = $("invRows"); tbody.replaceChildren();
-        if (!data.vehicles.length) {
-          const empty = node("tr"); const cell = node("td", "No vehicles found for these filters.");
-          cell.colSpan = 12; empty.append(cell); tbody.append(empty);
-        }
-        for (const [index,v] of data.vehicles.entries()) {
-          const tr = node("tr"); const branch = branches.find(b => b.id === v.branchId)?.name || "";
-          const date = d => d && Number.isFinite(new Date(d).getTime()) ? new Date(d).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"2-digit",year:"numeric"}) : "";
-          const fields = v.fields || {};
-          const labels = ["S.No.","Chassis","Engine","Vehicle model","Variant","Vehicle colour","Registration number","Branch","GRN date","Sale date","Status","Customer name"];
-          const values = [String((page-1)*data.limit+index+1),v.chassisNumber,v.engineNumber,fields.vehicleModel,fields.variant,fields.vehicleColor,v.customer?.registrationNumber,branch,date(v.createdAt),v.status==="sold"?date(v.soldAt):"",v.status==="sold"?"Sold":"Available",v.customer?.name];
-          values.forEach((text,i)=>{const cell=node("td",text??"",i===10?(v.status==="sold"?"inv-sold":"inv-available"):i===0?"inv-serial":"");cell.dataset.label=labels[i];if(!String(text??"").trim())cell.classList.add("inv-empty-field");tr.append(cell);});
-          tbody.append(tr);
-        }
+        renderRows($("invRows"),data,page);
         $("invStockInfo").textContent = (data.total ? ((page-1)*data.limit+1)+"–"+Math.min(page*data.limit,data.total)+" of " : "") + data.total + " matching vehicles · " + data.counts.available + " available, " + data.counts.sold + " sold";
         $("invPage").textContent = "Page " + page + " of " + lastPage;
         $("invPrev").disabled = page <= 1; $("invNext").disabled = page >= lastPage;
@@ -287,8 +316,8 @@
     }
     return {
       root, toast, lookup,
-      async show(mode = "inventory") { root.hidden = false; root.dataset.mode=mode; for(const child of root.children){if(child===reports)child.hidden=mode!=="reports";else if(child.matches(".inv-heading,.inv-stats,.inv-panel"))child.hidden=mode==="reports";} root.setAttribute("aria-busy","true"); $("invStockInfo").textContent = "Loading inventory…"; try { await loadMeta(); if (!root.hidden && root.dataset.mode==="inventory") await loadStock(); } finally { root.removeAttribute("aria-busy"); } },
-      hide() { root.hidden = true; }
+      async show(mode = "inventory") { root.hidden = false; root.dataset.mode=mode; for(const child of root.children){if(child===reports||child===preview)child.hidden=mode!=="reports";else if(child.matches(".inv-heading,.inv-stats,.inv-panel"))child.hidden=mode==="reports";} root.setAttribute("aria-busy","true"); $("invStockInfo").textContent = "Loading inventory…"; try { await loadMeta(); if (!root.hidden && root.dataset.mode===mode) {if(mode==="reports"){reportPage=1;await loadPreview();}else await loadStock();} } finally { root.removeAttribute("aria-busy"); } },
+      hide() { root.hidden = true; ++previewSeq; clearTimeout(previewTimer); }
     };
   }
   window.NdcInventory = { create };
