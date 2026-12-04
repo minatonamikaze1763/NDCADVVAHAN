@@ -51,7 +51,7 @@ public final class OfflineUploadWorker extends Worker {
   }
  }
  @NonNull @Override public Result doWork() {
-  OfflineUploadStore queue = new OfflineUploadStore(getApplicationContext());
+  OfflineUploadStore queue = OfflineUploadStore.get(getApplicationContext());
   boolean networkFailure = false;
   try {
    for (JSONObject item : queue.records()) {
