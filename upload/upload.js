@@ -412,6 +412,16 @@
   // Android WebView only: keep browser workspace and existing dialogs unchanged.
   const apkShell = !!window.NdcDownload;
   let apkProfile = null, apkTab = "home";
+  let inventoryWorkspace = null;
+  if (!apkShell) {
+    const desktopInventoryTab = document.createElement("button");
+    desktopInventoryTab.id = "desktopInventoryTab";
+    desktopInventoryTab.className = "quiet";
+    desktopInventoryTab.type = "button";
+    desktopInventoryTab.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Inventory';
+    $("settingsToggle").before(desktopInventoryTab);
+    desktopInventoryTab.onclick = () => void showInventory();
+  }
   function apkInit() {
     if ($("apkAccount")) return;
     const style = document.createElement("style");
@@ -543,8 +553,9 @@
       account.desktopShowInfo=(title,copy,button)=>{info.replaceChildren();const h=document.createElement("h2");h.textContent=title;const p=document.createElement("p");p.textContent=copy;info.append(h,p);if(button===$("apkSupport")){info.innerHTML="<section class=\"ndc-contact\" id=\"desktopSupportContact\" aria-labelledby=\"desktopContactHeading\">\n      <div class=\"container\">\n        <div class=\"ndc-contact-heading\">\n          <div>\n            <span class=\"kicker\">LET’S TALK</span>\n            <h2 class=\"section-title\" id=\"desktopContactHeading\">\n              A real person.<br /><span class=\"gold\">A clearer next step.</span>\n            </h2>\n          </div>\n          <p>\n            From your first VAHAN upload to account and subscription\n            questions, get in touch with Next Dimension Customs.\n          </p>\n        </div>\n        <div class=\"ndc-contact-grid\">\n          <div class=\"ndc-contact-main\">\n            <div class=\"ndc-contact-brand\">\n              <img src=\"../logo.png?v=e43be25972f4\" alt=\"Next Dimension Customs\" width=\"48\" height=\"48\" /><span>NEXT DIMENSION CUSTOMS<small>Support for NDC VAHAN TOOL</small></span>\n            </div>\n            <span class=\"ndc-contact-channel\">START A CONVERSATION</span>\n            <h3>Tell us what<br />you need help with.</h3>\n            <p>\n              Send your question on WhatsApp. For account or payment help,\n              include your username or payment reference so we can find the\n              right details.\n            </p>\n            <a class=\"btn btn-primary\" href=\"https://wa.me/919052691719?text=Hi%2C%20I%20need%20assistance%20with%20NDC%20VAHAN%20TOOL.\" target=\"_blank\" rel=\"noopener noreferrer\">Chat on WhatsApp <span aria-hidden=\"true\">↗</span></a>\n            <small class=\"ndc-contact-safety\">Please keep passwords and verification codes private.</small>\n          </div>\n          <div class=\"ndc-contact-options\">\n            <a class=\"ndc-contact-option\" href=\"tel:+919052691719\"><span class=\"ndc-contact-option-icon\" aria-hidden=\"true\"><svg class=\"ndc-icon ndc-ui-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\">\n                  <path d=\"M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4c0 2-2 2-3 2C9 20 4 15 3 6c0-2 0-3 2-3Z\"/>\n                </svg></span><span><small>GIVE US A CALL</small><strong>+91 90526 91719</strong><span>Talk through setup or account questions.</span></span><span aria-hidden=\"true\">↗</span></a>\n            <a class=\"ndc-contact-option\" href=\"mailto:nextdimensioncustoms@gmail.com\"><span class=\"ndc-contact-option-icon\" aria-hidden=\"true\"><svg class=\"ndc-icon ndc-ui-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\">\n                  <rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"m3 6 9 7 9-7\"/>\n                </svg></span><span><small>WRITE TO US</small><strong>nextdimensioncustoms@gmail.com</strong><span>Share your question and any useful details.</span></span><span aria-hidden=\"true\">↗</span></a>\n            <a class=\"ndc-contact-option\" href=\"https://nextdimensioncustoms.in/\" target=\"_blank\" rel=\"noopener noreferrer\"><span class=\"ndc-contact-option-icon\" aria-hidden=\"true\"><svg class=\"ndc-icon ndc-ui-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\">\n                  <path d=\"M5 19 19 5M8 5h11v11\"/>\n                </svg></span><span><small>MEET NEXT DIMENSION CUSTOMS</small><strong>Explore our company</strong><span>Discover more of what we do.</span></span><span aria-hidden=\"true\">↗</span></a>\n          </div>\n        </div>\n        <div class=\"ndc-contact-bottom\">\n          <span>Ready to get started on your own?</span><a href=\"../index.html#access\">Get the extension ↗</a><a href=\"../index.html#pricing\">Compare plans ↗</a><a href=\"../customer-panel.html\">Customer portal ↗</a>\n        </div>\n      </div>\n    </section>";}select("info",button);};
       const logout=$("logout");logout.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg><span>Log out</span>';
     }
-    const nav=document.createElement("nav");nav.id="apkBottomNav";nav.setAttribute("aria-label","App navigation");nav.hidden=true;nav.innerHTML='<button id="apkHomeTab" type="button" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>Home</button><button id="apkAccountTab" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>Account</button>';document.body.append(nav); if(!apkShell)nav.hidden=true;
+    const nav=document.createElement("nav");nav.id="apkBottomNav";nav.setAttribute("aria-label","App navigation");nav.hidden=true;nav.innerHTML='<button id="apkHomeTab" type="button" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>Home</button><button id="apkInventoryTab" type="button"><svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Inventory</button><button id="apkAccountTab" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>Account</button>';document.body.append(nav); if(!apkShell)nav.hidden=true;
     $("apkHomeTab").onclick=()=>showWorkspace();
+    $("apkInventoryTab").onclick=()=>void showInventory();
     $("apkAccountTab").onclick=()=>apkShowAccount();
     $("apkDealerShortcut").hidden=true;
     $("apkSettings").onclick=async()=>{if(await ensureActiveSession())await showSettings();};
@@ -683,9 +694,33 @@
     $("apkEmployeeStats").hidden=tab!=="home" || !apkProfile?.isSubUser;
     updateMainIdPolicyNotice(apkProfile);
     $("apkHomeTab").setAttribute("aria-current",tab==="home"?"page":"false");
-    $("apkAccountTab").setAttribute("aria-current",tab!=="home"?"page":"false");
+    $("apkAccountTab").setAttribute("aria-current",tab==="account"||tab==="settings"?"page":"false");
+    $("apkInventoryTab").setAttribute("aria-current",tab==="inventory"?"page":"false");
+  }
+  async function showInventory() {
+    if (!(await ensureActiveSession())) return;
+    try {
+      if (!window.NdcInventory?.create) throw new Error("Inventory workspace unavailable. Refresh the application.");
+      if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request });
+      apkInit();
+      $("settingsView").hidden = true;
+      $("customerResults").closest(".search-card").hidden = true;
+      $("appView").querySelector(".intro").hidden = true;
+      $("appView").querySelector(".workspace-start-card").hidden = true;
+      $("customerView").hidden = true;
+      if (apkShell) apkSelect("inventory");
+      else { apkTab = "inventory"; $("apkAccount").hidden = true; $("desktopInventoryTab")?.setAttribute("aria-current","page"); }
+      $("settingsToggle").textContent = "Workspace";
+      inventoryWorkspace.root.hidden = false;
+      window.scrollTo(0,0);
+      await inventoryWorkspace.show();
+    } catch (error) {
+      if (inventoryWorkspace) inventoryWorkspace.toast(error.message);
+      else void workspaceDialog(error.message, {title:"Inventory"});
+    }
   }
   function apkShowAccount(){
+    inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
     
     $("settingsView").hidden=true;
     $("customerResults").closest(".search-card").hidden=true;
@@ -702,7 +737,7 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showLogin() { inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
   function showApp() { apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate(); if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else if(apkProfile)void apkRefreshStatistics(); }
   async function loadSettings() {
     const settingsToken = token;
@@ -717,6 +752,7 @@
     status($("settingsStatus"), "");
   }
   function showWorkspace() {
+    inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
     apkSelect("home");$("appView").querySelector(".workspace-start-card").hidden=false;if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else void apkRefreshStatistics();
     $("settingsView").hidden = true;
     $("customerResults").closest(".search-card").hidden = false;
@@ -763,6 +799,7 @@
     }catch(error){latest.textContent="Latest version: Unavailable";action.textContent="Retry update check";action.disabled=false;action.onclick=()=>void loadAppUpdates();message.textContent="Could not check the latest release. Please retry.";}
   }
   async function showSettings() {
+    inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
     {apkSelect(apkShell?"settings":"account");if(!apkShell)$("apkAccount").desktopSelectSettings();$("appView").querySelector(".workspace-start-card").hidden=true;$("backToWorkspace").textContent="Back to account";}
     if(apkShell)void loadAppUpdates();
     $("settingsView").hidden = false;
@@ -1130,6 +1167,38 @@
     $("createStatus").before(field);
   }
   $("customerPurpose").addEventListener("change", syncCustomerPurpose);
+  // A five-digit VIN suffix retrieves only stock owned by the active dealership.
+  $("chassisNumber").addEventListener("keydown", async event => {
+    if (editingCustomerId || !["Enter","Tab"].includes(event.key)) return;
+    const last5 = event.currentTarget.value.trim();
+    if (!/^\d{5}$/.test(last5)) return;
+    if (event.key === "Enter") event.preventDefault();
+    try {
+      if (!window.NdcInventory?.create) return;
+      if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request });
+      const vehicle = await inventoryWorkspace.lookup(last5);
+      if (!vehicle) return;
+      const values = vehicle.fields || {};
+      // Changing the state/district first preserves the existing dependent mandal options.
+      if (values.stateName && $("stateName")) $("stateName").value = values.stateName;
+      syncDistrictOptions(values.districtCode || "", values.talukaCode || "");
+      if (values.addressFillType && $("addressFillType")) { $("addressFillType").value = values.addressFillType; syncAddressFields(); }
+      if (values.paymentMode && $("paymentMode")) { $("paymentMode").value = values.paymentMode; syncFinancerField(); }
+      for (const [key, raw] of Object.entries(values)) {
+        if (["stateName","districtCode","talukaCode","talukaName","addressFillType","customerPurpose","paymentMode","invoiceNumber","invoiceDate"].includes(key)) continue;
+        const control = $(key);
+        if (!control || !control.closest("#customerForm") || raw === null || raw === undefined || String(raw).trim() === "") continue;
+        const val = key === "aadhaarNumber" ? String(raw).replace(/\D/g,"").replace(/(.{4})(?=.)/g,"$1 ") : String(raw);
+        control.value = val;
+        control.dispatchEvent(new Event("input",{bubbles:true}));
+      }
+      $("chassisNumber").value = vehicle.chassisNumber;
+      inventoryWorkspace.toast("Vehicle found in stock. Available GRN fields were filled.");
+    } catch (error) {
+      inventoryWorkspace?.toast(error.message || "Inventory lookup unavailable.");
+    }
+  });
+
   function validateExShowroomPrice() {
     const field = $("exShowroomPrice");
     const value = field.value.trim();
