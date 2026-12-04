@@ -36,7 +36,12 @@
   </style>
 <style>
 @media(max-width:680px){
-#loginView.login-card{width:100%;max-width:440px;box-sizing:border-box;margin:8px auto!important;padding:0!important;display:block;overflow:hidden;border:1px solid #54452a;border-radius:20px;background:#141414;box-shadow:0 12px 36px #0005}
+/* Center the compact login card in the APK viewport without affecting signed-in pages. */
+body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-items:center;justify-content:center;padding:16px 12px 24px;margin:0 auto}
+#loginView.login-card{width:100%;max-width:440px;box-sizing:border-box;margin:auto!important;padding:0!important;display:block;overflow:hidden;border:1px solid #54452a;border-radius:20px;background:#141414;box-shadow:0 12px 36px #0005}
+#loginView .login-brand{display:flex;align-items:center;gap:11px;margin-bottom:12px}
+#loginView .login-brand img{width:42px;height:42px;flex:none;object-fit:contain;border-radius:10px}
+#loginView .login-brand .eyebrow{margin:0!important}
 #loginView[hidden]{display:none!important}
 #loginView .login-showcase{min-height:0!important;padding:18px 20px 12px!important;background:linear-gradient(145deg,#292318,#141414)!important;border:0!important}
 #loginView .login-showcase h1{font-size:26px!important;line-height:1.12;margin:5px 0!important;color:#f6e3ac}
@@ -96,7 +101,7 @@
     <section id="loginView" class="card login-card" aria-label="Sign in to VAHAN Cloud">
       <div class="login-showcase">
         <div class="login-showcase-copy">
-          <p class="eyebrow">VAHAN CLOUD</p>
+          <div class="login-brand"><img src="/logo.png" alt="Next Dimension Customs logo" width="42" height="42"><p class="eyebrow">VAHAN CLOUD</p></div>
           <h1>Welcome back</h1>
           <p class="muted">Sign in with an active Cloud Storage add-on to manage customer records.</p>
         </div>
