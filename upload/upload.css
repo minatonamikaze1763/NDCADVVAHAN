@@ -3925,3 +3925,44 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
     background-position: 50% 0;
   }
 }
+
+
+/* Muted desktop inventory and customer controls, coordinated with report actions. */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-document-edit,
+  body:not(.ndc-apk-shell) #customerView .customer-heading .customer-controls > button:first-child {
+    background: #202b35 !important;
+    border-color: #414b5b !important;
+    color: #b9cbe4 !important;
+  }
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-document-edit:hover:not(:disabled),
+  body:not(.ndc-apk-shell) #customerView .customer-heading .customer-controls > button:first-child:hover:not(:disabled) {
+    background: #283541 !important;
+    border-color: #586779 !important;
+    color: #d7e2f1 !important;
+  }
+
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-delete-vehicle,
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-reverse-sale {
+    background: #332629 !important;
+    border-color: #69464a !important;
+    color: #d9b7b9 !important;
+  }
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-delete-vehicle:hover:not(:disabled),
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-reverse-sale:hover:not(:disabled) {
+    background: #402d31 !important;
+    border-color: #80565b !important;
+    color: #f0d4d5 !important;
+  }
+
+  body:not(.ndc-apk-shell) #customerView .customer-heading .customer-controls > button:last-child {
+    background: #20252d !important;
+    border-color: #414b5b !important;
+    color: #c3cbd5 !important;
+  }
+  body:not(.ndc-apk-shell) #customerView .customer-heading .customer-controls > button:last-child:hover:not(:disabled) {
+    background: #2a3039 !important;
+    border-color: #5a6471 !important;
+    color: #edf1f6 !important;
+  }
+}
