@@ -208,3 +208,11 @@ body.ndc-deny-printDocuments .ndc-inventory .inv-document-button:not(.inv-docume
 .ndc-inventory .inv-reverse-sale{color:#f0b9a5;border-color:#7d5145;cursor:pointer}
 .ndc-inventory .inv-history-button{cursor:pointer}
 @media(max-width:650px){.ndc-inventory .inv-transfer-grid{grid-template-columns:minmax(0,1fr)}.inv-history-summary{grid-template-columns:minmax(0,1fr)}.inv-history-dialog{max-width:94vw!important;padding:15px!important}.ndc-inventory .inv-transfer-form button.primary{width:100%;justify-self:stretch}}
+
+.inv-history-details{border:1px solid #4c4535;background:#20211e;border-radius:12px;margin:14px 0;padding:14px}
+.inv-history-details h3,.inv-history-dialog h3{color:#e9d093;margin:0 0 12px;font-size:15px;font-family:inherit}
+.inv-history-details-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.inv-history-detail{display:flex;flex-direction:column;min-width:0;gap:4px}
+.inv-history-detail small{color:#b9b4a7;font-size:11px}
+.inv-history-detail strong{color:#f5edda;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+@media(max-width:550px){.inv-history-details-grid{grid-template-columns:minmax(0,1fr)}}
