@@ -161,9 +161,9 @@
       $("irSelectNone").onclick=()=> $("irFields").querySelectorAll("input").forEach(x=>x.checked=false);
       fields = (meta.fields || []).filter(f => ['chassisNumber','engineNumber','vehicleModel','variant','vehicleColor','manufacturingMonthYear','invoiceAmount','exShowroomPrice','hsnCode','fuelType'].includes(f.key)); branches = meta.branches || [];
       canCreateGrn = canManageGrn() && meta.canCreateGrn === true; canCreateBranch = canCreateGrn && meta.canCreateBranch === true; canReverseSale=meta.canReverseSale===true;
-       root.querySelector('.inv-grn-panel').hidden = !canCreateGrn;
+       root.querySelector('.inv-grn-panel').hidden = root.dataset.mode==="reports" || !canCreateGrn;
       branchOptions($("invBranch"), false); branchOptions($("invStockBranch"), true); branchOptions($("irBranch"), true); branchOptions($("invTransferTo"),false);
-      root.querySelector(".inv-transfer-panel").hidden=!canCreateGrn;
+      root.querySelector(".inv-transfer-panel").hidden=root.dataset.mode==="reports"||!canCreateGrn;
       $("invAddBranch").hidden = !canCreateBranch;
       $("invManualTab").disabled = !canCreateGrn;
       $("invCsvTab").disabled = !canCreateGrn;
@@ -499,7 +499,7 @@
     }
     return {
       root, toast, lookup,
-      async show(mode = "inventory") { root.hidden = false; root.dataset.mode=mode; for(const child of root.children){if(child===reports||child===preview)child.hidden=mode!=="reports";else if(child.matches(".inv-heading,.inv-stats,.inv-panel"))child.hidden=mode==="reports";} root.setAttribute("aria-busy","true"); $("invStockInfo").textContent = "Loading inventory…"; try { root.querySelector(".inv-grn-panel").hidden = !canManageGrn(); await loadMeta(); if (!root.hidden && root.dataset.mode===mode) {if(mode==="reports"){reportPage=1;await loadPreview();}else {await loadStock();await loadTransfers();}} } finally { root.removeAttribute("aria-busy"); } },
+      async show(mode = "inventory") { root.hidden = false; root.dataset.mode=mode; for(const child of root.children){if(child===reports||child===preview)child.hidden=mode!=="reports";else if(child.matches(".inv-heading,.inv-stats,.inv-panel"))child.hidden=mode==="reports";} root.setAttribute("aria-busy","true"); $("invStockInfo").textContent = "Loading inventory…"; try { root.querySelector(".inv-grn-panel").hidden = mode==="reports" || !canManageGrn(); root.querySelector(".inv-transfer-panel").hidden = mode==="reports" || !canManageGrn(); await loadMeta(); if (!root.hidden && root.dataset.mode===mode) {if(mode==="reports"){reportPage=1;await loadPreview();}else {await loadStock();await loadTransfers();}} } finally { root.removeAttribute("aria-busy"); } },
       hide() { root.hidden = true; ++previewSeq; clearTimeout(previewTimer); }
     };
   }
