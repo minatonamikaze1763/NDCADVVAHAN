@@ -3067,13 +3067,13 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
 @media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
   :root {
     --bg: #090909;
-    --panel: #121210;
-    --panel2: #191812;
+    --panel: #15181c;
+    --panel2: #1c2025;
     --gold: #d8ad32;
     --gold2: #f1d478;
     --text: #f5f2e9;
     --muted: #b6b1a5;
-    --line: #383326;
+    --line: #353b42;
     --shadow: 0 16px 42px rgba(0,0,0,.32);
   }
 
@@ -3091,8 +3091,8 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
   main { color: var(--text); }
 
   .topbar {
-    background: #10100e !important;
-    border-bottom: 1px solid #4b3c1b;
+    background: #101214 !important;
+    border-bottom: 1px solid #32373e;
     box-shadow: 0 5px 20px rgba(0,0,0,.22);
   }
   .brand { color: var(--gold2); }
@@ -3103,8 +3103,8 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
   #appView .workspace-use-card,
   #appView .workspace-handoff-card,
   #appView .workspace-guide {
-    background: linear-gradient(145deg, #171612, #11110f) !important;
-    border-color: #393326 !important;
+    background: linear-gradient(145deg, #1b1e22, #15181c) !important;
+    border-color: #343a41 !important;
     color: var(--text);
     box-shadow: 0 12px 32px rgba(0,0,0,.22);
   }
@@ -3113,8 +3113,8 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
   #appView .settings-heading,
   #appView .workspace-guide-heading,
   #appView .workspace-use-heading {
-    background: linear-gradient(105deg, rgba(116,86,19,.24), rgba(26,25,20,.92)) !important;
-    border-color: #44391f !important;
+    background: linear-gradient(105deg, #252a30, #1a1d21) !important;
+    border-color: #3a4149 !important;
   }
 
   #appView .eyebrow,
@@ -3124,13 +3124,13 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
   }
 
   #appView :is(.muted, small, .status:not(.error):not(.success)) {
-    color: #b8b3a8;
+    color: #b4bdc7;
   }
 
   #appView :is(input, textarea, select),
   #appView .ndc-inventory :is(input, select) {
-    background: #0c0c0b !important;
-    border-color: #49412e !important;
+    background: #101316 !important;
+    border-color: #424951 !important;
     color: #f5f2e9 !important;
   }
   #appView :is(input, textarea, select):focus,
@@ -3153,14 +3153,14 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
   }
   #appView :is(.quiet, .secondary),
   #appView .ndc-inventory .secondary {
-    background: #1d1c18 !important;
-    border: 1px solid #51462e !important;
+    background: #20242a !important;
+    border: 1px solid #434a52 !important;
     color: #eee9dc !important;
   }
   #appView :is(.quiet, .secondary):hover:not(:disabled),
   #appView .ndc-inventory .secondary:hover:not(:disabled) {
-    background: #29251a !important;
-    border-color: #8b7132 !important;
+    background: #2b3037 !important;
+    border-color: #5b6570 !important;
   }
   #appView a:not(.primary) { color: var(--gold2); }
   #appView :is(button, a, input, select, textarea):focus-visible {
@@ -3171,100 +3171,100 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
   #appView .customer-fields,
   #appView .doc-toolbar,
   #appView .save-bar {
-    border-color: #393326 !important;
+    border-color: #363c43 !important;
   }
   #appView .doc-row,
   #appView .file-preview,
   #appView .result-row,
   #appView .bulk-file {
-    background: #12120f !important;
-    border-color: #393326 !important;
+    background: #171a1e !important;
+    border-color: #343b43 !important;
     color: var(--text);
   }
   #appView .doc-row:hover,
   #appView .result-row:hover {
-    border-color: #8c702c !important;
+    border-color: #66717c !important;
   }
   #appView .save-bar {
-    background: #14130f !important;
+    background: #14171a !important;
     box-shadow: 0 -8px 24px rgba(0,0,0,.2);
   }
 
   #appView .ndc-inventory .inv-stats > div,
   #appView .ndc-inventory .inv-optional,
   #appView .ndc-inventory .inv-switch {
-    background: #151410 !important;
-    border-color: #3c3527 !important;
+    background: #1a1d21 !important;
+    border-color: #373e46 !important;
   }
   #appView .ndc-inventory .inv-switch button[aria-pressed="true"] {
-    background: #302817 !important;
-    color: var(--gold2) !important;
+    background: #2a2f36 !important;
+    color: #f0d783 !important;
     box-shadow: inset 0 -2px var(--gold2);
   }
   #appView .ndc-inventory .inv-scroll {
-    border-color: #3c3527 !important;
+    border-color: #3b424a !important;
   }
   #appView .ndc-inventory .inv-table th {
-    background: #242016 !important;
-    color: #f3df9d !important;
-    border-color: #49402c !important;
+    background: #252a30 !important;
+    color: #e5e9ef !important;
+    border-color: #414850 !important;
   }
   #appView .ndc-inventory .inv-table td {
-    border-color: #302d25 !important;
+    border-color: #333940 !important;
   }
 
   body .inv-vehicle-history {
-    background: #171612 !important;
-    border-color: #68552a !important;
+    background: #191c20 !important;
+    border-color: #414750 !important;
     color: #f5f2e9 !important;
     box-shadow: 0 24px 80px rgba(0,0,0,.62);
   }
   body .inv-vehicle-history .inv-history-header,
   body .inv-vehicle-history .inv-history-footer {
-    border-color: #413923 !important;
+    border-color: #363c44 !important;
   }
   body .inv-vehicle-history .inv-history-summary-item,
   body .inv-vehicle-history .inv-history-details {
-    background: #201e18 !important;
-    border-color: #443b28 !important;
+    background: #242a31 !important;
+    border-color: #3b4653 !important;
   }
-  body .inv-vehicle-history .inv-history-summary-item:nth-child(-n+3) {
-    border-top-color: #b8943d !important;
-  }
+  body .inv-vehicle-history .inv-history-summary-item:nth-child(1) { border-top-color: #77b7f4 !important; }
+  body .inv-vehicle-history .inv-history-summary-item:nth-child(2) { border-top-color: #62cbd0 !important; }
+  body .inv-vehicle-history .inv-history-summary-item:nth-child(3) { border-top-color: #79dba4 !important; }
   body .inv-vehicle-history .inv-history-timeline {
-    border-color: #51452b !important;
+    border-color: #363c44 !important;
   }
   body .inv-vehicle-history .inv-history-footer button {
-    background: #27241c !important;
-    border-color: #66542d !important;
+    background: #292f37 !important;
+    border-color: #49525e !important;
     color: #f5f2e9 !important;
   }
 
   #appView .dialog,
   #appView .inv-dialog,
   body .ndc-vehicle-print-dialog {
-    background: #171612 !important;
-    border-color: #68552a !important;
+    background: #191c20 !important;
+    border-color: #414750 !important;
     color: #f5f2e9 !important;
     box-shadow: 0 24px 80px rgba(0,0,0,.62);
   }
   #appView .dialog-heading,
   #appView .customer-dialog-footer {
     border-color: #413923 !important;
-    background: #171612 !important;
+    background: #191c20 !important;
   }
   #appView .inv-dialog .inv-choice {
-    background: #211f19 !important;
-    border-color: #51472f !important;
+    background: #242a31 !important;
+    border-color: #3b4653 !important;
   }
 
   #appView .bulk-upload {
-    background: linear-gradient(135deg, #1d1a11, #15140f) !important;
-    border-color: #89702f !important;
+    background: linear-gradient(135deg, #1c2025, #15181c) !important;
+    border-color: #65614f !important;
   }
   #appView .bulk-upload.dragging,
   #appView .bulk-upload:focus-within {
-    background: #282111 !important;
+    background: #262c33 !important;
     border-color: var(--gold2) !important;
   }
   #appView .customer-expiry-permanent {
