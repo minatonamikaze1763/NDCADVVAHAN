@@ -3364,3 +3364,142 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
     background: #242a31 !important;
   }
 }
+
+
+/* Desktop polish for customer form, loading barriers, and device guide. */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  body dialog.customer-dialog {
+    background: #191c20 !important;
+    border-color: #414750 !important;
+    color: #f5f2e9 !important;
+    box-shadow: 0 24px 80px rgba(0,0,0,.62) !important;
+  }
+  body dialog.customer-dialog::backdrop {
+    background: rgba(9,10,12,.84) !important;
+    backdrop-filter: none !important;
+  }
+  dialog.customer-dialog .customer-form-heading {
+    border-bottom-color: #363c44 !important;
+  }
+  dialog.customer-dialog .customer-form-heading h2 {
+    color: #f5f2e9 !important;
+  }
+  dialog.customer-dialog .customer-form-note {
+    color: #b4bdc7 !important;
+  }
+  dialog.customer-dialog .customer-dialog-close {
+    background: #20242a !important;
+    border-color: #49525e !important;
+    color: #f5f2e9 !important;
+  }
+  dialog.customer-dialog .customer-dialog-close:hover {
+    background: #2b3037 !important;
+    border-color: #66717c !important;
+  }
+  dialog.customer-dialog .customer-field-heading {
+    color: #e5e9ef !important;
+  }
+  dialog.customer-dialog .customer-field-heading .required {
+    background: #292f37 !important;
+    border-color: #76683a !important;
+    color: #e4cb78 !important;
+  }
+  dialog.customer-dialog .customer-field-heading .optional {
+    background: #242a31 !important;
+    border-color: #414750 !important;
+    color: #b4bdc7 !important;
+  }
+  dialog.customer-dialog .customer-form-grid :is(input, select, textarea) {
+    background: #101316 !important;
+    border-color: #424951 !important;
+    color: #f5f2e9 !important;
+  }
+  dialog.customer-dialog .customer-form-grid :is(input, select, textarea):focus {
+    border-color: var(--gold2) !important;
+    outline: 2px solid rgba(241,212,120,.3) !important;
+    outline-offset: 1px;
+    box-shadow: none !important;
+  }
+  dialog.customer-dialog .customer-form-grid :is(input, textarea)::placeholder {
+    color: #858d96 !important;
+  }
+  dialog.customer-dialog .customer-dialog-footer {
+    background: #191c20 !important;
+    border-top-color: #363c44 !important;
+  }
+
+  dialog.customer-dialog #ndcSmartScanCustomerHost .ndc-smart-scan {
+    background: #171a1e !important;
+    border-color: #3b424a !important;
+  }
+  dialog.customer-dialog #ndcSmartScanCustomerHost .ndc-smart-scan > summary {
+    color: #e5e9ef !important;
+  }
+  dialog.customer-dialog #ndcSmartScanCustomerHost .ndc-ss-mode label span {
+    background: #101316 !important;
+    border-color: #414750 !important;
+    color: #b4bdc7 !important;
+  }
+  dialog.customer-dialog #ndcSmartScanCustomerHost .ndc-ss-mode label input:checked + span {
+    background: #292f37 !important;
+    border-color: #8a7740 !important;
+    color: #f0d783 !important;
+  }
+  dialog.customer-dialog #ndcSmartScanCustomerHost .ndc-ss-file,
+  dialog.customer-dialog #ndcSmartScanCustomerHost .ndc-ss-field {
+    background: #1c2025 !important;
+    border-color: #3b424a !important;
+  }
+  dialog.customer-dialog #ndcSmartScanCustomerHost .ndc-ss-field strong {
+    color: #e4cb78 !important;
+  }
+  dialog.customer-dialog #ndcSmartScanCustomerHost .ndc-ss-conflict {
+    background: #1c2025 !important;
+    border-color: #595344 !important;
+  }
+
+  #saveBarrier.save-barrier {
+    background: rgba(9,10,12,.84) !important;
+    color: #f5f2e9 !important;
+  }
+  #saveBarrier .save-barrier-card,
+  #sessionBarrier .session-loading-card {
+    background: linear-gradient(145deg, #1b1e22, #15181c) !important;
+    border-color: #414750 !important;
+    color: #f5f2e9 !important;
+    box-shadow: 0 24px 72px rgba(0,0,0,.56) !important;
+  }
+  #saveBarrier .save-barrier-card > p:last-of-type,
+  #sessionBarrier .session-loading-card {
+    color: #d0d6de;
+  }
+  #saveBarrier .save-spinner,
+  #sessionBarrier .session-spinner {
+    border-color: rgba(174,183,194,.24) !important;
+    border-top-color: var(--gold2) !important;
+    border-right-color: var(--gold) !important;
+  }
+
+  #appView .workspace-use-section .workspace-use-heading {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  #appView #workspaceUseTitle {
+    color: #f5f2e9 !important;
+  }
+  #appView .workspace-use-heading .muted {
+    color: #b4bdc7 !important;
+  }
+  #appView .workspace-use-card,
+  #appView .workspace-handoff-card {
+    background: #1b1e22 !important;
+    border-color: #363d45 !important;
+  }
+  #appView .workspace-use-number,
+  #appView .workspace-handoff-icon {
+    background: #292f37 !important;
+    border-color: #5e5b4b !important;
+    color: #e4cb78 !important;
+  }
+}
