@@ -235,7 +235,7 @@ body.ndc-deny-printDocuments .ndc-inventory .inv-document-button:not(.inv-docume
  .ndc-inventory .inv-table:not(.inv-transfer-table) :is(th,td){white-space:nowrap;overflow-wrap:normal;word-break:normal;vertical-align:middle}
 }
 
-.ndc-inventory .inv-delete-vehicle{color:#ffb7ac;background:#30201e;border-color:#89534a;min-height:42px}
+.ndc-inventory .inv-delete-vehicle{color:#f0b9a5;background:#28221e;background-image:none;border-color:#7d5145;box-shadow:none}
 .inv-delete-warning{color:#ffb7ac;font-weight:750;margin:12px 0}
 .inv-history-dialog .inv-delete-confirm{background:#a9372c;color:#fff;border:1px solid #dc695d}
 @media(max-width:680px){.ndc-inventory .inv-document-actions>.inv-delete-vehicle{grid-column:1/-1;width:100%}}
