@@ -168,7 +168,7 @@
     }
     $("irPdf").onclick=()=>exportInventory("pdf");$("irExcel").onclick=()=>exportInventory("xlsx");
 
-    let fields = [], branches = [], canCreateGrn = true, canCreateBranch = false, canReverseSale = false, canDeleteVehicles = false, csvRows = [], page = 1, lastPage = 1, searchTimer, editingVehicle = null;
+    let fields = [], branches = [], canCreateGrn = true, canCreateBranch = false, canReverseSale = false, canDeleteVehicles = false, csvRows = [], page = 1, lastPage = 1, searchTimer, editingVehicle = null;\n    let stockCache=null,stockCachePromise=null,stockCacheVersion=0,stockRequest=0;
     const message = (copy, error = false) => {
       $("invGrnStatus").textContent = copy;
       $("invGrnStatus").classList.toggle("is-error", error);
@@ -268,7 +268,7 @@
           const result = await request(API_BASE + "/grn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ branchId: $("invBranch").value, rows: [row] }) });
           resetEditor();message("GRN saved. " + result.imported + " vehicle received.");
         }
-        await loadStock();
+        await loadStock(true);
       } catch (error) { message(error.message, true); } finally { button.disabled = false; }
     });
     $("invTemplate").onclick = () => {
@@ -330,7 +330,7 @@
         }
         message("GRN completed: " + imported + " vehicles received.");
         csvRows = []; $("invCsvFile").value = ""; $("invCsvInfo").textContent = "Import completed.";
-        await loadStock();
+        await loadStock(true);
       } catch (error) { message(error.message + (imported ? " (" + imported + " earlier rows were saved.)" : " No rows saved from the rejected batch."), true); }
       finally { button.disabled = csvRows.length === 0; }
     };
@@ -498,7 +498,7 @@
         timeline.append(line);
       }catch(error){content.replaceChildren(node("h2","Vehicle history"),node("p",error.message||"Unable to load history."));}
     }
-    let transferPage=1,transferRequest=0,transferTimer;
+    let transferPage=1,transferRequest=0,transferTimer,transferCache=null,transferCachePromise=null,transferCacheVersion=0;
     function setTransferPeriodDates(){
       const period=$("invTransferPeriod").value,date=new Date(Date.now()+19800000),today=date.toISOString().slice(0,10),shift=days=>new Date(date.getTime()+days*86400000).toISOString().slice(0,10);
       let from=today,to=today;
@@ -510,49 +510,72 @@
       if(period!=="custom"){$("invTransferFrom").value=from;$("invTransferTo").value=to;}
       $("invTransferFrom").disabled=$("invTransferTo").disabled=period!=="custom";
     }
-    async function exportTransferHistory(){
-      const from=$("invTransferFrom").value,to=$("invTransferTo").value,period=$("invTransferPeriod").value;
-      if(period!=="all"&&(!from||!to||from>to)){$("invTransferStatus").textContent="Select a valid date range.";return;}
-      const params=new URLSearchParams({page:"1",limit:"100",q:normalizeKey($("invTransferSearch").value),type:$("invTransferType").value,from:period==="all"?"":from,to:period==="all"?"":to});
-      $("invTransferExcel").disabled=true;$("invTransferStatus").textContent="Preparing Excel export…";
-      try{
-        const first=await request(API_BASE+"/transfers?"+params,{cache:"no-store"}),events=[...(first.transfers||[])],limit=Math.max(1,Number(first.limit)||100),pages=Math.ceil((Number(first.total)||0)/limit);
+    async function getTransferCache(force=false){
+      if(force){transferCache=null;transferCachePromise=null;transferCacheVersion++;}
+      if(transferCache)return transferCache;
+      if(transferCachePromise)return transferCachePromise;
+      const version=transferCacheVersion;
+      const task=(async()=>{
+        const params=new URLSearchParams({page:"1",limit:"100"});
+        const first=await request(API_BASE+"/transfers?"+params,{cache:"no-store"});
+        const events=[...(first.transfers||[])],limit=Math.max(1,Number(first.limit)||100),pages=Math.ceil((Number(first.total)||0)/limit);
         for(let p=2;p<=pages;p++){params.set("page",String(p));const data=await request(API_BASE+"/transfers?"+params,{cache:"no-store"});events.push(...(data.transfers||[]));}
-        const exportEvents=events.filter(e=>{const day=new Date(new Date(e.at).getTime()+19800000).toISOString().slice(0,10);return (!from||day>=from)&&(!to||day<=to);});
+        const result={events,total:events.length};
+        if(version===transferCacheVersion)transferCache=result;
+        return result;
+      })();
+      transferCachePromise=task;
+      try{return await task;}finally{if(transferCachePromise===task)transferCachePromise=null;}
+    }
+    function filteredTransferEvents(cache){
+      const query=normalizeKey($("invTransferSearch").value),type=$("invTransferType").value,period=$("invTransferPeriod").value;
+      const from=period==="all"?"":$("invTransferFrom").value,to=period==="all"?"":$("invTransferTo").value;
+      return cache.events.filter(e=>{
+        if(type&&e.type!==type)return false;
+        if(query&&!normalizeKey(e.chassisNumber).includes(query))return false;
+        if(from||to){const day=new Date(new Date(e.at).getTime()+19800000).toISOString().slice(0,10);if((from&&day<from)||(to&&day>to))return false;}
+        return true;
+      });
+    }
+    async function exportTransferHistory(){
+      const from=$("invTransferFrom").value,period=$("invTransferPeriod").value;
+      if(period!=="all"&&(!$("invTransferTo").value||!from||from>$("invTransferTo").value)){$("invTransferStatus").textContent="Select a valid date range.";return;}
+      $("invTransferExcel").disabled=true;$("invTransferStatus").textContent="Preparing Excel export from cached history…";
+      try{
+        const exportEvents=filteredTransferEvents(await getTransferCache());
         const rows=[["S.No.","Date","Chassis","Event","From branch","To branch","Employee","Reason"]];
         for(const [i,e] of exportEvents.entries()){const typeLabel=({manual_transfer:"Stock transferred",automatic_interbranch_sale:"Interbranch sale",sale_reversal:"Sale reversed"})[e.type]||e.type;rows.push([String(i+1),dateTime(e.at),e.chassisNumber,typeLabel,branchLabel(e.fromBranchId),branchLabel(e.toBranchId),e.actor||"",e.reason||""]);}
-        const csv="\uFEFF"+rows.map(row=>row.map(escapeCsv).join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),filename="NDC-Transfer-History-"+(from||"all-time")+".csv";
+        const csv="\\uFEFF"+rows.map(row=>row.map(escapeCsv).join(",")).join("\\r\\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),filename="NDC-Transfer-History-"+(from||"all-time")+".csv";
         if(window.NdcDownload?.save){const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});window.NdcDownload.save(data,filename);}
         else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
-        $("invTransferStatus").textContent=exportEvents.length+" ledger events exported.";
+        $("invTransferStatus").textContent=exportEvents.length+" ledger events exported from cache.";
       }catch(error){$("invTransferStatus").textContent=error.message||"Unable to export transfer history.";}
       finally{$("invTransferExcel").disabled=false;}
     }
     setTransferPeriodDates();
     $("invTransferPeriod").onchange=()=>{setTransferPeriodDates();transferPage=1;void loadTransfers();};
     $("invTransferFrom").onchange=$("invTransferTo").onchange=()=>{if($("invTransferPeriod").value!=="custom")$("invTransferPeriod").value="custom";$("invTransferFrom").disabled=$("invTransferTo").disabled=false;transferPage=1;void loadTransfers();};
-    $("invTransferRefresh").onclick=()=>{transferPage=1;void loadTransfers();};
+    $("invTransferRefresh").onclick=()=>{transferPage=1;void loadTransfers(true);};
     $("invTransferExcel").onclick=()=>void exportTransferHistory();
-    async function loadTransfers(){
+    async function loadTransfers(force=false){
       if(!canCreateGrn)return;
-      const rows=$("invTransferRows");rows.replaceChildren();$("invTransferStatus").textContent="Loading transfers…";
+      const rows=$("invTransferRows");rows.replaceChildren();$("invTransferStatus").textContent=transferCache?"Filtering cached transfers…":"Loading transfer history…";
       const seq=++transferRequest;
       try{
-        const period=$("invTransferPeriod").value,from=$("invTransferFrom").value,to=$("invTransferTo").value;
-        const params=new URLSearchParams({page:String(transferPage),limit:"10",q:normalizeKey($("invTransferSearch").value),type:$("invTransferType").value,from:period==="all"?"":from,to:period==="all"?"":to});
-        const data=await request(API_BASE+"/transfers?"+params,{cache:"no-store"});
-        if(seq!==transferRequest)return;
-        const totalPages=Math.max(1,Math.ceil((data.total||0)/(data.limit||10)));
-        if(transferPage>totalPages){transferPage=totalPages;return loadTransfers();}
-        for(const [index,e] of (data.transfers||[]).entries()){
+        const cache=await getTransferCache(force);
+        if(seq!==transferRequest||root.hidden)return;
+        const events=filteredTransferEvents(cache),totalPages=Math.max(1,Math.ceil(events.length/10));
+        if(transferPage>totalPages)transferPage=totalPages;
+        const start=(transferPage-1)*10,visible=events.slice(start,start+10);
+        for(const [index,e] of visible.entries()){
           const tr=node("tr"),label=({manual_transfer:"Stock transferred",automatic_interbranch_sale:"Interbranch sale",sale_reversal:"Sale reversed"})[e.type]||e.type;
-          tr.append(node("td",String((transferPage-1)*(data.limit||10)+index+1),"inv-serial"));
+          tr.append(node("td",String(start+index+1),"inv-serial"));
           for(const value of [dateTime(e.at),e.chassisNumber,label,branchLabel(e.fromBranchId),branchLabel(e.toBranchId),e.actor||"—",e.reason||"—"])tr.append(node("td",value));
           const cell=node("td"),button=node("button",null,"inv-document-button inv-history-button");
           setInventoryActionIcon(button,"history");button.type="button";button.onclick=()=>showHistory(e.chassisNumber);cell.append(button);tr.append(cell);rows.append(tr);
         }
-        if(!rows.children.length){const tr=node("tr"),td=node("td","No transfers or cross-branch sale events yet.");td.colSpan=9;tr.append(td);rows.append(tr);}
-        $("invTransferStatus").textContent=(data.total?((transferPage-1)*(data.limit||10)+1)+"–"+Math.min(transferPage*(data.limit||10),data.total)+" of ":"")+(data.total||0)+" matching ledger events";
+        if(!rows.children.length){const tr=node("tr"),td=node("td",events.length?"No entries on this page.":"No transfers or cross-branch sale events match these filters.");td.colSpan=9;tr.append(td);rows.append(tr);}
+        $("invTransferStatus").textContent=(events.length?(start+1)+"–"+Math.min(start+10,events.length)+" of ":"")+events.length+" matching ledger events · "+cache.total+" cached";
         $("invTransferPage").textContent="Page "+transferPage+" of "+totalPages;
         $("invTransferPrev").disabled=transferPage<=1;
         $("invTransferNext").disabled=transferPage>=totalPages;
@@ -601,7 +624,7 @@
         })});
         ++lookupSequence;transferSource=transferChassis="";
         $("invTransferForm").reset();$("invTransferFrom").value="";
-        toast("Stock transfer recorded.");transferPage=1;await Promise.all([loadStock(),loadTransfers()]);
+        toast("Stock transfer recorded.");transferPage=1;await Promise.all([loadStock(true),loadTransfers(true)]);
       }catch(error){$("invTransferStatus").textContent=error.message||"Transfer failed.";toast(error.message||"Transfer failed");}
       finally{transferBusy=false;refreshTransferDestinations();}
     };
@@ -662,30 +685,59 @@
     setStockPeriodDates();
     $("invStockPeriod").onchange=()=>{setStockPeriodDates();page=1;void loadStock();};
     $("invStockFrom").onchange=$("invStockTo").onchange=()=>{if($("invStockPeriod").value!=="custom")$("invStockPeriod").value="custom";$("invStockFrom").disabled=$("invStockTo").disabled=false;page=1;void loadStock();};
-    $("invStockRefresh").onclick=()=>{page=1;void loadStock();};
+    $("invStockRefresh").onclick=()=>{page=1;void loadStock(true);};
     $("invStockExcel").onclick=()=>void exportStockExcel();
-    async function loadStock() {
-      const period=$("invStockPeriod").value,from=$("invStockFrom").value,to=$("invStockTo").value;
-      const query = new URLSearchParams({ status: $("invStatus").value, branchId: $("invStockBranch").value, search: $("invSearch").value.trim(), from:period==="all"?"":from, to:period==="all"?"":to, page: String(page), limit: "10" });
-      $("invStockInfo").textContent = "Loading stock...";
+    async function getStockCache(force=false){
+      if(force){stockCache=null;stockCachePromise=null;stockCacheVersion++;}
+      if(stockCache)return stockCache;
+      if(stockCachePromise)return stockCachePromise;
+      const version=stockCacheVersion;
+      const task=(async()=>{
+        const params=new URLSearchParams({page:"1",limit:"100"});
+        const first=await request(API_BASE+"/vehicles?"+params,{cache:"no-store"});
+        const vehicles=[...(first.vehicles||[])],limit=Math.max(1,Number(first.limit)||100),pages=Math.ceil((Number(first.total)||0)/limit);
+        for(let p=2;p<=pages;p++){params.set("page",String(p));const data=await request(API_BASE+"/vehicles?"+params,{cache:"no-store"});vehicles.push(...(data.vehicles||[]));}
+        const result={vehicles,counts:first.counts||{available:0,sold:0},total:vehicles.length};
+        if(version===stockCacheVersion)stockCache=result;
+        return result;
+      })();
+      stockCachePromise=task;
+      try{return await task;}finally{if(stockCachePromise===task)stockCachePromise=null;}
+    }
+    function filteredStockVehicles(cache){
+      const status=$("invStatus").value,branchId=$("invStockBranch").value,search=$("invSearch").value.trim().toLocaleLowerCase();
+      const period=$("invStockPeriod").value,from=period==="all"?"":$("invStockFrom").value,to=period==="all"?"":$("invStockTo").value;
+      return cache.vehicles.filter(v=>{
+        if(status&&v.status!==status)return false;
+        const branch=v.status==="sold"?(v.saleBranchId||v.branchId):(v.stockBranchId||v.branchId);
+        if(branchId&&String(branch||"")!==branchId)return false;
+        if(search&&!([v.chassisNumber,v.engineNumber,v.fields?.vehicleModel,v.fields?.variant,v.customer?.name,v.customer?.registrationNumber].some(value=>String(value||"").toLocaleLowerCase().includes(search))))return false;
+        if(from||to){const date=v.soldAt||v.createdAt;if(!date)return false;const day=new Date(new Date(date).getTime()+19800000).toISOString().slice(0,10);if((from&&day<from)||(to&&day>to))return false;}
+        return true;
+      });
+    }
+    async function loadStock(force=false) {
+      const seq=++stockRequest;
+      $("invStockInfo").textContent = stockCache?"Filtering cached stock…":"Loading stock...";
       try {
-        const data = await request(API_BASE + "/vehicles?" + query, { cache: "no-store" });
-        if (root.hidden) return;
-        $("invAvailable").textContent = data.counts.available;
-        $("invSold").textContent = data.counts.sold;
-        lastPage = Math.max(1, Math.ceil(data.total / data.limit));
-        if(page>lastPage){page=lastPage;return loadStock();}
+        const cache=await getStockCache(force);
+        if(root.hidden||seq!==stockRequest)return;
+        const matches=filteredStockVehicles(cache);
+        lastPage=Math.max(1,Math.ceil(matches.length/10));if(page>lastPage)page=lastPage;
+        const offset=(page-1)*10,data={vehicles:matches.slice(offset,offset+10),total:matches.length,limit:10,counts:cache.counts};
+        $("invAvailable").textContent=cache.counts.available;
+        $("invSold").textContent=cache.counts.sold;
         renderRows($("invRows"),data,page);
-        $("invStockInfo").textContent = (data.total ? ((page-1)*data.limit+1)+"–"+Math.min(page*data.limit,data.total)+" of " : "") + data.total + " matching vehicles · " + data.counts.available + " available, " + data.counts.sold + " sold";
-        $("invPage").textContent = "Page " + page + " of " + lastPage;
-        $("invPrev").disabled = page <= 1; $("invNext").disabled = page >= lastPage;
-      } catch (error) { $("invStockInfo").textContent = error.message; }
+        $("invStockInfo").textContent=(matches.length?(offset+1)+"–"+Math.min(offset+10,matches.length)+" of ":"")+matches.length+" matching vehicles · "+cache.counts.available+" available, "+cache.counts.sold+" sold · "+cache.total+" cached";
+        $("invPage").textContent="Page "+page+" of "+lastPage;
+        $("invPrev").disabled=page<=1;$("invNext").disabled=page>=lastPage;
+      }catch(error){$("invStockInfo").textContent=error.message||"Unable to load stock.";}
     }
     $("invStatus").onchange = $("invStockBranch").onchange = () => { page = 1; void loadStock(); };
     $("invSearch").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { page = 1; void loadStock(); }, 300); };
     $("invPrev").onclick = () => { if (page > 1) { page--; void loadStock(); } };
     $("invNext").onclick = () => { if (page < lastPage) { page++; void loadStock(); } };
-    $("invReload").onclick = async () => { try { await loadMeta(); await loadStock(); } catch (error) { toast(error.message); } };
+    $("invReload").onclick = async () => { try { await loadMeta(); await Promise.all([loadStock(true),loadTransfers(true)]); } catch (error) { toast(error.message); } };
     async function chooseVehicle(matches) {
       if (matches.length === 1) return matches[0];
       return new Promise(resolve => {
