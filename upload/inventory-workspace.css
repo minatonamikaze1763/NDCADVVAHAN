@@ -172,7 +172,8 @@ body.ndc-deny-printDocuments .ndc-inventory .inv-document-button:not(.inv-docume
 #ndcInventoryView:not([hidden]){position:relative;isolation:isolate;pointer-events:auto;touch-action:pan-y}
 #ndcInventoryView :is(button,input,select,summary,label){pointer-events:auto;touch-action:manipulation}
 .inv-toast{pointer-events:none}
-.ndc-inventory .inv-document-edit{color:#f1d278;background:#302817;border-color:#8b712f;min-height:42px}
+/* Edit is a secondary row action: inherit the shared muted-gold palette, typography and button sizing. */
+.ndc-inventory .inv-document-edit{box-shadow:none;background-image:none}
 @media(max-width:680px){.ndc-inventory .inv-document-edit{grid-column:1/-1;width:100%}.ndc-inventory #invManualSave+button:not([hidden]){width:100%;margin-top:8px}}
 
 
