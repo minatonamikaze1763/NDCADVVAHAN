@@ -50,7 +50,7 @@
     const preview=node("section",null,"inv-panel");
     preview.hidden=true;
     preview.innerHTML='<div class="inv-section-title"><h2>Report preview</h2><p class="muted">Matching vehicles for the selected report filters.</p></div>';
-    const table=root.querySelector(".inv-scroll").cloneNode(true);table.querySelector("tbody").id="irRows";preview.append(table);
+    const table=root.querySelector("#invRows").closest(".inv-scroll").cloneNode(true);table.querySelector("tbody").id="irRows";preview.append(table);
     preview.insertAdjacentHTML("beforeend",'<p id="irPreviewInfo" class="muted" role="status"></p><div class="inv-pager"><button id="irPrev" class="secondary" type="button">Previous</button><span id="irPage">Page 1</span><button id="irNext" class="secondary" type="button">Next</button></div>');
     root.append(preview);
     let reportPage=1,reportLast=1,previewSeq=0,previewTimer;
