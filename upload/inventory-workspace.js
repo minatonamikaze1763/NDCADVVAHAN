@@ -419,8 +419,8 @@
           pair.append(node("small",label),node("strong",String(value)));detailGrid.append(pair);
         }
         details.append(detailGrid);overview.append(details);
-        const desktopActions= !document.body.classList.contains("ndc-apk-shell") && window.matchMedia("(min-width:1100px) and (hover: hover) and (pointer: fine)").matches;
-        if(desktopActions && String(v.status||"").toLowerCase()==="sold"){
+        const historyActionsEnabled= document.body.classList.contains("ndc-apk-shell") || window.matchMedia("(min-width:1100px) and (hover: hover) and (pointer: fine)").matches;
+        if(historyActionsEnabled && String(v.status||"").toLowerCase()==="sold"){
           const sourceRows=[$("invRows"),$("irRows")].filter(Boolean);
           const sourceRow=sourceRows.flatMap(rows=>Array.from(rows.querySelectorAll("tr[data-vehicle-id]"))).find(row=>row.dataset.vehicleId===String(v.id)||normalizeKey(row.cells[1]?.textContent)===normalizeKey(v.chassisNumber));
           const sourceActions=sourceRow?.querySelector(".inv-document-actions");
