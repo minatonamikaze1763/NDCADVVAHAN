@@ -164,10 +164,9 @@ body.ndc-deny-printDocuments .ndc-inventory .inv-document-button:not(.inv-docume
 @media(max-width:680px){.ndc-inventory .inv-table tr:has(.inv-serial) td.inv-document-cell{grid-column:1/-1;border-top:1px solid #303338;padding-top:10px!important}.ndc-inventory .inv-document-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ndc-inventory .inv-document-button{white-space:normal;min-height:42px;font-size:12px;padding:8px 5px}.ndc-inventory .inv-table td.inv-document-cell.inv-empty-field{display:none!important}}
 
 .ndc-inventory .inv-document-zip{background:#20252d;color:#b9cbe4;border-color:#414b5b}
-@media(max-width:680px){.ndc-inventory .inv-document-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.ndc-inventory .inv-document-zip{grid-column:1/-1}}
 
-/* Keep ZIP visible in mobile cards, including native APK WebView. */
-@media(max-width:680px){.ndc-inventory .inv-document-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;overflow:visible}.ndc-inventory .inv-document-actions>.inv-document-zip{display:inline-flex!important;grid-column:1/-1;width:100%;min-height:42px;visibility:visible;opacity:1}.ndc-inventory .inv-document-actions>.inv-document-zip:disabled{opacity:.55}}
+/* Keep ZIP visible in mobile cards, including native APK WebView. Pair it with reversal when permitted. */
+@media(max-width:680px){.ndc-inventory .inv-document-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;overflow:visible}.ndc-inventory .inv-document-actions>.inv-document-zip{display:inline-flex!important;grid-column:1/-1;width:100%;min-height:42px;visibility:visible;opacity:1}.ndc-inventory .inv-document-actions>.inv-document-zip:disabled{opacity:.55}body:not(.ndc-deny-printDocuments) .ndc-inventory .inv-document-actions:has(>.inv-reverse-sale)>.inv-document-zip{grid-column:auto}.ndc-inventory .inv-document-actions>.inv-document-button{min-width:0;width:100%;margin:0;box-sizing:border-box}.ndc-inventory .inv-document-actions>.inv-reverse-sale:only-child{grid-column:1/-1}}
 
 /* Keep stock controls interactive in Android WebView. */
 #ndcInventoryView:not([hidden]){position:relative;isolation:isolate;pointer-events:auto;touch-action:pan-y}
