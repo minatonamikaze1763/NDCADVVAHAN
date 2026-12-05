@@ -560,7 +560,8 @@
     async function loadTransfers(force=false){
       if(!canCreateGrn)return;
       const rows=$("invTransferRows");rows.replaceChildren();$("invTransferStatus").textContent=transferCache?"Filtering cached transfers…":"Loading transfer history…";
-      const seq=++transferRequest;
+      const seq=++transferRequest,period=$("invTransferPeriod").value,from=$("invTransferFrom").value,to=$("invTransferTo").value;
+      if(period!=="all"&&(!from||!to||from>to)){$("invTransferStatus").textContent="Select a valid date range.";return;}
       try{
         const cache=await getTransferCache(force);
         if(seq!==transferRequest||root.hidden)return;
@@ -628,7 +629,7 @@
       }catch(error){$("invTransferStatus").textContent=error.message||"Transfer failed.";toast(error.message||"Transfer failed");}
       finally{transferBusy=false;refreshTransferDestinations();}
     };
-    $("invTransferRefresh").onclick=()=>{transferPage=1;void loadTransfers();};
+    $("invTransferRefresh").onclick=()=>{transferPage=1;void loadTransfers(true);};
     function deleteVehicle(v){
       if(!canDeleteVehicles||v.status!=="available")return;
       const dialog=node("dialog",null,"inv-dialog inv-history-dialog"),form=node("form"),title=node("h2","Permanently delete vehicle");
@@ -639,7 +640,7 @@
       cancel.type="button";cancel.onclick=()=>dialog.close();save.type="submit";actions.append(cancel,save);form.append(title,guidance,warning,label,status,actions);dialog.append(form);document.body.append(dialog);
       dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
       form.onsubmit=async e=>{e.preventDefault();const why=reason.value.trim();if(why.length<8){status.textContent="Enter a reason of at least 8 characters.";return;}save.disabled=cancel.disabled=true;
-        try{await request(API_BASE+"/vehicles/"+encodeURIComponent(v.id)+"/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reason:why})});dialog.close();toast("Vehicle and movement history deleted.");transferPage=1;await Promise.all([loadStock(),loadTransfers()]);}
+        try{await request(API_BASE+"/vehicles/"+encodeURIComponent(v.id)+"/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reason:why})});dialog.close();toast("Vehicle and movement history deleted.");transferPage=1;await Promise.all([loadStock(true),loadTransfers(true)]);}
         catch(error){status.textContent=error.message||"Deletion failed.";save.disabled=cancel.disabled=false;}
       };
     }
@@ -653,7 +654,7 @@
       dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
       form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{
         await request(API_BASE+"/vehicles/"+encodeURIComponent(v.id)+"/reverse-sale",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reason:reason.value.trim()})});
-        dialog.close();toast("Sale reversal recorded and vehicle restored.");transferPage=1;await Promise.all([loadStock(),loadTransfers()]);
+        dialog.close();toast("Sale reversal recorded and vehicle restored.");transferPage=1;await Promise.all([loadStock(true),loadTransfers(true)]);
       }catch(error){toast(error.message||"Reversal denied.");save.disabled=false;}};
     }
     function setStockPeriodDates(){
@@ -717,7 +718,8 @@
       });
     }
     async function loadStock(force=false) {
-      const seq=++stockRequest;
+      const seq=++stockRequest,period=$("invStockPeriod").value,from=$("invStockFrom").value,to=$("invStockTo").value;
+      if(period!=="all"&&(!from||!to||from>to)){$("invStockInfo").textContent="Select a valid date range.";return;}
       $("invStockInfo").textContent = stockCache?"Filtering cached stock…":"Loading stock...";
       try {
         const cache=await getStockCache(force);
