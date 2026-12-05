@@ -119,7 +119,7 @@
       if(!params){info.textContent="Set your filters, then click Generate Report.";return;}
       if(generatedReportPeriod!=="all"&&(!params.get("from")||!params.get("to")||params.get("from")>params.get("to"))){info.textContent="Select a valid date range.";return;}
       params.set("page",String(reportPage));params.set("limit","10");info.textContent="Loading matching vehicles…";previewFetching=true;showReportPreviewSkeleton();
-      try{const data=await request(API_BASE+"/vehicles?"+params,{cache:"no-store"});if(seq!==previewSeq||root.hidden||root.dataset.mode!=="reports")return;
+      try{const data=await request(API_BASE+"/vehicles?"+params,{cache:"no-store"});if(seq!==previewSeq)return;if(root.hidden||root.dataset.mode!=="reports"){previewFetching=false;reportPreviewRows=[];$("irRows").replaceChildren();$("irRows").closest("table").setAttribute("aria-busy","false");info.textContent="Click Generate Report to load the preview.";return;}
         reportLast=Math.max(1,Math.ceil(data.total/data.limit));if(reportPage>reportLast){previewFetching=false;reportPage=reportLast;return loadPreview();}
         renderRows($("irRows"),data,reportPage);reportPreviewRows=Array.from($("irRows").querySelectorAll("tr[data-vehicle-id]"));previewFetching=false;renderFilteredReportRows();
         info.textContent=(data.total?((reportPage-1)*data.limit+1)+"–"+Math.min(reportPage*data.limit,data.total)+" of ":"")+data.total+" matching vehicles";
