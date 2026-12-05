@@ -216,3 +216,13 @@ body.ndc-deny-printDocuments .ndc-inventory .inv-document-button:not(.inv-docume
 .inv-history-detail small{color:#b9b4a7;font-size:11px}
 .inv-history-detail strong{color:#f5edda;font-size:13px;font-weight:600;overflow-wrap:anywhere}
 @media(max-width:550px){.inv-history-details-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Search and paging controls for complete transfer-history access. */
+.ndc-inventory .inv-transfer-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0 14px}
+.ndc-inventory .inv-transfer-filters label,.ndc-inventory .inv-transfer-lookup label{font:inherit;font-size:13px;font-weight:600;color:#e8dfc9;display:flex;flex-direction:column;gap:6px;min-width:0}
+.ndc-inventory .inv-transfer-filters :is(input,select),.ndc-inventory .inv-transfer-lookup input{font:inherit;font-size:14px;color:#f6f0df;background:#101212;border:1px solid #4e4b3c;border-radius:10px;min-height:44px;padding:10px 12px;box-sizing:border-box;min-width:0;width:100%}
+.ndc-inventory .inv-transfer-filters :is(input,select):focus-visible,.ndc-inventory .inv-transfer-lookup input:focus-visible{outline:2px solid #d4af37;outline-offset:2px}
+.ndc-inventory .inv-transfer-lookup{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:14px 0}
+.ndc-inventory .inv-transfer-lookup label{flex:1 1 210px}
+.ndc-inventory .inv-transfer-lookup button{min-height:44px;font-weight:650;cursor:pointer}
+@media(max-width:650px){.ndc-inventory .inv-transfer-filters{grid-template-columns:1fr}.ndc-inventory .inv-transfer-lookup{flex-direction:column;align-items:stretch}.ndc-inventory .inv-transfer-lookup label,.ndc-inventory .inv-transfer-lookup button{flex:auto;width:100%}}
