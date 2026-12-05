@@ -354,18 +354,18 @@
     const branchLabel=id=>branches.find(b=>b.id===String(id))?.name||(id?"Unknown branch":"Not assigned");
     const dateTime=x=>x?new Date(x).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"}):"—";
     async function showHistory(id){
-      const dialog=node("dialog",null,"inv-dialog inv-history-dialog"),content=node("div"),close=node("button","Close","secondary");
+      const dialog=node("dialog",null,"inv-dialog inv-history-dialog inv-vehicle-history"),content=node("div",null,"inv-history-content"),close=node("button","Close","secondary");
       close.type="button";close.onclick=()=>dialog.close();
       content.append(node("h2","Complete chassis history"),node("p","Loading stock and sale events…","muted"));
-      dialog.append(content,close);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+      const footer=node("div",null,"inv-history-footer");footer.append(close);dialog.append(content,footer);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
       try{
         const data=await request(API_BASE+"/vehicles/"+encodeURIComponent(id)+"/history",{cache:"no-store"});
         if(!dialog.isConnected)return;
         const v=data.vehicle||{},names=data.branchNames||{},b=id=>names[id]||branchLabel(id);
-        content.replaceChildren(node("h2","Chassis: "+v.chassisNumber),node("p","Engine: "+(v.engineNumber||"—")+" · Status: "+String(v.status||"—").toUpperCase(),"muted"));
+        const header=node("header",null,"inv-history-header"),meta=node("div",null,"inv-history-meta"),status=node("span",String(v.status||"Unknown").toUpperCase(),"inv-history-status");status.dataset.status=v.status||"";meta.append(node("span","Engine: "+(v.engineNumber||"—")),status);header.append(node("h2","Chassis: "+v.chassisNumber),meta);const layout=node("div",null,"inv-history-layout"),overview=node("section",null,"inv-history-overview"),timeline=node("section",null,"inv-history-timeline");layout.append(overview,timeline);content.replaceChildren(header,layout);
         const summary=node("div",null,"inv-history-summary");
         for(const [k,val] of [["Original GRN",b(v.originalBranchId)],["Current / last stock",b(v.stockBranchId)],["Selling branch",v.saleBranchId?b(v.saleBranchId):"—"]]){const box=node("div",null,"inv-history-summary-item");box.append(node("small",k),node("strong",val));summary.append(box);}
-        content.append(summary);
+        overview.append(summary);
         const details=node("section",null,"inv-history-details");
         details.append(node("h3","GRN, stock and sale details"));
         const detailGrid=node("div",null,"inv-history-details-grid");
@@ -385,12 +385,13 @@
           const pair=node("div",null,"inv-history-detail");
           pair.append(node("small",label),node("strong",String(value)));detailGrid.append(pair);
         }
-        details.append(detailGrid);content.append(details);
-        content.append(node("h3","Chronological event history"));
+        details.append(detailGrid);overview.append(details);
+        timeline.append(node("h3","Chronological event history"));
         const line=node("ol",null,"inv-history-list");
         for(const e of data.history||[]){
           const item=node("li",null,"inv-history-event");
-          const name=({grn:e.inferred?"GRN inferred from customer record":"GRN received",manual_transfer:"Manual stock transfer",automatic_interbranch_sale:"Automatic interbranch sale credit",sale:"Sold to customer",sale_reversal:"Sale cancelled / stock restored"})[e.type]||e.type;
+          const type=String(e.type||"").toLowerCase();item.dataset.tone=/revers|cancel|delet|remov/.test(type)?"danger":type==="grn"?"receipt":type==="sale"||type==="automatic_interbranch_sale"?"sale":type==="manual_transfer"?"transfer":/edit|updat|correct/.test(type)?"edit":"neutral";
+          const name=({grn:e.inferred?"GRN inferred from customer record":"GRN received",manual_transfer:"Manual stock transfer",automatic_interbranch_sale:"Automatic interbranch sale credit",sale:"Sold to customer",sale_reversal:"Sale cancelled / stock restored",vehicle_deleted:"Vehicle deleted",deletion:"Vehicle deleted",stock_deleted:"Stock deleted"})[e.type]||e.type;
           const head=node("div",null,"inv-history-event-head");head.append(node("strong",name),node("time",dateTime(e.at)));item.append(head);
           if(e.fromBranchId||e.toBranchId)item.append(node("p",(e.fromBranchId?b(e.fromBranchId):"—")+" → "+(e.toBranchId?b(e.toBranchId):"—")));
           if(e.customerName)item.append(node("p","Customer: "+e.customerName));
@@ -399,7 +400,7 @@
           line.append(item);
         }
         if(!line.children.length)line.append(node("li","No recorded events for this chassis."));
-        content.append(line);
+        timeline.append(line);
       }catch(error){content.replaceChildren(node("h2","Vehicle history"),node("p",error.message||"Unable to load history."));}
     }
     let transferPage=1,transferRequest=0,transferTimer;
