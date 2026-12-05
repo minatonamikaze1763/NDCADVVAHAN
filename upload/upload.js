@@ -1312,9 +1312,9 @@
       stockLookupFeedback.textContent = error.message || "Inventory lookup unavailable.";
     } finally { stockLookupPending = false; }
   }
-  stockChassis.addEventListener("keydown", event => {
-    if (event.key === "Enter" && /^[A-Z0-9]{5}$/.test(stockChassis.value.trim().toUpperCase())) event.preventDefault();
-  });
+  const desktopChassisLookupEnabled = () =>
+    !document.body.classList.contains("ndc-apk-shell") &&
+    window.matchMedia("(min-width:1100px) and (hover:hover) and (pointer:fine)").matches;
   const stockLookupButton = document.createElement("button");
   stockLookupButton.type = "button";
   stockLookupButton.className = "secondary";
@@ -1326,6 +1326,12 @@
     if (!/^[A-Z0-9]{5}$/.test(stockChassis.value.trim().toUpperCase())) {stockLookupFeedback.textContent="Enter the last 5 chassis characters to search.";return;}
     void lookupStockSuffix();
   };
+  stockChassis.addEventListener("keydown", event => {
+    if (!desktopChassisLookupEnabled() || event.repeat ||
+        !/^[A-Z0-9]{5}$/.test(stockChassis.value.trim().toUpperCase())) return;
+    if (event.key === "Enter") event.preventDefault();
+    if (event.key === "Enter" || (event.key === "Tab" && !event.shiftKey)) stockLookupButton.click();
+  });
   const stockLookupFeedback=document.createElement("div");stockLookupFeedback.setAttribute("role","status");stockLookupFeedback.style.cssText="font-size:12px;color:var(--gold2,#e5c65c);margin-top:4px";
   const stockLookupChoices=document.createElement("div");stockLookupChoices.style.cssText="display:grid;gap:6px";
   const stockLookupGroup=document.createElement("div");
