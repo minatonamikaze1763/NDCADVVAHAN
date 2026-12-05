@@ -518,12 +518,13 @@
       try{
         const first=await request(API_BASE+"/transfers?"+params,{cache:"no-store"}),events=[...(first.transfers||[])],limit=Math.max(1,Number(first.limit)||100),pages=Math.ceil((Number(first.total)||0)/limit);
         for(let p=2;p<=pages;p++){params.set("page",String(p));const data=await request(API_BASE+"/transfers?"+params,{cache:"no-store"});events.push(...(data.transfers||[]));}
+        const exportEvents=events.filter(e=>{const day=new Date(new Date(e.at).getTime()+19800000).toISOString().slice(0,10);return (!from||day>=from)&&(!to||day<=to);});
         const rows=[["S.No.","Date","Chassis","Event","From branch","To branch","Employee","Reason"]];
-        for(const [i,e] of events.entries()){const typeLabel=({manual_transfer:"Stock transferred",automatic_interbranch_sale:"Interbranch sale",sale_reversal:"Sale reversed"})[e.type]||e.type;rows.push([String(i+1),dateTime(e.at),e.chassisNumber,typeLabel,branchLabel(e.fromBranchId),branchLabel(e.toBranchId),e.actor||"",e.reason||""]);}
-        const csv="\\uFEFF"+rows.map(row=>row.map(escapeCsv).join(",")).join("\\r\\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),filename="NDC-Transfer-History-"+(from||"all-time")+".csv";
+        for(const [i,e] of exportEvents.entries()){const typeLabel=({manual_transfer:"Stock transferred",automatic_interbranch_sale:"Interbranch sale",sale_reversal:"Sale reversed"})[e.type]||e.type;rows.push([String(i+1),dateTime(e.at),e.chassisNumber,typeLabel,branchLabel(e.fromBranchId),branchLabel(e.toBranchId),e.actor||"",e.reason||""]);}
+        const csv="\uFEFF"+rows.map(row=>row.map(escapeCsv).join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),filename="NDC-Transfer-History-"+(from||"all-time")+".csv";
         if(window.NdcDownload?.save){const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});window.NdcDownload.save(data,filename);}
         else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
-        $("invTransferStatus").textContent=events.length+" ledger events exported.";
+        $("invTransferStatus").textContent=exportEvents.length+" ledger events exported.";
       }catch(error){$("invTransferStatus").textContent=error.message||"Unable to export transfer history.";}
       finally{$("invTransferExcel").disabled=false;}
     }
