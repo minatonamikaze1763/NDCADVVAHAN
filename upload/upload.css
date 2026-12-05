@@ -3271,3 +3271,96 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
     border-color: rgba(98,197,138,.48);
   }
 }
+
+
+/* Extend the desktop charcoal theme to sign-in and Account views. */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  body:has(#loginView:not([hidden])) #loginView.login-card {
+    background: #191c20 !important;
+    border-color: #414750 !important;
+    box-shadow: 0 20px 64px rgba(0,0,0,.5) !important;
+  }
+  #loginView .login-showcase {
+    background: linear-gradient(145deg, #242a31, #191c20) !important;
+    border-right: 1px solid #363c44 !important;
+  }
+  #loginView .login-showcase h1 {
+    color: #f5f2e9 !important;
+  }
+  #loginView .login-form-panel {
+    background: #191c20 !important;
+  }
+  #loginView .login-form label {
+    color: #e5e9ef;
+  }
+  #loginView .login-form input:not([type="checkbox"]),
+  #loginView .login-form select {
+    background: #242a31 !important;
+    border-color: #414750 !important;
+    color: #f5f2e9 !important;
+  }
+  #loginView .login-form input:not([type="checkbox"]):focus,
+  #loginView .login-form select:focus {
+    border-color: var(--gold2) !important;
+    outline: 2px solid rgba(241,212,120,.3) !important;
+  }
+  #loginView .login-footnote {
+    color: #b4bdc7;
+  }
+  #loginView .login-policy-detail a {
+    color: #d7c47b !important;
+  }
+
+  #apkAccount .apk-profile,
+  #apkAccount .apk-action,
+  #apkAccount .apk-stat {
+    background: linear-gradient(145deg, #1b1e22, #15181c) !important;
+    border-color: #363d45 !important;
+  }
+  #apkAccount .apk-profile dl div {
+    border-top-color: #363c44 !important;
+  }
+  #apkAccount .apk-profile dt,
+  #apkAccount .apk-muted,
+  #apkAccount .apk-action small {
+    color: #b4bdc7 !important;
+  }
+  #apkAccount .apk-action {
+    color: #f5f2e9 !important;
+  }
+  #apkAccount .apk-action b {
+    color: #aeb7c2 !important;
+  }
+  #apkAccount .apk-action-icon {
+    background: #2a2f36 !important;
+    color: #e4cb78 !important;
+  }
+  #apkAccount .apk-action-icon.logout {
+    background: #382427 !important;
+    color: #ff8b8b !important;
+  }
+  #apkAccount .desktop-account-layout .apk-action[aria-current="page"] {
+    background: #292f37 !important;
+    border-color: #76704e !important;
+  }
+
+  #apkAccount .apk-session-card,
+  #apkAccount .apk-permissions-card {
+    background: #191c20 !important;
+    border-color: #3b424a !important;
+  }
+  #apkAccount .apk-session-card h3,
+  #apkAccount .apk-permissions-card summary {
+    color: #e4cb78 !important;
+  }
+  #apkAccount .apk-session-grid > div {
+    background: #242a31 !important;
+    border-color: #3b4653 !important;
+  }
+  #apkAccount .apk-right-row {
+    border-bottom-color: #363c44 !important;
+  }
+  #apkAccount #apkPhotoOpen {
+    background: #242a31 !important;
+  }
+}
