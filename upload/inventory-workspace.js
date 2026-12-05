@@ -367,7 +367,7 @@
           ["Vehicle colour",field.vehicleColor],["Manufacturing month/year",field.manufacturingMonthYear],
           ["Fuel type",field.fuelType],["HSN code",field.hsnCode],
           ["Invoice amount",field.invoiceAmount],["Ex-showroom price",field.exShowroomPrice],
-          ["GRN recorded",dateTime(v.createdAt)],["Sale recorded",v.soldAt?dateTime(v.soldAt):"—"],
+          [v.grnInferred?"GRN date (inferred)":"GRN recorded",dateTime(v.createdAt)],["Sale recorded",v.soldAt?dateTime(v.soldAt):"—"],
           ["Customer name",customer.name],["Registration number",customer.registrationNumber],
           ["Customer phone",customer.mobileNumber]
         ];
@@ -381,7 +381,7 @@
         const line=node("ol",null,"inv-history-list");
         for(const e of data.history||[]){
           const item=node("li",null,"inv-history-event");
-          const name=({grn:"GRN received",manual_transfer:"Manual stock transfer",automatic_interbranch_sale:"Automatic interbranch sale credit",sale:"Sold to customer",sale_reversal:"Sale cancelled / stock restored"})[e.type]||e.type;
+          const name=({grn:e.inferred?"GRN inferred from customer record":"GRN received",manual_transfer:"Manual stock transfer",automatic_interbranch_sale:"Automatic interbranch sale credit",sale:"Sold to customer",sale_reversal:"Sale cancelled / stock restored"})[e.type]||e.type;
           const head=node("div",null,"inv-history-event-head");head.append(node("strong",name),node("time",dateTime(e.at)));item.append(head);
           if(e.fromBranchId||e.toBranchId)item.append(node("p",(e.fromBranchId?b(e.fromBranchId):"—")+" → "+(e.toBranchId?b(e.toBranchId):"—")));
           if(e.customerName)item.append(node("p","Customer: "+e.customerName));
