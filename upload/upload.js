@@ -756,6 +756,11 @@
     brandHome.addEventListener("click",goHome);
     brandHome.addEventListener("keydown",event=>{if(["Enter"," "].includes(event.key)){event.preventDefault();goHome();}});
   }
+  function setCustomerSearchCardVisible(visible) {
+    const results = $("customerResults");
+    const card = results?.closest(".search-card");
+    if (card) card.hidden = !visible;
+  }
   async function showInventory(mode="inventory") {
     const sequence = ++navSequence;
     const tab = $(mode==="reports"?"apkReportsTab":"apkInventoryTab");
@@ -767,7 +772,7 @@
       if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request, canManageGrn: () => !apkProfile?.isSubUser || apkProfile.permissions?.grnManagement === true });
       apkInit();
       $("settingsView").hidden = true;
-      $("customerResults").closest(".search-card").hidden = true;
+      setCustomerSearchCardVisible(false);
       $("appView").querySelector(".intro").hidden = true;
       $("appView").querySelector(".workspace-start-card").hidden = true;
       $("customerView").hidden = true;
@@ -788,7 +793,7 @@
     inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
     
     $("settingsView").hidden=true;
-    $("customerResults").closest(".search-card").hidden=true;
+    setCustomerSearchCardVisible(false);
     $("appView").querySelector(".intro").hidden=true;
     $("appView").querySelector(".workspace-start-card").hidden=true;
     $("customerView").hidden=true;
@@ -826,7 +831,7 @@
     inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
     apkSelect("home");$("appView").querySelector(".workspace-start-card").hidden=false;if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else void apkRefreshStatistics();
     $("settingsView").hidden = true;
-    $("customerResults").closest(".search-card").hidden = false;
+    setCustomerSearchCardVisible(true);
     $("appView").querySelector(".intro").hidden = false;
     if (currentCustomer) $("customerView").hidden = false;
     $("settingsToggle").innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account';
@@ -875,7 +880,7 @@
     {apkSelect(apkShell?"settings":"account");if(!apkShell)$("apkAccount").desktopSelectSettings();$("appView").querySelector(".workspace-start-card").hidden=true;$("backToWorkspace").textContent="Back to account";}
     if(apkShell)void loadAppUpdates();
     $("settingsView").hidden = false;
-    $("customerResults").closest(".search-card").hidden = true;
+    setCustomerSearchCardVisible(false);
     $("customerView").hidden = true;
     $("appView").querySelector(".intro").hidden = true;
     $("settingsToggle").textContent = "Workspace"; desktopNav("account");
