@@ -162,7 +162,7 @@
       fields = (meta.fields || []).filter(f => ['chassisNumber','engineNumber','vehicleModel','variant','vehicleColor','manufacturingMonthYear','invoiceAmount','exShowroomPrice','hsnCode','fuelType'].includes(f.key)); branches = meta.branches || [];
       canCreateGrn = canManageGrn() && meta.canCreateGrn === true; canCreateBranch = canCreateGrn && meta.canCreateBranch === true; canReverseSale=meta.canReverseSale===true; canDeleteVehicles=meta.canDeleteVehicles===true;
        root.querySelector('.inv-grn-panel').hidden = root.dataset.mode==="reports" || !canCreateGrn;
-      branchOptions($("invBranch"), false); branchOptions($("invStockBranch"), true); branchOptions($("irBranch"), true); branchOptions($("invTransferTo"),false);
+      branchOptions($("invBranch"), false); branchOptions($("invStockBranch"), true); branchOptions($("irBranch"), true); refreshTransferDestinations();
       root.querySelector(".inv-transfer-panel").hidden=root.dataset.mode==="reports"||!canCreateGrn;
       $("invAddBranch").hidden = !canCreateBranch;
       $("invManualTab").disabled = !canCreateGrn;
@@ -432,22 +432,46 @@
     $("invTransferNext").onclick=()=>{transferPage++;void loadTransfers();};
     $("invHistoryLookup").onclick=()=>{const key=normalizeKey($("invHistoryChassis").value);if(key.length!==17){toast("Enter the full 17-character chassis number.");return;}void showHistory(key);};
     $("invHistoryChassis").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("invHistoryLookup").click();}});
-    $("invTransferChassis").addEventListener("change",async()=>{
-      const key=normalizeKey($("invTransferChassis").value),from=$("invTransferFrom");from.value="";
+    let transferSource="",transferChassis="",lookupSequence=0,transferBusy=false;
+    function refreshTransferDestinations(){
+      const select=$("invTransferTo"),current=select.value;
+      select.replaceChildren(new Option("Select destination branch",""));
+      if(transferSource)for(const branch of branches)if(String(branch.id).toLowerCase()!==transferSource)select.add(new Option(branch.name,branch.id));
+      select.value=[...select.options].some(o=>o.value===current)?current:"";
+      select.disabled=!transferSource||select.options.length<2||transferBusy;
+      $("invTransferSave").disabled=select.disabled||!select.value;
+    }
+    $("invTransferTo").onchange=refreshTransferDestinations;
+    $("invTransferChassis").addEventListener("input",async()=>{
+      const seq=++lookupSequence,key=normalizeKey($("invTransferChassis").value),from=$("invTransferFrom");
+      transferSource=transferChassis="";from.value="";refreshTransferDestinations();
       if(key.length!==17)return;
-      try{const data=await request(API_BASE+"/vehicles/"+encodeURIComponent(key)+"/history",{cache:"no-store"});from.value=branchLabel(data.vehicle.stockBranchId);}catch(e){from.value="Chassis not found";}
+      from.value="Looking up chassis…";
+      try{
+        const data=await request(API_BASE+"/vehicles/"+encodeURIComponent(key)+"/history",{cache:"no-store"});
+        if(seq!==lookupSequence)return;
+        if(data.vehicle.status!=="available"){from.value="Vehicle not available";return;}
+        const ho=branches.find(b=>b.name.trim().toLowerCase()==="ho");
+        const source=String(data.vehicle.stockBranchId||data.vehicle.branchId||ho?.id||"").toLowerCase();
+        if(!branches.some(b=>String(b.id).toLowerCase()===source)){from.value="Stock branch unavailable";return;}
+        transferSource=source;transferChassis=key;from.value=branchLabel(source);refreshTransferDestinations();
+      }catch(e){if(seq===lookupSequence)from.value="Chassis not found";}
     });
+    refreshTransferDestinations();
     $("invTransferForm").onsubmit=async e=>{
-      e.preventDefault();if(!canCreateGrn)return;
-      const save=$("invTransferSave");save.disabled=true;$("invTransferStatus").textContent="Transferring vehicle…";
+      e.preventDefault();if(!canCreateGrn||transferBusy)return;
+      const key=normalizeKey($("invTransferChassis").value),destination=$("invTransferTo").value;
+      if(!transferSource||transferChassis!==key||!destination||destination.toLowerCase()===transferSource){toast("Select a different destination after chassis lookup.");return;}
+      transferBusy=true;refreshTransferDestinations();$("invTransferStatus").textContent="Transferring vehicle…";
       try{
         await request(API_BASE+"/transfers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-          chassisNumber:normalizeKey($("invTransferChassis").value),toBranchId:$("invTransferTo").value,reason:$("invTransferReason").value.trim()
+          chassisNumber:key,toBranchId:destination,reason:$("invTransferReason").value.trim()
         })});
+        ++lookupSequence;transferSource=transferChassis="";
         $("invTransferForm").reset();$("invTransferFrom").value="";
         toast("Stock transfer recorded.");transferPage=1;await Promise.all([loadStock(),loadTransfers()]);
       }catch(error){$("invTransferStatus").textContent=error.message||"Transfer failed.";toast(error.message||"Transfer failed");}
-      finally{save.disabled=false;}
+      finally{transferBusy=false;refreshTransferDestinations();}
     };
     $("invTransferReload").onclick=()=>void loadTransfers();
     function deleteVehicle(v){
