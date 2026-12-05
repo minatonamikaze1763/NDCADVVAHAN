@@ -740,3 +740,69 @@ body.ndc-apk-shell .inv-vehicle-history .inv-history-action-buttons .inv-reverse
   stroke-linecap:round;
   stroke-linejoin:round;
 }
+
+
+/* Compact desktop Reports filters while preserving the wide preview table. */
+@media (min-width:1100px) and (hover:hover) and (pointer:fine) {
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-report-filters {
+    width:min(100%,1160px);
+    margin:18px auto 16px;
+    padding:20px 22px;
+  }
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-report-filters h1 {
+    margin:0 0 2px;
+    font-size:27px;
+    line-height:1.2;
+  }
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-report-filters > p {
+    max-width:900px;
+    margin:3px 0 14px;
+    font-size:12px;
+    line-height:1.45;
+  }
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-report-filters .inv-fields {
+    gap:9px 14px;
+    margin-bottom:10px;
+  }
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-report-filters .inv-field {
+    gap:5px;
+    font-size:11px;
+  }
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-report-filters .inv-optional {
+    margin:8px 0 12px;
+    padding:9px 12px;
+  }
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-report-filters .inv-file-actions {
+    gap:8px;
+    margin:0;
+  }
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-report-filters .inv-file-actions button {
+    min-height:36px;
+    padding:8px 12px;
+    font-size:12px;
+  }
+}
+.ndc-inventory .inv-report-preview-heading {
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:18px;
+}
+.ndc-inventory .inv-report-preview-heading > div { min-width:0; }
+.ndc-inventory .inv-report-preview-heading > input {
+  flex:0 1 340px;
+  width:min(100%,340px);
+  margin-bottom:10px;
+}
+@media(max-width:680px) {
+  .ndc-inventory .inv-report-preview-heading {
+    align-items:stretch;
+    flex-direction:column;
+    gap:6px;
+  }
+  .ndc-inventory .inv-report-preview-heading > input {
+    flex:1 1 auto;
+    width:100%;
+    margin:0 0 8px;
+  }
+}
