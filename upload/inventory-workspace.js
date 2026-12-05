@@ -448,7 +448,7 @@
             zip.onclick=()=>afterClose(()=>{void(async()=>{zip.disabled=true;try{const encoded=encodeURIComponent(customerId),result=await request("/api/upload-portal/customers/"+encoded),customer=result.customer;if(!customer)throw Error("Customer record unavailable.");const blob=await request("/api/upload-portal/customers/"+encoded+"/documents.zip",{},true);const safe=value=>String(value||"customer").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,80)||"customer";const filename=safe(customer.customerName)+"_"+safe(customer.chassisNumber)+".zip";if(typeof window.NdcDownload?.save==="function"){const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});window.NdcDownload.save(dataUrl,filename);}else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}}catch(e){toast(e.message||"Unable to download ZIP.");}finally{zip.disabled=false;}})();});
             shortcuts.append(zip);
           }
-          if(canReverseSale){
+          if(canReverseSale&&!shortcuts.querySelector(".inv-reverse-sale")){
             const reverse=node("button",null,"inv-document-button inv-reverse-sale");setInventoryActionIcon(reverse,"reverse");reverse.type="button";reverse.onclick=()=>afterClose(()=>reverseSale(v));shortcuts.append(reverse);
           }
           if(shortcuts.children.length){actionPanel.append(shortcuts);overview.append(actionPanel);}
