@@ -3637,3 +3637,72 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
     color: var(--activity-accent, #c0c8d0) !important;
   }
 }
+
+
+/* Desktop action colours: preview, upload, edit, destructive and dismissive roles. */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  body:not(.ndc-apk-shell) :is(.preview-open, .preview-fullscreen, .doc-summary-preview,
+    .form20-preview-action, .form20-action-preview) {
+    background: #243447 !important;
+    border-color: #527397 !important;
+    color: #b8d9ff !important;
+  }
+  body:not(.ndc-apk-shell) :is(.preview-open, .preview-fullscreen, .doc-summary-preview,
+    .form20-preview-action, .form20-action-preview):hover:not(:disabled) {
+    background: #2d4056 !important;
+    border-color: #78a8dc !important;
+    color: #e0efff !important;
+  }
+
+  body:not(.ndc-apk-shell) :is(.bulk-choose, .bulk-upload-dropzone .primary,
+    .ndc-ss-main-actions [data-extract-all], .customer-form-submit, #saveRetention,
+    #customerView .save-bar .primary, #newCustomer) {
+    background: linear-gradient(135deg, #f1d478, #d2a735) !important;
+    border-color: #e4c15b !important;
+    color: #17130a !important;
+    font-weight: 750 !important;
+  }
+
+  body:not(.ndc-apk-shell) :is(.inv-document-edit, [data-employee-action="editCustomers"],
+    #customerView .customer-heading .customer-controls > button:first-child) {
+    background: #20363a !important;
+    border-color: #3e7b83 !important;
+    color: #a8e7e9 !important;
+  }
+  body:not(.ndc-apk-shell) :is(.inv-document-edit, [data-employee-action="editCustomers"],
+    #customerView .customer-heading .customer-controls > button:first-child):hover:not(:disabled) {
+    background: #29464b !important;
+    border-color: #62adb5 !important;
+    color: #ddfbfb !important;
+  }
+
+  body:not(.ndc-apk-shell) :is(.doc-delete-action, .inv-delete-vehicle, .inv-delete-confirm,
+    .discard-changes-actions .danger, .logout-actions .danger, #confirmLogout,
+    #discardAndClose, #apkLogout, #logout) {
+    background: #48282c !important;
+    border-color: #a5575e !important;
+    color: #ffe4e5 !important;
+  }
+  body:not(.ndc-apk-shell) :is(.doc-delete-action, .inv-delete-vehicle, .inv-delete-confirm,
+    .discard-changes-actions .danger, .logout-actions .danger, #confirmLogout,
+    #discardAndClose, #apkLogout, #logout):hover:not(:disabled) {
+    background: #5a3036 !important;
+    border-color: #d0787f !important;
+    color: #fff1f1 !important;
+  }
+
+  body:not(.ndc-apk-shell) :is(.native-preview-close, .customer-dialog-close,
+    .logout-actions .secondary, .discard-changes-actions .secondary,
+    #cancelLogout, #keepEditing, #saveBarrierCancel, #backToWorkspace) {
+    background: #252a30 !important;
+    border-color: #49525e !important;
+    color: #e5e9ef !important;
+  }
+  body:not(.ndc-apk-shell) :is(.native-preview-close, .customer-dialog-close,
+    .logout-actions .secondary, .discard-changes-actions .secondary,
+    #cancelLogout, #keepEditing, #saveBarrierCancel, #backToWorkspace):hover:not(:disabled) {
+    background: #30363e !important;
+    border-color: #6a7480 !important;
+    color: #fff !important;
+  }
+}
