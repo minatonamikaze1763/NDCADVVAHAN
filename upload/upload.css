@@ -3881,3 +3881,47 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
     transform: translateY(-1px);
   }
 }
+
+
+/* Refine desktop customer loading skeletons and equal activity tile spacing. */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  body:not(.ndc-apk-shell) .workspace-dashboard .customer-results {
+    display: grid;
+    gap: 12px !important;
+  }
+  body:not(.ndc-apk-shell) .workspace-dashboard .customer-skeleton {
+    min-height: 58px;
+    padding: 11px 13px;
+    border: 1px solid #353c44;
+    border-radius: 11px;
+    background: linear-gradient(145deg, #1b1e22, #15181c);
+  }
+  body:not(.ndc-apk-shell) .workspace-dashboard .customer-skeleton-line {
+    background: linear-gradient(100deg, #2b3037 18%, #414a55 48%, #2b3037 78%);
+    background-size: 200% 100%;
+    animation: customer-skeleton-shimmer 1.35s ease-in-out infinite;
+  }
+  body:not(.ndc-apk-shell) .workspace-dashboard .customer-skeleton-arrow {
+    background: #303741;
+    box-shadow: 0 0 0 3px #252a30;
+  }
+
+  body:not(.ndc-apk-shell) #apkEmployeeStats .apk-employee-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    align-items: stretch;
+    column-gap: 16px !important;
+    row-gap: 16px !important;
+  }
+  body:not(.ndc-apk-shell) #apkEmployeeStats .apk-employee-stats > .apk-stat {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+}
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  body:not(.ndc-apk-shell) .workspace-dashboard .customer-skeleton-line {
+    animation: none;
+    background-position: 50% 0;
+  }
+}
