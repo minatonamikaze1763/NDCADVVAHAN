@@ -422,24 +422,36 @@
         const desktopActions= !document.body.classList.contains("ndc-apk-shell") && window.matchMedia("(min-width:1100px) and (hover: hover) and (pointer: fine)").matches;
         if(desktopActions && String(v.status||"").toLowerCase()==="sold"){
           const sourceRows=[$("invRows"),$("irRows")].filter(Boolean);
-          const sourceRow=sourceRows.flatMap(rows=>Array.from(rows.querySelectorAll("tr[data-vehicle-id]"))).find(row=>row.dataset.vehicleId===String(id));
+          const sourceRow=sourceRows.flatMap(rows=>Array.from(rows.querySelectorAll("tr[data-vehicle-id]"))).find(row=>row.dataset.vehicleId===String(v.id)||normalizeKey(row.cells[1]?.textContent)===normalizeKey(v.chassisNumber));
           const sourceActions=sourceRow?.querySelector(".inv-document-actions");
+          const actionPanel=node("section",null,"inv-history-actions");
+          actionPanel.append(node("h3","Vehicle actions"));
+          actionPanel.append(node("p","Print or download the customer documents and manage this sale.","muted"));
+          const shortcuts=node("div",null,"inv-document-actions inv-history-action-buttons");
+          const afterClose=fn=>{dialog.addEventListener("close",fn,{once:true});dialog.close();};
           if(sourceActions?.children.length){
-            const actionPanel=node("section",null,"inv-history-actions");
-            actionPanel.append(node("h3","Vehicle actions"));
-            actionPanel.append(node("p","Print or download the customer documents and manage this sale.","muted"));
-            const shortcuts=node("div",null,"inv-document-actions inv-history-action-buttons");
             for(const sourceButton of Array.from(sourceActions.children)){
               const shortcut=sourceButton.cloneNode(true);
               shortcut.disabled=sourceButton.disabled;
-              shortcut.addEventListener("click",()=>{
-                dialog.addEventListener("close",()=>{if(sourceButton.isConnected)sourceButton.click();},{once:true});
-                dialog.close();
-              });
+              shortcut.addEventListener("click",()=>afterClose(()=>{if(sourceButton.isConnected)sourceButton.click();}));
               shortcuts.append(shortcut);
             }
-            actionPanel.append(shortcuts);overview.append(actionPanel);
+          }else if(v.customer?.id){
+            const customerId=String(v.customer.id);
+            const downloadIcon='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>';
+            for(const [type,label] of [["challan","Delivery challan"],["invoice","Invoice"]]){
+              const button=node("button",null,"inv-document-button inv-document-"+type);button.type="button";button.title="Download "+label;button.setAttribute("aria-label",button.title);button.innerHTML=downloadIcon;button.append(node("span",label));
+              button.onclick=()=>afterClose(()=>{void(async()=>{if(document.body.classList.contains("ndc-deny-printDocuments"))return;button.disabled=true;try{const result=await request("/api/upload-portal/customers/"+encodeURIComponent(customerId));if(!result.customer?._id)throw Error("Customer record unavailable.");if(!window.NDCVehicleReports)throw Error("Document tools unavailable. Refresh and retry.");await window.NDCVehicleReports.mountCustomer({customer:result.customer,request,downloadType:type,downloadBlob:(blob,filename)=>{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}});}catch(e){toast(e.message||"Unable to prepare document.");}finally{button.disabled=false;}})();};
+              shortcuts.append(button);
+            }
+            const zip=node("button",null,"inv-document-button inv-document-zip");zip.type="button";zip.title="Download uploaded documents as ZIP";zip.setAttribute("aria-label",zip.title);zip.innerHTML=downloadIcon;zip.append(node("span","ZIP"));
+            zip.onclick=()=>afterClose(()=>{void(async()=>{zip.disabled=true;try{const encoded=encodeURIComponent(customerId),result=await request("/api/upload-portal/customers/"+encoded),customer=result.customer;if(!customer)throw Error("Customer record unavailable.");const blob=await request("/api/upload-portal/customers/"+encoded+"/documents.zip",{},true);const safe=value=>String(value||"customer").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,80)||"customer";const filename=safe(customer.customerName)+"_"+safe(customer.chassisNumber)+".zip";if(typeof window.NdcDownload?.save==="function"){const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});window.NdcDownload.save(dataUrl,filename);}else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}}catch(e){toast(e.message||"Unable to download ZIP.");}finally{zip.disabled=false;}})();});
+            shortcuts.append(zip);
           }
+          if(canReverseSale){
+            const reverse=node("button",null,"inv-document-button inv-reverse-sale");setInventoryActionIcon(reverse,"reverse");reverse.type="button";reverse.onclick=()=>afterClose(()=>reverseSale(v));shortcuts.append(reverse);
+          }
+          if(shortcuts.children.length){actionPanel.append(shortcuts);overview.append(actionPanel);}
         }
         timeline.append(node("h3","Chronological event history"));
         const line=node("ol",null,"inv-history-list");
