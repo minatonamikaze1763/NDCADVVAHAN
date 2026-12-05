@@ -84,30 +84,47 @@
     preview.insertAdjacentHTML("beforeend",'<p id="irPreviewInfo" class="muted" role="status"></p><div class="inv-pager"><button id="irPrev" class="secondary" type="button">Previous</button><span id="irPage">Page 1</span><button id="irNext" class="secondary" type="button">Next</button></div>');
     root.append(preview);
     $("irPreviewInfo").textContent="Set your filters, then click Generate Report.";
-    let reportPage=1,reportLast=1,previewSeq=0,generatedReportParams=null,generatedReportPeriod="all";
+    let reportPage=1,reportLast=1,previewSeq=0,previewFilterSeq=0,reportPreviewRows=[],previewFetching=false,generatedReportParams=null,generatedReportPeriod="all";
     function reportParams(){return new URLSearchParams({type:$("irType").value,from:$("irFrom").value,to:$("irTo").value,branchId:$("irBranch").value,vehicleModel:$("irModel").value,variant:$("irVariant").value,vehicleColor:$("irColour").value,registrationNumber:$("irRegistration").value,customerName:$("irCustomer").value,chassisNumber:$("irChassis")?.value||"",mobileNumber:$("irMobile")?.value||"",paymentMode:$("irPayment").value,financerName:$("irFinancer").value});}
-    function filterReportPreviewRows(){
-      const query=$("irPreviewSearch").value.trim().toLocaleLowerCase();
-      const tbody=$("irRows"),rows=Array.from(tbody.querySelectorAll("tr[data-vehicle-id]"));
+    function showReportPreviewSkeleton(){
+      const tbody=$("irRows"),table=tbody.closest("table"),columns=table.querySelectorAll("thead th").length,fragment=document.createDocumentFragment();
+      table.setAttribute("aria-busy","true");
+      for(let r=0;r<6;r++){
+        const row=node("tr",null,"inv-report-skeleton-row");
+        for(let c=0;c<columns;c++){const cell=node("td"),bar=node("span",null,"inv-report-skeleton-cell");bar.style.width=(32+((r*17+c*13)%49))+"%";cell.append(bar);row.append(cell);}
+        fragment.append(row);
+      }
+      tbody.replaceChildren(fragment);
+    }
+    function renderFilteredReportRows(){
+      const tbody=$("irRows"),table=tbody.closest("table"),query=$("irPreviewSearch").value.trim().toLocaleLowerCase();
+      tbody.replaceChildren(...reportPreviewRows);
       let matches=0;
-      for(const row of rows){const visible=!query||row.textContent.toLocaleLowerCase().includes(query);row.hidden=!visible;if(visible)matches++;}
+      for(const row of reportPreviewRows){const visible=!query||row.textContent.toLocaleLowerCase().includes(query);row.hidden=!visible;if(visible)matches++;}
       let empty=tbody.querySelector(".ir-preview-search-empty");
-      if(query&&rows.length&&!matches){
-        if(!empty){const row=node("tr",null,"ir-preview-search-empty"),cell=node("td","No rows match this search.");cell.colSpan=reportFiltersEnabled()?18:17;row.append(cell);tbody.append(row);}
+      if(query&&reportPreviewRows.length&&!matches){
+        if(!empty){const row=node("tr",null,"ir-preview-search-empty"),cell=node("td","No rows match this search.");cell.colSpan=table.querySelectorAll("thead th").length;row.append(cell);tbody.append(row);}
       }else if(empty)empty.remove();
+      table.setAttribute("aria-busy","false");
+    }
+    function filterReportPreviewRows(){
+      if(previewFetching||!reportPreviewRows.length)return;
+      const seq=++previewFilterSeq;
+      showReportPreviewSkeleton();
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{if(seq===previewFilterSeq&&!previewFetching)renderFilteredReportRows();}));
     }
     async function loadPreview(){
       const seq=++previewSeq,info=$("irPreviewInfo"),params=generatedReportParams?new URLSearchParams(generatedReportParams):null;
-      $("irRows").replaceChildren();$("irPrev").disabled=$("irNext").disabled=true;
+      previewFilterSeq++;previewFetching=false;reportPreviewRows=[];$("irRows").replaceChildren();$("irRows").closest("table").setAttribute("aria-busy","false");$("irPrev").disabled=$("irNext").disabled=true;
       if(!params){info.textContent="Set your filters, then click Generate Report.";return;}
       if(generatedReportPeriod!=="all"&&(!params.get("from")||!params.get("to")||params.get("from")>params.get("to"))){info.textContent="Select a valid date range.";return;}
-      params.set("page",String(reportPage));params.set("limit","10");info.textContent="Loading matching vehicles…";
+      params.set("page",String(reportPage));params.set("limit","10");info.textContent="Loading matching vehicles…";previewFetching=true;showReportPreviewSkeleton();
       try{const data=await request(API_BASE+"/vehicles?"+params,{cache:"no-store"});if(seq!==previewSeq||root.hidden||root.dataset.mode!=="reports")return;
-        reportLast=Math.max(1,Math.ceil(data.total/data.limit));if(reportPage>reportLast){reportPage=reportLast;return loadPreview();}
-        renderRows($("irRows"),data,reportPage);filterReportPreviewRows();
+        reportLast=Math.max(1,Math.ceil(data.total/data.limit));if(reportPage>reportLast){previewFetching=false;reportPage=reportLast;return loadPreview();}
+        renderRows($("irRows"),data,reportPage);reportPreviewRows=Array.from($("irRows").querySelectorAll("tr[data-vehicle-id]"));previewFetching=false;renderFilteredReportRows();
         info.textContent=(data.total?((reportPage-1)*data.limit+1)+"–"+Math.min(reportPage*data.limit,data.total)+" of ":"")+data.total+" matching vehicles";
         $("irPage").textContent="Page "+reportPage+" of "+reportLast;$("irPrev").disabled=reportPage<=1;$("irNext").disabled=reportPage>=reportLast;
-      }catch(e){if(seq===previewSeq)info.textContent=e.message||"Unable to load report preview.";}
+      }catch(e){if(seq===previewSeq){previewFetching=false;reportPreviewRows=[];$("irRows").replaceChildren();$("irRows").closest("table").setAttribute("aria-busy","false");info.textContent=e.message||"Unable to load report preview.";}}
     }
     $("irPreviewSearch").addEventListener("input",filterReportPreviewRows);
     $("irGenerate").onclick=()=>{generatedReportParams=reportParams();generatedReportPeriod=$("irPeriod").value;reportPage=1;void loadPreview();};
