@@ -806,3 +806,31 @@ body.ndc-apk-shell .inv-vehicle-history .inv-history-action-buttons .inv-reverse
     margin:0 0 8px;
   }
 }
+
+
+/* Report preview skeleton loading in desktop and Android WebView. */
+.ndc-inventory .inv-report-preview table[aria-busy="true"] {
+  pointer-events:none;
+}
+.ndc-inventory .inv-report-skeleton-row td {
+  height:42px;
+  padding:8px 12px;
+}
+.ndc-inventory .inv-report-skeleton-cell {
+  display:block;
+  width:62%;
+  height:10px;
+  border-radius:999px;
+  background:linear-gradient(100deg,#252b32 20%,#343c46 38%,#252b32 56%);
+  background-size:220% 100%;
+  animation:inv-report-skeleton-shimmer 1.25s ease-in-out infinite;
+}
+.ndc-inventory .inv-report-skeleton-row:nth-child(2n) .inv-report-skeleton-cell {
+  opacity:.72;
+}
+@keyframes inv-report-skeleton-shimmer {
+  to { background-position-x:-220%; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .ndc-inventory .inv-report-skeleton-cell { animation:none; }
+}
