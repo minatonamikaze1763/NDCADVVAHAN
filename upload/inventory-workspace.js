@@ -334,7 +334,10 @@
             const actions=node("div",null,"inv-document-actions");const edit=node("button","Edit vehicle","inv-document-button inv-document-edit");edit.type="button";edit.onclick=()=>editVehicle(v);actions.append(edit);docs.append(actions);
           }else docs.classList.add("inv-empty-field");
           if(v.status==="sold"&&canReverseSale&&tbody.id==="invRows"){
-            const reverse=node("button","Reverse sale","inv-document-button inv-reverse-sale");reverse.type="button";reverse.onclick=()=>reverseSale(v);docs.append(reverse);
+            const reverse=node("button","Reverse sale","inv-document-button inv-reverse-sale");reverse.type="button";reverse.onclick=()=>reverseSale(v);
+            let actions=docs.querySelector(".inv-document-actions");
+            if(!actions){actions=node("div",null,"inv-document-actions");docs.append(actions);}
+            actions.append(reverse);
           }
           const historyCell=node("td",null,"inv-history-cell");historyCell.dataset.label="History";const historyButton=node("button","View history","inv-document-button inv-history-button");historyButton.type="button";historyButton.onclick=()=>showHistory(v.id);historyCell.append(historyButton);
           tr.append(docs,historyCell);tbody.append(tr);
