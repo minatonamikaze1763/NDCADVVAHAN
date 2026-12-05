@@ -394,7 +394,7 @@ body.ndc-apk-shell #apkEmployeeStats .desktop-activity-icon {
   grid-row:1 / span 2 !important;
   width:42px !important;
   height:42px !important;
-  border:1px solid color-mix(in srgb,var(--activity-accent) 42%,transparent) !important;
+  border:1px solid #48515d !important;
   border-radius:11px !important;
   background:#252a30 !important;
   color:var(--activity-accent) !important;
