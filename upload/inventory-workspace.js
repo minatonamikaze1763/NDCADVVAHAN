@@ -357,6 +357,27 @@
         const summary=node("div",null,"inv-history-summary");
         for(const [k,val] of [["Original GRN",b(v.originalBranchId)],["Current / last stock",b(v.stockBranchId)],["Selling branch",v.saleBranchId?b(v.saleBranchId):"—"]]){const box=node("div",null,"inv-history-summary-item");box.append(node("small",k),node("strong",val));summary.append(box);}
         content.append(summary);
+        const details=node("section",null,"inv-history-details");
+        details.append(node("h3","GRN, stock and sale details"));
+        const detailGrid=node("div",null,"inv-history-details-grid");
+        const field=v.fields||{},customer=v.customer||{};
+        const entries=[
+          ["Chassis number",v.chassisNumber],["Engine number",v.engineNumber],
+          ["Vehicle model",field.vehicleModel],["Variant",field.variant],
+          ["Vehicle colour",field.vehicleColor],["Manufacturing month/year",field.manufacturingMonthYear],
+          ["Fuel type",field.fuelType],["HSN code",field.hsnCode],
+          ["Invoice amount",field.invoiceAmount],["Ex-showroom price",field.exShowroomPrice],
+          ["GRN recorded",dateTime(v.createdAt)],["Sale recorded",v.soldAt?dateTime(v.soldAt):"—"],
+          ["Customer name",customer.name],["Registration number",customer.registrationNumber],
+          ["Customer phone",customer.mobileNumber]
+        ];
+        for(const [label,value] of entries){
+          if(value===undefined||value===null||String(value).trim()==="")continue;
+          const pair=node("div",null,"inv-history-detail");
+          pair.append(node("small",label),node("strong",String(value)));detailGrid.append(pair);
+        }
+        details.append(detailGrid);content.append(details);
+        content.append(node("h3","Chronological event history"));
         const line=node("ol",null,"inv-history-list");
         for(const e of data.history||[]){
           const item=node("li",null,"inv-history-event");
