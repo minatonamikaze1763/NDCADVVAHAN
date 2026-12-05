@@ -14,6 +14,21 @@
     if (className) el.className = className;
     return el;
   };
+  const inventoryActionIcons = {
+    edit: '<svg class="inv-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>',
+    delete: '<svg class="inv-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>',
+    reverse: '<svg class="inv-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v5h5"/><path d="M4.6 15a8 8 0 1 0 1-8L3 12"/></svg>',
+    history: '<svg class="inv-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>'
+  };
+  function setInventoryActionIcon(button, type) {
+    const labels = {edit:"Edit vehicle", delete:"Delete vehicle", reverse:"Reverse sale", history:"View history"};
+    const label = labels[type];
+    if (!label || !inventoryActionIcons[type]) return;
+    button.innerHTML = inventoryActionIcons[type] + "<span>" + label + "</span>";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+  }
+
   function parseCsv(source) {
     const result = []; let row = [], field = "", quoted = false;
     const text = String(source).replace(/^\uFEFF/, "");
@@ -331,10 +346,10 @@
             }catch(e){toast(e.message||"Unable to download ZIP.");}finally{zip.disabled=false;zipLabel.textContent="ZIP";}};
             zip.hidden=false;actions.append(zip);docs.append(actions);
           }else if(v.status==="available"&&canCreateGrn&&canManageGrn()&&tbody.id==="invRows"){
-            const actions=node("div",null,"inv-document-actions");const edit=node("button","Edit vehicle","inv-document-button inv-document-edit");edit.type="button";edit.onclick=()=>editVehicle(v);actions.append(edit);docs.append(actions);
+            const actions=node("div",null,"inv-document-actions");const edit=node("button",null,"inv-document-button inv-document-edit");setInventoryActionIcon(edit,"edit");edit.type="button";edit.onclick=()=>editVehicle(v);actions.append(edit);docs.append(actions);
           }else docs.classList.add("inv-empty-field");
           if(v.status==="sold"&&canReverseSale&&tbody.id==="invRows"){
-            const reverse=node("button","Reverse sale","inv-document-button inv-reverse-sale");reverse.type="button";reverse.onclick=()=>reverseSale(v);
+            const reverse=node("button",null,"inv-document-button inv-reverse-sale");setInventoryActionIcon(reverse,"reverse");reverse.type="button";reverse.onclick=()=>reverseSale(v);
             let actions=docs.querySelector(".inv-document-actions");
             if(!actions){actions=node("div",null,"inv-document-actions");docs.append(actions);}
             actions.append(reverse);
@@ -343,9 +358,9 @@
             let actions=docs.querySelector(".inv-document-actions");
             if(!actions){actions=node("div",null,"inv-document-actions");docs.append(actions);}
             docs.classList.remove("inv-empty-field");
-            const remove=node("button","Delete vehicle","inv-document-button inv-delete-vehicle");remove.type="button";remove.onclick=()=>deleteVehicle(v);actions.append(remove);
+            const remove=node("button",null,"inv-document-button inv-delete-vehicle");setInventoryActionIcon(remove,"delete");remove.type="button";remove.onclick=()=>deleteVehicle(v);actions.append(remove);
           }
-          const historyCell=node("td",null,"inv-history-cell");historyCell.dataset.label="History";const historyButton=node("button","View history","inv-document-button inv-history-button");historyButton.type="button";historyButton.onclick=()=>showHistory(v.id);historyCell.append(historyButton);
+          const historyCell=node("td",null,"inv-history-cell");historyCell.dataset.label="History";const historyButton=node("button",null,"inv-document-button inv-history-button");setInventoryActionIcon(historyButton,"history");historyButton.type="button";historyButton.onclick=()=>showHistory(v.id);historyCell.append(historyButton);
           tr.append(docs,historyCell);tbody.append(tr);
         }
 
@@ -418,8 +433,8 @@
           const tr=node("tr"),label=({manual_transfer:"Stock transferred",automatic_interbranch_sale:"Interbranch sale",sale_reversal:"Sale reversed"})[e.type]||e.type;
           tr.append(node("td",String((transferPage-1)*(data.limit||10)+index+1),"inv-serial"));
           for(const value of [dateTime(e.at),e.chassisNumber,label,branchLabel(e.fromBranchId),branchLabel(e.toBranchId),e.actor||"—",e.reason||"—"])tr.append(node("td",value));
-          const cell=node("td"),button=node("button","View history","inv-document-button");
-          button.type="button";button.onclick=()=>showHistory(e.chassisNumber);cell.append(button);tr.append(cell);rows.append(tr);
+          const cell=node("td"),button=node("button",null,"inv-document-button inv-history-button");
+          setInventoryActionIcon(button,"history");button.type="button";button.onclick=()=>showHistory(e.chassisNumber);cell.append(button);tr.append(cell);rows.append(tr);
         }
         if(!rows.children.length){const tr=node("tr"),td=node("td","No transfers or cross-branch sale events yet.");td.colSpan=9;tr.append(td);rows.append(tr);}
         $("invTransferStatus").textContent=(data.total?((transferPage-1)*(data.limit||10)+1)+"–"+Math.min(transferPage*(data.limit||10),data.total)+" of ":"")+(data.total||0)+" matching ledger events";
