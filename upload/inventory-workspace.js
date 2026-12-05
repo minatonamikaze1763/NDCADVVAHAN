@@ -108,7 +108,7 @@
     }
     $("irPdf").onclick=()=>exportInventory("pdf");$("irExcel").onclick=()=>exportInventory("xlsx");
 
-    let fields = [], branches = [], canCreateGrn = true, canCreateBranch = false, canReverseSale = false, csvRows = [], page = 1, lastPage = 1, searchTimer, editingVehicle = null;
+    let fields = [], branches = [], canCreateGrn = true, canCreateBranch = false, canReverseSale = false, canDeleteVehicles = false, csvRows = [], page = 1, lastPage = 1, searchTimer, editingVehicle = null;
     const message = (copy, error = false) => {
       $("invGrnStatus").textContent = copy;
       $("invGrnStatus").classList.toggle("is-error", error);
@@ -160,7 +160,7 @@
       $("irSelectAll").onclick=()=> $("irFields").querySelectorAll("input").forEach(x=>x.checked=true);
       $("irSelectNone").onclick=()=> $("irFields").querySelectorAll("input").forEach(x=>x.checked=false);
       fields = (meta.fields || []).filter(f => ['chassisNumber','engineNumber','vehicleModel','variant','vehicleColor','manufacturingMonthYear','invoiceAmount','exShowroomPrice','hsnCode','fuelType'].includes(f.key)); branches = meta.branches || [];
-      canCreateGrn = canManageGrn() && meta.canCreateGrn === true; canCreateBranch = canCreateGrn && meta.canCreateBranch === true; canReverseSale=meta.canReverseSale===true;
+      canCreateGrn = canManageGrn() && meta.canCreateGrn === true; canCreateBranch = canCreateGrn && meta.canCreateBranch === true; canReverseSale=meta.canReverseSale===true; canDeleteVehicles=meta.canDeleteVehicles===true;
        root.querySelector('.inv-grn-panel').hidden = root.dataset.mode==="reports" || !canCreateGrn;
       branchOptions($("invBranch"), false); branchOptions($("invStockBranch"), true); branchOptions($("irBranch"), true); branchOptions($("invTransferTo"),false);
       root.querySelector(".inv-transfer-panel").hidden=root.dataset.mode==="reports"||!canCreateGrn;
@@ -339,6 +339,12 @@
             if(!actions){actions=node("div",null,"inv-document-actions");docs.append(actions);}
             actions.append(reverse);
           }
+          if(v.status==="available"&&canDeleteVehicles&&tbody.id==="invRows"){
+            let actions=docs.querySelector(".inv-document-actions");
+            if(!actions){actions=node("div",null,"inv-document-actions");docs.append(actions);}
+            docs.classList.remove("inv-empty-field");
+            const remove=node("button","Delete vehicle","inv-document-button inv-delete-vehicle");remove.type="button";remove.onclick=()=>deleteVehicle(v);actions.append(remove);
+          }
           const historyCell=node("td",null,"inv-history-cell");historyCell.dataset.label="History";const historyButton=node("button","View history","inv-document-button inv-history-button");historyButton.type="button";historyButton.onclick=()=>showHistory(v.id);historyCell.append(historyButton);
           tr.append(docs,historyCell);tbody.append(tr);
         }
@@ -444,6 +450,20 @@
       finally{save.disabled=false;}
     };
     $("invTransferReload").onclick=()=>void loadTransfers();
+    function deleteVehicle(v){
+      if(!canDeleteVehicles||v.status!=="available")return;
+      const dialog=node("dialog",null,"inv-dialog inv-history-dialog"),form=node("form"),title=node("h2","Permanently delete vehicle");
+      const guidance=node("p","Delete "+v.chassisNumber+" from available inventory and permanently remove its vehicle movement history. Customer records are not deleted.","muted");
+      const warning=node("p","This action cannot be reversed.","inv-delete-warning");
+      const label=node("label","Reason for deletion"),reason=input("text","invDeletionReason","Explain why this vehicle is being deleted");reason.required=true;reason.minLength=8;reason.maxLength=300;label.append(reason);
+      const actions=node("div",null,"inv-dialog-actions"),cancel=node("button","Cancel","secondary"),save=node("button","Delete vehicle","primary inv-delete-confirm"),status=node("p","","muted");status.setAttribute("role","alert");
+      cancel.type="button";cancel.onclick=()=>dialog.close();save.type="submit";actions.append(cancel,save);form.append(title,guidance,warning,label,status,actions);dialog.append(form);document.body.append(dialog);
+      dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+      form.onsubmit=async e=>{e.preventDefault();const why=reason.value.trim();if(why.length<8){status.textContent="Enter a reason of at least 8 characters.";return;}save.disabled=cancel.disabled=true;
+        try{await request(API_BASE+"/vehicles/"+encodeURIComponent(v.id)+"/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reason:why})});dialog.close();toast("Vehicle and movement history deleted.");transferPage=1;await Promise.all([loadStock(),loadTransfers()]);}
+        catch(error){status.textContent=error.message||"Deletion failed.";save.disabled=cancel.disabled=false;}
+      };
+    }
     function reverseSale(v){
       if(!canReverseSale)return;
       const dialog=node("dialog",null,"inv-dialog inv-history-dialog"),form=node("form"),title=node("h2","Reverse vehicle sale");
