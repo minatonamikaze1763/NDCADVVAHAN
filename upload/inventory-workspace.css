@@ -300,3 +300,34 @@ body.ndc-deny-printDocuments .ndc-inventory .inv-document-button:not(.inv-docume
     min-height: 38px;
   }
 }
+
+
+/* Desktop inventory row actions use the same subdued semantic palette as report actions. */
+@media (min-width:1100px) and (hover:hover) and (pointer:fine) {
+  body:not(.ndc-apk-shell) #ndcInventoryView .inv-document-button.inv-document-edit {
+    background:#202b35 !important;
+    background-image:none !important;
+    border-color:#414b5b !important;
+    color:#b9cbe4 !important;
+    box-shadow:none !important;
+  }
+  body:not(.ndc-apk-shell) #ndcInventoryView .inv-document-button.inv-document-edit:hover:not(:disabled) {
+    background:#283541 !important;
+    border-color:#586779 !important;
+    color:#d7e2f1 !important;
+  }
+  body:not(.ndc-apk-shell) #ndcInventoryView .inv-document-button.inv-delete-vehicle,
+  body:not(.ndc-apk-shell) #ndcInventoryView .inv-document-button.inv-reverse-sale {
+    background:#332629 !important;
+    background-image:none !important;
+    border-color:#69464a !important;
+    color:#d9b7b9 !important;
+    box-shadow:none !important;
+  }
+  body:not(.ndc-apk-shell) #ndcInventoryView .inv-document-button.inv-delete-vehicle:hover:not(:disabled),
+  body:not(.ndc-apk-shell) #ndcInventoryView .inv-document-button.inv-reverse-sale:hover:not(:disabled) {
+    background:#402d31 !important;
+    border-color:#80565b !important;
+    color:#f0d4d5 !important;
+  }
+}
