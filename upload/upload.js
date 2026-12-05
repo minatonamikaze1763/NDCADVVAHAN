@@ -659,9 +659,9 @@
     $("apkEmployeeSection").hidden=!u.isSubUser;
     $("apkEmployeeStats").hidden=!u.isSubUser || apkTab!=="home";
     $("apkStats").hidden=u.isSubUser || apkTab!=="home";
-    const labels={createCustomers:"Create customers",editCustomers:"Edit customer details",uploadDocuments:"Upload documents",deleteDocuments:"Delete documents",exportExcel:"Export Excel",printDocuments:"Print invoice / delivery challan",grnManagement:"GRN MANAGEMENT"};
+    const labels={createCustomers:"Create customers",editCustomers:"Edit customer details",uploadDocuments:"Upload documents",deleteDocuments:"Delete documents",exportExcel:"Export Excel",printDocuments:"Print invoice / delivery challan",grnManagement:"GRN MANAGEMENT",cancelSale:"Cancel Sale"};
     $("apkRights").replaceChildren(...Object.entries(labels).map(([key,label])=>{
-      const denied=key==="grnManagement" ? (u.isSubUser===true && u.permissions?.grnManagement!==true) : u.permissions?.[key]===false;
+      const denied=["grnManagement","cancelSale"].includes(key) ? (u.isSubUser===true && u.permissions?.grnManagement!==true) : u.permissions?.[key]===false;
       const row=document.createElement("div");row.className="apk-right-row";if(denied)row.dataset.denied="";
       const icon=document.createElement("span");icon.className="apk-right-icon";icon.setAttribute("aria-hidden","true");icon.textContent=denied?"🔒":"✓";
       const name=document.createElement("span");name.textContent=label;
