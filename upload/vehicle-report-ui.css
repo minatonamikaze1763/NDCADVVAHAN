@@ -154,3 +154,203 @@ header.topbar .brand[role=button]:focus-visible{outline:2px solid var(--gold);ou
   color:#f0d27b;font-size:1rem;overflow-wrap:anywhere;
 }
 .ndc-vehicle-print-fields .ndc-vp-saved-field[hidden]{display:none!important}
+
+
+/* Desktop invoice and delivery challan previews: wider workspace layout and slate theme. */
+@media (min-width:1100px) and (hover:hover) and (pointer:fine) {
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-dialog {
+    width:min(1180px,calc(100vw - 100px)) !important;
+    max-width:1180px !important;
+    max-height:min(90dvh,960px) !important;
+    border:1px solid #414750 !important;
+    border-radius:18px !important;
+    background:#191c20 !important;
+    color:#e9edf2 !important;
+    box-shadow:0 24px 72px rgba(0,0,0,.62) !important;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-dialog::backdrop {
+    background:rgba(5,7,9,.78) !important;
+    backdrop-filter:none !important;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-shell {
+    padding:28px 32px 24px !important;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-shell header {
+    align-items:flex-start;
+    gap:24px;
+    margin-bottom:20px;
+    padding-bottom:18px;
+    border-bottom:1px solid #363d45;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-shell header h2 {
+    margin:6px 0 5px;
+    color:#f3f5f7;
+    font:700 28px/1.2 "Space Grotesk","DM Sans",system-ui,sans-serif;
+    letter-spacing:-.025em;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-shell header p {
+    color:#b4bdc7;
+    font:400 14px/1.55 "DM Sans",system-ui,sans-serif;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-shell header .eyebrow {
+    color:#d7bd68;
+    font-size:11px;
+    font-weight:750;
+    letter-spacing:.14em;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-shell header [data-vp-close] {
+    flex:0 0 42px;
+    min-width:42px;
+    min-height:42px;
+    padding:8px;
+    border:1px solid #49525e !important;
+    border-radius:9px;
+    background:#252a30 !important;
+    color:#dce2e9 !important;
+    font:600 14px/1 "DM Sans",system-ui,sans-serif;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-shell header [data-vp-close]:hover {
+    background:#30363e !important;
+    border-color:#65717f !important;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-summary,
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-details {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:14px;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-summary > div,
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-details > div,
+  body:not(.ndc-apk-shell) .ndc-vp-saved-field {
+    min-width:0;
+    padding:16px 18px;
+    border:1px solid #3b444f;
+    border-radius:12px;
+    background:#20252d;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-summary small,
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-details small,
+  body:not(.ndc-apk-shell) .ndc-vp-saved-field small {
+    color:#aeb8c5;
+    font:700 10px/1.35 "DM Sans",system-ui,sans-serif;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-summary strong,
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-details strong,
+  body:not(.ndc-apk-shell) .ndc-vp-saved-field strong {
+    color:#f1f4f8;
+    font:650 15px/1.45 "DM Sans",system-ui,sans-serif;
+    overflow-wrap:anywhere;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-summary span {
+    color:#b9c3cf;
+    font:400 13px/1.5 "DM Sans",system-ui,sans-serif;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-details {
+    margin:14px 0 18px;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-details > div:first-child {
+    border-left:3px solid #83d7a3;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-details > div:last-child {
+    border-left:3px solid #8fc5ff;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-fields {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:16px 18px;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-fields label {
+    min-width:0;
+    gap:7px;
+    color:#dce2e9;
+    font:600 13px/1.35 "DM Sans",system-ui,sans-serif;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-fields input {
+    min-height:44px;
+    padding:10px 13px;
+    border:1px solid #414b58;
+    border-radius:9px;
+    background:#101419;
+    color:#f1f4f8;
+    font:500 14px/1.4 "DM Sans",system-ui,sans-serif;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-fields input::placeholder {
+    color:#8994a1;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-fields input:focus {
+    border-color:#b69a4d;
+    box-shadow:0 0 0 3px rgba(215,189,85,.12);
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-confirm {
+    align-items:flex-start;
+    gap:11px;
+    margin:18px 0;
+    color:#d3dae2;
+    font:500 13px/1.55 "DM Sans",system-ui,sans-serif;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-confirm input {
+    accent-color:#c4a94e;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-warning {
+    padding:15px 18px;
+    border:1px solid #414b58;
+    border-radius:12px;
+    background:#20252d;
+    color:#c9d2dc;
+    font:400 13px/1.55 "DM Sans",system-ui,sans-serif;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-warning-title {
+    color:#d7bd68;
+    font-weight:700;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-warning ul {
+    columns:2;
+    column-gap:48px;
+    margin-top:8px;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-actions {
+    gap:12px;
+    margin-top:18px;
+    padding-top:16px;
+    border-top:1px solid #363d45;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-actions button {
+    flex:0 1 auto;
+    min-width:150px;
+    min-height:42px;
+    padding:10px 16px;
+    border-radius:8px;
+    font:650 13px/1.25 "DM Sans",system-ui,sans-serif;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-actions [data-vp-edit],
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-actions [data-vp-cancel] {
+    border:1px solid #49525e !important;
+    background:#252a30 !important;
+    color:#dce2e9 !important;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-actions [data-vp-edit]:hover,
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-actions [data-vp-cancel]:hover {
+    background:#30363e !important;
+    border-color:#65717f !important;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-actions [data-vp-print] {
+    margin-left:auto;
+    border:1px solid #b69a4d !important;
+    background:#c5a94e !important;
+    color:#17140b !important;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-actions [data-vp-print]:hover:not(:disabled) {
+    background:#d2b95f !important;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-actions [data-vp-print]:disabled {
+    background:#464235 !important;
+    border-color:#625a43 !important;
+    color:#a79f89 !important;
+    opacity:1;
+  }
+  body:not(.ndc-apk-shell) .ndc-vehicle-print-foot {
+    margin-top:14px;
+    color:#9ea8b4;
+    font:400 11px/1.5 "DM Sans",system-ui,sans-serif;
+  }
+}
