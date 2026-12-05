@@ -317,7 +317,7 @@
           cell.colSpan = 17; empty.append(cell); tbody.append(empty);
         }
         for (const [index,v] of data.vehicles.entries()) {
-          const tr = node("tr"); const branch = branches.find(b => b.id === v.branchId)?.name || (v.branchId ? "Unknown branch" : "HO");
+          const tr = node("tr"); tr.dataset.vehicleId=String(v.id); const branch = branches.find(b => b.id === v.branchId)?.name || (v.branchId ? "Unknown branch" : "HO");
           const date = d => d && Number.isFinite(new Date(d).getTime()) ? new Date(d).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"2-digit",year:"numeric"}) : "";
           const fields = v.fields || {};
           const labels = ["S.No.","Chassis","Engine","Vehicle model","Variant","Vehicle colour","Registration number","Branch","GRN branch","Stock branch","Sale branch","GRN date","Sale date","Status","Customer name"];
@@ -401,6 +401,28 @@
           pair.append(node("small",label),node("strong",String(value)));detailGrid.append(pair);
         }
         details.append(detailGrid);overview.append(details);
+        const desktopActions= !document.body.classList.contains("ndc-apk-shell") && window.matchMedia("(min-width:1100px) and (hover: hover) and (pointer: fine)").matches;
+        if(desktopActions && String(v.status||"").toLowerCase()==="sold"){
+          const sourceRows=[$("invRows"),$("irRows")].filter(Boolean);
+          const sourceRow=sourceRows.flatMap(rows=>Array.from(rows.querySelectorAll("tr[data-vehicle-id]"))).find(row=>row.dataset.vehicleId===String(id));
+          const sourceActions=sourceRow?.querySelector(".inv-document-actions");
+          if(sourceActions?.children.length){
+            const actionPanel=node("section",null,"inv-history-actions");
+            actionPanel.append(node("h3","Vehicle actions"));
+            actionPanel.append(node("p","Print or download the customer documents and manage this sale.","muted"));
+            const shortcuts=node("div",null,"inv-document-actions inv-history-action-buttons");
+            for(const sourceButton of Array.from(sourceActions.children)){
+              const shortcut=sourceButton.cloneNode(true);
+              shortcut.disabled=sourceButton.disabled;
+              shortcut.addEventListener("click",()=>{
+                dialog.addEventListener("close",()=>{if(sourceButton.isConnected)sourceButton.click();},{once:true});
+                dialog.close();
+              });
+              shortcuts.append(shortcut);
+            }
+            actionPanel.append(shortcuts);overview.append(actionPanel);
+          }
+        }
         timeline.append(node("h3","Chronological event history"));
         const line=node("ol",null,"inv-history-list");
         for(const e of data.history||[]){
