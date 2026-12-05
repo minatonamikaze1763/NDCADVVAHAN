@@ -3061,3 +3061,213 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
     padding:10px 17px max(12px,env(safe-area-inset-bottom));
   }
 }
+
+
+/* NDC desktop workspace theme pass — wide desktop browsers only. */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  :root {
+    --bg: #090909;
+    --panel: #121210;
+    --panel2: #191812;
+    --gold: #d8ad32;
+    --gold2: #f1d478;
+    --text: #f5f2e9;
+    --muted: #b6b1a5;
+    --line: #383326;
+    --shadow: 0 16px 42px rgba(0,0,0,.32);
+  }
+
+  body {
+    background: radial-gradient(ellipse at 50% -16rem, rgba(135,101,24,.16), transparent 48rem), var(--bg);
+    color: var(--text);
+    font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    letter-spacing: .005em;
+  }
+
+  h1, h2, h3, .brand {
+    font-family: "Space Grotesk", "DM Sans", system-ui, sans-serif;
+  }
+
+  main { color: var(--text); }
+
+  .topbar {
+    background: #10100e !important;
+    border-bottom: 1px solid #4b3c1b;
+    box-shadow: 0 5px 20px rgba(0,0,0,.22);
+  }
+  .brand { color: var(--gold2); }
+  .brand small { color: #c3a958; letter-spacing: .16em; }
+
+  #appView .card,
+  #appView .ndc-inventory .inv-panel,
+  #appView .workspace-use-card,
+  #appView .workspace-handoff-card,
+  #appView .workspace-guide {
+    background: linear-gradient(145deg, #171612, #11110f) !important;
+    border-color: #393326 !important;
+    color: var(--text);
+    box-shadow: 0 12px 32px rgba(0,0,0,.22);
+  }
+
+  #appView .customer-heading,
+  #appView .settings-heading,
+  #appView .workspace-guide-heading,
+  #appView .workspace-use-heading {
+    background: linear-gradient(105deg, rgba(116,86,19,.24), rgba(26,25,20,.92)) !important;
+    border-color: #44391f !important;
+  }
+
+  #appView .eyebrow,
+  #appView .workspace-use-number,
+  #appView .workspace-guide-number {
+    color: var(--gold2) !important;
+  }
+
+  #appView :is(.muted, small, .status:not(.error):not(.success)) {
+    color: #b8b3a8;
+  }
+
+  #appView :is(input, textarea, select),
+  #appView .ndc-inventory :is(input, select) {
+    background: #0c0c0b !important;
+    border-color: #49412e !important;
+    color: #f5f2e9 !important;
+  }
+  #appView :is(input, textarea, select):focus,
+  #appView .ndc-inventory :is(input, select):focus {
+    border-color: var(--gold2) !important;
+    outline: 2px solid rgba(241,212,120,.35) !important;
+    outline-offset: 1px;
+  }
+  #appView :is(input, textarea, select)::placeholder {
+    color: #827d72;
+  }
+
+  #appView .primary,
+  #appView .ndc-inventory .primary {
+    background: linear-gradient(135deg, #f1d478, #d2a735) !important;
+    border: 1px solid #e4c15b !important;
+    color: #17130a !important;
+    box-shadow: 0 5px 16px rgba(216,173,50,.16);
+    font-weight: 750;
+  }
+  #appView :is(.quiet, .secondary),
+  #appView .ndc-inventory .secondary {
+    background: #1d1c18 !important;
+    border: 1px solid #51462e !important;
+    color: #eee9dc !important;
+  }
+  #appView :is(.quiet, .secondary):hover:not(:disabled),
+  #appView .ndc-inventory .secondary:hover:not(:disabled) {
+    background: #29251a !important;
+    border-color: #8b7132 !important;
+  }
+  #appView a:not(.primary) { color: var(--gold2); }
+  #appView :is(button, a, input, select, textarea):focus-visible {
+    outline: 2px solid var(--gold2);
+    outline-offset: 3px;
+  }
+
+  #appView .customer-fields,
+  #appView .doc-toolbar,
+  #appView .save-bar {
+    border-color: #393326 !important;
+  }
+  #appView .doc-row,
+  #appView .file-preview,
+  #appView .result-row,
+  #appView .bulk-file {
+    background: #12120f !important;
+    border-color: #393326 !important;
+    color: var(--text);
+  }
+  #appView .doc-row:hover,
+  #appView .result-row:hover {
+    border-color: #8c702c !important;
+  }
+  #appView .save-bar {
+    background: #14130f !important;
+    box-shadow: 0 -8px 24px rgba(0,0,0,.2);
+  }
+
+  #appView .ndc-inventory .inv-stats > div,
+  #appView .ndc-inventory .inv-optional,
+  #appView .ndc-inventory .inv-switch {
+    background: #151410 !important;
+    border-color: #3c3527 !important;
+  }
+  #appView .ndc-inventory .inv-switch button[aria-pressed="true"] {
+    background: #302817 !important;
+    color: var(--gold2) !important;
+    box-shadow: inset 0 -2px var(--gold2);
+  }
+  #appView .ndc-inventory .inv-scroll {
+    border-color: #3c3527 !important;
+  }
+  #appView .ndc-inventory .inv-table th {
+    background: #242016 !important;
+    color: #f3df9d !important;
+    border-color: #49402c !important;
+  }
+  #appView .ndc-inventory .inv-table td {
+    border-color: #302d25 !important;
+  }
+
+  body .inv-vehicle-history {
+    background: #171612 !important;
+    border-color: #68552a !important;
+    color: #f5f2e9 !important;
+    box-shadow: 0 24px 80px rgba(0,0,0,.62);
+  }
+  body .inv-vehicle-history .inv-history-header,
+  body .inv-vehicle-history .inv-history-footer {
+    border-color: #413923 !important;
+  }
+  body .inv-vehicle-history .inv-history-summary-item,
+  body .inv-vehicle-history .inv-history-details {
+    background: #201e18 !important;
+    border-color: #443b28 !important;
+  }
+  body .inv-vehicle-history .inv-history-summary-item:nth-child(-n+3) {
+    border-top-color: #b8943d !important;
+  }
+  body .inv-vehicle-history .inv-history-timeline {
+    border-color: #51452b !important;
+  }
+  body .inv-vehicle-history .inv-history-footer button {
+    background: #27241c !important;
+    border-color: #66542d !important;
+    color: #f5f2e9 !important;
+  }
+
+  #appView .dialog,
+  #appView .inv-dialog,
+  body .ndc-vehicle-print-dialog {
+    background: #171612 !important;
+    border-color: #68552a !important;
+    color: #f5f2e9 !important;
+    box-shadow: 0 24px 80px rgba(0,0,0,.62);
+  }
+  #appView .dialog-heading,
+  #appView .customer-dialog-footer {
+    border-color: #413923 !important;
+    background: #171612 !important;
+  }
+  #appView .inv-dialog .inv-choice {
+    background: #211f19 !important;
+    border-color: #51472f !important;
+  }
+
+  #appView .bulk-upload {
+    background: linear-gradient(135deg, #1d1a11, #15140f) !important;
+    border-color: #89702f !important;
+  }
+  #appView .bulk-upload.dragging,
+  #appView .bulk-upload:focus-within {
+    background: #282111 !important;
+    border-color: var(--gold2) !important;
+  }
+  #appView .customer-expiry-permanent {
+    border-color: rgba(98,197,138,.48);
+  }
+}
