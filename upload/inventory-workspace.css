@@ -834,3 +834,23 @@ body.ndc-apk-shell .inv-vehicle-history .inv-history-action-buttons .inv-reverse
 @media(prefers-reduced-motion:reduce) {
   .ndc-inventory .inv-report-skeleton-cell { animation:none; }
 }
+
+
+/* Align desktop report cards with the navigation and use a compact three-column form. */
+@media (min-width:1100px) and (hover:hover) and (pointer:fine) {
+  body:not(.ndc-apk-shell) .ndc-inventory :is(.inv-report-filters,.inv-report-preview) {
+    position:relative;
+    left:50%;
+    width:min(var(--inventory-nav-width,100%),calc(100vw - 32px));
+    max-width:none;
+    margin:18px 0 16px;
+    transform:translateX(-50%);
+  }
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-report-filters .inv-fields {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+  body:not(.ndc-apk-shell) .ndc-inventory .inv-report-filters #irFinanceStatus {
+    grid-column:1/-1;
+    margin:-4px 0 0;
+  }
+}
