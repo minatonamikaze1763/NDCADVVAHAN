@@ -3819,3 +3819,65 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
     border-top-color: #343b43 !important;
   }
 }
+
+
+/* Compact desktop print/download pairs matching Reports table actions. */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  body:not(.ndc-apk-shell) #appView .doc-toolbar .ndc-vehicle-print-actions-short {
+    display: grid !important;
+    grid-template-columns: max-content 36px max-content 36px;
+    align-items: center;
+    justify-content: start;
+    gap: 8px;
+    width: auto;
+    max-width: 100%;
+    flex: 0 0 100% !important;
+    margin: 6px 0 2px;
+  }
+  body:not(.ndc-apk-shell) #appView .doc-toolbar .ndc-vehicle-print-actions-short > button {
+    display: inline-flex;
+    flex: 0 0 auto !important;
+    align-items: center;
+    justify-content: center;
+    min-width: 0 !important;
+    min-height: 34px !important;
+    width: auto;
+    padding: 7px 10px !important;
+    border: 1px solid #414b5b !important;
+    border-radius: 7px !important;
+    background: #20252d !important;
+    color: #b9cbe4 !important;
+    font: 600 11px/1.3 "DM Sans", system-ui, sans-serif !important;
+    white-space: nowrap;
+    box-shadow: none !important;
+  }
+  body:not(.ndc-apk-shell) #appView .doc-toolbar .ndc-vehicle-print-actions-short > button:nth-child(3) {
+    margin-left: 12px;
+  }
+  body:not(.ndc-apk-shell) #appView .doc-toolbar .ndc-vehicle-print-actions-short > button:nth-child(1),
+  body:not(.ndc-apk-shell) #appView .doc-toolbar .ndc-vehicle-print-actions-short > button:nth-child(2) {
+    border-color: #365543 !important;
+    background: #1c2923 !important;
+    color: #9ed7b3 !important;
+  }
+  body:not(.ndc-apk-shell) #appView .doc-toolbar .ndc-vehicle-print-actions-short > button:nth-child(3),
+  body:not(.ndc-apk-shell) #appView .doc-toolbar .ndc-vehicle-print-actions-short > button:nth-child(4) {
+    border-color: #414b5b !important;
+    background: #20252d !important;
+    color: #b9cbe4 !important;
+  }
+  body:not(.ndc-apk-shell) #appView .doc-toolbar .ndc-vehicle-print-actions-short > button.ndc-vehicle-download {
+    width: 36px;
+    height: 34px;
+    padding: 7px !important;
+  }
+  body:not(.ndc-apk-shell) #appView .doc-toolbar .ndc-vehicle-print-actions-short > button svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+  }
+  body:not(.ndc-apk-shell) #appView .doc-toolbar .ndc-vehicle-print-actions-short > button:hover:not(:disabled) {
+    filter: brightness(1.18);
+    transform: translateY(-1px);
+  }
+}
