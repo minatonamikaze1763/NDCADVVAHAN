@@ -587,3 +587,74 @@ body.ndc-apk-shell #apkEmployeeStats .desktop-activity-icon svg {
   color:#f0dfaa !important;
   filter:none !important;
 }
+
+
+/* Sold-vehicle shortcuts inside desktop history use the inventory action palette. */
+@media (min-width:1100px) and (hover:hover) and (pointer:fine) {
+  body:not(.ndc-apk-shell) .inv-vehicle-history .inv-history-actions {
+    margin-top:14px;
+    padding:14px;
+    border:1px solid #3a424c;
+    border-radius:12px;
+    background:#20252b;
+  }
+  body:not(.ndc-apk-shell) .inv-vehicle-history .inv-history-actions h3 {
+    margin:0 0 5px;
+    color:#e2e7ed;
+    font-size:14px;
+  }
+  body:not(.ndc-apk-shell) .inv-vehicle-history .inv-history-actions > p {
+    margin:0 0 12px;
+    color:#abb7c5;
+    font-size:12px;
+    line-height:1.45;
+  }
+  body:not(.ndc-apk-shell) .inv-vehicle-history .inv-history-action-buttons {
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  body:not(.ndc-apk-shell) .inv-vehicle-history .inv-history-action-buttons .inv-document-button {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    min-height:34px;
+    padding:7px 10px;
+    border:1px solid #48515d;
+    border-radius:8px;
+    background:#252a30;
+    color:#d7c47b;
+    box-shadow:none;
+    font:600 11px/1.3 "DM Sans",system-ui,sans-serif;
+    white-space:nowrap;
+    cursor:pointer;
+  }
+  body:not(.ndc-apk-shell) .inv-vehicle-history .inv-history-action-buttons .inv-document-challan {
+    color:#c4d7ff;
+    border-color:#3d536d;
+    background:#202b39;
+  }
+  body:not(.ndc-apk-shell) .inv-vehicle-history .inv-history-action-buttons .inv-document-invoice {
+    color:#9ed7b3;
+    border-color:#365543;
+    background:#1d2b24;
+  }
+  body:not(.ndc-apk-shell) .inv-vehicle-history .inv-history-action-buttons .inv-document-zip {
+    color:#b9cbe4;
+    border-color:#414b5b;
+    background:#20252d;
+  }
+  body:not(.ndc-apk-shell) .inv-vehicle-history .inv-history-action-buttons .inv-reverse-sale {
+    color:#d9b7b9;
+    border-color:#69464a;
+    background:#332629;
+  }
+  body:not(.ndc-apk-shell) .inv-vehicle-history .inv-history-action-buttons .inv-document-button:hover:not(:disabled) {
+    filter:brightness(1.12);
+  }
+  body:not(.ndc-apk-shell) .inv-vehicle-history .inv-history-action-buttons .inv-document-button:disabled {
+    opacity:.55;
+    cursor:wait;
+  }
+}
