@@ -8,6 +8,7 @@
     const el = document.createElement("input"); el.type = type; el.id = id;
     el.placeholder = placeholder; el.autocomplete = "off"; return el;
   };
+  const desktopReportsEnabled = () => !document.body.classList.contains("ndc-apk-shell") && window.matchMedia("(min-width:1100px) and (hover: hover) and (pointer: fine)").matches;
   const node = (tag, text, className) => {
     const el = document.createElement(tag);
     if (text !== undefined && text !== null) el.textContent = String(text);
@@ -61,15 +62,29 @@
 
     const reports=node("section",null,"inv-panel");
     reports.innerHTML='<h1>Reports</h1><p class="muted">Export all matching vehicles, not just the current page. Sold reports use sale dates; GRN and available reports use receipt dates; complete inventory uses sale date when available.</p><div class="inv-fields"><label class="inv-field">Report type<select id="irType"><option value="all">Complete inventory</option><option value="grn">GRN register</option><option value="available">Available stock</option><option value="sold">Sold vehicles</option></select></label><label class="inv-field">Period<select id="irPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option><option value="month">This month</option><option value="previous">Last month</option><option value="custom">Custom dates</option><option value="all">All time</option></select></label><label class="inv-field">From<input type="date" id="irFrom"></label><label class="inv-field">To<input type="date" id="irTo"></label><label class="inv-field">Branch<select id="irBranch"></select></label><label class="inv-field">Model<input id="irModel" placeholder="All models"></label><label class="inv-field">Variant<input id="irVariant" placeholder="All variants"></label><label class="inv-field">Colour<input id="irColour"></label><label class="inv-field">Payment mode<select id="irPayment"><option value="">All payment modes</option><option value="cash">Cash</option><option value="finance">Finance</option><option value="unspecified">Not specified</option></select></label><label class="inv-field">Finance company<select id="irFinancer"><option value="">All finance companies</option></select></label><p id="irFinanceStatus" class="muted" role="status"></p><label class="inv-field">Registration number<input id="irRegistration"></label><label class="inv-field">Customer name<input id="irCustomer"></label></div><details class="inv-optional"><summary>Choose customer fields to export</summary><div class="inv-file-actions"><button type="button" id="irSelectAll" class="secondary">Select all</button><button type="button" id="irSelectNone" class="secondary">Clear all</button></div><div id="irFields" class="inv-export-grid"></div></details><div class="inv-file-actions"><button type="button" id="irPdf" class="secondary">Export PDF</button><button type="button" id="irExcel" class="secondary" style="color:#9ed7b3;border-color:#365543">Export Excel</button></div><p id="irStatus" class="muted" role="status"></p>';
+    if(desktopReportsEnabled()){
+      for(const [id,placeholder] of [["irModel","All models"],["irVariant","All variants"],["irColour","All colours"]]){
+        const old=$(id),select=node("select");select.id=id;select.name=id;select.add(new Option(placeholder,""));old.closest("label").replaceChild(select,old);
+      }
+      const extraFilters=[["Chassis number","irChassis","Search chassis number"],["Customer mobile","irMobile","Search mobile number"]];
+      for(const [label,id,placeholder] of extraFilters){
+        const wrap=node("label",null,"inv-field");wrap.append(node("span",label),input("search",id,placeholder));reports.querySelector(".inv-fields").append(wrap);
+      }
+    }
     root.append(reports);
     const preview=node("section",null,"inv-panel");
     preview.hidden=true;
     preview.innerHTML='<div class="inv-section-title"><h2>Report preview</h2><p class="muted">Matching vehicles for the selected report filters.</p></div>';
-    const table=root.querySelector("#invRows").closest(".inv-scroll").cloneNode(true);table.querySelector("tbody").id="irRows";preview.append(table);
+    const table=root.querySelector("#invRows").closest(".inv-scroll").cloneNode(true);table.querySelector("tbody").id="irRows";
+    if(desktopReportsEnabled()){
+      const customerHeader=Array.from(table.querySelectorAll("thead th")).find(th=>th.textContent.trim()==="Customer name");
+      if(customerHeader){const mobileHeader=node("th","Customer mobile");customerHeader.after(mobileHeader);}
+    }
+    preview.append(table);
     preview.insertAdjacentHTML("beforeend",'<p id="irPreviewInfo" class="muted" role="status"></p><div class="inv-pager"><button id="irPrev" class="secondary" type="button">Previous</button><span id="irPage">Page 1</span><button id="irNext" class="secondary" type="button">Next</button></div>');
     root.append(preview);
     let reportPage=1,reportLast=1,previewSeq=0,previewTimer;
-    function reportParams(){return new URLSearchParams({type:$("irType").value,from:$("irFrom").value,to:$("irTo").value,branchId:$("irBranch").value,vehicleModel:$("irModel").value,variant:$("irVariant").value,vehicleColor:$("irColour").value,registrationNumber:$("irRegistration").value,customerName:$("irCustomer").value,paymentMode:$("irPayment").value,financerName:$("irFinancer").value});}
+    function reportParams(){return new URLSearchParams({type:$("irType").value,from:$("irFrom").value,to:$("irTo").value,branchId:$("irBranch").value,vehicleModel:$("irModel").value,variant:$("irVariant").value,vehicleColor:$("irColour").value,registrationNumber:$("irRegistration").value,customerName:$("irCustomer").value,chassisNumber:$("irChassis")?.value||"",mobileNumber:$("irMobile")?.value||"",paymentMode:$("irPayment").value,financerName:$("irFinancer").value});}
     async function loadPreview(){
       const seq=++previewSeq,info=$("irPreviewInfo"),params=reportParams();
       $("irRows").replaceChildren();$("irPrev").disabled=$("irNext").disabled=true;
@@ -104,7 +119,9 @@
     $("irFinancer").onchange=()=>{if($("irFinancer").value)$("irPayment").value="finance";syncFinance();};
     async function loadFinanceOptions(){
       const select=$("irFinancer"),previous=select.value;select.dataset.loading="true";syncFinance();$("irFinanceStatus").textContent="Loading finance companies…";
-      try{const data=await request(API_BASE+"/report-options",{cache:"no-store"});select.replaceChildren(new Option("All finance companies",""));for(const name of data.financers||[])select.add(new Option(name,name));if([...select.options].some(o=>o.value===previous))select.value=previous;$("irFinanceStatus").textContent=data.financers?.length?"From your dealership customer records.":"No finance companies recorded yet.";}
+      try{const data=await request(API_BASE+"/report-options",{cache:"no-store"});select.replaceChildren(new Option("All finance companies",""));for(const name of data.financers||[])select.add(new Option(name,name));if([...select.options].some(o=>o.value===previous))select.value=previous;
+        for(const [id,key,placeholder] of [["irModel","models","All models"],["irVariant","variants","All variants"],["irColour","colours","All colours"]]){const filter=$(id);if(!filter||filter.tagName!=="SELECT")continue;const selected=filter.value;filter.replaceChildren(new Option(placeholder,""));for(const option of data[key]||[])filter.add(new Option(option,option));if([...filter.options].some(o=>o.value===selected))filter.value=selected;}
+        $("irFinanceStatus").textContent="Options from your dealership inventory and customer records.";}
       catch(e){$("irFinanceStatus").textContent="Unable to load finance companies. Refresh stock to retry.";select.replaceChildren(new Option("All finance companies",""));}
       finally{select.dataset.loading="false";syncFinance();}
     }
@@ -113,7 +130,7 @@
       if($("irPeriod").value!=="all"&&(!from||!to||from>to)){status.textContent="Select a valid date range.";return;}
       $("irPdf").disabled=$("irExcel").disabled=true;status.textContent="Preparing report…";
       try{
-        const params=new URLSearchParams({format,type:$("irType").value,from,to,branchId:$("irBranch").value,vehicleModel:$("irModel").value,variant:$("irVariant").value,vehicleColor:$("irColour").value,registrationNumber:$("irRegistration").value,customerName:$("irCustomer").value,paymentMode:$("irPayment").value,financerName:$("irFinancer").value,customerFields:[...$("irFields").querySelectorAll("input:checked")].map(x=>x.value).join(",")});
+        const params=new URLSearchParams({format,type:$("irType").value,from,to,branchId:$("irBranch").value,vehicleModel:$("irModel").value,variant:$("irVariant").value,vehicleColor:$("irColour").value,registrationNumber:$("irRegistration").value,customerName:$("irCustomer").value,chassisNumber:$("irChassis")?.value||"",mobileNumber:$("irMobile")?.value||"",paymentMode:$("irPayment").value,financerName:$("irFinancer").value,customerFields:[...$("irFields").querySelectorAll("input:checked")].map(x=>x.value).join(",")});
         const blob=await request(API_BASE+"/report?"+params,{},true);
         const filename="NDC-Inventory-"+$("irType").value+"-"+(from||"all-time")+"."+format;
         if(window.NdcDownload?.save){const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob);});window.NdcDownload.save(data,filename);}
@@ -314,7 +331,7 @@
         tbody.replaceChildren();
         if (!data.vehicles.length) {
           const empty = node("tr"); const cell = node("td", "No vehicles found for these filters.");
-          cell.colSpan = 17; empty.append(cell); tbody.append(empty);
+          cell.colSpan = tbody.id==="irRows"&&desktopReportsEnabled()?18:17; empty.append(cell); tbody.append(empty);
         }
         for (const [index,v] of data.vehicles.entries()) {
           const tr = node("tr"); tr.dataset.vehicleId=String(v.id); const branch = branches.find(b => b.id === v.branchId)?.name || (v.branchId ? "Unknown branch" : "HO");
@@ -324,6 +341,7 @@
           const branchName=id=>branches.find(b=>b.id===id)?.name||(id?"Unknown branch":"—");
           const values = [String((currentPage-1)*data.limit+index+1),v.chassisNumber,v.engineNumber,fields.vehicleModel,fields.variant,fields.vehicleColor,v.customer?.registrationNumber,branch,branchName(v.originalBranchId),branchName(v.stockBranchId),v.status==="sold"?branchName(v.saleBranchId||v.branchId):"—",date(v.createdAt),v.status==="sold"?date(v.soldAt):"",v.status==="sold"?"Sold":"Available",v.customer?.name];
           values.forEach((text,i)=>{const cell=node("td",text??"",i===13?(v.status==="sold"?"inv-sold":"inv-available"):i===0?"inv-serial":"");cell.dataset.label=labels[i];if(!String(text??"").trim())cell.classList.add("inv-empty-field");tr.append(cell);});
+          if(tbody.id==="irRows"&&desktopReportsEnabled()){const mobile=node("td",v.customer?.mobileNumber||"—");mobile.dataset.label="Customer mobile";if(!v.customer?.mobileNumber)mobile.classList.add("inv-empty-field");tr.append(mobile);}
           const docs=node("td",null,"inv-document-cell");docs.dataset.label="Documents";
           if(v.status==="sold"&&v.customer?.id){
             const actions=node("div",null,"inv-document-actions");
