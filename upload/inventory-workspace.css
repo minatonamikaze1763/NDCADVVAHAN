@@ -288,8 +288,8 @@ body.ndc-deny-printDocuments .ndc-inventory .inv-document-button:not(.inv-docume
   }
   body:not(.ndc-apk-shell) .inv-vehicle-history .inv-history-footer {
     position: absolute;
-    top: 12px;
-    right: 14px;
+    top: 22px;
+    right: 22px;
     z-index: 5;
     margin: 0;
     padding: 0;
