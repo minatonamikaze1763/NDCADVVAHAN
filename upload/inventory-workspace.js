@@ -74,7 +74,7 @@
     root.append(reports);
     const preview=node("section",null,"inv-panel");
     preview.hidden=true;
-    preview.innerHTML='<div class="inv-section-title"><h2>Report preview</h2><p class="muted">Matching vehicles for the selected report filters.</p></div>';
+    preview.innerHTML='<div class="inv-section-title inv-report-preview-heading"><div><h2>Report preview</h2><p class="muted">Matching vehicles for the selected report filters.</p></div><input type="search" id="irPreviewSearch" placeholder="Search any value in report rows" aria-label="Search report preview rows" autocomplete="off"></div>';
     const table=root.querySelector("#invRows").closest(".inv-scroll").cloneNode(true);table.querySelector("tbody").id="irRows";
     if(reportFiltersEnabled()){
       const customerHeader=Array.from(table.querySelectorAll("thead th")).find(th=>th.textContent.trim()==="Customer name");
@@ -86,6 +86,16 @@
     $("irPreviewInfo").textContent="Set your filters, then click Generate Report.";
     let reportPage=1,reportLast=1,previewSeq=0,generatedReportParams=null,generatedReportPeriod="all";
     function reportParams(){return new URLSearchParams({type:$("irType").value,from:$("irFrom").value,to:$("irTo").value,branchId:$("irBranch").value,vehicleModel:$("irModel").value,variant:$("irVariant").value,vehicleColor:$("irColour").value,registrationNumber:$("irRegistration").value,customerName:$("irCustomer").value,chassisNumber:$("irChassis")?.value||"",mobileNumber:$("irMobile")?.value||"",paymentMode:$("irPayment").value,financerName:$("irFinancer").value});}
+    function filterReportPreviewRows(){
+      const query=$("irPreviewSearch").value.trim().toLocaleLowerCase();
+      const tbody=$("irRows"),rows=Array.from(tbody.querySelectorAll("tr[data-vehicle-id]"));
+      let matches=0;
+      for(const row of rows){const visible=!query||row.textContent.toLocaleLowerCase().includes(query);row.hidden=!visible;if(visible)matches++;}
+      let empty=tbody.querySelector(".ir-preview-search-empty");
+      if(query&&rows.length&&!matches){
+        if(!empty){const row=node("tr",null,"ir-preview-search-empty"),cell=node("td","No rows match this search.");cell.colSpan=reportFiltersEnabled()?18:17;row.append(cell);tbody.append(row);}
+      }else if(empty)empty.remove();
+    }
     async function loadPreview(){
       const seq=++previewSeq,info=$("irPreviewInfo"),params=generatedReportParams?new URLSearchParams(generatedReportParams):null;
       $("irRows").replaceChildren();$("irPrev").disabled=$("irNext").disabled=true;
@@ -94,11 +104,12 @@
       params.set("page",String(reportPage));params.set("limit","10");info.textContent="Loading matching vehicles…";
       try{const data=await request(API_BASE+"/vehicles?"+params,{cache:"no-store"});if(seq!==previewSeq||root.hidden||root.dataset.mode!=="reports")return;
         reportLast=Math.max(1,Math.ceil(data.total/data.limit));if(reportPage>reportLast){reportPage=reportLast;return loadPreview();}
-        renderRows($("irRows"),data,reportPage);
+        renderRows($("irRows"),data,reportPage);filterReportPreviewRows();
         info.textContent=(data.total?((reportPage-1)*data.limit+1)+"–"+Math.min(reportPage*data.limit,data.total)+" of ":"")+data.total+" matching vehicles";
         $("irPage").textContent="Page "+reportPage+" of "+reportLast;$("irPrev").disabled=reportPage<=1;$("irNext").disabled=reportPage>=reportLast;
       }catch(e){if(seq===previewSeq)info.textContent=e.message||"Unable to load report preview.";}
     }
+    $("irPreviewSearch").addEventListener("input",filterReportPreviewRows);
     $("irGenerate").onclick=()=>{generatedReportParams=reportParams();generatedReportPeriod=$("irPeriod").value;reportPage=1;void loadPreview();};
     $("irPrev").onclick=()=>{if(generatedReportParams&&reportPage>1){reportPage--;void loadPreview();}};
     $("irNext").onclick=()=>{if(generatedReportParams&&reportPage<reportLast){reportPage++;void loadPreview();}};
