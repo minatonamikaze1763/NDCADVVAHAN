@@ -38,7 +38,7 @@
   function create({ request, canManageGrn = () => false }) {
     const root = node("section", null, "ndc-inventory");
     root.id = "ndcInventoryView"; root.hidden = true;
-    root.innerHTML = '<header class="inv-heading"><div><p class="eyebrow">DEALERSHIP VEHICLE STOCK</p><h1>Inventory</h1><p class="muted">Goods Receipt Notes, branches and live available stock.</p></div><button id="invReload" type="button" class="secondary">Refresh stock</button></header><div class="inv-stats"><div class="inv-stat-available"><small>Available vehicles</small><strong id="invAvailable">—</strong></div><div class="inv-stat-sold"><small>Sold vehicles</small><strong id="invSold">—</strong></div></div><section class="inv-panel inv-grn-panel"><div class="inv-section-title"><h2>Goods Receipt Note (GRN)</h2><p class="muted">Only chassis and engine number are mandatory. All other fields are optional.</p></div><div class="inv-branch-bar"><label>Receiving branch<select id="invBranch"></select></label><button id="invAddBranch" type="button" class="secondary">+ New branch</button></div><div class="inv-switch"><button id="invManualTab" type="button" aria-pressed="true">+ Manual GRN</button><button id="invCsvTab" type="button" aria-pressed="false">Import CSV</button></div><form id="invManualForm"><div id="invManualRequired" class="inv-fields"></div><details class="inv-optional"><summary>Additional vehicle details (optional)</summary><div id="invManualOptional" class="inv-fields"></div></details><button id="invManualSave" type="submit" class="primary">Save GRN</button></form><section id="invCsvPanel" hidden><p class="muted">Download the vehicle CSV template, fill chassis and engine numbers, and import. Optional columns may be left empty or omitted.</p><div class="inv-file-actions"><button id="invTemplate" type="button" class="secondary">Download CSV template</button><label class="inv-file-picker">Choose CSV file<input id="invCsvFile" type="file" accept=".csv,text/csv"></label></div><p id="invCsvInfo" class="muted">No CSV selected.</p><button id="invCsvSave" type="button" class="primary" disabled>Import GRN</button></section><p id="invGrnStatus" role="status" class="inv-status"></p></section><section class="inv-panel"><div class="inv-section-title"><h2>Vehicle stock register</h2><p class="muted">Stock automatically becomes sold when a matching customer is successfully created.</p></div><div class="inv-filters"><label>Stock status<select id="invStatus"><option value="">All vehicles</option><option value="available">Available stock</option><option value="sold">Sold vehicles</option></select></label><label>Branch<select id="invStockBranch"></select></label><label>Search<input id="invSearch" placeholder="Chassis, engine or model" autocomplete="off"></label></div><div class="inv-scroll"><table class="inv-table"><thead><tr><th class="inv-serial">S.No.</th><th>Chassis</th><th>Engine</th><th>Vehicle model</th><th>Variant</th><th>Vehicle colour</th><th>Registration number</th><th>Branch</th><th>GRN date</th><th>Sale date</th><th>Status</th><th>Customer name</th><th>Documents</th></tr></thead><tbody id="invRows"></tbody></table></div><p id="invStockInfo" class="muted" role="status"></p><div class="inv-pager"><button id="invPrev" class="secondary" type="button">Previous</button><span id="invPage">Page 1</span><button id="invNext" class="secondary" type="button">Next</button></div></section>';
+    root.innerHTML = '<header class="inv-heading"><div><p class="eyebrow">DEALERSHIP VEHICLE STOCK</p><h1>Inventory</h1><p class="muted">Goods Receipt Notes, branches and live available stock.</p></div><button id="invReload" type="button" class="secondary">Refresh stock</button></header><div class="inv-stats"><div class="inv-stat-available"><small>Available vehicles</small><strong id="invAvailable">—</strong></div><div class="inv-stat-sold"><small>Sold vehicles</small><strong id="invSold">—</strong></div></div><section class="inv-panel inv-grn-panel"><div class="inv-section-title"><h2>Goods Receipt Note (GRN)</h2><p class="muted">Only chassis and engine number are mandatory. All other fields are optional.</p></div><div class="inv-branch-bar"><label>Receiving branch<select id="invBranch"></select></label><button id="invAddBranch" type="button" class="secondary">+ New branch</button></div><div class="inv-switch"><button id="invManualTab" type="button" aria-pressed="true">+ Manual GRN</button><button id="invCsvTab" type="button" aria-pressed="false">Import CSV</button></div><form id="invManualForm"><div id="invManualRequired" class="inv-fields"></div><details class="inv-optional"><summary>Additional vehicle details (optional)</summary><div id="invManualOptional" class="inv-fields"></div></details><button id="invManualSave" type="submit" class="primary">Save GRN</button></form><section id="invCsvPanel" hidden><p class="muted">Download the vehicle CSV template, fill chassis and engine numbers, and import. Optional columns may be left empty or omitted.</p><div class="inv-file-actions"><button id="invTemplate" type="button" class="secondary">Download CSV template</button><label class="inv-file-picker">Choose CSV file<input id="invCsvFile" type="file" accept=".csv,text/csv"></label></div><p id="invCsvInfo" class="muted">No CSV selected.</p><button id="invCsvSave" type="button" class="primary" disabled>Import GRN</button></section><p id="invGrnStatus" role="status" class="inv-status"></p></section><section class="inv-panel inv-transfer-panel"><div class="inv-section-title"><h2>Interbranch Transfer</h2><p class="muted">Move available stock between branches. Customer-form cross-branch sales are recorded automatically without a physical stock transfer.</p></div><form id="invTransferForm" class="inv-transfer-form"><div class="inv-transfer-grid"><label>Chassis number<input id="invTransferChassis" maxlength="17" placeholder="17-character chassis" required autocomplete="off"></label><label>Current stock branch<input id="invTransferFrom" readonly placeholder="Auto-detected from chassis"></label><label>Receiving branch<select id="invTransferTo" required></select></label><label>Transfer reason<input id="invTransferReason" maxlength="300" minlength="3" placeholder="Reason for transfer" required></label></div><button type="submit" class="primary" id="invTransferSave">Transfer vehicle</button></form><p class="muted" id="invTransferStatus" role="status"></p><div class="inv-section-title"><h3>Transfer &amp; interbranch sales history</h3><p class="muted">Manual movements, automatic branch sale credits and reversals, newest first.</p></div><div class="inv-scroll"><table class="inv-table inv-transfer-table"><thead><tr><th>Date</th><th>Chassis</th><th>Event</th><th>From</th><th>To</th><th>Employee</th><th>Reason</th><th>History</th></tr></thead><tbody id="invTransferRows"></tbody></table></div><button type="button" class="secondary" id="invTransferReload">Refresh transfers</button></section><section class="inv-panel"><div class="inv-section-title"><h2>Vehicle stock register</h2><p class="muted">Stock automatically becomes sold when a matching customer is successfully created.</p></div><div class="inv-filters"><label>Stock status<select id="invStatus"><option value="">All vehicles</option><option value="available">Available stock</option><option value="sold">Sold vehicles</option></select></label><label>Branch<select id="invStockBranch"></select></label><label>Search<input id="invSearch" placeholder="Chassis, engine or model" autocomplete="off"></label></div><div class="inv-scroll"><table class="inv-table"><thead><tr><th class="inv-serial">S.No.</th><th>Chassis</th><th>Engine</th><th>Vehicle model</th><th>Variant</th><th>Vehicle colour</th><th>Registration number</th><th>Branch</th><th>GRN branch</th><th>Stock branch</th><th>Sale branch</th><th>GRN date</th><th>Sale date</th><th>Status</th><th>Customer name</th><th>Documents</th><th>History</th></tr></thead><tbody id="invRows"></tbody></table></div><p id="invStockInfo" class="muted" role="status"></p><div class="inv-pager"><button id="invPrev" class="secondary" type="button">Previous</button><span id="invPage">Page 1</span><button id="invNext" class="secondary" type="button">Next</button></div></section>';
     $("appView").append(root);
     const topbar=document.querySelector("header.topbar");
     const syncWidth=()=>{if(topbar){const w=topbar.getBoundingClientRect().width;if(w>0)document.documentElement.style.setProperty("--inventory-nav-width",w+"px");}};
@@ -108,7 +108,7 @@
     }
     $("irPdf").onclick=()=>exportInventory("pdf");$("irExcel").onclick=()=>exportInventory("xlsx");
 
-    let fields = [], branches = [], canCreateGrn = true, canCreateBranch = false, csvRows = [], page = 1, lastPage = 1, searchTimer, editingVehicle = null;
+    let fields = [], branches = [], canCreateGrn = true, canCreateBranch = false, canReverseSale = false, csvRows = [], page = 1, lastPage = 1, searchTimer, editingVehicle = null;
     const message = (copy, error = false) => {
       $("invGrnStatus").textContent = copy;
       $("invGrnStatus").classList.toggle("is-error", error);
@@ -160,9 +160,10 @@
       $("irSelectAll").onclick=()=> $("irFields").querySelectorAll("input").forEach(x=>x.checked=true);
       $("irSelectNone").onclick=()=> $("irFields").querySelectorAll("input").forEach(x=>x.checked=false);
       fields = (meta.fields || []).filter(f => ['chassisNumber','engineNumber','vehicleModel','variant','vehicleColor','manufacturingMonthYear','invoiceAmount','exShowroomPrice','hsnCode','fuelType'].includes(f.key)); branches = meta.branches || [];
-      canCreateGrn = canManageGrn() && meta.canCreateGrn === true; canCreateBranch = canCreateGrn && meta.canCreateBranch === true;
+      canCreateGrn = canManageGrn() && meta.canCreateGrn === true; canCreateBranch = canCreateGrn && meta.canCreateBranch === true; canReverseSale=meta.canReverseSale===true;
        root.querySelector('.inv-grn-panel').hidden = !canCreateGrn;
-      branchOptions($("invBranch"), false); branchOptions($("invStockBranch"), true); branchOptions($("irBranch"), true);
+      branchOptions($("invBranch"), false); branchOptions($("invStockBranch"), true); branchOptions($("irBranch"), true); branchOptions($("invTransferTo"),false);
+      root.querySelector(".inv-transfer-panel").hidden=!canCreateGrn;
       $("invAddBranch").hidden = !canCreateBranch;
       $("invManualTab").disabled = !canCreateGrn;
       $("invCsvTab").disabled = !canCreateGrn;
@@ -298,15 +299,16 @@
         tbody.replaceChildren();
         if (!data.vehicles.length) {
           const empty = node("tr"); const cell = node("td", "No vehicles found for these filters.");
-          cell.colSpan = 13; empty.append(cell); tbody.append(empty);
+          cell.colSpan = 17; empty.append(cell); tbody.append(empty);
         }
         for (const [index,v] of data.vehicles.entries()) {
           const tr = node("tr"); const branch = branches.find(b => b.id === v.branchId)?.name || (v.branchId ? "Unknown branch" : "HO");
           const date = d => d && Number.isFinite(new Date(d).getTime()) ? new Date(d).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"2-digit",year:"numeric"}) : "";
           const fields = v.fields || {};
-          const labels = ["S.No.","Chassis","Engine","Vehicle model","Variant","Vehicle colour","Registration number","Branch","GRN date","Sale date","Status","Customer name"];
-          const values = [String((currentPage-1)*data.limit+index+1),v.chassisNumber,v.engineNumber,fields.vehicleModel,fields.variant,fields.vehicleColor,v.customer?.registrationNumber,branch,date(v.createdAt),v.status==="sold"?date(v.soldAt):"",v.status==="sold"?"Sold":"Available",v.customer?.name];
-          values.forEach((text,i)=>{const cell=node("td",text??"",i===10?(v.status==="sold"?"inv-sold":"inv-available"):i===0?"inv-serial":"");cell.dataset.label=labels[i];if(!String(text??"").trim())cell.classList.add("inv-empty-field");tr.append(cell);});
+          const labels = ["S.No.","Chassis","Engine","Vehicle model","Variant","Vehicle colour","Registration number","Branch","GRN branch","Stock branch","Sale branch","GRN date","Sale date","Status","Customer name"];
+          const branchName=id=>branches.find(b=>b.id===id)?.name||(id?"Unknown branch":"—");
+          const values = [String((currentPage-1)*data.limit+index+1),v.chassisNumber,v.engineNumber,fields.vehicleModel,fields.variant,fields.vehicleColor,v.customer?.registrationNumber,branch,branchName(v.originalBranchId),branchName(v.stockBranchId),v.status==="sold"?branchName(v.saleBranchId||v.branchId):"—",date(v.createdAt),v.status==="sold"?date(v.soldAt):"",v.status==="sold"?"Sold":"Available",v.customer?.name];
+          values.forEach((text,i)=>{const cell=node("td",text??"",i===13?(v.status==="sold"?"inv-sold":"inv-available"):i===0?"inv-serial":"");cell.dataset.label=labels[i];if(!String(text??"").trim())cell.classList.add("inv-empty-field");tr.append(cell);});
           const docs=node("td",null,"inv-document-cell");docs.dataset.label="Documents";
           if(v.status==="sold"&&v.customer?.id){
             const actions=node("div",null,"inv-document-actions");
@@ -331,9 +333,90 @@
           }else if(v.status==="available"&&canCreateGrn&&canManageGrn()&&tbody.id==="invRows"){
             const actions=node("div",null,"inv-document-actions");const edit=node("button","Edit vehicle","inv-document-button inv-document-edit");edit.type="button";edit.onclick=()=>editVehicle(v);actions.append(edit);docs.append(actions);
           }else docs.classList.add("inv-empty-field");
-          tr.append(docs);tbody.append(tr);
+          if(v.status==="sold"&&canReverseSale&&tbody.id==="invRows"){
+            const reverse=node("button","Reverse sale","inv-document-button inv-reverse-sale");reverse.type="button";reverse.onclick=()=>reverseSale(v);docs.append(reverse);
+          }
+          const historyCell=node("td",null,"inv-history-cell");historyCell.dataset.label="History";const historyButton=node("button","View history","inv-document-button inv-history-button");historyButton.type="button";historyButton.onclick=()=>showHistory(v.id);historyCell.append(historyButton);
+          tr.append(docs,historyCell);tbody.append(tr);
         }
 
+    }
+
+    const branchLabel=id=>branches.find(b=>b.id===String(id))?.name||(id?"Unknown branch":"Not assigned");
+    const dateTime=x=>x?new Date(x).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"}):"—";
+    async function showHistory(id){
+      const dialog=node("dialog",null,"inv-dialog inv-history-dialog"),content=node("div"),close=node("button","Close","secondary");
+      close.type="button";close.onclick=()=>dialog.close();
+      content.append(node("h2","Complete chassis history"),node("p","Loading stock and sale events…","muted"));
+      dialog.append(content,close);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+      try{
+        const data=await request(API_BASE+"/vehicles/"+encodeURIComponent(id)+"/history",{cache:"no-store"});
+        if(!dialog.isConnected)return;
+        const v=data.vehicle||{},names=data.branchNames||{},b=id=>names[id]||branchLabel(id);
+        content.replaceChildren(node("h2","Chassis: "+v.chassisNumber),node("p","Engine: "+(v.engineNumber||"—")+" · Status: "+String(v.status||"—").toUpperCase(),"muted"));
+        const summary=node("div",null,"inv-history-summary");
+        for(const [k,val] of [["Original GRN",b(v.originalBranchId)],["Current / last stock",b(v.stockBranchId)],["Selling branch",v.saleBranchId?b(v.saleBranchId):"—"]]){const box=node("div",null,"inv-history-summary-item");box.append(node("small",k),node("strong",val));summary.append(box);}
+        content.append(summary);
+        const line=node("ol",null,"inv-history-list");
+        for(const e of data.history||[]){
+          const item=node("li",null,"inv-history-event");
+          const name=({grn:"GRN received",manual_transfer:"Manual stock transfer",automatic_interbranch_sale:"Automatic interbranch sale credit",sale:"Sold to customer",sale_reversal:"Sale cancelled / stock restored"})[e.type]||e.type;
+          const head=node("div",null,"inv-history-event-head");head.append(node("strong",name),node("time",dateTime(e.at)));item.append(head);
+          if(e.fromBranchId||e.toBranchId)item.append(node("p",(e.fromBranchId?b(e.fromBranchId):"—")+" → "+(e.toBranchId?b(e.toBranchId):"—")));
+          if(e.customerName)item.append(node("p","Customer: "+e.customerName));
+          if(e.reason)item.append(node("p",e.reason,"muted"));
+          item.append(node("small","Performed by: "+(e.actor||"Historical record")));
+          line.append(item);
+        }
+        if(!line.children.length)line.append(node("li","No recorded events for this chassis."));
+        content.append(line);
+      }catch(error){content.replaceChildren(node("h2","Vehicle history"),node("p",error.message||"Unable to load history."));}
+    }
+    async function loadTransfers(){
+      if(!canCreateGrn)return;
+      const rows=$("invTransferRows");rows.replaceChildren();$("invTransferStatus").textContent="Loading transfers…";
+      try{
+        const data=await request(API_BASE+"/transfers",{cache:"no-store"});
+        for(const e of data.transfers||[]){
+          const tr=node("tr"),label=({manual_transfer:"Stock transferred",automatic_interbranch_sale:"Interbranch sale",sale_reversal:"Sale reversed"})[e.type]||e.type;
+          for(const value of [dateTime(e.at),e.chassisNumber,label,branchLabel(e.fromBranchId),branchLabel(e.toBranchId),e.actor||"—",e.reason||"—"])tr.append(node("td",value));
+          const cell=node("td"),button=node("button","View history","inv-document-button");
+          button.type="button";button.onclick=()=>showHistory(e.chassisNumber);cell.append(button);tr.append(cell);rows.append(tr);
+        }
+        if(!rows.children.length){const tr=node("tr"),td=node("td","No transfers or cross-branch sale events yet.");td.colSpan=8;tr.append(td);rows.append(tr);}
+        $("invTransferStatus").textContent=(data.transfers||[]).length+" recent ledger events";
+      }catch(error){$("invTransferStatus").textContent=error.message||"Unable to load transfers.";}
+    }
+    $("invTransferChassis").addEventListener("change",async()=>{
+      const key=normalizeKey($("invTransferChassis").value),from=$("invTransferFrom");from.value="";
+      if(key.length!==17)return;
+      try{const data=await request(API_BASE+"/vehicles/"+encodeURIComponent(key)+"/history",{cache:"no-store"});from.value=branchLabel(data.vehicle.stockBranchId);}catch(e){from.value="Chassis not found";}
+    });
+    $("invTransferForm").onsubmit=async e=>{
+      e.preventDefault();if(!canCreateGrn)return;
+      const save=$("invTransferSave");save.disabled=true;$("invTransferStatus").textContent="Transferring vehicle…";
+      try{
+        await request(API_BASE+"/transfers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+          chassisNumber:normalizeKey($("invTransferChassis").value),toBranchId:$("invTransferTo").value,reason:$("invTransferReason").value.trim()
+        })});
+        $("invTransferForm").reset();$("invTransferFrom").value="";
+        toast("Stock transfer recorded.");await Promise.all([loadStock(),loadTransfers()]);
+      }catch(error){$("invTransferStatus").textContent=error.message||"Transfer failed.";toast(error.message||"Transfer failed");}
+      finally{save.disabled=false;}
+    };
+    $("invTransferReload").onclick=()=>void loadTransfers();
+    function reverseSale(v){
+      if(!canReverseSale)return;
+      const dialog=node("dialog",null,"inv-dialog inv-history-dialog"),form=node("form"),title=node("h2","Reverse vehicle sale");
+      const guidance=node("p","Restore "+v.chassisNumber+" to its last stock branch. Existing tax invoices require a formal cancellation / credit note and cannot be reversed here.","muted");
+      const reason=input("text","invReversalReason","Explain why the sale is cancelled");reason.required=true;reason.minLength=8;reason.maxLength=300;
+      const actions=node("div",null,"inv-dialog-actions"),cancel=node("button","Cancel","secondary"),save=node("button","Confirm reversal","primary");
+      cancel.type="button";cancel.onclick=()=>dialog.close();save.type="submit";actions.append(cancel,save);form.append(title,guidance,reason,actions);dialog.append(form);document.body.append(dialog);
+      dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+      form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{
+        await request(API_BASE+"/vehicles/"+encodeURIComponent(v.id)+"/reverse-sale",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reason:reason.value.trim()})});
+        dialog.close();toast("Sale reversal recorded and vehicle restored.");await Promise.all([loadStock(),loadTransfers()]);
+      }catch(error){toast(error.message||"Reversal denied.");save.disabled=false;}};
     }
     async function loadStock() {
       const query = new URLSearchParams({ status: $("invStatus").value, branchId: $("invStockBranch").value, search: $("invSearch").value.trim(), page: String(page), limit: "10" });
@@ -380,7 +463,7 @@
     }
     return {
       root, toast, lookup,
-      async show(mode = "inventory") { root.hidden = false; root.dataset.mode=mode; for(const child of root.children){if(child===reports||child===preview)child.hidden=mode!=="reports";else if(child.matches(".inv-heading,.inv-stats,.inv-panel"))child.hidden=mode==="reports";} root.setAttribute("aria-busy","true"); $("invStockInfo").textContent = "Loading inventory…"; try { root.querySelector(".inv-grn-panel").hidden = !canManageGrn(); await loadMeta(); if (!root.hidden && root.dataset.mode===mode) {if(mode==="reports"){reportPage=1;await loadPreview();}else await loadStock();} } finally { root.removeAttribute("aria-busy"); } },
+      async show(mode = "inventory") { root.hidden = false; root.dataset.mode=mode; for(const child of root.children){if(child===reports||child===preview)child.hidden=mode!=="reports";else if(child.matches(".inv-heading,.inv-stats,.inv-panel"))child.hidden=mode==="reports";} root.setAttribute("aria-busy","true"); $("invStockInfo").textContent = "Loading inventory…"; try { root.querySelector(".inv-grn-panel").hidden = !canManageGrn(); await loadMeta(); if (!root.hidden && root.dataset.mode===mode) {if(mode==="reports"){reportPage=1;await loadPreview();}else {await loadStock();await loadTransfers();}} } finally { root.removeAttribute("aria-busy"); } },
       hide() { root.hidden = true; ++previewSeq; clearTimeout(previewTimer); }
     };
   }
