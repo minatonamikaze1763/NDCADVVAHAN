@@ -3503,3 +3503,104 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
     color: #e4cb78 !important;
   }
 }
+
+
+/* Desktop contrast pass for buttons, previews, and dialog windows. */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  body:not(.ndc-apk-shell) :is(button.primary, a.primary, .ndc-inventory .primary) {
+    background: linear-gradient(135deg, #f1d478, #d2a735) !important;
+    border-color: #e4c15b !important;
+    color: #17130a !important;
+    font-weight: 750 !important;
+  }
+  body:not(.ndc-apk-shell) :is(button.secondary, button.quiet, a.secondary) {
+    background: #20242a !important;
+    border-color: #49525e !important;
+    color: #edf1f6 !important;
+  }
+  body:not(.ndc-apk-shell) :is(button.secondary, button.quiet, a.secondary):hover:not(:disabled) {
+    background: #2b3037 !important;
+    border-color: #66717c !important;
+    color: #fff !important;
+  }
+  body:not(.ndc-apk-shell) button.danger,
+  body:not(.ndc-apk-shell) .inv-delete-confirm,
+  body:not(.ndc-apk-shell) .inv-reverse-sale {
+    background: #48282c !important;
+    border-color: #a5575e !important;
+    color: #ffe4e5 !important;
+  }
+  body:not(.ndc-apk-shell) :is(button.primary, button.secondary, button.quiet, button.danger, a.btn):focus-visible {
+    outline: 2px solid #e4cb78 !important;
+    outline-offset: 3px;
+  }
+
+  #desktopSupportContact .ndc-contact-main .btn {
+    background: linear-gradient(135deg, #f1d478, #d2a735) !important;
+    border: 1px solid #e4c15b !important;
+    color: #17130a !important;
+    font-weight: 800 !important;
+  }
+  #desktopSupportContact .ndc-contact-main .btn:hover {
+    background: linear-gradient(135deg, #f5df9a, #e0bd58) !important;
+    color: #17130a !important;
+  }
+
+  body:not(.ndc-apk-shell) :is(.preview-open, .preview-fullscreen, .native-preview-close, .ndc-ss-preview button) {
+    background: #252a30 !important;
+    border-color: #49525e !important;
+    color: #edf1f6 !important;
+  }
+  body:not(.ndc-apk-shell) :is(.preview-open, .preview-fullscreen, .native-preview-close, .ndc-ss-preview button):hover {
+    background: #30363e !important;
+    border-color: #6a7480 !important;
+    color: #fff !important;
+  }
+
+  body:not(.ndc-apk-shell) :is(dialog.dialog, dialog.camera-dialog, dialog.native-preview-dialog,
+    dialog.ndc-ss-preview, dialog.inv-dialog, dialog.inv-history-dialog,
+    dialog.inv-vehicle-history, dialog.ndc-vehicle-print-dialog) {
+    background: #191c20 !important;
+    background-image: none !important;
+    border-color: #414750 !important;
+    color: #f5f2e9 !important;
+    box-shadow: 0 24px 80px rgba(0,0,0,.64) !important;
+  }
+  body:not(.ndc-apk-shell) :is(dialog.dialog, dialog.camera-dialog, dialog.native-preview-dialog,
+    dialog.ndc-ss-preview, dialog.inv-dialog, dialog.inv-history-dialog,
+    dialog.inv-vehicle-history, dialog.ndc-vehicle-print-dialog)::backdrop {
+    background: rgba(9,10,12,.84) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  body:not(.ndc-apk-shell) :is(.native-preview-header, .camera-dialog header, .ndc-ss-preview > div) {
+    background: #20242a !important;
+    border-color: #363c44 !important;
+    color: #f5f2e9 !important;
+  }
+  body:not(.ndc-apk-shell) :is(.native-preview-content, .ndc-ss-preview iframe, .ndc-ss-preview img) {
+    background-color: #101316 !important;
+  }
+  body:not(.ndc-apk-shell) :is(.native-preview-title, .ndc-ss-preview strong,
+    .logout-content h2, .discard-changes-content h2, .ndc-workspace-message h2) {
+    color: #f5f2e9 !important;
+  }
+  body:not(.ndc-apk-shell) :is(.logout-content > p, .discard-changes-content > p,
+    .ndc-workspace-message .logout-content > p) {
+    color: #b4bdc7 !important;
+  }
+  body:not(.ndc-apk-shell) :is(.logout-actions, .discard-changes-actions) button.secondary {
+    background: #252a30 !important;
+    border-color: #49525e !important;
+    color: #edf1f6 !important;
+  }
+  body:not(.ndc-apk-shell) .inv-dialog :is(input, select, textarea) {
+    background: #101316 !important;
+    border-color: #414750 !important;
+    color: #f5f2e9 !important;
+  }
+  body:not(.ndc-apk-shell) .inv-history-dialog :is(h2, h3, .inv-history-details h3) {
+    color: #e4cb78 !important;
+  }
+}
