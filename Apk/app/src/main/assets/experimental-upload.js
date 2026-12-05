@@ -737,8 +737,9 @@
   }
   function applyEmployeeUiPermissions(user) {
     const rights=user?.isSubUser?user.permissions:null;
-    const keys=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments"];
-    for(const key of keys)document.body.classList.toggle("ndc-deny-"+key,rights?.[key]===false);
+    const keys=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments","grnManagement"];
+    const deniedGrn=user?.isSubUser===true && user.permissions?.grnManagement!==true;
+    for(const key of keys)document.body.classList.toggle("ndc-deny-"+key,key==="grnManagement"?deniedGrn:rights?.[key]===false);
     if(!document.getElementById("ndcEmployeePermissionStyles")){
       const style=document.createElement("style");style.id="ndcEmployeePermissionStyles";
       style.textContent=`
@@ -752,6 +753,7 @@
         body.ndc-deny-uploadDocuments #ndcSmartScanCustomerHost,
         body.ndc-deny-deleteDocuments #customerView .doc-delete-action,
         body.ndc-deny-exportExcel #exportCustomerExcel,
+        body.ndc-deny-grnManagement #ndcInventoryView .inv-grn-panel,
         body.ndc-deny-printDocuments .ndc-vehicle-print-actions-short,
         body.ndc-deny-printDocuments .ndc-vehicle-print-dialog [data-vp-print],
         body.ndc-deny-editCustomers .ndc-vehicle-print-dialog [data-vp-edit]{display:none!important}
@@ -789,9 +791,9 @@
     $("apkEmployeeSection").hidden=!u.isSubUser;
     $("apkEmployeeStats").hidden=!u.isSubUser || apkTab!=="home";
     $("apkStats").hidden=u.isSubUser || apkTab!=="home";
-    const labels={createCustomers:"Create customers",editCustomers:"Edit customer details",uploadDocuments:"Upload documents",deleteDocuments:"Delete documents",exportExcel:"Export Excel",printDocuments:"Print invoice / delivery challan"};
+    const labels={createCustomers:"Create customers",editCustomers:"Edit customer details",uploadDocuments:"Upload documents",deleteDocuments:"Delete documents",exportExcel:"Export Excel",printDocuments:"Print invoice / delivery challan",grnManagement:"GRN MANAGEMENT"};
     $("apkRights").replaceChildren(...Object.entries(labels).map(([key,label])=>{
-      const denied=u.permissions?.[key]===false;
+      const denied=key==="grnManagement" ? (u.isSubUser===true && u.permissions?.grnManagement!==true) : u.permissions?.[key]===false;
       const row=document.createElement("div");row.className="apk-right-row";if(denied)row.dataset.denied="";
       const icon=document.createElement("span");icon.className="apk-right-icon";icon.setAttribute("aria-hidden","true");icon.textContent=denied?"🔒":"✓";
       const name=document.createElement("span");name.textContent=label;
@@ -887,7 +889,7 @@
     finally { if (sequence === navSequence) tab?.removeAttribute("aria-busy"); }
     try {
       if (!window.NdcInventory?.create) throw new Error("Inventory workspace unavailable. Refresh the application.");
-      if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request });
+      if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request, canManageGrn: () => !apkProfile?.isSubUser || apkProfile.permissions?.grnManagement === true });
       apkInit();
       $("settingsView").hidden = true;
       $("customerResults").closest(".search-card").hidden = true;

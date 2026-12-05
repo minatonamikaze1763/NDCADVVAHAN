@@ -35,10 +35,10 @@
     row.push(field); if (row.some(v => v.trim())) result.push(row);
     return result;
   }
-  function create({ request }) {
+  function create({ request, canManageGrn = () => false }) {
     const root = node("section", null, "ndc-inventory");
     root.id = "ndcInventoryView"; root.hidden = true;
-    root.innerHTML = '<header class="inv-heading"><div><p class="eyebrow">DEALERSHIP VEHICLE STOCK</p><h1>Inventory</h1><p class="muted">Goods Receipt Notes, branches and live available stock.</p></div><button id="invReload" type="button" class="secondary">Refresh stock</button></header><div class="inv-stats"><div class="inv-stat-available"><small>Available vehicles</small><strong id="invAvailable">—</strong></div><div class="inv-stat-sold"><small>Sold vehicles</small><strong id="invSold">—</strong></div></div><section class="inv-panel"><div class="inv-section-title"><h2>Goods Receipt Note (GRN)</h2><p class="muted">Only chassis and engine number are mandatory. All other fields are optional.</p></div><div class="inv-branch-bar"><label>Receiving branch<select id="invBranch"></select></label><button id="invAddBranch" type="button" class="secondary">+ New branch</button></div><div class="inv-switch"><button id="invManualTab" type="button" aria-pressed="true">+ Manual GRN</button><button id="invCsvTab" type="button" aria-pressed="false">Import CSV</button></div><form id="invManualForm"><div id="invManualRequired" class="inv-fields"></div><details class="inv-optional"><summary>Additional vehicle details (optional)</summary><div id="invManualOptional" class="inv-fields"></div></details><button id="invManualSave" type="submit" class="primary">Save GRN</button></form><section id="invCsvPanel" hidden><p class="muted">Download the vehicle CSV template, fill chassis and engine numbers, and import. Optional columns may be left empty or omitted.</p><div class="inv-file-actions"><button id="invTemplate" type="button" class="secondary">Download CSV template</button><label class="inv-file-picker">Choose CSV file<input id="invCsvFile" type="file" accept=".csv,text/csv"></label></div><p id="invCsvInfo" class="muted">No CSV selected.</p><button id="invCsvSave" type="button" class="primary" disabled>Import GRN</button></section><p id="invGrnStatus" role="status" class="inv-status"></p></section><section class="inv-panel"><div class="inv-section-title"><h2>Vehicle stock register</h2><p class="muted">Stock automatically becomes sold when a matching customer is successfully created.</p></div><div class="inv-filters"><label>Stock status<select id="invStatus"><option value="">All vehicles</option><option value="available">Available stock</option><option value="sold">Sold vehicles</option></select></label><label>Branch<select id="invStockBranch"></select></label><label>Search<input id="invSearch" placeholder="Chassis, engine or model" autocomplete="off"></label></div><div class="inv-scroll"><table class="inv-table"><thead><tr><th class="inv-serial">S.No.</th><th>Chassis</th><th>Engine</th><th>Vehicle model</th><th>Variant</th><th>Vehicle colour</th><th>Registration number</th><th>Branch</th><th>GRN date</th><th>Sale date</th><th>Status</th><th>Customer name</th><th>Documents</th></tr></thead><tbody id="invRows"></tbody></table></div><p id="invStockInfo" class="muted" role="status"></p><div class="inv-pager"><button id="invPrev" class="secondary" type="button">Previous</button><span id="invPage">Page 1</span><button id="invNext" class="secondary" type="button">Next</button></div></section>';
+    root.innerHTML = '<header class="inv-heading"><div><p class="eyebrow">DEALERSHIP VEHICLE STOCK</p><h1>Inventory</h1><p class="muted">Goods Receipt Notes, branches and live available stock.</p></div><button id="invReload" type="button" class="secondary">Refresh stock</button></header><div class="inv-stats"><div class="inv-stat-available"><small>Available vehicles</small><strong id="invAvailable">—</strong></div><div class="inv-stat-sold"><small>Sold vehicles</small><strong id="invSold">—</strong></div></div><section class="inv-panel inv-grn-panel"><div class="inv-section-title"><h2>Goods Receipt Note (GRN)</h2><p class="muted">Only chassis and engine number are mandatory. All other fields are optional.</p></div><div class="inv-branch-bar"><label>Receiving branch<select id="invBranch"></select></label><button id="invAddBranch" type="button" class="secondary">+ New branch</button></div><div class="inv-switch"><button id="invManualTab" type="button" aria-pressed="true">+ Manual GRN</button><button id="invCsvTab" type="button" aria-pressed="false">Import CSV</button></div><form id="invManualForm"><div id="invManualRequired" class="inv-fields"></div><details class="inv-optional"><summary>Additional vehicle details (optional)</summary><div id="invManualOptional" class="inv-fields"></div></details><button id="invManualSave" type="submit" class="primary">Save GRN</button></form><section id="invCsvPanel" hidden><p class="muted">Download the vehicle CSV template, fill chassis and engine numbers, and import. Optional columns may be left empty or omitted.</p><div class="inv-file-actions"><button id="invTemplate" type="button" class="secondary">Download CSV template</button><label class="inv-file-picker">Choose CSV file<input id="invCsvFile" type="file" accept=".csv,text/csv"></label></div><p id="invCsvInfo" class="muted">No CSV selected.</p><button id="invCsvSave" type="button" class="primary" disabled>Import GRN</button></section><p id="invGrnStatus" role="status" class="inv-status"></p></section><section class="inv-panel"><div class="inv-section-title"><h2>Vehicle stock register</h2><p class="muted">Stock automatically becomes sold when a matching customer is successfully created.</p></div><div class="inv-filters"><label>Stock status<select id="invStatus"><option value="">All vehicles</option><option value="available">Available stock</option><option value="sold">Sold vehicles</option></select></label><label>Branch<select id="invStockBranch"></select></label><label>Search<input id="invSearch" placeholder="Chassis, engine or model" autocomplete="off"></label></div><div class="inv-scroll"><table class="inv-table"><thead><tr><th class="inv-serial">S.No.</th><th>Chassis</th><th>Engine</th><th>Vehicle model</th><th>Variant</th><th>Vehicle colour</th><th>Registration number</th><th>Branch</th><th>GRN date</th><th>Sale date</th><th>Status</th><th>Customer name</th><th>Documents</th></tr></thead><tbody id="invRows"></tbody></table></div><p id="invStockInfo" class="muted" role="status"></p><div class="inv-pager"><button id="invPrev" class="secondary" type="button">Previous</button><span id="invPage">Page 1</span><button id="invNext" class="secondary" type="button">Next</button></div></section>';
     $("appView").append(root);
     const topbar=document.querySelector("header.topbar");
     const syncWidth=()=>{if(topbar){const w=topbar.getBoundingClientRect().width;if(w>0)document.documentElement.style.setProperty("--inventory-nav-width",w+"px");}};
@@ -160,7 +160,8 @@
       $("irSelectAll").onclick=()=> $("irFields").querySelectorAll("input").forEach(x=>x.checked=true);
       $("irSelectNone").onclick=()=> $("irFields").querySelectorAll("input").forEach(x=>x.checked=false);
       fields = (meta.fields || []).filter(f => ['chassisNumber','engineNumber','vehicleModel','variant','vehicleColor','manufacturingMonthYear','invoiceAmount','exShowroomPrice','hsnCode','fuelType'].includes(f.key)); branches = meta.branches || [];
-      canCreateGrn = meta.canCreateGrn !== false; canCreateBranch = meta.canCreateBranch === true;
+      canCreateGrn = canManageGrn() && meta.canCreateGrn === true; canCreateBranch = canCreateGrn && meta.canCreateBranch === true;
+       root.querySelector('.inv-grn-panel').hidden = !canCreateGrn;
       branchOptions($("invBranch"), false); branchOptions($("invStockBranch"), true); branchOptions($("irBranch"), true);
       $("invAddBranch").hidden = !canCreateBranch;
       $("invManualTab").disabled = !canCreateGrn;
@@ -183,7 +184,7 @@
     cancelEdit.onclick=()=>{resetEditor();message("Edit cancelled.");};
     $("invCsvTab").onclick = () => {if(editingVehicle)resetEditor();switchMode("csv");};
     function editVehicle(v){
-      if(!canCreateGrn||v.status!=="available"||!v.id)return;
+      if(!canCreateGrn||!canManageGrn()||v.status!=="available"||!v.id)return;
       editingVehicle=v.id;switchMode("manual");$("invBranch").value=v.branchId||branches.find(b=>b.name.trim().toLowerCase()==="ho")?.id||"";
       for(const f of fields){$("invField_"+f.key).value=v[f.key]??v.fields?.[f.key]??"";}
       $("invField_fuelType")?.dispatchEvent(new Event("change"));
@@ -193,6 +194,7 @@
     }
     $("invManualForm").addEventListener("submit", async event => {
       event.preventDefault();
+      if (!canCreateGrn || !canManageGrn()) { message("GRN management permission required.", true); return; }
       const button = $("invManualSave"); button.disabled = true; message("Saving vehicle...");
       try {
         const row = {};
@@ -209,6 +211,7 @@
       } catch (error) { message(error.message, true); } finally { button.disabled = false; }
     });
     $("invTemplate").onclick = () => {
+      if (!canCreateGrn || !canManageGrn()) return;
       const header = fields.map(f => escapeCsv(f.label)).join(",");
       const blob = new Blob(["\uFEFF" + header + "\r\n"], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob), link = node("a");
@@ -245,6 +248,7 @@
       } catch (error) { csvRows = []; $("invCsvInfo").textContent = error.message; message(error.message, true); }
     };
     $("invCsvSave").onclick = async () => {
+      if (!canCreateGrn || !canManageGrn()) { message("GRN management permission required.", true); return; }
       if (!csvRows.length) return;
       const button = $("invCsvSave"); button.disabled = true;
       let imported = 0;
@@ -324,7 +328,7 @@
               else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
             }catch(e){toast(e.message||"Unable to download ZIP.");}finally{zip.disabled=false;zipLabel.textContent="ZIP";}};
             zip.hidden=false;actions.append(zip);docs.append(actions);
-          }else if(v.status==="available"&&canCreateGrn&&tbody.id==="invRows"){
+          }else if(v.status==="available"&&canCreateGrn&&canManageGrn()&&tbody.id==="invRows"){
             const actions=node("div",null,"inv-document-actions");const edit=node("button","Edit vehicle","inv-document-button inv-document-edit");edit.type="button";edit.onclick=()=>editVehicle(v);actions.append(edit);docs.append(actions);
           }else docs.classList.add("inv-empty-field");
           tr.append(docs);tbody.append(tr);
@@ -376,7 +380,7 @@
     }
     return {
       root, toast, lookup,
-      async show(mode = "inventory") { root.hidden = false; root.dataset.mode=mode; for(const child of root.children){if(child===reports||child===preview)child.hidden=mode!=="reports";else if(child.matches(".inv-heading,.inv-stats,.inv-panel"))child.hidden=mode==="reports";} root.setAttribute("aria-busy","true"); $("invStockInfo").textContent = "Loading inventory…"; try { await loadMeta(); if (!root.hidden && root.dataset.mode===mode) {if(mode==="reports"){reportPage=1;await loadPreview();}else await loadStock();} } finally { root.removeAttribute("aria-busy"); } },
+      async show(mode = "inventory") { root.hidden = false; root.dataset.mode=mode; for(const child of root.children){if(child===reports||child===preview)child.hidden=mode!=="reports";else if(child.matches(".inv-heading,.inv-stats,.inv-panel"))child.hidden=mode==="reports";} root.setAttribute("aria-busy","true"); $("invStockInfo").textContent = "Loading inventory…"; try { root.querySelector(".inv-grn-panel").hidden = !canManageGrn(); await loadMeta(); if (!root.hidden && root.dataset.mode===mode) {if(mode==="reports"){reportPage=1;await loadPreview();}else await loadStock();} } finally { root.removeAttribute("aria-busy"); } },
       hide() { root.hidden = true; ++previewSeq; clearTimeout(previewTimer); }
     };
   }
