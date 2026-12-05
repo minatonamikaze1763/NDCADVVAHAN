@@ -3706,3 +3706,61 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
     color: #fff !important;
   }
 }
+
+
+/* Compact cross-device Missing documents only filter. */
+.doc-toolbar label:has(> .ndc-missing-filter) {
+  display: inline-flex !important;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px !important;
+  width: auto !important;
+  min-width: max-content;
+  min-height: 38px;
+  margin: 0;
+  padding: 7px 11px;
+  border: 1px solid #3d4650;
+  border-radius: 9px;
+  background: #1b2026;
+  color: #d8e0e8;
+  font: 600 .82rem/1.2 "DM Sans", system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.doc-toolbar .ndc-missing-filter {
+  appearance: auto;
+  flex: 0 0 17px;
+  width: 17px !important;
+  min-width: 17px;
+  height: 17px;
+  min-height: 17px !important;
+  margin: 0;
+  padding: 0;
+  accent-color: #8fc5ff;
+  cursor: pointer;
+}
+.doc-toolbar label:has(> .ndc-missing-filter:checked) {
+  border-color: #527397;
+  background: #243447;
+  color: #c8e1ff;
+}
+.doc-toolbar label:has(> .ndc-missing-filter:focus-visible) {
+  outline: 2px solid #8fc5ff;
+  outline-offset: 2px;
+}
+@media (max-width: 680px) {
+  .doc-toolbar label:has(> .ndc-missing-filter) {
+    min-height: 36px;
+    padding: 7px 9px;
+    font-size: .76rem;
+  }
+  .doc-toolbar .ndc-missing-filter {
+    flex-basis: 16px;
+    width: 16px !important;
+    min-width: 16px;
+    height: 16px;
+    min-height: 16px !important;
+  }
+}
