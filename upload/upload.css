@@ -3764,3 +3764,58 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
     min-height: 16px !important;
   }
 }
+
+
+/* Desktop dashboard spacing and guide surface alignment. */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  body:not(.ndc-apk-shell) #apkEmployeeStats .apk-employee-stats {
+    gap: 16px !important;
+  }
+
+  body:not(.ndc-apk-shell) .workspace-dashboard {
+    align-items: stretch !important;
+    gap: 16px !important;
+  }
+  body:not(.ndc-apk-shell) .workspace-dashboard > .workspace-start-card,
+  body:not(.ndc-apk-shell) .workspace-dashboard > .search-card {
+    align-self: stretch !important;
+    min-height: 100%;
+  }
+  body:not(.ndc-apk-shell) .workspace-start-card {
+    height: 100%;
+  }
+  body:not(.ndc-apk-shell) .workspace-start-card > .workspace-guide {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+  body:not(.ndc-apk-shell) .workspace-guide-steps {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+  }
+  body:not(.ndc-apk-shell) .workspace-guide-steps li {
+    flex: 1 1 0;
+    align-items: center;
+  }
+
+  body:not(.ndc-apk-shell) #appView .workspace-guide {
+    background: #1b1e22 !important;
+    border-color: #363d45 !important;
+  }
+  body:not(.ndc-apk-shell) #appView .workspace-guide-heading {
+    margin: -15px -16px 0;
+    padding: 10px 12px;
+    border-bottom-color: #414850 !important;
+    border-radius: 8px 8px 0 0;
+    background: #252a30 !important;
+    color: #f0f2f5 !important;
+  }
+  body:not(.ndc-apk-shell) #appView .workspace-guide-heading span {
+    color: #e4cb78 !important;
+  }
+  body:not(.ndc-apk-shell) #appView .workspace-guide-steps li + li {
+    border-top-color: #343b43 !important;
+  }
+}
