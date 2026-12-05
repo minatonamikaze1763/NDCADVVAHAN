@@ -175,3 +175,36 @@ body.ndc-deny-printDocuments .ndc-inventory .inv-document-button:not(.inv-docume
 .inv-toast{pointer-events:none}
 .ndc-inventory .inv-document-edit{color:#f1d278;background:#302817;border-color:#8b712f;min-height:42px}
 @media(max-width:680px){.ndc-inventory .inv-document-edit{grid-column:1/-1;width:100%}.ndc-inventory #invManualSave+button:not([hidden]){width:100%;margin-top:8px}}
+
+
+/* Interbranch movement panel, desktop and Android WebView: solid surfaces, no blur. */
+.ndc-inventory .inv-transfer-panel{background:#191b1b;border:1px solid #43433b;border-radius:16px;box-shadow:none;padding:clamp(14px,2.3vw,24px);font-family:inherit;color:var(--text,#f6f0df)}
+.ndc-inventory .inv-transfer-panel h2,.ndc-inventory .inv-transfer-panel h3{font-family:inherit;letter-spacing:-.02em;margin:0 0 8px;color:#e9d093;font-weight:700}
+.ndc-inventory .inv-transfer-panel .inv-section-title{margin-bottom:16px}
+.ndc-inventory .inv-transfer-form{display:grid;gap:14px;margin:12px 0 22px}
+.ndc-inventory .inv-transfer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ndc-inventory .inv-transfer-grid label{font:inherit;font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:6px;color:#e8dfc9;min-width:0}
+.ndc-inventory .inv-transfer-grid :is(input,select){font:inherit;font-size:14px;color:#f6f0df;background:#101212;border:1px solid #4e4b3c;border-radius:10px;min-height:44px;padding:10px 12px;width:100%;box-sizing:border-box}
+.ndc-inventory .inv-transfer-grid input[readonly]{background:#262724;color:#a9a49a;cursor:default}
+.ndc-inventory .inv-transfer-grid :is(input,select):focus-visible{outline:2px solid #d4af37;outline-offset:2px}
+.ndc-inventory .inv-transfer-form button.primary{justify-self:start;background:#d4af37;color:#17140b;font-family:inherit;font-weight:700;padding:11px 18px;border:0;border-radius:10px;cursor:pointer;min-height:44px}
+.ndc-inventory .inv-transfer-form button:disabled{opacity:.55;cursor:wait}
+.ndc-inventory .inv-transfer-table th,.ndc-inventory .inv-transfer-table td{vertical-align:middle;font-size:12.5px;white-space:nowrap}
+.ndc-inventory .inv-history-cell,.ndc-inventory .inv-history-cell button{vertical-align:middle}
+.inv-history-dialog{background:#171919!important;background-image:none!important;color:#f6f0df!important;border:1px solid #5e5438!important;box-shadow:0 12px 36px #0009!important;border-radius:16px!important;max-width:min(94vw,700px)!important;width:100%!important;max-height:85dvh;overflow:auto;backdrop-filter:none!important;filter:none!important;font-family:inherit}
+.inv-history-dialog::backdrop{background:rgba(0,0,0,.68)!important;backdrop-filter:none!important;filter:none!important}
+.inv-history-dialog h2{color:#e9d093;font-family:inherit;font-size:20px}
+.inv-history-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:16px 0}
+.inv-history-summary-item{min-width:0;border:1px solid #4d493b;background:#252522;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:4px}
+.inv-history-summary-item small{color:#bbb3a5;font-size:11px}
+.inv-history-summary-item strong{color:#f2e5c0;font-size:14px;overflow-wrap:anywhere}
+.inv-history-list{list-style:none;margin:16px 0;padding:0 0 0 18px;border-left:2px solid #756234}
+.inv-history-event{background:#202222;border:1px solid #45443c;border-radius:10px;margin:0 0 12px 12px;padding:12px 14px;position:relative}
+.inv-history-event::before{content:"";position:absolute;width:9px;height:9px;background:#d4af37;border:2px solid #171919;border-radius:50%;left:-24px;top:17px}
+.inv-history-event-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px}
+.inv-history-event-head strong{color:#f2dfad}
+.inv-history-event-head time,.inv-history-event small{font-size:11px;color:#bbb3a5}
+.inv-history-event p{margin:7px 0;line-height:1.5;overflow-wrap:anywhere;font-size:13px}
+.ndc-inventory .inv-reverse-sale{color:#f0b9a5;border-color:#7d5145;cursor:pointer}
+.ndc-inventory .inv-history-button{cursor:pointer}
+@media(max-width:650px){.ndc-inventory .inv-transfer-grid{grid-template-columns:minmax(0,1fr)}.inv-history-summary{grid-template-columns:minmax(0,1fr)}.inv-history-dialog{max-width:94vw!important;padding:15px!important}.ndc-inventory .inv-transfer-form button.primary{width:100%;justify-self:stretch}}
