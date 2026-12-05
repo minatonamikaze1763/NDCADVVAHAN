@@ -3604,3 +3604,36 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
     color: #e4cb78 !important;
   }
 }
+
+
+/* Desktop activity tiles: slate surfaces with distinct metric accents. */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  body:not(.ndc-apk-shell) #apkEmployeeStats .apk-employee-stats > .apk-stat {
+    background: linear-gradient(145deg, #1b1e22, #15181c) !important;
+    border: 1px solid #353c44 !important;
+    border-top: 2px solid var(--activity-accent, #7b8794) !important;
+  }
+  body:not(.ndc-apk-shell) #apkEmployeeStats .apk-employee-stats > .apk-stat:nth-child(1) {
+    --activity-accent: #8fc5ff;
+  }
+  body:not(.ndc-apk-shell) #apkEmployeeStats .apk-employee-stats > .apk-stat:nth-child(2) {
+    --activity-accent: #6ed3dc;
+  }
+  body:not(.ndc-apk-shell) #apkEmployeeStats .apk-employee-stats > .apk-stat:nth-child(3) {
+    --activity-accent: #e4cb78;
+  }
+  body:not(.ndc-apk-shell) #apkEmployeeStats .apk-employee-stats > .apk-stat:nth-child(4) {
+    --activity-accent: #83d7a3;
+  }
+  body:not(.ndc-apk-shell) #apkEmployeeStats .apk-stat small {
+    color: #b4bdc7 !important;
+  }
+  body:not(.ndc-apk-shell) #apkEmployeeStats .apk-stat strong {
+    color: #f5f2e9 !important;
+  }
+  body:not(.ndc-apk-shell) #apkEmployeeStats .desktop-activity-icon {
+    background: #252a30 !important;
+    border-color: var(--activity-accent, #59636d) !important;
+    color: var(--activity-accent, #c0c8d0) !important;
+  }
+}
