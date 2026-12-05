@@ -3966,3 +3966,34 @@ dialog.customer-dialog .customer-dialog-footer .customer-form-submit{
     color: #edf1f6 !important;
   }
 }
+
+
+/* Desktop customer document toolbar: keep print beside the missing-doc filter and pair ZIP actions on the right. */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  body:not(.ndc-apk-shell) #customerView .doc-toolbar > strong {
+    order: 1;
+  }
+  body:not(.ndc-apk-shell) #customerView .doc-toolbar > .muted {
+    order: 2;
+  }
+  body:not(.ndc-apk-shell) #customerView .doc-toolbar > label:has(> .ndc-missing-filter) {
+    order: 3;
+  }
+  body:not(.ndc-apk-shell) #customerView .doc-toolbar > .ndc-vehicle-print-actions-short {
+    order: 4;
+    flex: 0 1 auto !important;
+    width: auto;
+    margin: 0;
+  }
+  body:not(.ndc-apk-shell) #customerView .doc-toolbar > .zip-download {
+    order: 5;
+    margin-left: auto !important;
+  }
+  body:not(.ndc-apk-shell) #customerView .doc-toolbar > .zip-share {
+    order: 6;
+    margin-left: 0 !important;
+  }
+  body:not(.ndc-apk-shell) #customerView .doc-toolbar > .zip-share-status {
+    order: 7;
+  }
+}
