@@ -214,8 +214,9 @@
       if (field.key === "hsnCode") { el.maxLength=8; el.inputMode="numeric"; el.pattern="[0-9]{4,8}"; el.placeholder="4–8 digits"; }
       wrap.append(el); return wrap;
     }
-    async function loadMeta() {
+    async function loadMeta(sequence = viewSequence) {
       const meta = await request(API_BASE + "/meta", { cache: "no-store" });
+      if(sequence!==viewSequence || !root.isConnected)return;
       void loadFinanceOptions();
       if (!$("irFields").children.length) for(const f of meta.reportCustomerFields||[]){const label=node("label",null,"inv-export-check"),check=node("input");check.type="checkbox";check.value=f.key;check.checked=true;label.append(check,node("span",f.label));$("irFields").append(label);}
       $("irSelectAll").onclick=()=> $("irFields").querySelectorAll("input").forEach(x=>x.checked=true);
@@ -513,7 +514,7 @@
     }
     async function getTransferCache(force=false){
       if(force){transferCache=null;transferCachePromise=null;transferCacheVersion++;}
-      if(transferCache)return transferCache;
+      if(transferCache && Date.now()-transferCache.cachedAt<60000)return transferCache;
       if(transferCachePromise)return transferCachePromise;
       const version=transferCacheVersion;
       const task=(async()=>{
@@ -522,7 +523,7 @@
         const events=[...(first.transfers||[])],limit=Math.max(1,Number(first.limit)||100),pages=Math.ceil((Number(first.total)||0)/limit);
         for(let p=2;p<=pages;p++){params.set("page",String(p));const data=await request(API_BASE+"/transfers?"+params,{cache:"no-store"});events.push(...(data.transfers||[]));}
         const result={events,total:events.length};
-        if(version===transferCacheVersion)transferCache=result;
+        result.cachedAt=Date.now();if(version===transferCacheVersion)transferCache=result;
         return result;
       })();
       transferCachePromise=task;
@@ -565,7 +566,7 @@
       if(period!=="all"&&(!from||!to||from>to)){$("invTransferStatus").textContent="Select a valid date range.";return;}
       try{
         const cache=await getTransferCache(force);
-        if(seq!==transferRequest||root.hidden)return;
+        if(seq!==transferRequest||root.hidden||root.dataset.mode!=="inventory")return;
         const events=filteredTransferEvents(cache),totalPages=Math.max(1,Math.ceil(events.length/10));
         if(transferPage>totalPages)transferPage=totalPages;
         const start=(transferPage-1)*10,visible=events.slice(start,start+10);
@@ -581,7 +582,7 @@
         $("invTransferPage").textContent="Page "+transferPage+" of "+totalPages;
         $("invTransferPrev").disabled=transferPage<=1;
         $("invTransferNext").disabled=transferPage>=totalPages;
-      }catch(error){$("invTransferStatus").textContent=error.message||"Unable to load transfers.";}
+      }catch(error){if(seq!==transferRequest||root.hidden)return;$("invTransferStatus").textContent=error.message||"Unable to load transfers.";}
     }
     $("invTransferSearch").oninput=()=>{clearTimeout(transferTimer);transferPage=1;transferTimer=setTimeout(()=>void loadTransfers(),300);};
     $("invTransferType").onchange=()=>{transferPage=1;void loadTransfers();};
@@ -681,7 +682,7 @@
         if(window.NdcDownload?.save){const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});window.NdcDownload.save(data,filename);}
         else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
         $("invStockInfo").textContent="Excel export prepared.";
-      }catch(error){$("invStockInfo").textContent=error.message||"Unable to export the stock register.";}
+      }catch(error){if(seq!==stockRequest||root.hidden)return;$("invStockInfo").textContent=error.message||"Unable to export the stock register.";}
       finally{$("invStockExcel").disabled=false;}
     }
     setStockPeriodDates();
@@ -691,7 +692,7 @@
     $("invStockExcel").onclick=()=>void exportStockExcel();
     async function getStockCache(force=false){
       if(force){stockCache=null;stockCachePromise=null;stockCacheVersion++;}
-      if(stockCache)return stockCache;
+      if(stockCache && Date.now()-stockCache.cachedAt<60000)return stockCache;
       if(stockCachePromise)return stockCachePromise;
       const version=stockCacheVersion;
       const task=(async()=>{
@@ -700,7 +701,7 @@
         const vehicles=[...(first.vehicles||[])],limit=Math.max(1,Number(first.limit)||100),pages=Math.ceil((Number(first.total)||0)/limit);
         for(let p=2;p<=pages;p++){params.set("page",String(p));const data=await request(API_BASE+"/vehicles?"+params,{cache:"no-store"});vehicles.push(...(data.vehicles||[]));}
         const result={vehicles,counts:first.counts||{available:0,sold:0},total:vehicles.length};
-        if(version===stockCacheVersion)stockCache=result;
+        result.cachedAt=Date.now();if(version===stockCacheVersion)stockCache=result;
         return result;
       })();
       stockCachePromise=task;
@@ -724,7 +725,7 @@
       $("invStockInfo").textContent = stockCache?"Filtering cached stock…":"Loading stock...";
       try {
         const cache=await getStockCache(force);
-        if(root.hidden||seq!==stockRequest)return;
+        if(root.hidden||root.dataset.mode!=="inventory"||seq!==stockRequest)return;
         const matches=filteredStockVehicles(cache);
         lastPage=Math.max(1,Math.ceil(matches.length/10));if(page>lastPage)page=lastPage;
         const offset=(page-1)*10,data={vehicles:matches.slice(offset,offset+10),total:matches.length,limit:10,counts:cache.counts};
@@ -763,10 +764,11 @@
       if (!data.matches.length) { toast("Vehicle not found. Enter details manually."); return null; }
       return chooseVehicle(data.matches);
     }
+    let viewSequence=0;
     return {
       root, toast, lookup,
-      async show(mode = "inventory") { root.hidden = false; root.dataset.mode=mode; for(const child of root.children){if(child===reports||child===preview)child.hidden=mode!=="reports";else if(child.matches(".inv-heading,.inv-stats,.inv-panel"))child.hidden=mode==="reports";} root.setAttribute("aria-busy","true"); $("invStockInfo").textContent = "Loading inventory…"; try { root.querySelector(".inv-grn-panel").hidden = mode==="reports" || !canManageGrn(); root.querySelector(".inv-transfer-panel").hidden = mode==="reports" || !canManageGrn(); await loadMeta(); if (!root.hidden && root.dataset.mode===mode) {if(mode!=="reports"){await Promise.all([loadStock(true),loadTransfers(true)]);}} } finally { root.removeAttribute("aria-busy"); } },
-      hide() { root.hidden = true; ++previewSeq; }
+      async show(mode = "inventory") { const sequence = ++viewSequence; ++stockRequest; ++transferRequest; ++previewSeq; ++previewFilterSeq; clearTimeout(searchTimer); clearTimeout(transferTimer); previewFetching=false; if(root.dataset.mode==="reports" && mode!=="reports")renderFilteredReportRows(); root.hidden = false; root.dataset.mode=mode; for(const child of root.children){if(child===reports||child===preview)child.hidden=mode!=="reports";else if(child.matches(".inv-heading,.inv-stats,.inv-panel"))child.hidden=mode==="reports";} root.setAttribute("aria-busy","true"); $("invStockInfo").textContent = "Loading inventory…"; try { root.querySelector(".inv-grn-panel").hidden = mode==="reports" || !canManageGrn(); root.querySelector(".inv-transfer-panel").hidden = mode==="reports" || !canManageGrn(); await loadMeta(sequence); if (sequence===viewSequence && !root.hidden && root.dataset.mode===mode) {if(mode!=="reports"){await Promise.all([loadStock(),loadTransfers()]);}else if(generatedReportParams){await loadPreview();}} } finally { if(sequence===viewSequence)root.removeAttribute("aria-busy"); } },
+      hide() { root.hidden = true; ++viewSequence; ++previewSeq; ++previewFilterSeq; ++stockRequest; ++transferRequest; clearTimeout(searchTimer); clearTimeout(transferTimer); previewFetching=false; root.removeAttribute("aria-busy"); }
     };
   }
   window.NdcInventory = { create };

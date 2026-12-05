@@ -584,8 +584,8 @@
     }
     const nav=document.createElement("nav");nav.id="apkBottomNav";nav.setAttribute("aria-label","App navigation");nav.hidden=true;nav.innerHTML='<button id="apkHomeTab" type="button" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>Home</button><button id="apkInventoryTab" type="button"><svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Inventory</button><button id="apkReportsTab" type="button"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v18h17M8 16v-5m5 5V7m5 9V4"/></svg>Reports</button><button id="apkAccountTab" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>Account</button>';document.body.append(nav); if(!apkShell)nav.hidden=true;
     $("apkHomeTab").onclick=()=>{if(apkTab!=="home"){showWorkspace();window.scrollTo(0,0);animateApkView();}};
-    $("apkInventoryTab").onclick=()=>{if(apkTab!=="inventory" && $("apkInventoryTab").getAttribute("aria-busy")!=="true")void showInventory();};
-    $("apkReportsTab").onclick=()=>{if(apkTab!=="reports")void showInventory("reports");};
+    $("apkInventoryTab").onclick=()=>{if(apkTab!=="inventory" || $("apkReportsTab").getAttribute("aria-busy")==="true")void showInventory();};
+    $("apkReportsTab").onclick=()=>{if(apkTab!=="reports" || $("apkInventoryTab").getAttribute("aria-busy")==="true")void showInventory("reports");};
     $("apkAccountTab").onclick=()=>{if(apkTab!=="account"){apkShowAccount();animateApkView();}};
     $("apkDealerShortcut").hidden=true;
     $("apkSettings").onclick=async()=>{if(await ensureActiveSession())await showSettings();};
@@ -763,6 +763,7 @@
   }
   async function showInventory(mode="inventory") {
     const sequence = ++navSequence;
+    $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
     const tab = $(mode==="reports"?"apkReportsTab":"apkInventoryTab");
     if (apkShell) tab?.setAttribute("aria-busy","true");
     try { if (!(await ensureActiveSession()) || sequence !== navSequence) return; }
@@ -781,15 +782,16 @@
       $("settingsToggle").textContent = "Workspace"; desktopNav(mode);
       inventoryWorkspace.root.hidden = false;
       window.scrollTo(0,0);
-      animateApkView();
+      $("appView")?.getAnimations?.().filter(a=>a.id==="ndc-nav").forEach(a=>a.cancel());
       await inventoryWorkspace.show(mode);
     } catch (error) {
+      if(sequence!==navSequence)return;
       if (inventoryWorkspace) inventoryWorkspace.toast(error.message);
       else void workspaceDialog(error.message, {title:"Inventory"});
     }
   }
   function apkShowAccount(){
-    ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy");
+    ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
     inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
     
     $("settingsView").hidden=true;
@@ -807,7 +809,7 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); if ($("desktopHomeTab")) $("desktopHomeTab").hidden = true; desktopNav(""); inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopReportsTab")) $("desktopReportsTab").hidden=true; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showLogin() { ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy"); if ($("desktopHomeTab")) $("desktopHomeTab").hidden = true; desktopNav(""); inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopReportsTab")) $("desktopReportsTab").hidden=true; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
   function showApp() { if ($("desktopHomeTab")) $("desktopHomeTab").hidden = false; desktopNav((apkTab === "inventory" || apkTab === "reports") ? apkTab : apkTab === "home" ? "home" : "account"); if ($("desktopReportsTab")) $("desktopReportsTab").hidden=false; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = false; apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate(); if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else if(apkProfile)void apkRefreshStatistics(); }
   let configuredManufacturer = "";
   const branchSelect=document.createElement("select");branchSelect.id="customerBranchId";const branchLabel=document.createElement("label");branchLabel.textContent="Branch";branchLabel.append(branchSelect);branchSelect.add(new Option("HO",""));branchLabel.className="customer-field full";branchLabel.htmlFor="customerBranchId";$("ndcSmartScanCustomerHost").after(branchLabel);
@@ -826,7 +828,7 @@
     status($("settingsStatus"), "");
   }
   function showWorkspace() {
-    ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy");
+    ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
     desktopNav("home");
     inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
     apkSelect("home");$("appView").querySelector(".workspace-start-card").hidden=false;if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else void apkRefreshStatistics();
@@ -875,7 +877,7 @@
     }catch(error){latest.textContent="Latest version: Unavailable";action.textContent="Retry update check";action.disabled=false;action.onclick=()=>void loadAppUpdates();message.textContent="Could not check the latest release. Please retry.";}
   }
   async function showSettings() {
-    ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy");
+    ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
     inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
     {apkSelect(apkShell?"settings":"account");if(!apkShell)$("apkAccount").desktopSelectSettings();$("appView").querySelector(".workspace-start-card").hidden=true;$("backToWorkspace").textContent="Back to account";}
     if(apkShell)void loadAppUpdates();
