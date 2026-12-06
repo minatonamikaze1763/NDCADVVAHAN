@@ -149,7 +149,7 @@ test("Accounts load failure shows a retry, blocks stale actions and restores the
  const fs=require("node:fs"),vm=require("node:vm"),source=fs.readFileSync(require("node:path").join(__dirname,"../upload/business-accounts.js"),"utf8");
  const code=source.slice(source.indexOf(" async function load(){"),source.indexOf("\n return {root,show("));
  let calls=0,renders=0,clears=0;const button=()=>({disabled:false,textContent:""});
- const state={root:{hidden:false},form:{hidden:false},body:{hidden:false,replaceChildren(){clears++;}},notice:{},loadError:{hidden:true},loadErrorMessage:{},refresh:button(),add:button(),exportBtn:button(),reloadData:button(),generation:0,erpReady:true,actionsReady:true,customerReady:false,rows:[{old:true}],displayChart:new Map(),rowIndex:new Map(),lastPreview:()=>{},path:"/api/upload-portal/business-accounts",section:"financials",request:async(path,options)=>{assert.equal(options.cache,"no-store");calls++;if(calls===1)throw Error("Failed to fetch");return{records:[{id:"saved"}],masterVersion:2,actionsVersion:1};},render(){renders++;}};
+ const state={root:{hidden:false},form:{hidden:false},body:{hidden:false,replaceChildren(){clears++;}},notice:{},loadError:{hidden:true},loadErrorMessage:{},refresh:button(),add:button(),exportBtn:button(),reloadData:button(),generation:0,erpReady:true,actionsReady:true,customerReady:false,financeReady:false,rows:[{old:true}],displayChart:new Map(),rowIndex:new Map(),lastPreview:()=>{},path:"/api/upload-portal/business-accounts",section:"financials",request:async(path,options)=>{assert.equal(options.cache,"no-store");calls++;if(calls===1)throw Error("Failed to fetch");return{records:[{id:"saved"}],masterVersion:2,actionsVersion:1};},render(){renders++;}};
  vm.createContext(state);vm.runInContext(code,state);
  await vm.runInContext("load()",state);
  assert.equal(state.loadError.hidden,false);assert.match(state.loadErrorMessage.textContent,/Check your internet connection/);assert.equal(state.body.hidden,true);assert.equal(state.reloadData.textContent,"Reload data");assert.equal(state.reloadData.disabled,false);assert.equal(state.add.disabled,true);assert.equal(state.exportBtn.disabled,true);assert.equal(state.notice.textContent,"");assert.equal(clears,1);
@@ -164,4 +164,18 @@ test("TR receipt appears in customer ledger, cash book, and invoice allocation w
  const books=financials(rows,"2026-12"),balance=name=>books.accounts.find(a=>a.name===name).balance;
  assert.equal(balance(ledger),0);assert.equal(balance("Cash"),5000000);assert.equal(balance("Bank"),5000000);assert.equal(books.income,8474576);assert.equal(books.trialDifference,0);assert.equal(summarize(rows,"2026-12",date).outstanding.length,0);
  rows[2].voidedAt=date;assert.equal(financials(rows,"2026-12").accounts.find(a=>a.name===ledger).balance,10000000);
+});
+
+
+test("finance pending report, customer ledger and bank reconcile across partial payments, closure and voids",()=>{
+ const {financePending,financials,summarize}=require("../upload/business-accounts.js"),date="2026-12-06",id="0123456789abcdef01234567",customer="TR:"+id,bank="Bank",fin="TVS Credit";
+ const allocation={_id:"allocation",type:"voucher",sourceKind:"trFinanceAllocation",customerId:id,date,party:"Ramesh",financeName:fin,financeLedger:fin,financeInvoiceReference:"INV/1",lines:[{account:fin,debit:8000000,credit:0},{account:customer,debit:0,credit:8000000}]};
+ const part={_id:"settlement1",type:"voucher",sourceKind:"trFinanceReceipt",financeAllocationId:allocation._id,customerId:id,date,reference:"UTR1",lines:[{account:bank,debit:3000000,credit:0},{account:fin,debit:0,credit:3000000}]};
+ const rest={...part,_id:"settlement2",date:"2026-12-07",reference:"UTR2",lines:[{account:bank,debit:5000000,credit:0},{account:fin,debit:0,credit:5000000}]};
+ const entries=[{type:"ledger",date,description:customer,ledgerGroup:"Receivables"},{type:"ledger",date,description:fin,ledgerGroup:"Receivables"},{type:"sale",date,partyLedger:customer,customerId:id,party:"Ramesh",reference:"INV/1",amount:10000000,cgst:0,sgst:0,igst:0,paid:0},{type:"voucher",sourceKind:"trReceipt",customerId:id,date,lines:[{account:"Cash",debit:2000000,credit:0},{account:customer,debit:0,credit:2000000}]},allocation];
+ assert.equal(financePending(entries)[0].status,"Pending");entries.push(part,rest);
+ assert.equal(financePending(entries,date)[0].pending,5000000);assert.equal(financePending(entries,date)[0].status,"Partial");assert.equal(financePending(entries)[0].status,"Closed");
+ const b=financials(entries,"2026-12"),balance=n=>b.accounts.find(a=>a.name===n).balance;
+ assert.equal(balance(customer),0);assert.equal(balance(fin),0);assert.equal(balance(bank),8000000);assert.equal(balance("Cash"),2000000);assert.equal(b.income,10000000);assert.equal(b.trialDifference,0);assert.equal(summarize(entries,"2026-12",date).outstanding.length,0);
+ rest.voidedAt="2026-12-07";assert.equal(financePending(entries)[0].pending,5000000);assert.equal(financials(entries,"2026-12").accounts.find(a=>a.name===fin).balance,5000000);
 });

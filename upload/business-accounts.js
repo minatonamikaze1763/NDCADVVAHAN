@@ -73,6 +73,13 @@ function financials(rows,month,asOf=null){
  return {chart,journal,accounts,fy,income,expenses,profit,retained,assets,liabilities,equity,variance:assets-liabilities-equity,trialDifference:accounts.reduce((n,b)=>n+b.balance,0)};
 }
 
+// Finance pending is derived from the same cached vouchers used by every ledger report.
+const financeAmount=r=>(r.lines||[]).reduce((n,l)=>n+(l.debit||0),0);
+function financePending(rows,asOf=null){
+ const live=rows.filter(r=>!r.voidedAt&&(!asOf||r.date<=asOf)),receipts=new Map();
+ for(const r of live)if(r.sourceKind==="trFinanceReceipt"){if(!receipts.has(r.financeAllocationId))receipts.set(r.financeAllocationId,[]);receipts.get(r.financeAllocationId).push(r);}
+ return live.filter(r=>r.sourceKind==="trFinanceAllocation").map(allocation=>{const payments=receipts.get(allocation._id)||[],allocated=financeAmount(allocation),received=payments.reduce((n,r)=>n+financeAmount(r),0),pending=allocated-received;return {allocation,payments,allocated,received,pending,status:pending===0?"Closed":pending<0?"Review":received>0?"Partial":"Pending"};}).sort((a,b)=>b.allocation.date.localeCompare(a.allocation.date)||String(a.allocation._id).localeCompare(String(b.allocation._id)));
+}
 function summarize(rows,month,registrationDate){
  const live=rows.filter(r=>!r.voidedAt),selected=live.filter(r=>r.date.slice(0,7)===month),bal=Object.fromEntries([...chartOf(rows)].filter(([,a])=>a.group==="Cash & bank").map(([a])=>[a,0]));
  const inc=(r,n,a=r.account)=>{if(Object.hasOwn(bal,a))bal[a]+=n;};
@@ -95,10 +102,10 @@ function summarize(rows,month,registrationDate){
      const side=r.type==="sale"?"customer":"supplier",key=invoiceKey(r,side)||r;
      const record=bills.get(key)||{row:r,due:0,documents:0};
      record.due+=total(r)-(r.paid||0);record.documents++;bills.set(key,record);
-   }else if(["receipt","supplierPayment","creditNote","refund"].includes(r.type)||r.sourceKind==="trReceipt"){
+   }else if(["receipt","supplierPayment","creditNote","refund"].includes(r.type)||["trReceipt","trFinanceAllocation"].includes(r.sourceKind)){
      const key=invoiceKey(r,r.type==="supplierPayment"?"supplier":"customer");
      if(!key)continue;
-     const n=r.sourceKind==="trReceipt"?-(r.lines||[]).reduce((sum,l)=>sum+(l.credit||0),0):r.type==="refund"?r.amount:r.type==="creditNote"?-total(r):-r.amount;
+     const n=["trReceipt","trFinanceAllocation"].includes(r.sourceKind)?-(r.lines||[]).reduce((sum,l)=>sum+(l.credit||0),0):r.type==="refund"?r.amount:r.type==="creditNote"?-total(r):-r.amount;
      const adjustment=adjustments.get(key)||{row:r,due:0,documents:0};adjustment.due+=n;adjustments.set(key,adjustment);
    }
  }
@@ -160,7 +167,7 @@ function create({request,downloadBlob}){
  document.getElementById("appView").append(root);
  let rows=[],generation=0,month=today().slice(0,7),filter="all",section="vouchers",busy=false,erpReady=false,actionsReady=false,report="trial",ledgerName="Cash",reportFrom="",reportTo="";
  const path="/api/upload-portal/business-accounts";
- let customerReady=false,customerMode=false,selectedCustomerId="";
+ let customerReady=false,customerMode=false,selectedCustomerId="",financeReady=false,financeStatus="all",financeParty="";
  const title=el("div",null,"ba-heading");title.append(el("div","BUSINESS FINANCE","ba-eyebrow"),el("h2","Accounts"),el("p","Double-entry accounting · INR","muted"));root.append(title);
  const bar=el("div",null,"ba-toolbar"),monthInput=el("input");monthInput.type="month";monthInput.value=month;monthInput.setAttribute("aria-label","Accounting month");
  const exportBtn=el("button","Export Excel","secondary"),refresh=el("button","Refresh","secondary"),add=el("button","+ New entry","primary");
@@ -353,7 +360,7 @@ function create({request,downloadBlob}){
  function openProof(r){if(r.proofMime)void previewProof(r);else if(!r.voidedAt)attachProof(r);}
  function masterMenu(item){
    const r=recordById(item.id);
-   if(!r||["trLedger","trFolder"].includes(r.sourceKind))return menu([["System account — protected",null,true]],"Protected account actions");
+   if(!r||["trLedger","trFolder","trFinanceLedger","trFinanceFolder"].includes(r.sourceKind))return menu([["System account — protected",null,true]],"Protected account actions");
    return menu([["Edit",()=>editMaster(r),!actionsReady],["Delete",()=>deleteDialog(r,true),!actionsReady]],"Actions for "+(item.label||item.name));
  }
  function editMaster(r){
@@ -367,7 +374,7 @@ function create({request,downloadBlob}){
  function transactionMenu(id){
    const r=recordById(id);if(!r)return "";
    const proof=proofAction(r),items=[];
-   if(!r.voidedAt&&r.sourceKind!=="trInvoice")items.push(["Edit",()=>editRecord(r),!actionsReady]);
+   if(!r.voidedAt&&!["trInvoice","trFinanceAllocation","trFinanceReceipt"].includes(r.sourceKind))items.push(["Edit",()=>editRecord(r),!actionsReady]);
    if(!proof.disabled)items.push([proof.label,()=>openProof(r),!erpReady]);
    if(!r.voidedAt&&r.sourceKind!=="trInvoice")items.push(["Delete",()=>deleteDialog(r,false),!actionsReady]);
    return items.length?menu(items,"Transaction actions"):"";
@@ -413,6 +420,40 @@ function create({request,downloadBlob}){
    try{await request(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});if(seq===generation){await load();if(erpReady&&!root.hidden)notice.textContent="Entry saved.";}}
    catch(e){if(seq===generation)notice.textContent=e.message;}finally{busy=false;button.disabled=false;}
  }
+ function financeAllocationDialog(c){
+   const dialog=el("dialog",null,"inv-dialog inv-history-dialog ba-action-dialog"),editor=el("form",null,"ba-form"),status=el("p","","muted"),actions=el("div",null,"inv-dialog-actions");
+   dialog.setAttribute("aria-label","Allocate finance pending");editor.append(el("h2","Allocate finance pending"),el("p",c.name+" · "+c.chassis),el("strong","Financier: "+c.financier),el("p","Customer outstanding: "+money(c.balance),"muted"));
+   const amount=inputField(editor,"Finance pending amount (₹)","number",(c.balance/100).toFixed(2)),d=inputField(editor,"Allocation date","date",today());amount.required=d.required=true;amount.min=".01";amount.max=(c.balance/100).toFixed(2);amount.step=".01";d.max=today();
+   const label=el("label"),confirm=el("input");confirm.type="checkbox";confirm.required=true;label.append(confirm,document.createTextNode(" I confirm the financier owes this amount to the dealership."));editor.append(label,el("p","This transfers the outstanding amount from the customer to the financier's receivable ledger. No cash or income is posted.","muted"),status);
+   const cancel=el("button","Cancel","secondary"),save=el("button","Save allocation","primary");cancel.type="button";save.type="submit";cancel.onclick=()=>dialog.close();actions.append(cancel,save);editor.append(actions);dialog.append(editor);showAccountDialog(dialog);const requestId=newId();
+   dialog.addEventListener("cancel",e=>{if(save.disabled)e.preventDefault();});editor.onsubmit=async e=>{e.preventDefault();const n=Math.round(Number(amount.value)*100);if(!confirm.checked||!Number.isSafeInteger(n)||n<=0||n>c.balance){status.textContent="Confirm the obligation and enter a valid pending amount.";return;}save.disabled=cancel.disabled=true;const ok=await mutate("/customer/"+encodeURIComponent(c.id)+"/finance",{requestId,date:d.value,amount:n,confirmed:true},"Finance pending allocated to "+c.financier+".",error=>{status.textContent=error;});if(ok){if(dialog.open)dialog.close();}else save.disabled=cancel.disabled=false;};
+ }
+ function financeReceiveDialog(item){
+   const a=item.allocation,dialog=el("dialog",null,"inv-dialog inv-history-dialog ba-action-dialog"),editor=el("form",null,"ba-form"),status=el("p","","muted"),actions=el("div",null,"inv-dialog-actions");
+   dialog.setAttribute("aria-label","Receive finance payment");editor.append(el("h2","Receive finance payment"),el("p",a.party+" · "+a.financeChassis),el("strong",a.financeName),el("p","Remaining pending: "+money(item.pending),"muted"));
+   const bank=selectField(editor,"Bank / payment account",[["","Select bank account"],...[...chartOf(rows).values()].filter(x=>x.group==="Cash & bank"&&x.name!=="Cash").map(x=>[x.name,x.label||x.name])],"Bank"),amount=inputField(editor,"Received amount (₹)","number",(item.pending/100).toFixed(2)),d=inputField(editor,"Payment date","date",today()),utr=inputField(editor,"UTR / transaction reference");bank.required=amount.required=d.required=utr.required=true;amount.min=".01";amount.max=(item.pending/100).toFixed(2);amount.step=".01";d.min=a.date;d.max=today();utr.maxLength=100;
+   const label=el("label","Payment proof (optional)"),file=el("input");file.type="file";file.accept=Object.keys(PROOF_EXT).join(",");label.append(file);editor.append(label,el("p","PDF, PNG or JPEG up to 1 MB. You can also attach a proof after saving.","muted"),status);
+   const cancel=el("button","Cancel","secondary"),save=el("button","Save receipt","primary");cancel.type="button";save.type="submit";cancel.onclick=()=>dialog.close();actions.append(cancel,save);editor.append(actions);dialog.append(editor);showAccountDialog(dialog);const requestId=newId();
+   dialog.addEventListener("cancel",e=>{if(save.disabled)e.preventDefault();});editor.onsubmit=async e=>{e.preventDefault();if(busy||!financeReady)return;const n=Math.round(Number(amount.value)*100),proof=file.files[0];if(!bank.value||!utr.value.trim()||!Number.isSafeInteger(n)||n<=0||n>item.pending){status.textContent="Enter a bank account, UTR and amount up to the pending balance.";return;}if(proof&&!validProofFile(proof)){status.textContent="Select a PDF, PNG or JPEG up to 1 MB.";return;}
+     busy=true;save.disabled=cancel.disabled=true;const seq=generation;let proofError=false,saved=false;try{const result=await request(path+"/finance/receive",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({requestId,allocationId:a._id,account:bank.value,date:d.value,utr:utr.value.trim(),amount:n})});saved=true;
+       if(proof){try{if(!result.id)throw Error("Missing receipt ID");await request(path+"/proof?id="+encodeURIComponent(result.id),{method:"POST",headers:{"Content-Type":proof.type},body:proof});}catch{proofError=true;}}
+       if(dialog.open)dialog.close();if(seq===generation){await load();if(erpReady&&!root.hidden)notice.textContent=proofError?"Receipt saved. Proof upload failed; attach it from payment history.":"Finance receipt saved and reconciled.";}
+     }catch(error){if(saved){if(dialog.open)dialog.close();if(seq===generation)notice.textContent="Receipt saved. Refresh Accounts to review the payment.";}else{status.textContent=error.message||"Unable to save payment. Retry the same receipt.";save.disabled=cancel.disabled=false;}}finally{busy=false;}
+   };
+ }
+ function financeHistory(item){
+   const a=item.allocation,dialog=el("dialog",null,"inv-dialog inv-history-dialog ba-action-dialog"),host=el("div",null,"ba-card"),close=el("button","Close","secondary");dialog.setAttribute("aria-label","Finance payment history");host.append(el("h2","Finance payment history"),el("p",a.party+" · "+a.financeName),el("strong","Pending: "+money(item.pending)),el("p","Allocation · "+a.date+" · "+money(item.allocated),"muted"));
+   const showRecord=r=>{const block=el("section",null,"ba-card"),actions=el("div",null,"ba-toolbar"),proof=proofAction(r),p=el("button",proof.label,"secondary"),remove=el("button","Void transaction","secondary");p.type=remove.type="button";p.disabled=proof.disabled||!erpReady;p.onclick=()=>{if(!r.proofMime)dialog.close();openProof(r);};remove.disabled=!actionsReady;remove.onclick=()=>{dialog.close();deleteDialog(r,false);};actions.append(p,remove);block.append(el("strong",money(financeAmount(r))),el("p",[r.date,r.reference,r.lines?.find(l=>l.debit)?.account&&accountLabel(r.lines.find(l=>l.debit).account)].filter(Boolean).join(" · "),"muted"),actions);return block;};
+   if(!item.payments.length)host.append(el("p","No finance disbursement received yet.","muted"));else for(const r of [...item.payments].sort((x,y)=>x.date.localeCompare(y.date)))host.append(showRecord(r));
+   const voidAllocation=el("button","Void allocation","secondary");voidAllocation.type="button";voidAllocation.disabled=!actionsReady||item.payments.length>0;voidAllocation.onclick=()=>{dialog.close();deleteDialog(a,false);};close.type="button";close.onclick=()=>dialog.close();host.append(voidAllocation,close);dialog.append(host);showAccountDialog(dialog);
+ }
+ function financeReport(to){
+   paragraph("Customer-wise finance receivables as of "+to+". Settlements reconcile automatically against the linked allocation. For bulk deposits, record each customer's share using the same UTR.");
+   if(!financeReady){paragraph("Finance pendings require the latest server update. Refresh Accounts after deployment.");return;}
+   const all=financePending(rows,to),current=new Map(financePending(rows).map(x=>[x.allocation._id,x])),bar=el("div",null,"ba-toolbar"),status=selectField(bar,"Status",[["all","All statuses"],["Pending","Pending"],["Partial","Partially received"],["Closed","Closed"],["Review","Review"]],financeStatus),names=[...new Set(all.map(x=>x.allocation.financeName))].sort(),company=selectField(bar,"Financier",[["","All financiers"],...names.map(n=>[n,n])],names.includes(financeParty)?financeParty:"");status.onchange=()=>{financeStatus=status.value;render();};company.onchange=()=>{financeParty=company.value;render();};body.append(bar);
+   const filtered=all.filter(x=>(status.value==="all"||x.status===status.value)&&(!company.value||x.allocation.financeName===company.value));cards([["Allocated",money(filtered.reduce((n,x)=>n+x.allocated,0))],["Received",money(filtered.reduce((n,x)=>n+x.received,0))],["Pending",money(filtered.reduce((n,x)=>n+x.pending,0))]]);
+   table(["Customer","Chassis","Invoice","Financier","Allocated","Received","Pending","Status","Allocation date","Actions"],filtered.map(x=>{const a=x.allocation;return [a.party,a.financeChassis,a.financeInvoiceReference,a.financeName,money(x.allocated),money(x.received),money(x.pending),x.status,a.date,actionCell(()=>{const actions=el("div",null,"ba-actions"),receive=el("button","Receive payment","primary"),history=el("button","Payment history","secondary"),latest=current.get(a._id);receive.type=history.type="button";receive.disabled=!actionsReady||to<today()||!latest||latest.pending<=0;receive.onclick=()=>financeReceiveDialog(latest);history.onclick=()=>financeHistory(latest||x);actions.append(receive,history);return actions;})];}));
+ }
  function customerReceiptPanel(){
    const panel=el("section",null,"ba-card"),searchForm=el("form",null,"ba-form"),q=inputField(searchForm,"Find TR customer","search"),find=el("button","Search customers","secondary"),results=selectField(searchForm,"Select customer",[["","Search or select a customer"]]),details=el("div"),message=el("p","","muted");
    panel.append(el("h3","Customer receipt"),el("p","Search by name, chassis, mobile or invoice number. Select the exact TR customer.","muted"),searchForm,message,details);body.append(panel);
@@ -424,6 +465,7 @@ function create({request,downloadBlob}){
    async function select(id){const seq=++detailSeq;selectedCustomerId=id;details.replaceChildren();if(!id)return;details.append(el("p","Loading customer account…","muted"));
      try{const c=await request(customerPath(id),{cache:"no-store"});if(!active()||seq!==detailSeq)return;details.replaceChildren();details.append(el("h3",c.name+" · "+c.chassis),el("p","Invoice / reference: "+c.reference,"muted"),el("strong",c.balance>=0?"Outstanding: "+money(c.balance):"Advance / credit: "+money(-c.balance)));
        const statement=el("button","View customer statement","secondary");statement.type="button";statement.disabled=!chartOf(rows).has(c.ledger);statement.onclick=()=>{ledgerName=c.ledger;report="ledger";section="financials";render();};details.append(statement);
+       if(financeReady&&c.financier){details.append(el("p","Finance company: "+c.financier,"muted"));const finance=el("button","Allocate finance pending","primary"),pending=el("button","Finance pending report","secondary");finance.type=pending.type="button";finance.disabled=!c.posted||c.balance<=0||!actionsReady;finance.onclick=()=>financeAllocationDialog(c);pending.onclick=()=>{report="finance";section="financials";render();};details.append(finance,pending);}
        if(c.issued&&!c.posted){const warning=el("p","This issued invoice is not linked to Accounts. Confirm it has not already been recorded manually before importing.","muted"),label=el("label"),confirm=el("input"),imp=el("button","Post issued invoice","primary");confirm.type="checkbox";label.append(confirm,document.createTextNode(" I confirm this invoice has not been posted manually."));imp.type="button";imp.disabled=true;confirm.onchange=()=>{imp.disabled=!confirm.checked;};imp.onclick=async()=>{imp.disabled=true;const ok=await mutate("/customer/"+encodeURIComponent(id)+"/import",{confirmed:true},"Issued invoice posted.",e=>{message.textContent=e;});if(!ok)imp.disabled=!confirm.checked;};details.append(warning,label,imp);return;}
        if(!c.issued)details.append(el("p","No tax invoice issued yet. Payments will be recorded as an advance until the invoice is issued.","muted"));
        const receipt=el("form",null,"ba-form"),paymentHost=el("div",null,"ba-voucher"),dateInput=inputField(receipt,"Receipt date","date",today()),desc=inputField(receipt,"Particulars (optional)"),totalNote=el("p","Total received: ₹0","ba-message");dateInput.required=true;desc.maxLength=180;receipt.append(paymentHost);
@@ -499,8 +541,9 @@ function create({request,downloadBlob}){
      const dateBar=el("div",null,"ba-toolbar"),fromInput=inputField(dateBar,"From","date",from),toInput=inputField(dateBar,"To / as of","date",to),apply=el("button","Generate report","primary");dateBar.append(apply);body.append(dateBar);
      apply.onclick=()=>{if(!fromInput.value||!toInput.value||fromInput.value>toInput.value){notice.textContent="Choose a valid date range.";return;}reportFrom=fromInput.value;reportTo=toInput.value;render();};
      paragraph("Balance sheet and trial balance are as of "+to+" (financial year starts "+books.fy+"). Profit & loss and transaction reports use "+from+" to "+to+". Figures reflect recorded entries, not audited statements.");
-     const select=el("select");for(const [k,label] of [["trial","Trial balance"],["ledger","General ledger"],["profit","Profit & loss"],["balance","Balance sheet"],["cash","Cash & bank book"],["day","Day book"],["payments","Payments"],["receipts","Receipts"],["expenses","Expenses"],["income","Income"],["journal","Journal entries"],["receivables","Receivables & payables"]])select.add(new Option(label,k));select.value=report;select.onchange=()=>{report=select.value;render();};body.append(select);
+     const select=el("select");for(const [k,label] of [["trial","Trial balance"],["ledger","General ledger"],["profit","Profit & loss"],["balance","Balance sheet"],["cash","Cash & bank book"],["day","Day book"],["payments","Payments"],["receipts","Receipts"],["expenses","Expenses"],["income","Income"],["journal","Journal entries"],["receivables","Receivables & payables"],["finance","Finance pending"]])select.add(new Option(label,k));select.value=report;select.onchange=()=>{report=select.value;render();};body.append(select);
      let headers,values;
+     if(report==="finance"){financeReport(to);return;}
      if(report==="trial"){
        headers=["Ledger","Group","Opening","FY debit","FY credit","Closing debit","Closing credit","Actions"];
        values=books.accounts.filter(b=>b.opening||b.debit||b.credit).map(b=>[b.label||b.name,b.group,drcr(b.opening),money(b.debit),money(b.credit),money(Math.max(0,b.balance)),money(Math.max(0,-b.balance)),actionCell(()=>ledgerMenu(b.name))]);
@@ -540,7 +583,7 @@ function create({request,downloadBlob}){
      table(headers,values);
    }else if(section==="exports"){
      heading("Exports");paragraph("Export all source records, including audit information, for the selected accounting month. Report exports are also available on every preview.");
-     const keys=["date","type","entryKind","description","parentMaster","ledgerGroup","voucherType","lines","amount","cgst","sgst","igst","paid","account","party","reference","notes","createdAt","createdBy","displayName","updatedAt","updatedBy","voidedAt","voidedBy","voidReason"];
+     const keys=["date","type","entryKind","description","parentMaster","ledgerGroup","voucherType","sourceKind","customerId","financeName","financeLedger","financeAllocationId","financeInvoiceReference","lines","amount","cgst","sgst","igst","paid","account","party","reference","notes","createdAt","createdBy","displayName","updatedAt","updatedBy","voidedAt","voidedBy","voidReason"];
      table([...keys,"Actions"],rows.filter(r=>["master","ledger"].includes(r.type)||r.date.slice(0,7)===month).map(r=>[...keys.map(k=>k==="lines"?JSON.stringify(r.lines||[]):["amount","cgst","sgst","igst","paid"].includes(k)?((r[k]||0)/100).toFixed(2):r[k]||""),r.voidedAt?"":["master","ledger"].includes(r.type)?masterMenu({id:r._id,name:r.description,label:r.displayName}):transactionMenu(r._id)]));
    }else if(section==="register"){
      heading("Accounting controls");paragraph("Audit records, attach supporting documents or void incorrect entries with a reason. Linked masters cannot be deleted. Deleted transactions remain in the audit history.");
@@ -589,7 +632,7 @@ function create({request,downloadBlob}){
    try{
      const data=await request(path,{cache:"no-store"});if(seq!==generation||root.hidden)return;
      if(!Array.isArray(data?.records))throw Error("The server did not return valid account data.");
-     rows=data.records;customerReady=data.customerVersion===1;erpReady=data.masterVersion===2;actionsReady=data.actionsVersion===1;render();loadError.hidden=true;body.hidden=false;
+     rows=data.records;customerReady=data.customerVersion===1;financeReady=data.financeVersion===1;erpReady=data.masterVersion===2;actionsReady=data.actionsVersion===1;render();loadError.hidden=true;body.hidden=false;
      notice.textContent=erpReady?(actionsReady?"":"Edit/delete requires the latest server update."):"Read-only: server ERP update required before posting. Refresh after deployment.";
    }catch(e){
      if(seq!==generation||root.hidden)return;
@@ -604,9 +647,9 @@ function create({request,downloadBlob}){
    }
  }
  reloadData.onclick=()=>{if(!reloadData.disabled)void load();};
- return {root,show(customerId){root.hidden=false;if(typeof customerId==="string"&&customerId){selectedCustomerId=customerId;customerMode=true;section="vouchers";}return load();},hide(){selectedCustomerId="";customerMode=false;customerReady=false;++generation;for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;form.hidden=true;loadError.hidden=true;body.hidden=true;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent="";}};
+ return {root,show(customerId){root.hidden=false;if(typeof customerId==="string"&&customerId){selectedCustomerId=customerId;customerMode=true;section="vouchers";}return load();},hide(){selectedCustomerId="";customerMode=false;customerReady=false;financeReady=false;financeStatus="all";financeParty="";++generation;for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;form.hidden=true;loadError.hidden=true;body.hidden=true;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent="";}};
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={summarize,tasks,chartOf,journalOf,financials,masterOf,masterPath,xlsxBytes,proofAction,validProofFile,GROUPS,STANDARD};
+if(typeof module!=="undefined"&&module.exports)module.exports={financePending,summarize,tasks,chartOf,journalOf,financials,masterOf,masterPath,xlsxBytes,proofAction,validProofFile,GROUPS,STANDARD};
 else window.NdcBusinessAccounts={create};
 })();
 
