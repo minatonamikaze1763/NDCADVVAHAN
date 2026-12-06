@@ -14,13 +14,13 @@ const date=(y,m,d)=>new Date(Date.UTC(y,m-1,d)).toISOString().slice(0,10);
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(cls)n.className=cls;return n;};
 function masterOf(rows){
  const folders=new Map(Object.keys(GROUPS).map(name=>[name,{name,group:name,parent:""}]));
- for(const r of rows)if(r.type==="master"&&!r.voidedAt&&Object.hasOwn(GROUPS,r.ledgerGroup))folders.set(r.description,{name:r.description,group:r.ledgerGroup,parent:r.parentMaster});
+ for(const r of rows)if(r.type==="master"&&!r.voidedAt&&Object.hasOwn(GROUPS,r.ledgerGroup))folders.set(r.description,{name:r.description,label:r.displayName||r.description,id:r._id,group:r.ledgerGroup,parent:r.parentMaster});
  return folders;
 }
-function masterPath(folders,name){const path=[],seen=new Set();while(name&&folders.has(name)&&!seen.has(name)){seen.add(name);path.unshift(name);name=folders.get(name).parent;}return path.join(" / ");}
+function masterPath(folders,name){const path=[],seen=new Set();while(name&&folders.has(name)&&!seen.has(name)){seen.add(name);path.unshift(folders.get(name).label||name);name=folders.get(name).parent;}return path.join(" / ");}
 function chartOf(rows){
  const chart=new Map(Object.entries(STANDARD).map(([name,group])=>[name,{name,group,system:true}]));
- for(const r of rows){if(r.type==="ledger"&&!r.voidedAt&&Object.hasOwn(GROUPS,r.ledgerGroup))chart.set(r.description,{name:r.description,group:r.ledgerGroup,parent:r.parentMaster||r.ledgerGroup,system:false});}
+ for(const r of rows){if(r.type==="ledger"&&!r.voidedAt&&Object.hasOwn(GROUPS,r.ledgerGroup))chart.set(r.description,{name:r.description,label:r.displayName||r.description,id:r._id,group:r.ledgerGroup,parent:r.parentMaster||r.ledgerGroup,system:false});}
  // Historic payment accounts are preserved but are never preconfigured for new businesses.
  for(const r of rows)for(const name of [r.account,r.toAccount])if(name&&!chart.has(name))chart.set(name,{name,group:"Cash & bank",system:false,legacy:true});
  return chart;
@@ -52,7 +52,7 @@ function journalOf(rows){
      case "transfer":d(r.toAccount,amount);c(account,amount);break;
      case "taxPayment":d("Government payment clearing",amount);c(account,amount);break;
    }
-   if(lines.length)entries.push({id:r._id,date:r.date,type:r.type==="voucher"?(r.entryKind||r.voucherType):r.type,description:r.description,party:r.party,reference:r.reference,lines});
+   if(lines.length)entries.push({id:r._id,date:r.date,type:r.type==="voucher"?(r.entryKind||r.voucherType):r.type,description:r.description,party:r.party,reference:r.reference,sourceRef:r.requestId||String(r._id||"").split(":").pop(),sourceType:r.type,lines});
  }
  return entries.sort((a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id)));
 }
@@ -155,7 +155,7 @@ function xlsxBytes(headers,rows,title){
 function create({request,downloadBlob}){
  const root=el("section",null,"ba-root");root.id="ndcBusinessAccounts";root.hidden=true;
  document.getElementById("appView").append(root);
- let rows=[],generation=0,month=today().slice(0,7),filter="all",section="vouchers",busy=false,erpReady=false,report="trial",ledgerName="Cash",reportFrom="",reportTo="";
+ let rows=[],generation=0,month=today().slice(0,7),filter="all",section="vouchers",busy=false,erpReady=false,actionsReady=false,report="trial",ledgerName="Cash",reportFrom="",reportTo="";
  const path="/api/upload-portal/business-accounts";
  const title=el("div",null,"ba-heading");title.append(el("div","BUSINESS FINANCE","ba-eyebrow"),el("h2","Accounts"),el("p","Double-entry accounting · INR","muted"));root.append(title);
  const bar=el("div",null,"ba-toolbar"),monthInput=el("input");monthInput.type="month";monthInput.value=month;monthInput.setAttribute("aria-label","Accounting month");
@@ -166,7 +166,7 @@ function create({request,downloadBlob}){
  for(const [k,v] of Object.entries(tabs)){const b=el("button",v,"quiet");b.dataset.key=k;b.onclick=()=>{section=k;render();};nav.append(b);}
  root.append(nav,notice,body);
  const form=el("form",null,"ba-form");form.hidden=true;root.insertBefore(form,nav);
- const fields={};
+ const fields={};let editing=null;
  function field(key,title,type="text",options){
    const label=el("label",title),input=options?el("select"):el("input");input.name=key;if(options){for(const [v,t] of options)input.add(new Option(t,v));}else input.type=type;
    label.append(input);form.append(label);fields[key]=input;return input;
@@ -193,21 +193,21 @@ function create({request,downloadBlob}){
  voucherBox.append(el("h3","Journal lines"),lineHost,addLine,balanceNote);form.append(voucherBox);
  function refreshAccounts(){
    const names=[...chartOf(rows).values()].filter(b=>b.group==="Cash & bank").map(b=>b.name);
-   for(const key of ["account","toAccount"]){const f=fields[key],previous=f.value;f.replaceChildren(new Option(key==="account"?"Select payment ledger (if paid)":"Select destination",""),...names.map(n=>new Option(n,n)));if(names.includes(previous))f.value=previous;}
+   for(const key of ["account","toAccount"]){const f=fields[key],previous=f.value;f.replaceChildren(new Option(key==="account"?"Select payment ledger (if paid)":"Select destination",""),...names.map(n=>new Option(accountLabel(n),n)));if(names.includes(previous))f.value=previous;}
  }
- function journalLine(){
+ function journalLine(prefill={}){
    if(lineHost.children.length>=20)return;
    const line=el("div",null,"ba-journal-line"),ledger=el("select"),debit=el("input"),credit=el("input");
-   ledger.add(new Option("Select ledger",""));for(const [name,a] of chartOf(rows))ledger.add(new Option(name+" · "+a.group,name));
+   ledger.add(new Option("Select ledger",""));for(const [name,a] of chartOf(rows))ledger.add(new Option((a.label||name)+" · "+a.group,name));
    for(const [input,label] of [[debit,"Debit ₹"],[credit,"Credit ₹"]]){input.type="number";input.step=".01";input.min="0";input.max="1000000000";input.placeholder="0.00";input.setAttribute("aria-label",label);input.oninput=updateVoucherTotal;}
    for(const [label,input] of [["Ledger",ledger],["Debit ₹",debit],["Credit ₹",credit]]){const wrapper=el("label",label);wrapper.append(input);line.append(wrapper);}
    const remove=el("button","Remove","quiet");remove.type="button";remove.onclick=()=>{line.remove();updateVoucherTotal();};line.append(remove);
-   lineHost.append(line);updateVoucherTotal();
+   lineHost.append(line);ledger.value=prefill.account||"";debit.value=prefill.debit?(prefill.debit/100).toFixed(2):"";credit.value=prefill.credit?(prefill.credit/100).toFixed(2):"";updateVoucherTotal();
  }
  const getLines=()=>[...lineHost.children].map(l=>{const [a,d,c]=l.querySelectorAll("select,input");return{account:a.value,debit:Math.round(Number(d.value||0)*100),credit:Math.round(Number(c.value||0)*100)};});
  function updateVoucherTotal(){const lines=getLines(),d=lines.reduce((n,l)=>n+l.debit,0),c=lines.reduce((n,l)=>n+l.credit,0);balanceNote.textContent="Debit "+money(d)+" · Credit "+money(c)+" · "+(d===c&&d>0?"Balanced":"Difference "+money(d-c));}
- addLine.onclick=journalLine;
- const save=el("button","Post record","primary");save.type="submit";const cancel=el("button","Cancel","secondary");cancel.type="button";cancel.onclick=()=>{form.hidden=true;};form.append(save,cancel);
+ addLine.onclick=()=>journalLine();
+ const save=el("button","Post record","primary");save.type="submit";const cancel=el("button","Cancel","secondary");cancel.type="button";cancel.onclick=()=>{form.hidden=true;editing=null;};form.append(save,cancel);
  function configure(){const t=type.value,inv=invoiceTypes.includes(t);const visible=["type","date","description","notes","evidence"];
    if(!["settings","compliance","subscription","ledger","voucher"].includes(t))visible.push("amount","party","reference","category","account");
    if(inv)visible.push("gstin","sac","taxMode","rate","cgst","sgst","igst","postingAccount");
@@ -216,7 +216,7 @@ function create({request,downloadBlob}){
    const partyGroup=["sale","creditNote","receipt","refund"].includes(t)?"Receivables":"Payables";
    for(const [key,groups] of [["postingAccount",allowed[t]||[]],["partyLedger",[partyGroup]]]){
      const f=fields[key],previous=f.value,names=[...chartOf(rows).values()].filter(b=>groups.includes(b.group)).map(b=>b.name);
-     f.replaceChildren(new Option("Standard ledger",""),...names.map(n=>new Option(n,n)));if(names.includes(previous))f.value=previous;
+     f.replaceChildren(new Option("Standard ledger",""),...names.map(n=>new Option(accountLabel(n),n)));if(names.includes(previous))f.value=previous;
    }
    if(inv&&t!=="creditNote")visible.push("paid");
    if(["purchase","expense","asset"].includes(t))visible.push("itcStatus");
@@ -237,20 +237,30 @@ function create({request,downloadBlob}){
  type.onchange=configure;
  let requestId="";
  const newId=()=>typeof crypto.randomUUID==="function"?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");
- function open(t="sale",prefill={}){if(!erpReady){notice.textContent="The server ERP update is required before posting records. Refresh after deployment.";return;}form.reset();lineHost.replaceChildren();refreshAccounts();type.value=t;fields.date.value=today();fields.taxMode.value="none";fields.itcStatus.value="pending";rate.value="18";for(const [k,v] of Object.entries(prefill))if(fields[k])fields[k].value=v;requestId=typeof crypto.randomUUID==="function"?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");configure();form.hidden=false;form.scrollIntoView({block:"nearest"});}
+ function open(t="sale",prefill={},record=null){
+   if(!erpReady||record&&!actionsReady){notice.textContent="The server accounting update is required. Refresh after deployment.";return;}
+   body.querySelector(".ba-edit-form")?.remove();editing=record;form.reset();lineHost.replaceChildren();refreshAccounts();type.value=t;fields.date.value=today();fields.taxMode.value="none";fields.itcStatus.value="pending";rate.value="18";
+   configure();for(const [k,v] of Object.entries(prefill))if(fields[k])fields[k].value=v??"";
+   configure();for(const k of ["postingAccount","partyLedger"])if(prefill[k])fields[k].value=prefill[k];
+   if(record?.type==="voucher"){lineHost.replaceChildren();for(const l of record.lines||[])journalLine(l);}
+   if(record&&invoiceTypes.includes(t)&&record.amount)rate.value=String(Math.round(((record.cgst||0)+(record.sgst||0)+(record.igst||0))*10000/record.amount)/100);
+   type.disabled=!!record;if(record?.type==="voucher")fields.voucherType.disabled=true;
+   save.textContent=record?"Save changes":"Post record";requestId=newId();form.hidden=false;form.scrollIntoView({block:"nearest"});
+ }
  add.onclick=()=>{section="vouchers";render();};monthInput.onchange=()=>{if(monthInput.value){month=monthInput.value;reportFrom=reportTo="";render();}};refresh.onclick=()=>void load();
  form.onsubmit=async(e)=>{e.preventDefault();if(busy||!erpReady)return;const payload={requestId,type:type.value,taxMode:"none",itcStatus:""};for(const [k,v] of Object.entries(fields)){if(k==="rate"||v.parentElement.hidden)continue;payload[k]=["amount","cgst","sgst","igst","paid"].includes(k)?Math.round(Number(v.value||0)*100):v.value;}
    if(payload.type==="creditNote")payload.paid=0;
-   if(payload.type==="voucher"){payload.lines=getLines();const d=payload.lines.reduce((n,l)=>n+l.debit,0),c=payload.lines.reduce((n,l)=>n+l.credit,0);if(!d||d!==c||payload.lines.some(l=>!l.account||Boolean(l.debit)===Boolean(l.credit))||payload.lines.length<2){notice.textContent="Enter at least two valid ledger lines with equal total debits and credits.";return;}}
+   if(payload.type==="voucher"){if(editing)payload.entryKind=editing.entryKind||"";payload.lines=getLines();const d=payload.lines.reduce((n,l)=>n+l.debit,0),c=payload.lines.reduce((n,l)=>n+l.credit,0);if(!d||d!==c||payload.lines.some(l=>!l.account||Boolean(l.debit)===Boolean(l.credit))||payload.lines.length<2){notice.textContent="Enter at least two valid ledger lines with equal total debits and credits.";return;}}
 
-   busy=true;save.disabled=true;const seq=generation;try{await request(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});if(seq!==generation)return;form.hidden=true;await load();if(!root.hidden)notice.textContent="Record saved.";}catch(err){if(seq===generation)notice.textContent=err.message;}finally{busy=false;save.disabled=false;}
+   busy=true;save.disabled=true;const seq=generation;try{await request(path+(editing?"/edit":""),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(editing?{id:editing._id,revision:editing.revision||0,record:payload}:payload)});if(seq!==generation)return;form.hidden=true;editing=null;await load();if(erpReady&&!root.hidden)notice.textContent="Record saved.";}catch(err){if(seq===generation)notice.textContent=err.message;}finally{busy=false;save.disabled=false;}
  };
  function heading(text){body.append(el("h3",text));}
  function paragraph(text){body.append(el("p",text,"muted"));}
  function cards(items){const wrap=el("div",null,"ba-grid");for(const [label,value] of items){const c=el("div",null,"ba-card");c.append(el("span",label,"muted"),el("strong",value));wrap.append(c);}body.append(wrap);}
  let lastPreview=null;
- const plain=v=>v instanceof Node?v.textContent:String(v??"");
- function filteredRows(values,q){return values.filter(row=>row.some(v=>plain(v).toLowerCase().includes(q.toLowerCase())));}
+ const actionCell=make=>({baAction:true,make});
+ const plain=v=>v?.baAction?"":v instanceof Node?v.textContent:String(v??"");
+ function filteredRows(values,q){return values.filter(row=>row.some(v=>!v?.baAction&&!(v instanceof Node&&v.dataset?.baAction)&&plain(v).toLowerCase().includes(q.toLowerCase())));}
  async function excel(headers,values,title){
    try{
      const data=xlsxBytes(["S.No.",...headers],values.map((row,i)=>[i+1,...row.map(plain)]),title),filename="NDC-Accounts-"+month+".xlsx";
@@ -262,6 +272,51 @@ function create({request,downloadBlob}){
      notice.textContent="Excel exported.";
    }catch(e){notice.textContent=e.message||"Excel export failed.";}
  }
+ let displayChart=new Map(),rowIndex=new Map();
+ const accountLabel=name=>displayChart.get(name)?.label||name||"";
+ const recordById=id=>rowIndex.get(id);
+ function menu(items,label="Row actions"){
+   const details=el("details",null,"ba-row-menu");details.dataset.baAction="true";
+   const summary=el("summary","⋮");summary.setAttribute("aria-label",label);details.append(summary);
+   const list=el("div",null,"ba-menu-items");for(const [name,fn,disabled] of items){const b=el("button",name,name==="Delete"?"ba-delete quiet":"quiet");b.type="button";b.disabled=!!disabled;b.onclick=e=>{e.stopPropagation();details.open=false;fn?.();};list.append(b);}details.append(list);return details;
+ }
+ async function mutate(suffix,payload,message){
+   if(!actionsReady||busy){notice.textContent="Accounting actions require the latest server update.";return;}
+   busy=true;const seq=generation;try{await request(path+suffix,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});if(seq===generation){await load();if(erpReady&&!root.hidden)notice.textContent=message;}}catch(e){if(seq===generation)notice.textContent=e.message;}finally{busy=false;}
+ }
+ function masterMenu(item){
+   const r=recordById(item.id);
+   if(!r)return menu([["System account — protected",null,true]],"Protected account actions");
+   return menu([["Edit",()=>editMaster(r),!actionsReady],["Delete",()=>{const reason=prompt("Delete this master? Linked transactions and folders with children cannot be deleted. Enter reason:");if(!reason?.trim())return;void mutate("/master/delete",{id:r._id,revision:r.revision||0,reason},"Master deleted.");},!actionsReady]],"Actions for "+(item.label||item.name));
+ }
+ function editMaster(r){
+   form.hidden=true;const editor=el("form",null,"ba-form ba-edit-form"),folders=masterOf(rows);
+   const validParent=f=>{if(f.group!==r.ledgerGroup)return false;if(r.type!=="master")return true;const seen=new Set();let n=f.name;while(n&&!seen.has(n)){if(n===r.description)return false;seen.add(n);n=folders.get(n)?.parent;}return true;};
+   const name=inputField(editor,"Name","text",r.displayName||r.description),parent=selectField(editor,"Parent master",[...folders.values()].filter(validParent).map(f=>[f.name,masterPath(folders,f.name)]),r.parentMaster||r.ledgerGroup);name.required=true;name.maxLength=80;parent.required=true;
+   const save=el("button","Save changes","primary"),cancel=el("button","Cancel","secondary");save.type="submit";cancel.type="button";cancel.onclick=()=>editor.remove();editor.append(save,cancel);
+   body.querySelector(".ba-edit-form")?.remove();body.prepend(editor);editor.scrollIntoView({block:"nearest"});editor.onsubmit=e=>{e.preventDefault();void mutate("/edit",{id:r._id,revision:r.revision||0,record:{displayName:name.value,parentMaster:parent.value}},"Master updated.");};
+
+ }
+ function transactionMenu(id){
+   const r=recordById(id);if(!r||r.voidedAt)return "";
+   return menu([["Edit",()=>editRecord(r),!actionsReady],["Delete",()=>{const reason=prompt("Delete this entire transaction from both debit and credit accounts? It will remain in audit history. Enter reason:");if(!reason?.trim())return;void mutate("/void",{id:r._id,revision:r.revision||0,reason},"Transaction deleted from all linked ledgers.");},!actionsReady]],"Transaction actions");
+ }
+ function editRecord(r){
+   // Existing source record is edited as a whole; preserve type, evidence and references.
+   const prefill={...r};for(const k of ["amount","cgst","sgst","igst","paid"])prefill[k]=((r[k]||0)/100).toFixed(2);
+   if(r.type==="voucher"&&r.lines?.length===2&&r.lines.some(l=>l.debit)&&r.lines.some(l=>l.credit)){
+     form.hidden=true;const editor=el("form",null,"ba-form ba-edit-form"),chart=chartOf(rows),choices=[["","Select account"],...[...chart].map(([n,a])=>[n,a.label||n])];
+     const debit=selectField(editor,"Debit account",choices,r.lines.find(l=>l.debit).account),credit=selectField(editor,"Credit account",choices,r.lines.find(l=>l.credit).account),amount=inputField(editor,"Amount (₹)","number",(r.lines.find(l=>l.debit).debit/100).toFixed(2)),d=inputField(editor,"Date","date",r.date),desc=inputField(editor,"Particulars","text",r.description),ref=inputField(editor,"Reference (optional)","text",r.reference||"");
+     amount.min=".01";amount.step=".01";amount.required=d.required=debit.required=credit.required=true;desc.maxLength=180;ref.maxLength=180;
+     const submit=el("button","Save changes","primary"),cancelEdit=el("button","Cancel","secondary");submit.type="submit";cancelEdit.type="button";cancelEdit.onclick=()=>editor.remove();editor.append(submit,cancelEdit);
+     body.querySelector(".ba-edit-form")?.remove();body.prepend(editor);editor.scrollIntoView({block:"nearest"});
+     editor.onsubmit=e=>{e.preventDefault();const n=Math.round(Number(amount.value)*100);if(!Number.isSafeInteger(n)||n<=0||debit.value===credit.value){notice.textContent="Choose two different accounts and a positive amount.";return;}void mutate("/edit",{id:r._id,revision:r.revision||0,record:{type:"voucher",date:d.value,description:desc.value,reference:ref.value,lines:[{account:debit.value,debit:n,credit:0},{account:credit.value,debit:0,credit:n}]}},"Transaction updated in all linked ledgers.");};
+   }else open(r.type,prefill,r);
+ }
+ function ledgerMenu(name){return menu([["View transactions",()=>{ledgerName=name;report="ledger";section="financials";render();}]],"View ledger actions");}
+ function invoiceMenu(row){return menu([["View source entries",()=>{const host=el("div");body.querySelector(".ba-invoice-sources")?.remove();host.className="ba-invoice-sources";body.append(host);host.append(el("h3","Source records · "+(row.reference||row.party||row.description)));const matching=rows.filter(r=>!r.voidedAt&&(r._id===row._id||row.reference&&row.party&&r.reference===row.reference&&r.party===row.party));table(["Date","Type","Particulars","Reference","Actions"],matching.map(r=>[r.date,labels[r.type]||r.type,r.description,r.reference,transactionMenu(r._id)]),host);host.scrollIntoView({block:"nearest"});}]],"Invoice source actions");}
+ function sourceReference(v){return [v.reference,v.sourceRef].filter(Boolean).join(" · ")||"—";}
+ function transactionValues(v){return [v.date,v.type,v.description,v.lines.filter(l=>l.debit).map(l=>accountLabel(l.account)).join(", "),v.lines.filter(l=>l.credit).map(l=>accountLabel(l.account)).join(", "),money(v.lines.reduce((n,l)=>n+l.debit,0)),sourceReference(v),actionCell(()=>transactionMenu(v.id))];}
  function table(headers,values,host=body){
    const panel=el("section",null,"inv-panel inv-report-preview ba-preview"),heading=el("div",null,"inv-section-title inv-report-preview-heading ba-toolbar"),search=el("input"),out=el("div"),pager=el("div",null,"ba-toolbar");
    heading.append(el("h3","Report preview"));search.type="search";search.placeholder="Search any value in report rows";search.setAttribute("aria-label","Search report preview rows");heading.append(search);
@@ -269,12 +324,12 @@ function create({request,downloadBlob}){
    let page=0,matching=values;
    const draw=()=>{out.replaceChildren();pager.replaceChildren();const count=Math.max(1,Math.ceil(matching.length/10));page=Math.min(page,count-1);
      const wrap=el("div",null,"ba-scroll"),t=el("table"),head=el("thead"),hr=el("tr");["S.No.",...headers].forEach(x=>hr.append(el("th",x)));head.append(hr);t.append(head);const b=el("tbody");
-     matching.slice(page*10,page*10+10).forEach((line,i)=>{const tr=el("tr");tr.append(el("td",String(page*10+i+1)));for(const v of line){const td=el("td");if(v instanceof Node)td.append(v);else td.textContent=plain(v);tr.append(td);}b.append(tr);});t.append(b);wrap.append(t);out.append(wrap);
+     matching.slice(page*10,page*10+10).forEach((line,i)=>{const tr=el("tr");tr.append(el("td",String(page*10+i+1)));for(const [index] of headers.entries()){const v=line[index];const td=el("td");if(v?.baAction){const action=v.make();if(action instanceof Node)td.append(action);}else if(v instanceof Node)td.append(v);else td.textContent=plain(v);tr.append(td);}b.append(tr);});t.append(b);wrap.append(t);out.append(wrap);
      if(!matching.length)out.append(el("p","No matching records.","muted"));
      const prev=el("button","Previous","secondary"),next=el("button","Next","secondary");prev.disabled=page===0;next.disabled=page===count-1;prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};pager.append(prev,el("span",matching.length+" records · Page "+(page+1)+" of "+count,"muted"),next);
    };
    search.oninput=()=>{matching=filteredRows(values,search.value.trim());page=0;draw();};
-   lastPreview=()=>excel(headers,matching,section==="financials"?"Accounts · "+report+" · "+(reportFrom||month)+" to "+(reportTo||month):"Accounts · "+month);exp.onclick=lastPreview;draw();
+   const exportIndices=headers.map((h,i)=>h==="Actions"?-1:i).filter(i=>i>=0);lastPreview=()=>excel(exportIndices.map(i=>headers[i]),matching.map(row=>exportIndices.map(i=>row[i])),section==="financials"?"Accounts · "+report+" · "+(reportFrom||month)+" to "+(reportTo||month):"Accounts · "+month);exp.onclick=lastPreview;draw();
  }
  function selectField(host,label,choices,value=""){
    const wrap=el("label",label),control=el("select");for(const [v,t] of choices)control.add(new Option(t,v));control.value=value;wrap.append(control);host.append(wrap);return control;
@@ -302,7 +357,7 @@ function create({request,downloadBlob}){
    function populate(){
      const k=kind.value,selected=master.value,accounts=[...chart.values()],cash=a=>a.group==="Cash & bank",cls=a=>GROUPS[a.group];
      const rules={payment:[a=>!cash(a),cash],receipt:[cash,a=>!cash(a)],expense:[a=>cls(a)==="expense",cash],income:[cash,a=>cls(a)==="income"],contra:[cash,cash],journal:[()=>true,()=>true],opening:[()=>true,()=>true],sale:[a=>cash(a)||a.group==="Receivables",a=>cls(a)==="income"],purchase:[a=>["asset","expense"].includes(cls(a))&&!cash(a),a=>cash(a)||a.group==="Payables"],creditNote:[a=>cls(a)==="income",a=>cash(a)||a.group==="Receivables"],debitNote:[a=>cash(a)||a.group==="Payables",a=>["asset","expense"].includes(cls(a))&&!cash(a)]};
-     const predicates=rules[k];[debit,credit].forEach((control,i)=>{const previous=control.value;const eligible=accounts.filter(predicates[i]);const scoped=eligible.filter(a=>within(a,selected));const other=eligible.filter(a=>!within(a,selected));control.replaceChildren(new Option("Select account",""));for(const [label,list] of [["Selected master",scoped],["Other eligible accounts",other]])if(list.length){const group=el("optgroup");group.label=label;list.forEach(a=>group.append(new Option(a.name+" · "+masterPath(folders,a.parent||a.group),a.name)));control.append(group);}if(eligible.some(a=>a.name===previous))control.value=previous;control.required=true;});
+     const predicates=rules[k];[debit,credit].forEach((control,i)=>{const previous=control.value;const eligible=accounts.filter(predicates[i]);const scoped=eligible.filter(a=>within(a,selected));const other=eligible.filter(a=>!within(a,selected));control.replaceChildren(new Option("Select account",""));for(const [label,list] of [["Selected master",scoped],["Other eligible accounts",other]])if(list.length){const group=el("optgroup");group.label=label;list.forEach(a=>group.append(new Option((a.label||a.name)+" · "+masterPath(folders,a.parent||a.group),a.name)));control.append(group);}if(eligible.some(a=>a.name===previous))control.value=previous;control.required=true;});
      if(k==="opening"){credit.value="Opening balance equity";}
    }
    kind.onchange=master.onchange=populate;populate();
@@ -322,15 +377,15 @@ function create({request,downloadBlob}){
    body.append(panel);
    const tree=el("div",null,"ba-tree");body.append(tree);
    const byParent=new Map();for(const f of folders.values()){if(f.parent){if(!byParent.has(f.parent))byParent.set(f.parent,[]);byParent.get(f.parent).push(f);}}
-   const draw=(folder,host,seen=new Set())=>{if(seen.has(folder.name))return;const next=new Set(seen).add(folder.name),details=el("details"),summary=el("summary","▸ "+folder.name);details.append(summary);host.append(details);
+   const draw=(folder,host,seen=new Set())=>{if(seen.has(folder.name))return;const next=new Set(seen).add(folder.name),details=el("details"),summary=el("summary","▸ "+(folder.label||folder.name));details.append(summary);const shell=el("div",null,"ba-folder-row");shell.append(details,masterMenu(folder));host.append(shell);
      for(const child of byParent.get(folder.name)||[])draw(child,details,next);
-     for(const a of chart.values())if((a.parent||a.group)===folder.name){const b=el("button",a.name,"quiet ba-ledger");b.onclick=()=>{ledgerName=a.name;report="ledger";section="financials";render();};details.append(b);}
+     for(const a of chart.values())if((a.parent||a.group)===folder.name){const b=el("button",a.label||a.name,"quiet ba-ledger"),row=el("div",null,"ba-master-row");b.onclick=()=>{ledgerName=a.name;report="ledger";section="financials";render();};row.append(b,masterMenu(a));details.append(row);}
    };for(const f of folders.values())if(!f.parent)draw(f,tree);
-   table(["Account","Master","Closing balance"],books.accounts.map(b=>[b.name,masterPath(folders,b.parent||b.group),drcr(b.balance)]));
+   table(["Account","Master","Closing balance","Actions"],books.accounts.map(b=>[b.label||b.name,masterPath(folders,b.parent||b.group),drcr(b.balance),actionCell(()=>masterMenu(b))]));
  }
  const live=()=>rows.filter(r=>!r.voidedAt);
  function settings(){return live().filter(r=>r.type==="settings").sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0];}
- function render(){if(root.hidden)return;form.hidden=true;lastPreview=null;body.replaceChildren();for(const b of nav.children)b.setAttribute("aria-current",b.dataset.key===section||b.dataset.key==="register"&&["gst","compliance","receivables"].includes(section)?"page":"false");const cfg=settings(),summary=summarize(rows,month,cfg?.registrationDate),books=financials(rows,section==="financials"&&reportTo?reportTo.slice(0,7):month,section==="financials"&&reportTo?reportTo:null);
+ function render(){if(root.hidden)return;editing=null;form.hidden=true;lastPreview=null;body.replaceChildren();displayChart=chartOf(rows);rowIndex=new Map(rows.map(r=>[r._id,r]));for(const b of nav.children)b.setAttribute("aria-current",b.dataset.key===section||b.dataset.key==="register"&&["gst","compliance","receivables"].includes(section)?"page":"false");const cfg=settings(),summary=summarize(rows,month,cfg?.registrationDate),books=financials(rows,section==="financials"&&reportTo?reportTo.slice(0,7):month,section==="financials"&&reportTo?reportTo:null);
    if(section==="ledgers"){
      heading("Master of accounts");paragraph("Create folders inside accounting groups, then add subfolders or posting accounts. Only posting accounts can be used in entries.");mastersPanel(books);
    }else if(section==="vouchers"){
@@ -338,7 +393,7 @@ function create({request,downloadBlob}){
      const advanced=el("details");advanced.append(el("summary","Advanced entries · tax invoices, linked payments & multi-line journals"));const actions=el("div",null,"ba-toolbar");
      for(const [label,t,v] of [["GST sales invoice","sale"],["GST purchase invoice","purchase"],["GST expense","expense"],["Invoice receipt","receipt"],["Supplier payment","supplierPayment"],["Compound journal","voucher","journal"],["Credit note","creditNote"],["Refund","refund"],["Asset purchase","asset"],["Capital contribution","capitalIn"],["Drawings","capitalOut"],["Loan received","investorIn"],["Loan repayment","investorOut"],["Tax payment","taxPayment"],["Subscription / renewal","subscription"]]){const b=el("button",label,"secondary");b.onclick=()=>open(t,v?{voucherType:v}:{});actions.append(b);}advanced.append(actions);body.append(advanced);
      heading("Day book · "+month);
-     table(["Date","Entry","Particulars","Debit account","Credit account","Amount"],books.journal.filter(v=>v.date.slice(0,7)===month).map(v=>[v.date,({receipt:"Receipt",payment:"Payment",expense:"Expense",income:"Income",journal:"Journal",contra:"Contra"})[v.type]||labels[v.type]||v.type,v.description,v.lines.filter(l=>l.debit).map(l=>l.account).join(", "),v.lines.filter(l=>l.credit).map(l=>l.account).join(", "),money(v.lines.reduce((n,l)=>n+l.debit,0))]));
+     table(["Date","Entry","Particulars","Debit account","Credit account","Amount","Reference / voucher ID","Actions"],books.journal.filter(v=>v.date.slice(0,7)===month).map(transactionValues));
    }else if(section==="financials"){
      heading("Accounting reports");
      const [year,mo]=month.split("-").map(Number),from=reportFrom||month+"-01",to=reportTo||date(year,mo+1,0);
@@ -348,57 +403,57 @@ function create({request,downloadBlob}){
      const select=el("select");for(const [k,label] of [["trial","Trial balance"],["ledger","General ledger"],["profit","Profit & loss"],["balance","Balance sheet"],["cash","Cash & bank book"],["day","Day book"],["payments","Payments"],["receipts","Receipts"],["expenses","Expenses"],["income","Income"],["journal","Journal entries"],["receivables","Receivables & payables"]])select.add(new Option(label,k));select.value=report;select.onchange=()=>{report=select.value;render();};body.append(select);
      let headers,values;
      if(report==="trial"){
-       headers=["Ledger","Group","Opening","FY debit","FY credit","Closing debit","Closing credit"];
-       values=books.accounts.filter(b=>b.opening||b.debit||b.credit).map(b=>[b.name,b.group,drcr(b.opening),money(b.debit),money(b.credit),money(Math.max(0,b.balance)),money(Math.max(0,-b.balance))]);
+       headers=["Ledger","Group","Opening","FY debit","FY credit","Closing debit","Closing credit","Actions"];
+       values=books.accounts.filter(b=>b.opening||b.debit||b.credit).map(b=>[b.label||b.name,b.group,drcr(b.opening),money(b.debit),money(b.credit),money(Math.max(0,b.balance)),money(Math.max(0,-b.balance)),actionCell(()=>ledgerMenu(b.name))]);
        const sum=f=>books.accounts.reduce((n,b)=>n+f(b),0);
        values.push(["TOTAL","","",money(sum(b=>b.debit)),money(sum(b=>b.credit)),money(sum(b=>Math.max(0,b.balance))),money(sum(b=>Math.max(0,-b.balance)))]);
        cards([["Trial balance difference",money(books.trialDifference)]]);
      }else if(report==="profit"){
        const period=new Map();for(const v of books.journal)if(v.date>=from&&v.date<=to)for(const l of v.lines)period.set(l.account,(period.get(l.account)||0)+l.debit-l.credit);
        const income=books.accounts.filter(b=>b.kind==="income").reduce((n,b)=>n-(period.get(b.name)||0),0),expenses=books.accounts.filter(b=>b.kind==="expense").reduce((n,b)=>n+(period.get(b.name)||0),0);
-       headers=["Ledger","Group","Period amount"];
-       values=books.accounts.filter(b=>["income","expense"].includes(b.kind)&&period.get(b.name)).map(b=>[b.name,b.group,money(b.kind==="income"?-period.get(b.name):period.get(b.name))]);
+       headers=["Ledger","Group","Period amount","Actions"];
+       values=books.accounts.filter(b=>["income","expense"].includes(b.kind)&&period.get(b.name)).map(b=>[b.label||b.name,b.group,money(b.kind==="income"?-period.get(b.name):period.get(b.name)),actionCell(()=>ledgerMenu(b.name))]);
        values.push(["Total income","",money(income)],["Total expenses","",money(expenses)],["Net profit / (loss)","",money(income-expenses)]);
        paragraph("Purchases in the original register are treated as direct costs. Post stock valuation, depreciation and accrual adjustments through journals before closing.");
      }else if(report==="balance"){
-       headers=["Ledger","Group","Closing balance"];
-       values=books.accounts.filter(b=>["asset","liability","equity"].includes(b.kind)&&b.balance).map(b=>[b.name,b.group,money(b.kind==="asset"?b.balance:-b.balance)]);
+       headers=["Ledger","Group","Closing balance","Actions"];
+       values=books.accounts.filter(b=>["asset","liability","equity"].includes(b.kind)&&b.balance).map(b=>[b.label||b.name,b.group,money(b.kind==="asset"?b.balance:-b.balance),actionCell(()=>ledgerMenu(b.name))]);
        values.push(["Prior-year earnings","Equity",money(books.retained)],["Current-year profit / (loss)","Equity",money(books.profit)],["Total assets","",money(books.assets)],["Total liabilities","",money(books.liabilities)],["Total equity","",money(books.equity)],["Difference","",money(books.variance)]);
      }else if(["day","payments","receipts","expenses","income","journal","receivables"].includes(report)){
-       if(report==="receivables"){headers=["Account","Group","Closing balance"];values=books.accounts.filter(b=>["Receivables","Payables"].includes(b.group)).map(b=>[b.name,b.group,drcr(b.balance)]);}
+       if(report==="receivables"){headers=["Account","Group","Closing balance","Actions"];values=books.accounts.filter(b=>["Receivables","Payables"].includes(b.group)).map(b=>[b.label||b.name,b.group,drcr(b.balance),actionCell(()=>ledgerMenu(b.name))]);}
        else{const kind=a=>GROUPS[books.chart.get(a)?.group],cash=a=>books.chart.get(a)?.group==="Cash & bank";
          const entries=books.journal.filter(v=>v.date>=from&&v.date<=to).filter(v=>report==="day"||report==="journal"&&v.type==="journal"||report==="payments"&&v.lines.some(l=>l.credit&&cash(l.account))&&v.lines.some(l=>l.debit&&!cash(l.account))||report==="receipts"&&v.lines.some(l=>l.debit&&cash(l.account))&&v.lines.some(l=>l.credit&&!cash(l.account))||report==="expenses"&&v.lines.some(l=>l.debit&&kind(l.account)==="expense")||report==="income"&&v.lines.some(l=>l.credit&&kind(l.account)==="income"));
-         headers=["Date","Entry","Particulars","Debit account","Credit account","Amount"];values=entries.map(v=>[v.date,v.type,v.description,v.lines.filter(l=>l.debit).map(l=>l.account).join(", "),v.lines.filter(l=>l.credit).map(l=>l.account).join(", "),money(v.lines.reduce((n,l)=>n+l.debit,0))]);}
+         headers=["Date","Entry","Particulars","Debit account","Credit account","Amount","Reference / voucher ID","Actions"];values=entries.map(transactionValues);}
      }else{
        const available=books.accounts.filter(b=>report!=="cash"||b.group==="Cash & bank");
        if(!available.some(b=>b.name===ledgerName))ledgerName=available[0]?.name||"Cash";
-       const ledgerSelect=el("select");for(const b of available)ledgerSelect.add(new Option(b.name,b.name));ledgerSelect.value=ledgerName;ledgerSelect.onchange=()=>{ledgerName=ledgerSelect.value;render();};body.append(ledgerSelect);
+       const ledgerSelect=el("select");for(const b of available)ledgerSelect.add(new Option(b.label||b.name,b.name));ledgerSelect.value=ledgerName;ledgerSelect.onchange=()=>{ledgerName=ledgerSelect.value;render();};body.append(ledgerSelect);
        let running=0;const movements=[];
        for(const v of books.journal.filter(v=>v.date<=to)){
          const lines=v.lines.filter(l=>l.account===ledgerName);if(!lines.length)continue;
          const debit=lines.reduce((n,l)=>n+l.debit,0),credit=lines.reduce((n,l)=>n+l.credit,0);
          if(v.date<from){running+=debit-credit;continue;}
-         if(!movements.length)movements.push(["","Opening balance","","","",drcr(running)]);
-         running+=debit-credit;movements.push([v.date,v.description,[v.party,v.reference].filter(Boolean).join(" · "),money(debit),money(credit),drcr(running)]);
-       }if(!movements.length)movements.push(["","Opening balance","","","",drcr(running)]);
-       headers=["Date","Narration","Reference","Debit","Credit","Balance"];values=[...movements,["","Closing balance","","","",drcr(running)]];
+         if(!movements.length)movements.push(["","Opening balance","","","","","",drcr(running),""]);
+         running+=debit-credit;movements.push([v.date,v.description,v.type,[...new Set(v.lines.filter(l=>l.account!==ledgerName).map(l=>accountLabel(l.account)))].join(", "),[v.party,sourceReference(v)].filter(Boolean).join(" · "),money(debit),money(credit),drcr(running),actionCell(()=>transactionMenu(v.id))]);
+       }if(!movements.length)movements.push(["","Opening balance","","","","","",drcr(running),""]);
+       headers=["Date","Particulars","Source type","Counterparty account(s)","Reference / voucher ID","Debit","Credit","Balance","Actions"];values=[...movements,["","Closing balance","","","","","",drcr(running),""]];
      }
      table(headers,values);
    }else if(section==="exports"){
      heading("Exports");paragraph("Export all source records, including audit information, for the selected accounting month. Report exports are also available on every preview.");
-     const keys=["date","type","entryKind","description","parentMaster","ledgerGroup","voucherType","lines","amount","cgst","sgst","igst","paid","account","party","reference","notes","createdAt","createdBy","voidedAt","voidedBy","voidReason"];
-     table(keys,rows.filter(r=>["master","ledger"].includes(r.type)||r.date.slice(0,7)===month).map(r=>keys.map(k=>k==="lines"?JSON.stringify(r.lines||[]):["amount","cgst","sgst","igst","paid"].includes(k)?((r[k]||0)/100).toFixed(2):r[k]||"")));
+     const keys=["date","type","entryKind","description","parentMaster","ledgerGroup","voucherType","lines","amount","cgst","sgst","igst","paid","account","party","reference","notes","createdAt","createdBy","displayName","updatedAt","updatedBy","voidedAt","voidedBy","voidReason"];
+     table([...keys,"Actions"],rows.filter(r=>["master","ledger"].includes(r.type)||r.date.slice(0,7)===month).map(r=>[...keys.map(k=>k==="lines"?JSON.stringify(r.lines||[]):["amount","cgst","sgst","igst","paid"].includes(k)?((r[k]||0)/100).toFixed(2):r[k]||""),r.voidedAt?"":["master","ledger"].includes(r.type)?masterMenu({id:r._id,name:r.description,label:r.displayName}):transactionMenu(r._id)]));
    }else if(section==="register"){
-     heading("Accounting controls");paragraph("Audit records, attach supporting documents or void incorrect entries with a reason. Permanent masters cannot be voided.");
+     heading("Accounting controls");paragraph("Audit records, attach supporting documents or void incorrect entries with a reason. Linked masters cannot be deleted. Deleted transactions remain in the audit history.");
      const actions=el("div",null,"ba-toolbar");for(const [label,key] of [["GST & ITC","gst"],["Compliance","compliance"],["Invoice reconciliation","receivables"]]){const b=el("button",label,"secondary");b.onclick=()=>{section=key;render();};actions.append(b);}body.append(actions);
      const sel=el("select");sel.add(new Option("All registers","all"));for(const [k,v] of Object.entries(labels))if(k!=="ledger")sel.add(new Option(v,k));sel.value=filter;sel.onchange=()=>{filter=sel.value;render();};body.append(sel);
      const list=rows.filter(r=>!["ledger","master"].includes(r.type)&&r.date.slice(0,7)===month&&(filter==="all"||r.type===filter));
-     table(["Date","Register / status","Details & reference","Net amount","GST","Paid","Account","Proof / notes","Created by","Voided by","Action"],list.map(r=>{const actions=el("div",null,"ba-actions");
+     table(["Date","Register / status","Details & reference","Net amount","GST","Paid","Account","Proof / notes","Created by","Edited by","Voided by","Actions"],list.map(r=>{const actions=el("div",null,"ba-actions");
      const proof=el("button",r.proofMime?"Download proof":"Attach proof","secondary");
      proof.disabled=!!r.voidedAt&&!r.proofMime;
      proof.onclick=async()=>{if(r.proofMime){try{const blob=await request(path+"/proof?id="+encodeURIComponent(r._id),{},true);const ext={"application/pdf":"pdf","image/png":"png","image/jpeg":"jpg"}[r.proofMime];downloadBlob(blob,"account-proof."+ext);}catch(e){notice.textContent=e.message;}return;}
        const picker=el("input");picker.type="file";picker.accept="application/pdf,image/png,image/jpeg";picker.onchange=async()=>{const file=picker.files[0];if(!file)return;if(file.size>1048576||!["application/pdf","image/png","image/jpeg"].includes(file.type)){notice.textContent="Choose a PDF, PNG or JPEG up to 1 MB.";return;}proof.disabled=true;try{await request(path+"/proof?id="+encodeURIComponent(r._id),{method:"POST",headers:{"Content-Type":file.type},body:file});await load();}catch(e){notice.textContent=e.message;proof.disabled=false;}};picker.click();};
-     const b=el("button","Void","secondary");b.disabled=!!r.voidedAt;b.onclick=async()=>{const reason=prompt("Void this record? Enter the reason. The original will remain in the audit history.");if(!reason?.trim())return;b.disabled=true;try{await request(path+"/void",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:r._id,reason})});await load();}catch(e){notice.textContent=e.message;b.disabled=false;}};actions.append(proof,b);return [r.date,labels[r.type]+(r.voidedAt?" (voided)":""),[r.description,r.party,r.reference,r.category,r.gstin,r.sac,r.itcStatus,r.renewalDate,r.dueDate,r.status,r.postingAccount,r.partyLedger,r.voucherType,r.lines?.map(l=>l.account+" "+drcr(l.debit-l.credit)).join("; ")].filter(Boolean).join(" · "),money(r.type==="voucher"?(r.lines||[]).reduce((n,l)=>n+l.debit,0):r.amount),money((r.cgst||0)+(r.sgst||0)+(r.igst||0)),money(r.paid),[r.account,r.toAccount].filter(Boolean).join(" → "),[r.evidence,r.notes,r.voidReason].filter(Boolean).join(" · "),r.createdBy||"",r.voidedBy||"",actions];}));
+     actions.append(proof,transactionMenu(r._id));return [r.date,labels[r.type]+(r.voidedAt?" (voided)":""),[r.description,r.party,r.reference,r.category,r.gstin,r.sac,r.itcStatus,r.renewalDate,r.dueDate,r.status,accountLabel(r.postingAccount),accountLabel(r.partyLedger),r.voucherType,r.lines?.map(l=>accountLabel(l.account)+" "+drcr(l.debit-l.credit)).join("; ")].filter(Boolean).join(" · "),money(r.type==="voucher"?(r.lines||[]).reduce((n,l)=>n+l.debit,0):r.amount),money((r.cgst||0)+(r.sgst||0)+(r.igst||0)),money(r.paid),[r.account,r.toAccount].filter(Boolean).map(accountLabel).join(" → "),[r.evidence,r.notes,r.voidReason].filter(Boolean).join(" · "),r.createdBy||"",r.updatedBy||"",r.voidedBy||"",actions];}));
      if(!list.length)paragraph("No records for this period. Add a record to get started.");
    }else if(section==="gst"){
      heading("GST settings & reconciliation");const edit=el("button","Configure registration / filing","secondary");edit.onclick=()=>open("settings",{description:"GST configuration",registrationDate:cfg?.registrationDate||"",frequency:cfg?.frequency||"unconfirmed",qrmpDueDay:cfg?.qrmpDueDay||""});body.append(edit);
@@ -409,8 +464,8 @@ function create({request,downloadBlob}){
      const calcBox=el("div",null,"ba-form"),calcInputs={};
      for(const [k,l,v] of [["sales","Taxable sales excluding GST (₹)","10000"],["purchases","Eligible purchases excluding GST (₹)","2000"],["rate","Illustrative GST rate (%)","18"]]){const label=el("label",l),input=el("input");input.type="number";input.min="0";input.step=".01";input.value=v;label.append(input);calcBox.append(label);calcInputs[k]=input;}
      const result=el("p");calcBox.append(result);const estimate=()=>{const n=k=>Math.max(0,Number(calcInputs[k].value)||0),rate=Math.min(n("rate"),100)/100,output=Math.round(n("sales")*100*rate),itc=Math.round(n("purchases")*100*rate);result.textContent="GST on sales: "+money(output)+" · Illustrative ITC: "+money(itc)+" · Net: "+money(Math.max(0,output-itc))+" · Gross billing: "+money(Math.round(n("sales")*100)+output);};calcInputs.rate.max="100";for(const i of Object.values(calcInputs))i.oninput=estimate;estimate();body.append(calcBox);paragraph("Scenario assumes fully eligible credit at the same rate. It is not a filing or actual cash liability calculation.");
-     heading("Input tax credit register");table(["Date","Supplier","Invoice","GSTIN","GST","ITC status","Evidence"],summary.selected.filter(r=>["purchase","expense","asset"].includes(r.type)).map(r=>[r.date,r.party,r.reference,r.gstin,money(r.cgst+r.sgst+r.igst),r.itcStatus,r.evidence]));
-     heading("Government payments");table(["Date","Description","Amount","Challan reference"],summary.selected.filter(r=>r.type==="taxPayment").map(r=>[r.date,r.description,money(r.amount),r.evidence||r.reference]));
+     heading("Input tax credit register");table(["Date","Supplier","Invoice","GSTIN","GST","ITC status","Evidence","Actions"],summary.selected.filter(r=>["purchase","expense","asset"].includes(r.type)).map(r=>[r.date,r.party,r.reference,r.gstin,money(r.cgst+r.sgst+r.igst),r.itcStatus,r.evidence,actionCell(()=>transactionMenu(r._id))]));
+     heading("Government payments");table(["Date","Description","Amount","Challan reference","Actions"],summary.selected.filter(r=>r.type==="taxPayment").map(r=>[r.date,r.description,money(r.amount),r.evidence||r.reference,actionCell(()=>transactionMenu(r._id))]));
      paragraph("Track GST, income tax / advance tax, professional tax, TDS, PF and ESI where applicable. Reconcile government payments separately from business expenses. Keep underlying records securely for the applicable retention period.");
    }else if(section==="compliance"){
      heading("Calendar & filing tracker");paragraph("Suggested dates for the selected accounting month; verify portal deadlines, extensions and applicability. Nil returns may still be required. Daily: record sales, expenses and movements.");
@@ -418,22 +473,22 @@ function create({request,downloadBlob}){
      const action=(name,period,due)=>{const record=done(name,period);const b=el("button",record?.status==="done"?"Completed":record?.status==="notApplicable"?"Not applicable":"Update status","secondary");b.onclick=()=>open("compliance",{description:name,period,dueDate:record?.dueDate||due,status:record?.status||"pending",evidence:record?.evidence||""});return b;};
      table(["Task","Suggested due date","Status"],tasks(month,cfg).map(([n,d])=>[n,done(n,month)?.dueDate||d||"Confirm on portal",action(n,month,d)]));
      heading("Business setup checklist");table(["Task","Status"],checklist.map(n=>[n,action(n,"setup",today())]));
-     heading("Other compliance / custom tasks");table(["Task","Due date","Period","Status","Evidence"],live().filter(r=>r.type==="compliance").map(r=>[r.description,r.dueDate,r.period,r.status,r.evidence]));
+     heading("Other compliance / custom tasks");table(["Task","Due date","Period","Status","Evidence","Actions"],live().filter(r=>r.type==="compliance").map(r=>[r.description,r.dueDate,r.period,r.status,r.evidence,actionCell(()=>transactionMenu(r._id))]));
      const links=el("div",null,"ba-toolbar");for(const [name,url] of [["GST portal","https://www.gst.gov.in/"],["Income tax","https://www.incometax.gov.in/"],["Telangana taxes","https://www.tgct.gov.in/"],["Udyam","https://udyamregistration.gov.in/"]]){const a=el("a",name);a.href=url;a.target="_blank";a.rel="noopener noreferrer";links.append(a);}body.append(links);
    }else{
      heading("Open invoices & payment reconciliation");paragraph("This invoice allocation report includes source invoices and linked receipts/payments only. Manual journals affect the general ledger; they are not invoice allocations.");paragraph("Use the exact same invoice reference and party for later receipts, supplier payments and credit notes. Negative balances require review. Cash refunds and credit notes are separate records; do not double-count.");
      const [y,m]=month.split("-").map(Number),asOf=date(y,m+1,0);
      const age=x=>{if(!x.documents)return "Unallocated";if(x.due<0)return "Credit";if(!x.row.dueDate||x.documents>1)return "Review due date";const days=Math.floor((Date.parse(asOf)-Date.parse(x.row.dueDate))/86400000);return days<=0?"Current":days<=30?"1–30 days":days<=60?"31–60 days":days<=90?"61–90 days":"90+ days";};
-     const headers=["Invoice date","Due date","Party","Reference","Type","Outstanding / credit","Aging"];
-     const values=summary.outstanding.map(x=>[x.row.date,x.documents===1?x.row.dueDate||"Not set":"Review",x.row.party,x.row.reference,x.documents>1?labels[x.row.type]+" ("+x.documents+" documents)":labels[x.row.type],money(x.due),age(x)]);
-     const exportAging=el("button","Export aging CSV","secondary");exportAging.onclick=()=>downloadCsv([headers,...values],"NDC-invoice-aging-"+month+".csv");body.append(exportAging);table(headers,values);
+     const headers=["Invoice date","Due date","Party","Reference","Type","Outstanding / credit","Aging","Actions"];
+     const values=summary.outstanding.map(x=>[x.row.date,x.documents===1?x.row.dueDate||"Not set":"Review",x.row.party,x.row.reference,x.documents>1?labels[x.row.type]+" ("+x.documents+" documents)":labels[x.row.type],money(x.due),age(x),actionCell(()=>invoiceMenu(x.row))]);
+     const exportAging=el("button","Export aging CSV","secondary");exportAging.onclick=()=>downloadCsv([headers.slice(0,-1),...values.map(v=>v.slice(0,-1))],"NDC-invoice-aging-"+month+".csv");body.append(exportAging);table(headers,values);
    }
  }
  function csvCell(v){let s=String(v??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
  function downloadCsv(values,name){downloadBlob(new Blob(["\ufeff",values.map(row=>row.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),name);}
  exportBtn.onclick=()=>{if(lastPreview)lastPreview();else{section="exports";render();}};
- async function load(){const seq=++generation;erpReady=false;notice.textContent="Loading accounts…";refresh.disabled=add.disabled=exportBtn.disabled=true;try{const data=await request(path,{cache:"no-store"});if(seq!==generation||root.hidden)return;rows=data.records||[];erpReady=data.masterVersion===2;render();notice.textContent=erpReady?"":"Read-only: server ERP update required before posting. Refresh after deployment.";}catch(e){if(seq===generation){erpReady=false;rows=[];body.replaceChildren();notice.textContent=e.message;}}finally{if(seq===generation)refresh.disabled=add.disabled=exportBtn.disabled=false;}}
- return {root,show(){root.hidden=false;return load();},hide(){++generation;root.hidden=true;form.hidden=true;erpReady=false;rows=[];body.replaceChildren();notice.textContent="";}};
+ async function load(){const seq=++generation;erpReady=false;actionsReady=false;notice.textContent="Loading accounts…";refresh.disabled=add.disabled=exportBtn.disabled=true;try{const data=await request(path,{cache:"no-store"});if(seq!==generation||root.hidden)return;rows=data.records||[];erpReady=data.masterVersion===2;actionsReady=data.actionsVersion===1;render();notice.textContent=erpReady?(actionsReady?"":"Edit/delete requires the latest server update."):"Read-only: server ERP update required before posting. Refresh after deployment.";}catch(e){if(seq===generation){erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent=e.message;}}finally{if(seq===generation)refresh.disabled=add.disabled=exportBtn.disabled=false;}}
+ return {root,show(){root.hidden=false;return load();},hide(){++generation;root.hidden=true;form.hidden=true;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent="";}};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports={summarize,tasks,chartOf,journalOf,financials,masterOf,masterPath,xlsxBytes,GROUPS,STANDARD};
 else window.NdcBusinessAccounts={create};

@@ -35,3 +35,18 @@ body:has(#ndcBusinessAccounts:not([hidden])) #appView :is(.intro,.workspace-star
 #ndcBusinessAccounts .ba-tree details{border:1px solid #77613b55;border-radius:8px;padding:10px;margin:5px 0 5px 10px}
 #ndcBusinessAccounts .ba-tree summary{cursor:pointer;color:inherit;font-weight:600;padding:6px}
 #ndcBusinessAccounts .ba-ledger{display:block;margin:4px 0 4px 16px;text-align:start;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+
+/* Shared accounting row menus: expand in-flow so mobile report scrollers do not clip actions. */
+#ndcBusinessAccounts .ba-row-menu{display:inline-block;margin:0;min-width:34px;padding:0;border:0;vertical-align:middle}
+#ndcBusinessAccounts .ba-row-menu summary{list-style:none;cursor:pointer;padding:4px 10px;font-size:21px;line-height:1.3;border:1px solid #77613b88;border-radius:8px;min-height:32px;box-sizing:border-box;text-align:center}
+#ndcBusinessAccounts .ba-row-menu summary::-webkit-details-marker{display:none}
+#ndcBusinessAccounts .ba-menu-items{display:grid;gap:4px;padding:6px 0;min-width:108px}
+#ndcBusinessAccounts .ba-menu-items button{white-space:nowrap;min-height:38px;text-align:left}
+#ndcBusinessAccounts .ba-delete{color:#ef8888}
+#ndcBusinessAccounts .ba-master-row{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#ndcBusinessAccounts .ba-master-actions{display:flex;justify-content:flex-end;margin:4px 0}
+#ndcBusinessAccounts .ba-edit-form{margin:12px 0}
+#ndcBusinessAccounts .ba-folder-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:start}
+#ndcBusinessAccounts .ba-folder-row>.ba-row-menu{margin-top:5px}
+#ndcBusinessAccounts .ba-folder-row>details:not(.ba-row-menu){min-width:0}

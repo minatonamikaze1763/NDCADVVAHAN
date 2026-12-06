@@ -98,3 +98,22 @@ test("Excel export creates ZIP/OOXML rather than renaming CSV",async()=>{
  assert.equal(blob.type,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
  assert.equal(b.readUInt32LE(0),0x04034b50);assert.ok(b.includes(Buffer.from("<v>100</v>")));assert.ok(b.includes(Buffer.from("> =1+1<".trim().replace("> ",">"))));
 });
+
+
+test("renamed ledger and folder retain posting identity; source reference follows all linked ledgers",()=>{
+ const {masterOf,masterPath}=require("../upload/business-accounts");
+ const master={type:"master",_id:"A:folder",description:"Old folder",displayName:"New folder",ledgerGroup:"Cash & bank",parentMaster:"Cash & bank"};
+ const ledger={type:"ledger",_id:"A:ledger",description:"Old bank",displayName:"New bank",ledgerGroup:"Cash & bank",parentMaster:"Old folder"};
+ const voucher={_id:"A:ref",requestId:"voucher-ref",type:"voucher",entryKind:"payment",voucherType:"payment",reference:"INV-1",date:"2026-12-06",description:"Rent",lines:[{account:"Operating expenses",debit:500,credit:0},{account:"Old bank",debit:0,credit:500}]};
+ const rows=[master,ledger,voucher];
+ assert.equal(masterPath(masterOf(rows),"Old folder"),"Cash & bank / New folder");
+ assert.equal(chartOf(rows).get("Old bank").label,"New bank");
+ assert.equal(journalOf(rows)[0].sourceRef,"voucher-ref");
+ assert.equal(journalOf(rows)[0].reference,"INV-1");
+ assert.equal(journalOf(rows)[0].id,"A:ref");
+ const before=financials(rows,"2026-12");assert.equal(before.accounts.find(b=>b.name==="Old bank").balance,-500);assert.equal(before.expenses,500);
+ const updated=financials([master,ledger,{...voucher,lines:[{account:"Operating expenses",debit:800,credit:0},{account:"Old bank",debit:0,credit:800}]}],"2026-12");
+ assert.equal(updated.accounts.find(b=>b.name==="Old bank").balance,-800);assert.equal(updated.expenses,800);
+ const deleted=financials([master,ledger,{...voucher,voidedAt:"2026-12-07"}],"2026-12");
+ assert.equal(deleted.accounts.find(b=>b.name==="Old bank").balance,0);assert.equal(deleted.expenses,0);assert.equal(deleted.journal.length,0);assert.equal(deleted.variance,0);
+});
