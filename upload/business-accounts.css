@@ -13,3 +13,5 @@ body:has(#ndcBusinessAccounts:not([hidden])) #appView :is(.intro,.workspace-star
 .ba-form label{display:grid;gap:6px;font-size:13px;color:#e3d6b9}.ba-form :is(input,select),.ba-toolbar input,#ndcBusinessAccounts select{max-width:100%;min-width:0;box-sizing:border-box}
 .ba-message{color:#efd38a;min-height:1em;overflow-wrap:anywhere}.ba-toolbar a{color:#e8ca77}
 @media(max-width:680px){#ndcBusinessAccounts{padding:12px 0 105px}.ba-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ba-card{padding:12px}.ba-toolbar button,.ba-tabs button{min-height:42px;font-size:12px}.ba-form{grid-template-columns:1fr}#apkBottomNav button{min-width:0;font-size:11px!important;padding-inline:2px!important}#apkBottomNav svg{width:22px!important;height:22px!important}}
+
+.ba-actions{display:grid;gap:6px}
