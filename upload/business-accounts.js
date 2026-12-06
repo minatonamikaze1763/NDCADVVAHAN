@@ -89,16 +89,16 @@ function summarize(rows,month,registrationDate){
  const heads=["cgst","sgst","igst"].map(key=>({key,output:sum(["sale"],key,taxRows)-sum(["creditNote"],key,taxRows),itc:sum(["purchase","expense","asset"],key,taxRows.filter(r=>r.itcStatus==="matched"))}));
  const sales=sum(["sale"])-sum(["creditNote"]), costs=selected.filter(r=>["purchase","expense"].includes(r.type)).reduce((a,r)=>a+r.amount+(r.itcStatus==="matched"?0:r.cgst+r.sgst+r.igst),0);
  const through=live.filter(r=>r.date.slice(0,7)<=month),bills=new Map(),adjustments=new Map();
- const invoiceKey=(r,side)=>r.reference&&r.party?JSON.stringify([side,r.party,r.reference]):null;
+ const invoiceKey=(r,side)=>r.customerId?JSON.stringify([side,"TR",r.customerId]):r.reference&&r.party?JSON.stringify([side,r.party,r.reference]):null;
  for(const r of through){
    if(["sale","purchase","expense","asset"].includes(r.type)){
      const side=r.type==="sale"?"customer":"supplier",key=invoiceKey(r,side)||r;
      const record=bills.get(key)||{row:r,due:0,documents:0};
      record.due+=total(r)-(r.paid||0);record.documents++;bills.set(key,record);
-   }else if(["receipt","supplierPayment","creditNote","refund"].includes(r.type)){
+   }else if(["receipt","supplierPayment","creditNote","refund"].includes(r.type)||r.sourceKind==="trReceipt"){
      const key=invoiceKey(r,r.type==="supplierPayment"?"supplier":"customer");
      if(!key)continue;
-     const n=r.type==="refund"?r.amount:r.type==="creditNote"?-total(r):-r.amount;
+     const n=r.sourceKind==="trReceipt"?-(r.lines||[]).reduce((sum,l)=>sum+(l.credit||0),0):r.type==="refund"?r.amount:r.type==="creditNote"?-total(r):-r.amount;
      const adjustment=adjustments.get(key)||{row:r,due:0,documents:0};adjustment.due+=n;adjustments.set(key,adjustment);
    }
  }
@@ -160,6 +160,7 @@ function create({request,downloadBlob}){
  document.getElementById("appView").append(root);
  let rows=[],generation=0,month=today().slice(0,7),filter="all",section="vouchers",busy=false,erpReady=false,actionsReady=false,report="trial",ledgerName="Cash",reportFrom="",reportTo="";
  const path="/api/upload-portal/business-accounts";
+ let customerReady=false,customerMode=false,selectedCustomerId="";
  const title=el("div",null,"ba-heading");title.append(el("div","BUSINESS FINANCE","ba-eyebrow"),el("h2","Accounts"),el("p","Double-entry accounting · INR","muted"));root.append(title);
  const bar=el("div",null,"ba-toolbar"),monthInput=el("input");monthInput.type="month";monthInput.value=month;monthInput.setAttribute("aria-label","Accounting month");
  const exportBtn=el("button","Export Excel","secondary"),refresh=el("button","Refresh","secondary"),add=el("button","+ New entry","primary");
@@ -352,7 +353,7 @@ function create({request,downloadBlob}){
  function openProof(r){if(r.proofMime)void previewProof(r);else if(!r.voidedAt)attachProof(r);}
  function masterMenu(item){
    const r=recordById(item.id);
-   if(!r)return menu([["System account — protected",null,true]],"Protected account actions");
+   if(!r||["trLedger","trFolder"].includes(r.sourceKind))return menu([["System account — protected",null,true]],"Protected account actions");
    return menu([["Edit",()=>editMaster(r),!actionsReady],["Delete",()=>deleteDialog(r,true),!actionsReady]],"Actions for "+(item.label||item.name));
  }
  function editMaster(r){
@@ -366,9 +367,9 @@ function create({request,downloadBlob}){
  function transactionMenu(id){
    const r=recordById(id);if(!r)return "";
    const proof=proofAction(r),items=[];
-   if(!r.voidedAt)items.push(["Edit",()=>editRecord(r),!actionsReady]);
+   if(!r.voidedAt&&r.sourceKind!=="trInvoice")items.push(["Edit",()=>editRecord(r),!actionsReady]);
    if(!proof.disabled)items.push([proof.label,()=>openProof(r),!erpReady]);
-   if(!r.voidedAt)items.push(["Delete",()=>deleteDialog(r,false),!actionsReady]);
+   if(!r.voidedAt&&r.sourceKind!=="trInvoice")items.push(["Delete",()=>deleteDialog(r,false),!actionsReady]);
    return items.length?menu(items,"Transaction actions"):"";
  }
  function editRecord(r){
@@ -411,6 +412,31 @@ function create({request,downloadBlob}){
    if(busy)return;if(!erpReady){notice.textContent="Accounting server update required. Refresh after deployment.";return;}busy=true;button.disabled=true;const seq=generation;
    try{await request(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});if(seq===generation){await load();if(erpReady&&!root.hidden)notice.textContent="Entry saved.";}}
    catch(e){if(seq===generation)notice.textContent=e.message;}finally{busy=false;button.disabled=false;}
+ }
+ function customerReceiptPanel(){
+   const panel=el("section",null,"ba-card"),searchForm=el("form",null,"ba-form"),q=inputField(searchForm,"Find TR customer","search"),find=el("button","Search customers","secondary"),results=selectField(searchForm,"Select customer",[["","Search or select a customer"]]),details=el("div"),message=el("p","","muted");
+   panel.append(el("h3","Customer receipt"),el("p","Search by name, chassis, mobile or invoice number. Select the exact TR customer.","muted"),searchForm,message,details);body.append(panel);
+   find.type="submit";searchForm.append(find);results.required=false;let searchSeq=0,detailSeq=0;
+   const active=()=>panel.isConnected&&!root.hidden;
+   const customerPath=id=>path+"/customer/"+encodeURIComponent(id);
+   async function search(){const seq=++searchSeq;find.disabled=true;message.textContent="Searching customers…";try{const data=await request(path+"/customers?q="+encodeURIComponent(q.value.trim()),{cache:"no-store"});if(!active()||seq!==searchSeq)return;results.replaceChildren(new Option("Select customer",""));for(const c of data.customers||[])results.add(new Option([c.name,c.chassis,c.reference].filter(Boolean).join(" · "),c.id));if(selectedCustomerId&&![...results.options].some(o=>o.value===selectedCustomerId))results.add(new Option("Selected customer",selectedCustomerId));results.value=selectedCustomerId;message.textContent=data.customers?.length?"":"No matching TR customers.";}catch(e){if(active()&&seq===searchSeq)message.textContent=e.message||"Unable to search customers. Try again.";}finally{if(active()&&seq===searchSeq)find.disabled=false;}}
+   searchForm.onsubmit=e=>{e.preventDefault();void search();};
+   async function select(id){const seq=++detailSeq;selectedCustomerId=id;details.replaceChildren();if(!id)return;details.append(el("p","Loading customer account…","muted"));
+     try{const c=await request(customerPath(id),{cache:"no-store"});if(!active()||seq!==detailSeq)return;details.replaceChildren();details.append(el("h3",c.name+" · "+c.chassis),el("p","Invoice / reference: "+c.reference,"muted"),el("strong",c.balance>=0?"Outstanding: "+money(c.balance):"Advance / credit: "+money(-c.balance)));
+       const statement=el("button","View customer statement","secondary");statement.type="button";statement.disabled=!chartOf(rows).has(c.ledger);statement.onclick=()=>{ledgerName=c.ledger;report="ledger";section="financials";render();};details.append(statement);
+       if(c.issued&&!c.posted){const warning=el("p","This issued invoice is not linked to Accounts. Confirm it has not already been recorded manually before importing.","muted"),label=el("label"),confirm=el("input"),imp=el("button","Post issued invoice","primary");confirm.type="checkbox";label.append(confirm,document.createTextNode(" I confirm this invoice has not been posted manually."));imp.type="button";imp.disabled=true;confirm.onchange=()=>{imp.disabled=!confirm.checked;};imp.onclick=async()=>{imp.disabled=true;const ok=await mutate("/customer/"+encodeURIComponent(id)+"/import",{confirmed:true},"Issued invoice posted.",e=>{message.textContent=e;});if(!ok)imp.disabled=!confirm.checked;};details.append(warning,label,imp);return;}
+       if(!c.issued)details.append(el("p","No tax invoice issued yet. Payments will be recorded as an advance until the invoice is issued.","muted"));
+       const receipt=el("form",null,"ba-form"),paymentHost=el("div",null,"ba-voucher"),dateInput=inputField(receipt,"Receipt date","date",today()),desc=inputField(receipt,"Particulars (optional)"),totalNote=el("p","Total received: ₹0","ba-message");dateInput.required=true;desc.maxLength=180;receipt.append(paymentHost);
+       const accounts=[...chartOf(rows).values()].filter(a=>a.group==="Cash & bank").map(a=>[a.name,a.label||a.name]);
+       const sum=()=>[...paymentHost.children].reduce((n,row)=>n+Math.round(Number(row.querySelector("input").value||0)*100),0);
+       const update=()=>{const n=sum();totalNote.textContent="Total received: "+money(n)+(n?" · Balance after receipt: "+drcr(c.balance-n):"");};
+       function addPayment(account=""){if(paymentHost.children.length>=19)return;const row=el("div",null,"ba-journal-line"),a=selectField(row,"Payment account",[["","Select cash / bank"],...accounts],account),amount=inputField(row,"Amount (₹)","number"),remove=el("button","Remove","quiet");a.required=amount.required=true;amount.min=".01";amount.max="1000000000";amount.step=".01";amount.oninput=update;remove.type="button";remove.onclick=()=>{if(paymentHost.children.length>1){row.remove();update();}};row.append(remove);paymentHost.append(row);}
+       addPayment("Cash");const more=el("button","+ Add payment account","secondary"),save=el("button","Save receipt","primary");more.type="button";more.onclick=()=>addPayment(paymentHost.children.length===1?"Bank":"");save.type="submit";receipt.append(more,totalNote,save);details.append(receipt);const requestId=newId();
+       receipt.onsubmit=async e=>{e.preventDefault();if(busy)return;const payments=[...paymentHost.children].map(row=>({account:row.querySelector("select").value,amount:Math.round(Number(row.querySelector("input").value)*100)}));if(!payments.every(p=>p.account&&Number.isSafeInteger(p.amount)&&p.amount>0)){message.textContent="Choose a payment account and amount for each line.";return;}save.disabled=true;const ok=await mutate("/customer/"+encodeURIComponent(id)+"/receipt",{requestId,date:dateInput.value,description:desc.value,payments},"Customer receipt saved in all linked accounts.",e=>{message.textContent=e;});if(!ok)save.disabled=false;};
+     }catch(e){if(active()&&seq===detailSeq){details.replaceChildren(el("p",e.message||"Unable to load customer account.","muted"));const retry=el("button","Reload customer","secondary");retry.onclick=()=>void select(id);details.append(retry);}}
+   }
+   results.onchange=()=>void select(results.value);
+   if(selectedCustomerId){results.add(new Option("Selected customer",selectedCustomerId));results.value=selectedCustomerId;void select(selectedCustomerId);}void search();
  }
  function simpleEntry(){
    const panel=el("form",null,"ba-form"),folders=masterOf(rows),chart=chartOf(rows);
@@ -459,7 +485,10 @@ function create({request,downloadBlob}){
    if(section==="ledgers"){
      heading("Master of accounts");paragraph("Create folders inside accounting groups, then add subfolders or posting accounts. Only posting accounts can be used in entries.");mastersPanel(books);
    }else if(section==="vouchers"){
-     heading("Accounting entries");paragraph("Select an entry type, master, debit and credit accounts, and amount. The master helps find accounts; entries can cross masters. Date defaults to today.");simpleEntry();
+     heading("Accounting entries");
+     const modes=el("div",null,"ba-toolbar"),normal=el("button","General entries",customerMode?"secondary":"primary"),customer=el("button","Customer receipt",customerMode?"primary":"secondary");normal.type=customer.type="button";normal.onclick=()=>{customerMode=false;render();};customer.onclick=()=>{customerMode=true;render();};modes.append(normal,customer);body.append(modes);
+     if(customerMode){if(customerReady)customerReceiptPanel();else paragraph("Customer receipts require the latest server update. Refresh after deployment.");}
+     else{paragraph("Select an entry type, master, debit and credit accounts, and amount. The master helps find accounts; entries can cross masters. Date defaults to today.");simpleEntry();}
      const advanced=el("details");advanced.append(el("summary","Advanced entries · tax invoices, linked payments & multi-line journals"));const actions=el("div",null,"ba-toolbar");
      for(const [label,t,v] of [["GST sales invoice","sale"],["GST purchase invoice","purchase"],["GST expense","expense"],["Invoice receipt","receipt"],["Supplier payment","supplierPayment"],["Compound journal","voucher","journal"],["Credit note","creditNote"],["Refund","refund"],["Asset purchase","asset"],["Capital contribution","capitalIn"],["Drawings","capitalOut"],["Loan received","investorIn"],["Loan repayment","investorOut"],["Tax payment","taxPayment"],["Subscription / renewal","subscription"]]){const b=el("button",label,"secondary");b.onclick=()=>open(t,v?{voucherType:v}:{});actions.append(b);}advanced.append(actions);body.append(advanced);
      heading("Day book · "+month);
@@ -560,7 +589,7 @@ function create({request,downloadBlob}){
    try{
      const data=await request(path,{cache:"no-store"});if(seq!==generation||root.hidden)return;
      if(!Array.isArray(data?.records))throw Error("The server did not return valid account data.");
-     rows=data.records;erpReady=data.masterVersion===2;actionsReady=data.actionsVersion===1;render();loadError.hidden=true;body.hidden=false;
+     rows=data.records;customerReady=data.customerVersion===1;erpReady=data.masterVersion===2;actionsReady=data.actionsVersion===1;render();loadError.hidden=true;body.hidden=false;
      notice.textContent=erpReady?(actionsReady?"":"Edit/delete requires the latest server update."):"Read-only: server ERP update required before posting. Refresh after deployment.";
    }catch(e){
      if(seq!==generation||root.hidden)return;
@@ -575,7 +604,7 @@ function create({request,downloadBlob}){
    }
  }
  reloadData.onclick=()=>{if(!reloadData.disabled)void load();};
- return {root,show(){root.hidden=false;return load();},hide(){++generation;for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;form.hidden=true;loadError.hidden=true;body.hidden=true;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent="";}};
+ return {root,show(customerId){root.hidden=false;if(typeof customerId==="string"&&customerId){selectedCustomerId=customerId;customerMode=true;section="vouchers";}return load();},hide(){selectedCustomerId="";customerMode=false;customerReady=false;++generation;for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;form.hidden=true;loadError.hidden=true;body.hidden=true;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent="";}};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports={summarize,tasks,chartOf,journalOf,financials,masterOf,masterPath,xlsxBytes,proofAction,validProofFile,GROUPS,STANDARD};
 else window.NdcBusinessAccounts={create};

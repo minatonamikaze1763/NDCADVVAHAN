@@ -922,7 +922,7 @@
       else void workspaceDialog(error.message, {title:"Inventory"});
     }
   }
-  async function showBusinessAccounts(){
+  async function showBusinessAccounts(customerId){
     const sequence=++navSequence;
     $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
     if (!(await ensureActiveSession()) || sequence!==navSequence) return;
@@ -940,7 +940,7 @@
       $("appView").querySelector(".workspace-start-card").hidden=true;
       $("customerView").hidden=true;
       apkSelect("accounts");
-      window.scrollTo(0,0); await businessAccounts.show();
+      window.scrollTo(0,0); await businessAccounts.show(customerId);
     } catch(error){if(sequence===navSequence)void workspaceDialog(error.message,{title:"Accounts"});}
   }
   function apkShowAccount(){
@@ -2711,7 +2711,7 @@
       }
       pendingCloseHost = host;
       $("discardChangesDialog").showModal();
-    }); controls.append(edit, close); head.append(titleBlock, controls); host.append(head);
+    }); controls.append(edit, close);if(canManageAccounts(apkProfile)&&customer.customerPurpose!=="document-upload"){const receipt=document.createElement("button");receipt.type="button";receipt.className="secondary";receipt.textContent="Record payment";receipt.onclick=async()=>{if(hasUnsavedEditorChanges(host)&&!await workspaceDialog("Unsaved document changes will not be saved. Continue to Accounts?",{title:"Record payment",confirmLabel:"Continue",cancelLabel:"Cancel"}))return;await showBusinessAccounts(String(customer._id));};controls.append(receipt);} head.append(titleBlock, controls); host.append(head);
     const fields = document.createElement("div"); fields.className = "customer-fields"; const savedAddress = [["House number", customer.houseNumber], ["Building", customer.buildingName], ["Street", customer.street], ["Village / town", customer.villageTown], ["Landmark", customer.landmark], ["Locality", customer.locality], ["Colony", customer.colony], ["Post office", customer.postOffice], ["State", customer.stateName || "Telangana"], ["District", customer.districtName], ["Pincode", customer.pincode], ["Mandal / taluka", customer.talukaName]].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join(", "); [["Address", savedAddress || customer.address], ["Date of birth", customer.dateOfBirth], ["Gender", customer.gender], ["Invoice", customer.invoiceNumber], ["Special number", customer.specialNumberSelection], ["Engine number", customer.engineNumber], ["Father / C/O / S/O", customer.careOfName], ["Mobile", customer.mobileNumber], ["PAN", customer.panNumber], ["Owner category", customer.ownerCategoryName], ["Cash or finance", customer.paymentMode], ["Financer", customer.financerName], ["Insurance type", customer.insuranceTypeName], ["Insurance company", customer.insuranceCompanyName], ["Insurance policy no.", customer.insurancePolicyNumber], ["Insurance start date", customer.insuranceStartDate], ["HP", customer.hp], ["Application no.", customer.applicationNumber],
       ...financeFields.map(field => [field.labels[0].querySelector(".customer-field-heading > span").textContent, customer[field.id]])
     ].forEach(([label, value]) => { if (value) { const span = document.createElement("span"); span.textContent = `${label}: ${value}`; fields.append(span); } }); host.append(fields);

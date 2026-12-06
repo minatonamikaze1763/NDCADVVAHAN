@@ -4,12 +4,12 @@ const slice=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexO
 const permission=source.match(/const canManageAccounts = [^;]+;/)[0];
 const visibility=slice('    const accountsTab = $("apkAccountsTab");','    updateMainIdPolicyNotice(user);');
 const select=slice("  function apkSelect(tab) {","  let navSequence = 0;");
-const open=slice("  async function showBusinessAccounts(){","  function apkShowAccount(){");
+const open=slice("  async function showBusinessAccounts(customerId){","  function apkShowAccount(){");
 function setup(user,session=true){
  const nodes=new Map(),calls=[];
  const $=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,dataset:{},setAttribute(k,v){this[k]=v;},removeAttribute(k){delete this[k];},closest:sel=>$("closest:"+sel),querySelector:sel=>$("query:"+sel)});return nodes.get(id);};
  $("apkAccountsTab").hidden=true;
- const workspace={show:async()=>calls.push("show"),hide:()=>calls.push("hide")};
+ const workspace={show:async(id)=>calls.push(id?"show:"+id:"show"),hide:()=>calls.push("hide")};
  const context={user,$,apkProfile:user,apkTab:"home",apkShell:true,apkInit(){},refreshOfflineQueue(){},updateMainIdPolicyNotice(){},navSequence:0,ensureActiveSession:async()=>session,workspaceDialog:message=>calls.push(message),window:{scrollTo(){},NdcBusinessAccounts:{create:()=>{calls.push("create");return workspace;}}},businessAccounts:null,inventoryWorkspace:{hide:()=>calls.push("hide inventory")},request(){},downloadBlob(){},showWorkspace(){calls.push("home");}};
  vm.createContext(context);
  vm.runInContext(permission+"\n"+visibility+"\n"+select+"\n"+open,context);
@@ -50,4 +50,11 @@ test("native logout clears the accounts workspace and hides its tab",()=>{
  const logout=slice("  function showLogin() {","  function showApp()");
  assert.match(logout,/businessAccounts\?\.hide\(\); businessAccounts\?\.root\.remove\(\); businessAccounts=null/);
  assert.match(logout,/\$\("apkAccountsTab"\)\.hidden=true/);
+});
+
+
+test("customer profile shortcut opens the shared Accounts workspace with the exact selected TR ID",async()=>{
+ const {context,calls}=setup({isSubUser:true,permissions:{accountsManagement:true}});
+ const id="0123456789abcdef01234567";await vm.runInContext(`showBusinessAccounts("${id}")`,context);
+ assert.equal(calls.at(-1),"show:"+id);assert.match(source,/receipt.textContent="Record payment"/);assert.match(source,/showBusinessAccounts\(String\(customer._id\)\)/);
 });

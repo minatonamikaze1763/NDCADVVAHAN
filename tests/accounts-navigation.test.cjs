@@ -2,7 +2,7 @@ const {test}=require("node:test"),assert=require("node:assert/strict"),fs=requir
 const source=fs.readFileSync(require("node:path").join(__dirname,"../upload/upload.js"),"utf8");
 const permission=source.match(/const canManageAccounts = [^;]+;/)[0];
 const visibility=source.slice(source.indexOf('for (const id of ["apkAccountsTab","desktopAccountsTab"])'),source.indexOf('    if (!canManageAccounts(user) && apkTab==="accounts")'));
-const open=source.slice(source.indexOf("  async function showBusinessAccounts(){"),source.indexOf("  function apkShowAccount(){"));
+const open=source.slice(source.indexOf("  async function showBusinessAccounts(customerId){"),source.indexOf("  function apkShowAccount(){"));
 function setup(user,session=true){
  const tabs=Object.fromEntries(["apkAccountsTab","desktopAccountsTab"].map(id=>[id,{hidden:true,dataset:{},setAttribute(k,v){this[k]=v;}}]));
  const calls=[];
@@ -26,4 +26,9 @@ test("unauthenticated session cannot open accounting workspace",async()=>{
  const {context,calls}=setup(null,false);
  await vm.runInContext("showBusinessAccounts()",context);
  assert.deepEqual(calls,[]);
+});
+
+
+test("desktop customer profile has a permission-gated exact-customer receipt shortcut",()=>{
+ assert.match(source,/canManageAccounts\(apkProfile\)&&customer.customerPurpose!=="document-upload"/);assert.match(source,/showBusinessAccounts\(String\(customer._id\)\)/);assert.match(source,/businessAccounts.show\(customerId\)/);
 });

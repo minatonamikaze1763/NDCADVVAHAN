@@ -147,12 +147,21 @@ test("account deletion and transaction proof menu use custom dialog and existing
 
 test("Accounts load failure shows a retry, blocks stale actions and restores the selected section",async()=>{
  const fs=require("node:fs"),vm=require("node:vm"),source=fs.readFileSync(require("node:path").join(__dirname,"../upload/business-accounts.js"),"utf8");
- const code=source.slice(source.indexOf(" async function load(){"),source.indexOf("\n return {root,show()"));
+ const code=source.slice(source.indexOf(" async function load(){"),source.indexOf("\n return {root,show("));
  let calls=0,renders=0,clears=0;const button=()=>({disabled:false,textContent:""});
- const state={root:{hidden:false},form:{hidden:false},body:{hidden:false,replaceChildren(){clears++;}},notice:{},loadError:{hidden:true},loadErrorMessage:{},refresh:button(),add:button(),exportBtn:button(),reloadData:button(),generation:0,erpReady:true,actionsReady:true,rows:[{old:true}],displayChart:new Map(),rowIndex:new Map(),lastPreview:()=>{},path:"/api/upload-portal/business-accounts",section:"financials",request:async(path,options)=>{assert.equal(options.cache,"no-store");calls++;if(calls===1)throw Error("Failed to fetch");return{records:[{id:"saved"}],masterVersion:2,actionsVersion:1};},render(){renders++;}};
+ const state={root:{hidden:false},form:{hidden:false},body:{hidden:false,replaceChildren(){clears++;}},notice:{},loadError:{hidden:true},loadErrorMessage:{},refresh:button(),add:button(),exportBtn:button(),reloadData:button(),generation:0,erpReady:true,actionsReady:true,customerReady:false,rows:[{old:true}],displayChart:new Map(),rowIndex:new Map(),lastPreview:()=>{},path:"/api/upload-portal/business-accounts",section:"financials",request:async(path,options)=>{assert.equal(options.cache,"no-store");calls++;if(calls===1)throw Error("Failed to fetch");return{records:[{id:"saved"}],masterVersion:2,actionsVersion:1};},render(){renders++;}};
  vm.createContext(state);vm.runInContext(code,state);
  await vm.runInContext("load()",state);
  assert.equal(state.loadError.hidden,false);assert.match(state.loadErrorMessage.textContent,/Check your internet connection/);assert.equal(state.body.hidden,true);assert.equal(state.reloadData.textContent,"Reload data");assert.equal(state.reloadData.disabled,false);assert.equal(state.add.disabled,true);assert.equal(state.exportBtn.disabled,true);assert.equal(state.notice.textContent,"");assert.equal(clears,1);
  state.reloadData.onclick();await new Promise(resolve=>setImmediate(resolve));
  assert.equal(calls,2);assert.equal(renders,1);assert.equal(state.section,"financials");assert.equal(state.loadError.hidden,true);assert.equal(state.body.hidden,false);assert.equal(state.add.disabled,false);assert.equal(state.exportBtn.disabled,false);assert.equal(state.rows[0].id,"saved");
+});
+
+
+test("TR receipt appears in customer ledger, cash book, and invoice allocation without double counting revenue",()=>{
+ const {financials,summarize}=require("../upload/business-accounts.js"),customerId="0123456789abcdef01234567",ledger="TR:"+customerId,date="2026-12-06";
+ const rows=[{type:"ledger",description:ledger,displayName:"Customer · CH12345",ledgerGroup:"Receivables",date},{type:"sale",sourceKind:"trInvoice",customerId,date,party:"Customer",reference:"INV/1",partyLedger:ledger,amount:8474576,cgst:762712,sgst:762712,igst:0,paid:0},{type:"voucher",sourceKind:"trReceipt",customerId,date,party:"Renamed customer",reference:"TR/1",voucherType:"receipt",entryKind:"receipt",lines:[{account:"Cash",debit:5000000,credit:0},{account:"Bank",debit:5000000,credit:0},{account:ledger,debit:0,credit:10000000}]}];
+ const books=financials(rows,"2026-12"),balance=name=>books.accounts.find(a=>a.name===name).balance;
+ assert.equal(balance(ledger),0);assert.equal(balance("Cash"),5000000);assert.equal(balance("Bank"),5000000);assert.equal(books.income,8474576);assert.equal(books.trialDifference,0);assert.equal(summarize(rows,"2026-12",date).outstanding.length,0);
+ rows[2].voidedAt=date;assert.equal(financials(rows,"2026-12").accounts.find(a=>a.name===ledger).balance,10000000);
 });
