@@ -1324,6 +1324,26 @@
     if (logoutWarning) status($("loginStatus"), logoutWarning, "error");
     logoutInProgress = false;
   });
+  // The names-only catalogue is refreshed on every customer form open. Do not expose account balances.
+  let financierLoadSeq=0, savedFinancierName="";
+  const financierStatus=document.createElement("span"),financierRetry=document.createElement("button");
+  financierStatus.className="muted";financierStatus.setAttribute("role","status");financierRetry.type="button";financierRetry.className="secondary";financierRetry.textContent="Reload financiers";financierRetry.hidden=true;
+  $("financerField").append(financierStatus,financierRetry);
+  async function loadFinancierOptions(saved="",previous="") {
+    const seq=++financierLoadSeq,session=token,select=$("financerName");savedFinancierName=saved;
+    select.replaceChildren(new Option("Loading financiers…",""));financierStatus.textContent="Loading finance-company ledgers…";financierRetry.hidden=true;
+    const retainSaved=()=>{if(saved&&!Array.from(select.options).some(o=>o.value===saved))select.add(new Option(saved+" (saved value)",saved));};
+    try {
+      const data=await request("/api/upload-portal/financiers",{cache:"no-store"});if(seq!==financierLoadSeq||!session||token!==session)return;
+      if(!Array.isArray(data.financiers))throw Error("Invalid financier catalogue");
+      select.replaceChildren(new Option("Select financer",""));for(const name of data.financiers)if(typeof name==="string"&&name)select.add(new Option(name,name));retainSaved();select.value=previous||saved;if(!select.value&&saved)select.value=saved;
+      financierStatus.textContent=data.financiers.length?"":"No active finance company ledgers. Ask your administrator to add one under Accounts → Receivables → Finance companies.";financierRetry.hidden=!!data.financiers.length;
+    } catch {
+      if(seq!==financierLoadSeq||token!==session)return;
+      select.replaceChildren(new Option("Financiers unavailable — reload",""));retainSaved();select.value=saved;financierStatus.textContent="Unable to load finance-company ledgers. Reload to try again.";financierRetry.hidden=false;
+    }
+  }
+  financierRetry.onclick=()=>void loadFinancierOptions(savedFinancierName,$("financerName").value);
   function syncFinancerField() {
     const financing = $("customerPurpose").value !== "document-upload" && $("paymentMode").value === "Finance";
     $("financerField").hidden = !financing;
@@ -1566,6 +1586,8 @@
         editingCustomerPurpose = null;
         $("customerForm").reset(); if ($("manufacturer")) $("manufacturer").value = configuredManufacturer;
         $("customerPurpose").value = defaultCustomerPurpose;
+        await loadFinancierOptions();
+        if (!token || token !== settingsToken) return;
         syncFinancerField();
         syncAddressFields();
         syncDistrictOptions();
@@ -2703,7 +2725,7 @@
     const titleBlock = document.createElement("div"); titleBlock.className = "customer-title-block"; const title = document.createElement("h2"); title.textContent = customer.customerName + " - " + customer.chassisNumber;
     const created = document.createElement("p"); created.className = "customer-created-date"; created.textContent = `Created ${formatRecordCreatedAt(customer.createdAt)}` + (customer.createdBy ? ` · By ${customer.createdBy}` : "") + (customer.modifiedBy ? ` · Last modified by ${customer.modifiedBy}` : ""); titleBlock.append(title, created);
     const controls = document.createElement("div"); controls.className = "customer-controls";
-    const edit = document.createElement("button"); edit.type = "button"; edit.className = "quiet"; setIconButton(edit, "edit", "Edit details"); edit.addEventListener("click", async () => { if (!(await ensureActiveSession())) return; restorePurposeFieldStates(); editingCustomerId = customer._id; editingCustomerPurpose = customer.customerPurpose || "tr-and-documents-upload"; $("customerForm").reset(); if ($("manufacturer")) $("manufacturer").value = configuredManufacturer; $("customerPurpose").value = editingCustomerPurpose; for (const key of ["specialNumberSelection", "customerName", "registrationNumber", "careOfName", "dateOfBirth", "birthYear", "gender", "relationshipType", "stateName", "ownershipType", "chassisNumber", "engineNumber", "mobileNumber", "alternateMobileNumber", "email", "panNumber", "aadhaarNumber", "addressFillType", "houseNumber", "villageTown", "landmark", "pincode", "paymentMode", "financerName", "insuranceType", "insuranceCompany", "insurancePolicyNumber", "insuranceStartDate", "ownerCategory", "applicationNumber", "invoiceNumber", "invoiceDate", "saleDate", "vehicleModel", "variant", "manufacturer", "vehicleColor", "manufacturingMonthYear", "hsnCode", "fuelType", "hypothecationStatus", "purchaseAmount", "exShowroomPrice", "invoiceAmount", "onRoadPrice", "insuranceAmount", "roadTax", "registrationCharges"]) $(key).value = customer[key] ?? (key === "ownershipType" ? "Individual" : key === "addressFillType" ? "2" : key === "insuranceType" ? "2" : key === "ownerCategory" ? "7" : ""); for (const field of financeFields) field.value = customer[field.id] ?? ""; $("stateName").value = customer.stateName || "Telangana"; syncDistrictOptions(customer.districtCode || ""); syncMandalOptions(customer.talukaCode, customer.talukaName); $("aadhaarNumber").value = formatAadhaar($("aadhaarNumber").value); syncFinancerField(); syncAddressFields(); syncCustomerPurpose(); updateVehicleTaxPreview(); $("dialogEyebrow").textContent = "EDIT CUSTOMER"; $("dialogTitle").textContent = "Edit customer"; $("customerFormSubmit").textContent = "Save changes"; status($("createStatus"), ""); $("customerDialog").showModal(); });
+    const edit = document.createElement("button"); edit.type = "button"; edit.className = "quiet"; setIconButton(edit, "edit", "Edit details"); edit.addEventListener("click", async () => { if (!(await ensureActiveSession())) return; restorePurposeFieldStates(); editingCustomerId = customer._id; editingCustomerPurpose = customer.customerPurpose || "tr-and-documents-upload"; $("customerForm").reset(); if ($("manufacturer")) $("manufacturer").value = configuredManufacturer; $("customerPurpose").value = editingCustomerPurpose; const financierSession=token; await loadFinancierOptions(customer.financerName||""); if (!token || token!==financierSession) return; for (const key of ["specialNumberSelection", "customerName", "registrationNumber", "careOfName", "dateOfBirth", "birthYear", "gender", "relationshipType", "stateName", "ownershipType", "chassisNumber", "engineNumber", "mobileNumber", "alternateMobileNumber", "email", "panNumber", "aadhaarNumber", "addressFillType", "houseNumber", "villageTown", "landmark", "pincode", "paymentMode", "financerName", "insuranceType", "insuranceCompany", "insurancePolicyNumber", "insuranceStartDate", "ownerCategory", "applicationNumber", "invoiceNumber", "invoiceDate", "saleDate", "vehicleModel", "variant", "manufacturer", "vehicleColor", "manufacturingMonthYear", "hsnCode", "fuelType", "hypothecationStatus", "purchaseAmount", "exShowroomPrice", "invoiceAmount", "onRoadPrice", "insuranceAmount", "roadTax", "registrationCharges"]) $(key).value = customer[key] ?? (key === "ownershipType" ? "Individual" : key === "addressFillType" ? "2" : key === "insuranceType" ? "2" : key === "ownerCategory" ? "7" : ""); for (const field of financeFields) field.value = customer[field.id] ?? ""; $("stateName").value = customer.stateName || "Telangana"; syncDistrictOptions(customer.districtCode || ""); syncMandalOptions(customer.talukaCode, customer.talukaName); $("aadhaarNumber").value = formatAadhaar($("aadhaarNumber").value); syncFinancerField(); syncAddressFields(); syncCustomerPurpose(); updateVehicleTaxPreview(); $("dialogEyebrow").textContent = "EDIT CUSTOMER"; $("dialogTitle").textContent = "Edit customer"; $("customerFormSubmit").textContent = "Save changes"; status($("createStatus"), ""); $("customerDialog").showModal(); });
     const close = document.createElement("button"); close.type = "button"; close.className = "quiet"; setIconButton(close, "close", "Close customer"); close.addEventListener("click", () => {
       if (!hasUnsavedEditorChanges(host)) {
         closeCustomerEditor(host);

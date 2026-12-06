@@ -179,3 +179,18 @@ test("finance pending report, customer ledger and bank reconcile across partial 
  assert.equal(balance(customer),0);assert.equal(balance(fin),0);assert.equal(balance(bank),8000000);assert.equal(balance("Cash"),2000000);assert.equal(b.income,10000000);assert.equal(b.trialDifference,0);assert.equal(summarize(entries,"2026-12",date).outstanding.length,0);
  rest.voidedAt="2026-12-07";assert.equal(financePending(entries)[0].pending,5000000);assert.equal(financials(entries,"2026-12").accounts.find(a=>a.name===fin).balance,5000000);
 });
+
+
+test("both desktop and APK read current financier names and preserve saved values on retry",async()=>{
+ const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+ for(const relative of ["../upload/upload.js","../Apk/app/src/main/assets/experimental-upload.js"]){
+  const source=fs.readFileSync(path.join(__dirname,relative),"utf8"),start=source.indexOf("  // The names-only catalogue"),end=source.indexOf("  function syncFinancerField()",start);assert.ok(start>=0&&end>start);
+  class Option{constructor(text,value){this.text=text;this.value=value;}} let options=[],value="",failed=false,names=["New Local Finance","TVS Credit Services"],calls=0;
+  const select={get options(){return options;},get value(){return value;},set value(v){value=options.some(o=>o.value===v)?v:"";},replaceChildren(...x){options=x;value="";},add(o){options.push(o);}};const status={};
+  const context={token:"tenant-token",Option,$:id=>id==="financerName"?select:{append(){}},document:{createElement:()=>({setAttribute(){}})},request:async(url,opt)=>{assert.equal(url,"/api/upload-portal/financiers");assert.equal(opt.cache,"no-store");calls++;if(failed)throw Error("Failed to fetch");return{financiers:names};}};vm.createContext(context);vm.runInContext(source.slice(start,end),context);
+  await vm.runInContext('loadFinancierOptions()',context);assert.deepEqual(options.map(o=>o.value),["",...names]);
+  names=["Renamed Finance"];await vm.runInContext('loadFinancierOptions("TVS Credit Services")',context);assert.equal(select.value,"TVS Credit Services");assert.ok(options.some(o=>o.value==="Renamed Finance"));
+  failed=true;await vm.runInContext('loadFinancierOptions("TVS Credit Services")',context);assert.equal(select.value,"TVS Credit Services");assert.equal(vm.runInContext('financierRetry.hidden',context),false);assert.equal(calls,3);
+  assert.match(source,/await loadFinancierOptions\(\);/);assert.match(source,/await loadFinancierOptions\(customer\.financerName\|\|""\)/);
+ }
+});
