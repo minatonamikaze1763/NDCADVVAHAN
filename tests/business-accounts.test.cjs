@@ -143,3 +143,16 @@ test("account deletion and transaction proof menu use custom dialog and existing
  assert.match(source,/window\.pdfjsLib/);
  assert.match(source,/async function previewProof[\s\S]*?cache:"no-store"\},true\)/);
 });
+
+
+test("Accounts load failure shows a retry, blocks stale actions and restores the selected section",async()=>{
+ const fs=require("node:fs"),vm=require("node:vm"),source=fs.readFileSync(require("node:path").join(__dirname,"../upload/business-accounts.js"),"utf8");
+ const code=source.slice(source.indexOf(" async function load(){"),source.indexOf("\n return {root,show()"));
+ let calls=0,renders=0,clears=0;const button=()=>({disabled:false,textContent:""});
+ const state={root:{hidden:false},form:{hidden:false},body:{hidden:false,replaceChildren(){clears++;}},notice:{},loadError:{hidden:true},loadErrorMessage:{},refresh:button(),add:button(),exportBtn:button(),reloadData:button(),generation:0,erpReady:true,actionsReady:true,rows:[{old:true}],displayChart:new Map(),rowIndex:new Map(),lastPreview:()=>{},path:"/api/upload-portal/business-accounts",section:"financials",request:async(path,options)=>{assert.equal(options.cache,"no-store");calls++;if(calls===1)throw Error("Failed to fetch");return{records:[{id:"saved"}],masterVersion:2,actionsVersion:1};},render(){renders++;}};
+ vm.createContext(state);vm.runInContext(code,state);
+ await vm.runInContext("load()",state);
+ assert.equal(state.loadError.hidden,false);assert.match(state.loadErrorMessage.textContent,/Check your internet connection/);assert.equal(state.body.hidden,true);assert.equal(state.reloadData.textContent,"Reload data");assert.equal(state.reloadData.disabled,false);assert.equal(state.add.disabled,true);assert.equal(state.exportBtn.disabled,true);assert.equal(state.notice.textContent,"");assert.equal(clears,1);
+ state.reloadData.onclick();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls,2);assert.equal(renders,1);assert.equal(state.section,"financials");assert.equal(state.loadError.hidden,true);assert.equal(state.body.hidden,false);assert.equal(state.add.disabled,false);assert.equal(state.exportBtn.disabled,false);assert.equal(state.rows[0].id,"saved");
+});

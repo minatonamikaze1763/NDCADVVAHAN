@@ -58,3 +58,9 @@ body:has(#ndcBusinessAccounts:not([hidden])) #appView :is(.intro,.workspace-star
 .ba-proof-preview .ba-proof-pdf-content{display:block;overflow:auto;min-height:0;background:#ddd}
 .ba-proof-preview .ba-proof-pager{position:sticky;top:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px;background:#191815;color:#f5e7c3;z-index:1}
 .ba-proof-preview .ba-proof-pdf-content canvas{display:block;width:100%;height:auto;margin:0 auto;background:#fff}
+
+
+/* Accounts recovery panel: existing themed card and primary action. */
+#ndcBusinessAccounts .ba-load-error{max-width:460px;margin:20px auto;text-align:center;justify-items:center;padding:24px 16px}
+#ndcBusinessAccounts .ba-load-error p{margin:0;line-height:1.5;overflow-wrap:anywhere}
+#ndcBusinessAccounts .ba-load-error button{width:100%;max-width:240px;min-height:42px;margin-top:8px}

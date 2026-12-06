@@ -167,7 +167,9 @@ function create({request,downloadBlob}){
  const nav=el("div",null,"ba-tabs"),body=el("div"),notice=el("p",null,"ba-message");notice.setAttribute("role","status");
  const tabs={vouchers:"Entries",ledgers:"Master of accounts",financials:"Reports",register:"Controls",exports:"Exports"};
  for(const [k,v] of Object.entries(tabs)){const b=el("button",v,"quiet");b.dataset.key=k;b.onclick=()=>{section=k;render();};nav.append(b);}
- root.append(nav,notice,body);
+ const loadError=el("section",null,"ba-card ba-load-error"),loadErrorTitle=el("strong","Unable to load accounts"),loadErrorMessage=el("p","","muted"),reloadData=el("button","Reload data","primary");
+ loadError.hidden=true;loadError.setAttribute("role","alert");reloadData.type="button";loadError.append(loadErrorTitle,loadErrorMessage,reloadData);
+ root.append(nav,notice,loadError,body);
  const form=el("form",null,"ba-form");form.hidden=true;root.insertBefore(form,nav);
  const fields={};let editing=null;
  function field(key,title,type="text",options){
@@ -552,8 +554,28 @@ function create({request,downloadBlob}){
  function csvCell(v){let s=String(v??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
  function downloadCsv(values,name){downloadBlob(new Blob(["\ufeff",values.map(row=>row.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),name);}
  exportBtn.onclick=()=>{if(lastPreview)lastPreview();else{section="exports";render();}};
- async function load(){const seq=++generation;erpReady=false;actionsReady=false;notice.textContent="Loading accounts…";refresh.disabled=add.disabled=exportBtn.disabled=true;try{const data=await request(path,{cache:"no-store"});if(seq!==generation||root.hidden)return;rows=data.records||[];erpReady=data.masterVersion===2;actionsReady=data.actionsVersion===1;render();notice.textContent=erpReady?(actionsReady?"":"Edit/delete requires the latest server update."):"Read-only: server ERP update required before posting. Refresh after deployment.";}catch(e){if(seq===generation){erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent=e.message;}}finally{if(seq===generation)refresh.disabled=add.disabled=exportBtn.disabled=false;}}
- return {root,show(){root.hidden=false;return load();},hide(){++generation;for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;form.hidden=true;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent="";}};
+ async function load(){
+   const seq=++generation;erpReady=false;actionsReady=false;form.hidden=true;body.hidden=true;notice.textContent="Loading accounts…";
+   refresh.disabled=add.disabled=exportBtn.disabled=reloadData.disabled=true;reloadData.textContent="Reloading…";
+   try{
+     const data=await request(path,{cache:"no-store"});if(seq!==generation||root.hidden)return;
+     if(!Array.isArray(data?.records))throw Error("The server did not return valid account data.");
+     rows=data.records;erpReady=data.masterVersion===2;actionsReady=data.actionsVersion===1;render();loadError.hidden=true;body.hidden=false;
+     notice.textContent=erpReady?(actionsReady?"":"Edit/delete requires the latest server update."):"Read-only: server ERP update required before posting. Refresh after deployment.";
+   }catch(e){
+     if(seq!==generation||root.hidden)return;
+     erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();lastPreview=null;notice.textContent="";
+     const message=String(e?.message||"");
+     loadErrorMessage.textContent=/failed to fetch|networkerror|network error|load failed|failed to load resource|fetch failed|connection|timed? ?out/i.test(message)||!message
+       ?"Check your internet connection and reload your accounts data. Your saved records are not affected."
+       :message+" Select Reload data to try again.";
+     loadError.hidden=false;
+   }finally{
+     if(seq===generation&&!root.hidden){refresh.disabled=reloadData.disabled=false;reloadData.textContent="Reload data";add.disabled=exportBtn.disabled=body.hidden;}
+   }
+ }
+ reloadData.onclick=()=>{if(!reloadData.disabled)void load();};
+ return {root,show(){root.hidden=false;return load();},hide(){++generation;for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;form.hidden=true;loadError.hidden=true;body.hidden=true;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent="";}};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports={summarize,tasks,chartOf,journalOf,financials,masterOf,masterPath,xlsxBytes,proofAction,validProofFile,GROUPS,STANDARD};
 else window.NdcBusinessAccounts={create};
