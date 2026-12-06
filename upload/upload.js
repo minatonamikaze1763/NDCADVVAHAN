@@ -642,7 +642,15 @@
     applyEmployeeUiPermissions(user);
     
     apkInit();apkProfile=user||null;
-    for (const id of ["apkAccountsTab","desktopAccountsTab"]) if ($(id)) $(id).hidden=!canManageAccounts(user);
+    for (const id of ["apkAccountsTab","desktopAccountsTab"]) {
+      const tab = $(id);
+      if (!tab) continue;
+      tab.hidden = !user;
+      const restricted = !!user && !canManageAccounts(user);
+      tab.dataset.restricted = String(restricted);
+      tab.title = restricted ? "Accounts Management permission required" : "Business accounts";
+      tab.setAttribute("aria-label", restricted ? "Accounts (permission required)" : "Accounts");
+    }
     if (!canManageAccounts(user) && apkTab==="accounts") { businessAccounts?.hide(); showWorkspace(); }
     updateMainIdPolicyNotice(user);
     const u=apkProfile||{};
@@ -800,7 +808,11 @@
   }
   async function showBusinessAccounts(){
     const sequence=++navSequence;
-    if (!(await ensureActiveSession()) || sequence!==navSequence || !canManageAccounts(apkProfile)) return;
+    if (!(await ensureActiveSession()) || sequence!==navSequence) return;
+    if (!canManageAccounts(apkProfile)) {
+      void workspaceDialog("Your Sub ID needs Accounts Management permission. Ask your administrator to enable it in the customer panel under Manage Sub IDs → Access Permissions, then reopen Accounts.", {title:"Accounts access restricted"});
+      return;
+    }
     try {
       if (!window.NdcBusinessAccounts?.create) throw Error("Accounts workspace unavailable. Refresh and retry.");
       if (!businessAccounts) businessAccounts=window.NdcBusinessAccounts.create({request,downloadBlob});
