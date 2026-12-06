@@ -1,0 +1,15 @@
+#ndcBusinessAccounts[hidden],#ndcBusinessAccounts [hidden],#apkAccountsTab[hidden],#desktopAccountsTab[hidden]{display:none!important}
+body:has(#ndcBusinessAccounts:not([hidden])) #appView :is(.intro,.workspace-start-card,.search-card,#customerView,#settingsView,#apkAccount,.workspace-dashboard,.workspace-use-section,#apkStats,#apkEmployeeStats,#ndcMainIdNotice){display:none!important}
+#ndcBusinessAccounts{width:100%;max-width:1280px;margin:0 auto;padding:18px 0 96px;box-sizing:border-box;color:inherit;min-width:0}
+#ndcBusinessAccounts h2{font-size:clamp(27px,4vw,36px);margin:4px 0}#ndcBusinessAccounts h3{font-size:18px;margin:22px 0 12px}
+.ba-eyebrow{font-size:11px;letter-spacing:.14em;color:#e4c46f;font-weight:700}.ba-heading{margin-bottom:16px}
+.ba-toolbar,.ba-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.ba-tabs{border-bottom:1px solid #6e5a353f;padding-bottom:8px}.ba-tabs button[aria-current=page]{color:#e8ca77;border-color:#ad914c;background:#3d321c}
+.ba-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+.ba-card{display:grid;gap:8px;border:1px solid #77613b55;background:#191815;border-radius:14px;padding:16px;min-width:0}.ba-card strong{font-size:clamp(18px,3vw,25px);overflow-wrap:anywhere;color:#f5e7c3}
+.ba-scroll{max-width:100%;overflow-x:auto;border:1px solid #77613b55;border-radius:12px;margin:12px 0}
+.ba-scroll table{border-collapse:collapse;width:100%;font-size:13px;text-align:left}.ba-scroll :is(th,td){padding:12px;min-width:110px;border-bottom:1px solid #77613b33;vertical-align:top;overflow-wrap:anywhere}.ba-scroll th{background:#252219;color:#ead29a;white-space:nowrap}.ba-scroll td button{min-width:100px}
+.ba-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;padding:16px;border:1px solid #77613b88;border-radius:14px;background:#191815}
+.ba-form label{display:grid;gap:6px;font-size:13px;color:#e3d6b9}.ba-form :is(input,select),.ba-toolbar input,#ndcBusinessAccounts select{max-width:100%;min-width:0;box-sizing:border-box}
+.ba-message{color:#efd38a;min-height:1em;overflow-wrap:anywhere}.ba-toolbar a{color:#e8ca77}
+@media(max-width:680px){#ndcBusinessAccounts{padding:12px 0 105px}.ba-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ba-card{padding:12px}.ba-toolbar button,.ba-tabs button{min-height:42px;font-size:12px}.ba-form{grid-template-columns:1fr}#apkBottomNav button{min-width:0;font-size:11px!important;padding-inline:2px!important}#apkBottomNav svg{width:22px!important;height:22px!important}}
