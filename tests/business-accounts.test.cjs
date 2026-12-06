@@ -75,3 +75,26 @@ test("invoice allocations are not double-counted for repeated references; unmatc
  assert.equal(s.outstanding.find(x=>x.row.party==="Customer").documents,2);
  assert.equal(s.outstanding.find(x=>x.row.party==="Other").due,-1000);
 });
+
+
+test("master folders and nested posting accounts preserve classification",()=>{
+ const {masterOf,masterPath}=require("../upload/business-accounts");
+ const rows=[{type:"master",description:"Banks",ledgerGroup:"Cash & bank",parentMaster:"Cash & bank"},{type:"master",description:"Current",ledgerGroup:"Cash & bank",parentMaster:"Banks"},{type:"ledger",description:"Account A",ledgerGroup:"Cash & bank",parentMaster:"Current"}];
+ assert.equal(masterPath(masterOf(rows),"Current"),"Cash & bank / Banks / Current");
+ assert.equal(chartOf(rows).get("Account A").parent,"Current");
+ assert.equal(chartOf(rows).has("Banks"),false);
+});
+test("simple entries feed financial reports and respect as-of cutoff",()=>{
+ const voucher=(entryKind,date,dr,cr,n)=>({type:"voucher",entryKind,date,lines:[{account:dr,debit:n,credit:0},{account:cr,debit:0,credit:n}]});
+ const rows=[voucher("opening","2026-12-01","Bank","Opening balance equity",100000),voucher("income","2026-12-02","Bank","Sales",40000),voucher("expense","2026-12-04","Operating expenses","Bank",10000),voucher("income","2026-12-10","Bank","Sales",20000)];
+ const report=financials(rows,"2026-12","2026-12-05");
+ assert.equal(report.profit,30000);assert.equal(report.assets,130000);assert.equal(report.equity,130000);assert.equal(report.variance,0);
+ assert.equal(report.trialDifference,0);assert.equal(journalOf(rows)[1].type,"income");
+});
+test("Excel export creates ZIP/OOXML rather than renaming CSV",async()=>{
+ const {xlsxBytes}=require("../upload/business-accounts");
+ const blob=xlsxBytes(["Amount","Description"],[["₹100.00","=1+1"]],"Report");
+ const b=Buffer.from(await blob.arrayBuffer());
+ assert.equal(blob.type,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+ assert.equal(b.readUInt32LE(0),0x04034b50);assert.ok(b.includes(Buffer.from("<v>100</v>")));assert.ok(b.includes(Buffer.from("> =1+1<".trim().replace("> ",">"))));
+});

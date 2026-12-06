@@ -24,3 +24,14 @@ body:has(#ndcBusinessAccounts:not([hidden])) #appView :is(.intro,.workspace-star
 .ba-tabs button{min-height:42px}
 #ndcBusinessAccounts .ba-scroll th,#ndcBusinessAccounts .ba-scroll td{white-space:normal}
 @media(max-width:680px){.ba-journal-line{grid-template-columns:repeat(2,minmax(0,1fr))}.ba-journal-line label:first-child{grid-column:1/-1}.ba-journal-line button{grid-column:1/-1;justify-self:start}.ba-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ba-tabs button{width:100%;white-space:normal;padding:8px}}
+
+
+/* Master folders and cached report preview, shared with the APK. */
+#ndcBusinessAccounts .ba-preview{min-width:0;margin:16px 0}
+#ndcBusinessAccounts .ba-preview h3{margin:0}
+#ndcBusinessAccounts .ba-preview .ba-scroll :is(th,td){white-space:nowrap;overflow-wrap:normal}
+#ndcBusinessAccounts .ba-preview .ba-scroll :is(th,td):first-child{min-width:48px}
+#ndcBusinessAccounts .ba-tree{display:grid;gap:8px;margin:16px 0}
+#ndcBusinessAccounts .ba-tree details{border:1px solid #77613b55;border-radius:8px;padding:10px;margin:5px 0 5px 10px}
+#ndcBusinessAccounts .ba-tree summary{cursor:pointer;color:inherit;font-weight:600;padding:6px}
+#ndcBusinessAccounts .ba-ledger{display:block;margin:4px 0 4px 16px;text-align:start;max-width:100%;white-space:normal;overflow-wrap:anywhere}
