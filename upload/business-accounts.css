@@ -50,3 +50,11 @@ body:has(#ndcBusinessAccounts:not([hidden])) #appView :is(.intro,.workspace-star
 #ndcBusinessAccounts .ba-folder-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:start}
 #ndcBusinessAccounts .ba-folder-row>.ba-row-menu{margin-top:5px}
 #ndcBusinessAccounts .ba-folder-row>details:not(.ba-row-menu){min-width:0}
+
+
+/* Accounting proof viewer uses the existing full-screen document preview. */
+.ba-action-dialog input[type=file]{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.ba-proof-preview .ba-proof-status{padding:16px;text-align:center;align-self:center}
+.ba-proof-preview .ba-proof-pdf-content{display:block;overflow:auto;min-height:0;background:#ddd}
+.ba-proof-preview .ba-proof-pager{position:sticky;top:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px;background:#191815;color:#f5e7c3;z-index:1}
+.ba-proof-preview .ba-proof-pdf-content canvas{display:block;width:100%;height:auto;margin:0 auto;background:#fff}

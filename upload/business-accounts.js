@@ -152,6 +152,9 @@ function xlsxBytes(headers,rows,title){
  const end=buffer(22),count=Object.keys(files).length;end.u32(0,0x06054b50);end.u16(8,count);end.u16(10,count);end.u32(12,centralSize);end.u32(16,offset);
  return new Blob([...parts,...central,end.bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
 }
+const PROOF_EXT={"application/pdf":"pdf","image/png":"png","image/jpeg":"jpg"};
+function proofAction(record){return record.proofMime?{label:"Preview proof",disabled:false}:{label:"Attach proof",disabled:!!record.voidedAt};}
+function validProofFile(file){return !!file&&file.size>0&&file.size<=1048576&&Object.hasOwn(PROOF_EXT,file.type);}
 function create({request,downloadBlob}){
  const root=el("section",null,"ba-root");root.id="ndcBusinessAccounts";root.hidden=true;
  document.getElementById("appView").append(root);
@@ -280,14 +283,75 @@ function create({request,downloadBlob}){
    const summary=el("summary","⋮");summary.setAttribute("aria-label",label);details.append(summary);
    const list=el("div",null,"ba-menu-items");for(const [name,fn,disabled] of items){const b=el("button",name,name==="Delete"?"ba-delete quiet":"quiet");b.type="button";b.disabled=!!disabled;b.onclick=e=>{e.stopPropagation();details.open=false;fn?.();};list.append(b);}details.append(list);return details;
  }
- async function mutate(suffix,payload,message){
-   if(!actionsReady||busy){notice.textContent="Accounting actions require the latest server update.";return;}
-   busy=true;const seq=generation;try{await request(path+suffix,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});if(seq===generation){await load();if(erpReady&&!root.hidden)notice.textContent=message;}}catch(e){if(seq===generation)notice.textContent=e.message;}finally{busy=false;}
+ // The same custom dialog classes used by the inventory deletion/reversal flow.
+ const accountDialogs=new Set();
+ function showAccountDialog(dialog){
+   accountDialogs.add(dialog);document.body.append(dialog);
+   dialog.addEventListener("close",()=>{accountDialogs.delete(dialog);dialog.remove();},{once:true});dialog.showModal();
  }
+ async function mutate(suffix,payload,message,onError=error=>{notice.textContent=error;}){
+   if(!actionsReady||busy){onError(busy?"Another accounting change is in progress.":"Accounting actions require the latest server update.");return false;}
+   busy=true;const seq=generation;
+   try{await request(path+suffix,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});if(seq===generation){await load();if(erpReady&&!root.hidden)notice.textContent=message;}return true;}
+   catch(e){if(seq===generation)onError(e.message||"Accounting action failed.");return false;}finally{busy=false;}
+ }
+ function deleteDialog(r,isMaster){
+   const dialog=el("dialog",null,"inv-dialog inv-history-dialog ba-action-dialog"),form=el("form"),title=el("h2",isMaster?"Delete account master":"Delete transaction");
+   dialog.setAttribute("aria-label",title.textContent);
+   const guidance=el("p",isMaster?"Delete "+(r.displayName||r.description)+". Linked transactions and folders containing children cannot be deleted.":"Remove this entire transaction from both debit and credit accounts and all reports.","muted");
+   const warning=el("p","The original record and reason will remain in audit history.","inv-delete-warning");
+   const label=el("label","Reason for deletion"),reason=el("input");reason.type="text";reason.placeholder="Explain why this record is being deleted";reason.required=true;reason.maxLength=500;label.append(reason);
+   const actions=el("div",null,"inv-dialog-actions"),cancel=el("button","Cancel","secondary"),save=el("button","Delete","primary inv-delete-confirm"),status=el("p","","muted");status.setAttribute("role","alert");
+   cancel.type="button";cancel.onclick=()=>dialog.close();save.type="submit";actions.append(cancel,save);form.append(title,guidance,warning,label,status,actions);dialog.append(form);
+   dialog.addEventListener("cancel",e=>{if(save.disabled)e.preventDefault();});showAccountDialog(dialog);reason.focus();
+   form.onsubmit=async e=>{e.preventDefault();const why=reason.value.trim();if(!why){status.textContent="Enter a deletion reason.";return;}save.disabled=cancel.disabled=true;status.textContent="Deleting…";
+     const ok=await mutate(isMaster?"/master/delete":"/void",{id:r._id,revision:r.revision||0,reason:why},isMaster?"Master deleted.":"Transaction deleted from all linked ledgers.",error=>{status.textContent=error;});
+     if(ok){if(dialog.open)dialog.close();}else{save.disabled=cancel.disabled=false;}
+   };
+ }
+ function attachProof(r){
+   const dialog=el("dialog",null,"inv-dialog inv-history-dialog ba-action-dialog"),form=el("form"),title=el("h2","Attach supporting proof");
+   dialog.setAttribute("aria-label","Attach supporting proof");
+   const guidance=el("p","Select a PDF, PNG or JPEG file up to 1 MB. Saved proof is kept with the accounting record and cannot be overwritten.","muted"),label=el("label","Proof file"),picker=el("input");picker.type="file";picker.accept=Object.keys(PROOF_EXT).join(",");picker.required=true;label.append(picker);
+   const status=el("p","","muted"),actions=el("div",null,"inv-dialog-actions"),cancel=el("button","Cancel","secondary"),save=el("button","Attach proof","primary");status.setAttribute("role","alert");cancel.type="button";cancel.onclick=()=>dialog.close();save.type="submit";actions.append(cancel,save);form.append(title,guidance,label,status,actions);dialog.append(form);
+   dialog.addEventListener("cancel",e=>{if(save.disabled)e.preventDefault();});showAccountDialog(dialog);
+   form.onsubmit=async e=>{e.preventDefault();const file=picker.files[0];if(!validProofFile(file)){status.textContent="Choose a PDF, PNG or JPEG up to 1 MB.";return;}
+     if(busy){status.textContent="Another accounting change is in progress.";return;}busy=true;save.disabled=cancel.disabled=picker.disabled=true;status.textContent="Attaching proof…";const seq=generation;
+     try{await request(path+"/proof?id="+encodeURIComponent(r._id),{method:"POST",headers:{"Content-Type":file.type},body:file});if(dialog.open)dialog.close();if(seq===generation){await load();if(erpReady&&!root.hidden)notice.textContent="Proof attached. Select Preview proof to view it.";}}
+     catch(error){status.textContent=error.message||"Unable to attach proof.";save.disabled=cancel.disabled=picker.disabled=false;}finally{busy=false;}
+   };
+ }
+ async function previewProof(r){
+   const mime=r.proofMime,ext=PROOF_EXT[mime];if(!ext){notice.textContent="Unsupported proof format.";return;}
+   // Match the existing fullscreen document viewer; use the bundled PDF.js renderer
+   // on Android, where embedding a PDF in an iframe is not reliably supported.
+   const dialog=el("dialog",null,"native-preview-dialog ba-proof-preview"),header=el("header",null,"native-preview-header"),title=el("strong","Account proof · "+(r.description||"Document"),"native-preview-title"),close=el("button","Close","quiet native-preview-close"),download=el("button","Download","quiet native-preview-close"),content=el("div",null,"native-preview-content"),status=el("p","Loading proof…","ba-proof-status");
+   dialog.setAttribute("aria-label","Accounting proof preview");close.type=download.type="button";close.onclick=()=>dialog.close();download.disabled=true;header.append(title,download,close);content.append(status);dialog.append(header,content);
+   let closed=false,source="",task=null,renderTask=null,blob=null;
+   dialog.addEventListener("close",()=>{closed=true;renderTask?.cancel();if(task)void task.destroy().catch(()=>{});if(source)URL.revokeObjectURL(source);},{once:true});
+   showAccountDialog(dialog);close.focus();
+   download.onclick=async()=>{if(!blob)return;try{const filename="account-proof."+ext;if(typeof window.NdcDownload?.save==="function"){const url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error("Unable to prepare proof download."));reader.readAsDataURL(blob);});if(window.NdcDownload.save(url,filename)===false)throw Error("Download unavailable.");}else downloadBlob(blob,filename);}catch(e){status.textContent=e.message;content.prepend(status);}};
+   try{
+     const data=await request(path+"/proof?id="+encodeURIComponent(r._id),{cache:"no-store"},true);
+     if(closed)return;if(!data?.size)throw Error("Saved proof is empty.");
+     blob=data.slice(0,data.size,mime);download.disabled=false;status.remove();
+     if(mime==="application/pdf"&&typeof window.NdcDownload!=="undefined"){
+       content.classList.add("ba-proof-pdf-content");const pdfjs=window.pdfjsLib;if(!pdfjs?.getDocument)throw Error("PDF renderer unavailable. Use Download to open the proof.");
+       pdfjs.GlobalWorkerOptions.workerSrc="/upload/vendor/pdf.worker.min.js?v=3.11.174-20261202a";
+       const bytes=new Uint8Array(await blob.arrayBuffer());if(closed)return;task=pdfjs.getDocument({data:bytes,isEvalSupported:false,useWorkerFetch:false});const pdf=await task.promise;if(closed)return;
+       const pager=el("div",null,"ba-proof-pager"),prev=el("button","Previous","secondary"),next=el("button","Next","secondary"),pageLabel=el("span"),canvas=el("canvas");prev.type=next.type="button";pager.append(prev,pageLabel,next);content.append(pager,canvas);let page=1;
+       const draw=async()=>{prev.disabled=next.disabled=true;pageLabel.textContent="Page "+page+" of "+pdf.numPages;try{const p=await pdf.getPage(page);if(closed)return;const base=p.getViewport({scale:1}),width=Math.max(240,content.clientWidth||window.innerWidth),viewport=p.getViewport({scale:Math.min(2,width*Math.min(window.devicePixelRatio||1,2)/base.width,2400/Math.max(base.width,base.height))});canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);canvas.setAttribute("aria-label","PDF page "+page+" of "+pdf.numPages);renderTask=p.render({canvasContext:canvas.getContext("2d",{alpha:false}),viewport,background:"#fff"});await renderTask.promise;p.cleanup();}catch(e){if(!closed){status.textContent="Unable to preview PDF: "+e.message;content.prepend(status);}}finally{renderTask=null;if(!closed){prev.disabled=page<=1;next.disabled=page>=pdf.numPages;}}};
+       prev.onclick=()=>{if(page>1){page--;void draw();}};next.onclick=()=>{if(page<pdf.numPages){page++;void draw();}};await draw();
+     }else{
+       source=URL.createObjectURL(blob);const viewer=el(mime==="application/pdf"?"iframe":"img",null,mime==="application/pdf"?"native-preview-pdf":"native-preview-image");viewer.src=source;if(mime==="application/pdf")viewer.title="Accounting proof PDF";else viewer.alt="Accounting proof image";content.append(viewer);
+     }
+   }catch(error){if(!closed){status.textContent=error.message||"Unable to preview saved proof.";content.prepend(status);}}
+ }
+ function openProof(r){if(r.proofMime)void previewProof(r);else if(!r.voidedAt)attachProof(r);}
  function masterMenu(item){
    const r=recordById(item.id);
    if(!r)return menu([["System account — protected",null,true]],"Protected account actions");
-   return menu([["Edit",()=>editMaster(r),!actionsReady],["Delete",()=>{const reason=prompt("Delete this master? Linked transactions and folders with children cannot be deleted. Enter reason:");if(!reason?.trim())return;void mutate("/master/delete",{id:r._id,revision:r.revision||0,reason},"Master deleted.");},!actionsReady]],"Actions for "+(item.label||item.name));
+   return menu([["Edit",()=>editMaster(r),!actionsReady],["Delete",()=>deleteDialog(r,true),!actionsReady]],"Actions for "+(item.label||item.name));
  }
  function editMaster(r){
    form.hidden=true;const editor=el("form",null,"ba-form ba-edit-form"),folders=masterOf(rows);
@@ -298,8 +362,12 @@ function create({request,downloadBlob}){
 
  }
  function transactionMenu(id){
-   const r=recordById(id);if(!r||r.voidedAt)return "";
-   return menu([["Edit",()=>editRecord(r),!actionsReady],["Delete",()=>{const reason=prompt("Delete this entire transaction from both debit and credit accounts? It will remain in audit history. Enter reason:");if(!reason?.trim())return;void mutate("/void",{id:r._id,revision:r.revision||0,reason},"Transaction deleted from all linked ledgers.");},!actionsReady]],"Transaction actions");
+   const r=recordById(id);if(!r)return "";
+   const proof=proofAction(r),items=[];
+   if(!r.voidedAt)items.push(["Edit",()=>editRecord(r),!actionsReady]);
+   if(!proof.disabled)items.push([proof.label,()=>openProof(r),!erpReady]);
+   if(!r.voidedAt)items.push(["Delete",()=>deleteDialog(r,false),!actionsReady]);
+   return items.length?menu(items,"Transaction actions"):"";
  }
  function editRecord(r){
    // Existing source record is edited as a whole; preserve type, evidence and references.
@@ -449,10 +517,7 @@ function create({request,downloadBlob}){
      const sel=el("select");sel.add(new Option("All registers","all"));for(const [k,v] of Object.entries(labels))if(k!=="ledger")sel.add(new Option(v,k));sel.value=filter;sel.onchange=()=>{filter=sel.value;render();};body.append(sel);
      const list=rows.filter(r=>!["ledger","master"].includes(r.type)&&r.date.slice(0,7)===month&&(filter==="all"||r.type===filter));
      table(["Date","Register / status","Details & reference","Net amount","GST","Paid","Account","Proof / notes","Created by","Edited by","Voided by","Actions"],list.map(r=>{const actions=el("div",null,"ba-actions");
-     const proof=el("button",r.proofMime?"Download proof":"Attach proof","secondary");
-     proof.disabled=!!r.voidedAt&&!r.proofMime;
-     proof.onclick=async()=>{if(r.proofMime){try{const blob=await request(path+"/proof?id="+encodeURIComponent(r._id),{},true);const ext={"application/pdf":"pdf","image/png":"png","image/jpeg":"jpg"}[r.proofMime];downloadBlob(blob,"account-proof."+ext);}catch(e){notice.textContent=e.message;}return;}
-       const picker=el("input");picker.type="file";picker.accept="application/pdf,image/png,image/jpeg";picker.onchange=async()=>{const file=picker.files[0];if(!file)return;if(file.size>1048576||!["application/pdf","image/png","image/jpeg"].includes(file.type)){notice.textContent="Choose a PDF, PNG or JPEG up to 1 MB.";return;}proof.disabled=true;try{await request(path+"/proof?id="+encodeURIComponent(r._id),{method:"POST",headers:{"Content-Type":file.type},body:file});await load();}catch(e){notice.textContent=e.message;proof.disabled=false;}};picker.click();};
+     const proofState=proofAction(r),proof=el("button",proofState.label,"secondary");proof.type="button";proof.disabled=proofState.disabled;proof.onclick=()=>openProof(r);
      actions.append(proof,transactionMenu(r._id));return [r.date,labels[r.type]+(r.voidedAt?" (voided)":""),[r.description,r.party,r.reference,r.category,r.gstin,r.sac,r.itcStatus,r.renewalDate,r.dueDate,r.status,accountLabel(r.postingAccount),accountLabel(r.partyLedger),r.voucherType,r.lines?.map(l=>accountLabel(l.account)+" "+drcr(l.debit-l.credit)).join("; ")].filter(Boolean).join(" · "),money(r.type==="voucher"?(r.lines||[]).reduce((n,l)=>n+l.debit,0):r.amount),money((r.cgst||0)+(r.sgst||0)+(r.igst||0)),money(r.paid),[r.account,r.toAccount].filter(Boolean).map(accountLabel).join(" → "),[r.evidence,r.notes,r.voidReason].filter(Boolean).join(" · "),r.createdBy||"",r.updatedBy||"",r.voidedBy||"",actions];}));
      if(!list.length)paragraph("No records for this period. Add a record to get started.");
    }else if(section==="gst"){
@@ -488,9 +553,9 @@ function create({request,downloadBlob}){
  function downloadCsv(values,name){downloadBlob(new Blob(["\ufeff",values.map(row=>row.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),name);}
  exportBtn.onclick=()=>{if(lastPreview)lastPreview();else{section="exports";render();}};
  async function load(){const seq=++generation;erpReady=false;actionsReady=false;notice.textContent="Loading accounts…";refresh.disabled=add.disabled=exportBtn.disabled=true;try{const data=await request(path,{cache:"no-store"});if(seq!==generation||root.hidden)return;rows=data.records||[];erpReady=data.masterVersion===2;actionsReady=data.actionsVersion===1;render();notice.textContent=erpReady?(actionsReady?"":"Edit/delete requires the latest server update."):"Read-only: server ERP update required before posting. Refresh after deployment.";}catch(e){if(seq===generation){erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent=e.message;}}finally{if(seq===generation)refresh.disabled=add.disabled=exportBtn.disabled=false;}}
- return {root,show(){root.hidden=false;return load();},hide(){++generation;root.hidden=true;form.hidden=true;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent="";}};
+ return {root,show(){root.hidden=false;return load();},hide(){++generation;for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;form.hidden=true;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent="";}};
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={summarize,tasks,chartOf,journalOf,financials,masterOf,masterPath,xlsxBytes,GROUPS,STANDARD};
+if(typeof module!=="undefined"&&module.exports)module.exports={summarize,tasks,chartOf,journalOf,financials,masterOf,masterPath,xlsxBytes,proofAction,validProofFile,GROUPS,STANDARD};
 else window.NdcBusinessAccounts={create};
 })();
 

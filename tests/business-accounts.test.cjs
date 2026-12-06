@@ -117,3 +117,29 @@ test("renamed ledger and folder retain posting identity; source reference follow
  const deleted=financials([master,ledger,{...voucher,voidedAt:"2026-12-07"}],"2026-12");
  assert.equal(deleted.accounts.find(b=>b.name==="Old bank").balance,0);assert.equal(deleted.expenses,0);assert.equal(deleted.journal.length,0);assert.equal(deleted.variance,0);
 });
+
+
+test("proof action changes to preview after attachment and stays available for voided records",()=>{
+ const {proofAction,validProofFile}=require("../upload/business-accounts");
+ assert.deepEqual(proofAction({}),{label:"Attach proof",disabled:false});
+ for(const proofMime of ["application/pdf","image/png","image/jpeg"]){
+   assert.deepEqual(proofAction({proofMime}),{label:"Preview proof",disabled:false});
+   assert.deepEqual(proofAction({proofMime,voidedAt:"2026-12-06"}),{label:"Preview proof",disabled:false});
+   assert.equal(validProofFile({type:proofMime,size:1048576}),true);
+ }
+ assert.equal(proofAction({voidedAt:"2026-12-06"}).disabled,true);
+ for(const f of [null,{type:"text/plain",size:7},{type:"application/pdf",size:0},{type:"image/png",size:1048577}])assert.equal(validProofFile(f),false);
+});
+
+test("account deletion and transaction proof menu use custom dialog and existing viewer styles",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../upload/business-accounts.js"),"utf8");
+ assert.doesNotMatch(source,/\bprompt\s*\(/);
+ assert.match(source,/function deleteDialog[\s\S]*?inv-dialog inv-history-dialog ba-action-dialog/);
+ assert.match(source,/\["Delete",\(\)=>deleteDialog\(r,false\)/);
+ assert.match(source,/\["Delete",\(\)=>deleteDialog\(r,true\)/);
+ assert.match(source,/items\.push\(\[proof\.label,\(\)=>openProof\(r\)/);
+ assert.match(source,/proof=el\("button",proofState\.label,"secondary"\)/);
+ assert.match(source,/function previewProof[\s\S]*?native-preview-dialog ba-proof-preview/);
+ assert.match(source,/window\.pdfjsLib/);
+ assert.match(source,/async function previewProof[\s\S]*?cache:"no-store"\},true\)/);
+});
