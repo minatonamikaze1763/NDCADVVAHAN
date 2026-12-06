@@ -15,3 +15,12 @@ body:has(#ndcBusinessAccounts:not([hidden])) #appView :is(.intro,.workspace-star
 @media(max-width:680px){#ndcBusinessAccounts{padding:12px 0 105px}.ba-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ba-card{padding:12px}.ba-toolbar button,.ba-tabs button{min-height:42px;font-size:12px}.ba-form{grid-template-columns:1fr}#apkBottomNav button{min-width:0;font-size:11px!important;padding-inline:2px!important}#apkBottomNav svg{width:22px!important;height:22px!important}}
 
 .ba-actions{display:grid;gap:6px}
+
+/* ERP ledger and voucher entry, shared by desktop and native WebView. */
+.ba-voucher{grid-column:1/-1;min-width:0;border-top:1px solid #77613b55;padding-top:8px}
+.ba-voucher h3{margin-top:6px!important}
+.ba-journal-line{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;padding:10px 0;border-bottom:1px solid #77613b33}
+.ba-journal-line label,.ba-journal-line :is(input,select){width:100%;min-width:0}
+.ba-tabs button{min-height:42px}
+#ndcBusinessAccounts .ba-scroll th,#ndcBusinessAccounts .ba-scroll td{white-space:normal}
+@media(max-width:680px){.ba-journal-line{grid-template-columns:repeat(2,minmax(0,1fr))}.ba-journal-line label:first-child{grid-column:1/-1}.ba-journal-line button{grid-column:1/-1;justify-self:start}.ba-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ba-tabs button{width:100%;white-space:normal;padding:8px}}

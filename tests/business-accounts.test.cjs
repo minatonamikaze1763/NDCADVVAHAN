@@ -14,7 +14,64 @@ test("invoice receipts, credit note and cash refund reconcile separately",()=>{
 });
 test("calendar handles year rollover, QRMP and unconfirmed settings",()=>{
  assert.deepEqual(tasks("2026-12",{registrationDate:"2026-12-06",frequency:"monthly"}).find(x=>x[0]==="GSTR-1"),["GSTR-1","2027-01-11"]);
- assert.ok(tasks("2026-12",{registrationDate:"2026-12-06",frequency:"qrmp"}).some(x=>x[1]==="2027-01-22"));
+ assert.ok(tasks("2026-12",{registrationDate:"2026-12-06",frequency:"qrmp",qrmpDueDay:"22"}).some(x=>x[1]==="2027-01-22"));
  assert.ok(tasks("2027-01",{registrationDate:"2026-12-06",frequency:"qrmp"}).some(x=>x[0].startsWith("PMT-06")));
  assert.ok(!tasks("2026-12",null).some(x=>x[0]==="GSTR-1"));
+});
+
+const {chartOf,journalOf,financials}=require("../upload/business-accounts");
+test("new tenant has only generic cash and bank accounts; historical accounts are preserved",()=>{
+ assert.deepEqual([...chartOf([]).values()].filter(l=>l.group==="Cash & bank").map(l=>l.name),["Cash","Bank"]);
+ const records=[row("ledger",0,{description:"Current account A",ledgerGroup:"Cash & bank",account:""}),row("opening",10000)];
+ assert.equal(chartOf(records).get("Current account A").group,"Cash & bank");
+ assert.equal(chartOf(records).get("Slice Atom").legacy,true);
+});
+test("legacy records and custom-ledger vouchers generate balanced double entry",()=>{
+ const records=[
+  row("ledger",0,{description:"Customer A",ledgerGroup:"Receivables",account:""}),
+  row("ledger",0,{description:"Service income",ledgerGroup:"Operating income",account:""}),
+  row("ledger",0,{description:"Rent",ledgerGroup:"Operating expenses",account:""}),
+  row("ledger",0,{description:"Current account A",ledgerGroup:"Cash & bank",account:""}),
+  row("opening",100000,{date:"2026-03-01",account:"Bank"}),
+  row("sale",20000,{date:"2026-03-15",paid:20000,account:"Bank"}),
+  row("sale",100000,{partyLedger:"Customer A",postingAccount:"Service income",cgst:9000,sgst:9000,paid:0,account:""}),
+  row("receipt",118000,{partyLedger:"Customer A",account:"Current account A"}),
+  row("expense",20000,{postingAccount:"Rent",account:"Bank",paid:20000}),
+  row("asset",10000,{paid:10000,account:"Bank"}),
+  row("transfer",5000,{account:"Bank",toAccount:"Cash"}),
+  row("capitalOut",1000,{account:"Cash"}),
+  row("investorIn",10000,{account:"Bank"}),
+  row("voucher",0,{voucherType:"journal",account:"",lines:[{account:"Operating expenses",debit:1000,credit:0},{account:"Fixed assets",debit:0,credit:1000}]}),
+  row("sale",50000,{voidedAt:"void"}),
+  row("sale",50000,{date:"2027-01-01"})
+ ];
+ const financial=financials(records,"2026-12");
+ for(const v of journalOf(records))assert.equal(v.lines.reduce((n,l)=>n+l.debit-l.credit,0),0);
+ assert.equal(financial.profit,79000);assert.equal(financial.retained,20000);
+ assert.equal(financial.variance,0);assert.equal(financial.trialDifference,0);
+ assert.equal(financial.accounts.find(a=>a.name==="Customer A").balance,0);
+ assert.equal(financial.accounts.find(a=>a.name==="Current account A").balance,118000);
+ assert.equal(financial.accounts.find(a=>a.name==="Fixed assets").balance,9000);
+ assert.equal(financial.liabilities,28000);
+ assert.equal(financials(records,"2027-04").retained,149000);
+});
+test("GST credits and refunds are balanced; tax payment clearing not deducted from output automatically",()=>{
+ const records=[row("sale",10000,{cgst:900,sgst:900,paid:11800}),row("creditNote",1000,{cgst:90,sgst:90}),row("refund",1180),row("purchase",2000,{cgst:180,sgst:180,paid:2360,itcStatus:"matched"}),row("taxPayment",500)];
+ const b=financials(records,"2026-12");
+ assert.equal(b.profit,7000);assert.equal(b.variance,0);
+ assert.equal(b.accounts.find(x=>x.name==="GST output CGST").balance,-810);
+ assert.equal(b.accounts.find(x=>x.name==="GST input CGST").balance,180);
+ assert.equal(b.accounts.find(x=>x.name==="Government payment clearing").balance,500);
+});
+test("QRMP due day must be confirmed before displaying a state-specific date",()=>{
+ const cfg={registrationDate:"2026-12-06",frequency:"qrmp"};
+ assert.equal(tasks("2026-12",cfg).find(x=>x[0]==="GSTR-3B (QRMP)")[1],"");
+ assert.equal(tasks("2026-12",{...cfg,qrmpDueDay:"24"}).find(x=>x[0]==="GSTR-3B (QRMP)")[1],"2027-01-24");
+});
+test("invoice allocations are not double-counted for repeated references; unmatched payments are visible",()=>{
+ const ref={party:"Customer",reference:"INV"};
+ const s=summarize([row("sale",10000,ref),row("sale",5000,ref),row("receipt",4000,ref),row("receipt",1000,{party:"Other",reference:"Advance"})],"2026-12");
+ assert.equal(s.outstanding.find(x=>x.row.party==="Customer").due,11000);
+ assert.equal(s.outstanding.find(x=>x.row.party==="Customer").documents,2);
+ assert.equal(s.outstanding.find(x=>x.row.party==="Other").due,-1000);
 });
