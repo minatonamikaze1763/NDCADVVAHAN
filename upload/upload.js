@@ -2510,53 +2510,60 @@
     if (customerEditLoading || $("customerDialog").open) return;
     customerEditLoading = true;
     const sequence = navSequence;
+    const loadingDialog = $("saveBarrier");
+    const preventDismiss = event => event.preventDefault();
+    loadingDialog?.addEventListener("cancel", preventDismiss);
     try {
       if (document.body.classList.contains("ndc-deny-editCustomers")) throw Error("Edit customer permission required.");
-      if (!(await ensureActiveSession())) {
-        if (token) throw Error("Could not verify your session. Reconnect and retry.");
-        return;
-      }
-      if (sequence !== navSequence) return;
-      if (document.body.classList.contains("ndc-deny-editCustomers")) throw Error("Edit customer permission required.");
-      if (!id) throw Error("Customer record unavailable.");
-      const session = token;
-      const active = () => token && token === session && sequence === navSequence;
-      const customer = existingCustomer || (await request("/api/upload-portal/customers/" + encodeURIComponent(id))).customer;
-      if (!active()) return;
-      if (!customer?._id || String(customer._id) !== String(id)) throw Error("Customer record unavailable.");
-      if (customer.branchId && ![...branchSelect.options].some(o => o.value === String(customer.branchId))) {
-        await loadSettings();
+      const readySession = await withLoadingBarrier("Loading customer details…", "Please wait while we retrieve the customer details and prepare the edit form.", async () => {
+        if (!(await ensureActiveSession())) {
+          if (token) throw Error("Could not verify your session. Reconnect and retry.");
+          return;
+        }
+        if (sequence !== navSequence) return;
+        if (document.body.classList.contains("ndc-deny-editCustomers")) throw Error("Edit customer permission required.");
+        if (!id) throw Error("Customer record unavailable.");
+        const session = token;
+        const active = () => token && token === session && sequence === navSequence;
+        const customer = existingCustomer || (await request("/api/upload-portal/customers/" + encodeURIComponent(id))).customer;
         if (!active()) return;
-        if (![...branchSelect.options].some(o => o.value === String(customer.branchId))) throw Error("Customer branch is unavailable. Refresh branches before editing.");
-      }
-      restorePurposeFieldStates();
-      editingCustomerId = customer._id;
-      editingCustomerPurpose = customer.customerPurpose || "tr-and-documents-upload";
-      $("customerForm").reset();
-      if ($("manufacturer")) $("manufacturer").value = configuredManufacturer;
-      $("customerPurpose").value = editingCustomerPurpose;
-      if (customer.branchId) branchSelect.value = String(customer.branchId);
-      await loadFinancierOptions(customer.financerName||"");
-      if (!active()) return;
-      if (document.body.classList.contains("ndc-deny-editCustomers")) throw Error("Edit customer permission required.");
-      for (const key of ["specialNumberSelection", "customerName", "registrationNumber", "careOfName", "dateOfBirth", "birthYear", "gender", "relationshipType", "stateName", "ownershipType", "chassisNumber", "engineNumber", "mobileNumber", "alternateMobileNumber", "email", "panNumber", "aadhaarNumber", "addressFillType", "houseNumber", "villageTown", "landmark", "pincode", "paymentMode", "financerName", "insuranceType", "insuranceCompany", "insurancePolicyNumber", "insuranceStartDate", "ownerCategory", "applicationNumber", "invoiceNumber", "invoiceDate", "saleDate", "vehicleModel", "variant", "manufacturer", "vehicleColor", "manufacturingMonthYear", "hsnCode", "fuelType", "hypothecationStatus", "purchaseAmount", "exShowroomPrice", "invoiceAmount", "onRoadPrice", "insuranceAmount", "roadTax", "registrationCharges"]) $(key).value = customer[key] ?? (key === "ownershipType" ? "Individual" : key === "addressFillType" ? "2" : key === "insuranceType" ? "2" : key === "ownerCategory" ? "7" : "");
-      for (const field of financeFields) field.value = customer[field.id] ?? "";
-      $("stateName").value = customer.stateName || "Telangana";
-      syncDistrictOptions(customer.districtCode || "");
-      syncMandalOptions(customer.talukaCode, customer.talukaName);
-      $("aadhaarNumber").value = formatAadhaar($("aadhaarNumber").value);
-      syncFinancerField();
-      syncAddressFields();
-      syncCustomerPurpose();
-      updateVehicleTaxPreview();
-      $("dialogEyebrow").textContent = "EDIT CUSTOMER";
-      $("dialogTitle").textContent = "Edit customer";
-      $("customerFormSubmit").textContent = "Save changes";
-      status($("createStatus"), "");
-      $("customerDialog").showModal();
+        if (!customer?._id || String(customer._id) !== String(id)) throw Error("Customer record unavailable.");
+        if (customer.branchId && ![...branchSelect.options].some(o => o.value === String(customer.branchId))) {
+          await loadSettings();
+          if (!active()) return;
+          if (![...branchSelect.options].some(o => o.value === String(customer.branchId))) throw Error("Customer branch is unavailable. Refresh branches before editing.");
+        }
+        restorePurposeFieldStates();
+        editingCustomerId = customer._id;
+        editingCustomerPurpose = customer.customerPurpose || "tr-and-documents-upload";
+        $("customerForm").reset();
+        if ($("manufacturer")) $("manufacturer").value = configuredManufacturer;
+        $("customerPurpose").value = editingCustomerPurpose;
+        if (customer.branchId) branchSelect.value = String(customer.branchId);
+        await loadFinancierOptions(customer.financerName||"");
+        if (!active()) return;
+        if (document.body.classList.contains("ndc-deny-editCustomers")) throw Error("Edit customer permission required.");
+        for (const key of ["specialNumberSelection", "customerName", "registrationNumber", "careOfName", "dateOfBirth", "birthYear", "gender", "relationshipType", "stateName", "ownershipType", "chassisNumber", "engineNumber", "mobileNumber", "alternateMobileNumber", "email", "panNumber", "aadhaarNumber", "addressFillType", "houseNumber", "villageTown", "landmark", "pincode", "paymentMode", "financerName", "insuranceType", "insuranceCompany", "insurancePolicyNumber", "insuranceStartDate", "ownerCategory", "applicationNumber", "invoiceNumber", "invoiceDate", "saleDate", "vehicleModel", "variant", "manufacturer", "vehicleColor", "manufacturingMonthYear", "hsnCode", "fuelType", "hypothecationStatus", "purchaseAmount", "exShowroomPrice", "invoiceAmount", "onRoadPrice", "insuranceAmount", "roadTax", "registrationCharges"]) $(key).value = customer[key] ?? (key === "ownershipType" ? "Individual" : key === "addressFillType" ? "2" : key === "insuranceType" ? "2" : key === "ownerCategory" ? "7" : "");
+        for (const field of financeFields) field.value = customer[field.id] ?? "";
+        $("stateName").value = customer.stateName || "Telangana";
+        syncDistrictOptions(customer.districtCode || "");
+        syncMandalOptions(customer.talukaCode, customer.talukaName);
+        $("aadhaarNumber").value = formatAadhaar($("aadhaarNumber").value);
+        syncFinancerField();
+        syncAddressFields();
+        syncCustomerPurpose();
+        updateVehicleTaxPreview();
+        $("dialogEyebrow").textContent = "EDIT CUSTOMER";
+        $("dialogTitle").textContent = "Edit customer";
+        $("customerFormSubmit").textContent = "Save changes";
+        status($("createStatus"), "");
+        return session;
+      });
+      if (readySession && token === readySession && sequence === navSequence) $("customerDialog").showModal();
     } catch (error) {
       if (sequence === navSequence) void workspaceDialog(error.message || "Unable to open customer editor. Retry.", { title: "Edit customer" });
     } finally {
+      loadingDialog?.removeEventListener("cancel", preventDismiss);
       customerEditLoading = false;
     }
   }
