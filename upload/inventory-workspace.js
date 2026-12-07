@@ -109,7 +109,7 @@
       reportLast=Math.max(1,Math.ceil(matches.length/10));reportPage=Math.min(Math.max(1,reportPage),reportLast);
       const offset=(reportPage-1)*10;
       tbody.replaceChildren();
-      for(const entry of matches.slice(offset,offset+10))tbody.append(entry.row);
+      for(const entry of matches.slice(offset,offset+10)){syncReverseSaleAction(entry.row.querySelector(".inv-document-cell"),entry.vehicle);tbody.append(entry.row);}
       if(!matches.length){
         const row=node("tr"),cell=node("td",query?"No rows match this search.":"No vehicles found for these filters.");
         cell.colSpan=table.querySelectorAll("thead th").length;row.append(cell);tbody.append(row);
@@ -147,10 +147,11 @@
         for(let p=1;p<=Math.max(1,pages);p++){
           if(p>1){params.set("page",String(p));data=await request(API_BASE+"/vehicles?"+params,{cache:"no-store"});if(!active())return;}
           if(!Array.isArray(data.vehicles)||Number(data.limit)!==limit||Number(data.total)!==total)throw Error("Report data changed while loading. Generate the report again.");
+          if(!data.vehicles.length)continue;
           renderRows(scratch,{vehicles:data.vehicles,limit},p);
-          for(const row of scratch.querySelectorAll("tr[data-vehicle-id]")){
+          for(const [index,row] of Array.from(scratch.querySelectorAll("tr[data-vehicle-id]")).entries()){
             const search=Array.from(row.cells,cell=>cell.textContent).join(" ").toLocaleLowerCase();
-            cache.push({row,search});
+            cache.push({row,search,vehicle:data.vehicles[index]});
           }
         }
         if(cache.length!==total)throw Error("Incomplete report data. Generate the report again.");
@@ -391,6 +392,23 @@
       };
       dialog.showModal(); field.focus();
     };
+    function syncReverseSaleAction(docs,v){
+      if(!docs)return;
+      let actions=docs.querySelector(".inv-document-actions");
+      const existing=actions?.querySelector(".inv-reverse-sale");
+      if(!canReverseSale||v?.status!=="sold"||!v.customer?.id){
+        existing?.remove();
+        return;
+      }
+      if(existing)return;
+      if(!actions){actions=node("div",null,"inv-document-actions");docs.append(actions);}
+      const reverse=node("button",null,"inv-document-button inv-reverse-sale");
+      setInventoryActionIcon(reverse,"reverse");
+      reverse.type="button";
+      reverse.onclick=()=>reverseSale(v);
+      actions.insertBefore(reverse,actions.querySelector(".inv-customer-edit"));
+      docs.classList.remove("inv-empty-field");
+    }
     function renderRows(tbody,data,currentPage){
         tbody.replaceChildren();
         if (!data.vehicles.length) {
@@ -426,16 +444,11 @@
               if(typeof window.NdcDownload?.save==="function"){const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});window.NdcDownload.save(dataUrl,filename);}
               else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
             }catch(e){toast(e.message||"Unable to download ZIP.");}finally{zip.disabled=false;zipLabel.textContent="ZIP";}};
-            zip.hidden=false;actions.append(zip);const editCustomer=node("button","Edit customer details","inv-document-button inv-document-edit");editCustomer.type="button";editCustomer.dataset.employeeAction="editCustomers";editCustomer.onclick=()=>{if(typeof window.NdcEditCustomer==="function")return window.NdcEditCustomer(v.customer.id);const message="Customer editor unavailable. Refresh this page or update the NDC Cloud app.";if(typeof window.ndcWorkspaceDialog==="function")void window.ndcWorkspaceDialog(message,{title:"Edit customer"});else toast(message);};actions.append(editCustomer);docs.append(actions);
+            zip.hidden=false;actions.append(zip);const editCustomer=node("button","Edit customer details","inv-document-button inv-document-edit inv-customer-edit");editCustomer.type="button";editCustomer.dataset.employeeAction="editCustomers";editCustomer.onclick=()=>{if(typeof window.NdcEditCustomer==="function")return window.NdcEditCustomer(v.customer.id);const message="Customer editor unavailable. Refresh this page or update the NDC Cloud app.";if(typeof window.ndcWorkspaceDialog==="function")void window.ndcWorkspaceDialog(message,{title:"Edit customer"});else toast(message);};actions.append(editCustomer);docs.append(actions);
           }else if(v.status==="available"&&canCreateGrn&&canManageGrn()&&tbody.id==="invRows"){
             const actions=node("div",null,"inv-document-actions");const edit=node("button",null,"inv-document-button inv-document-edit");setInventoryActionIcon(edit,"edit");edit.type="button";edit.onclick=()=>editVehicle(v);actions.append(edit);docs.append(actions);
           }else docs.classList.add("inv-empty-field");
-          if(v.status==="sold"&&canReverseSale&&tbody.id==="invRows"){
-            const reverse=node("button",null,"inv-document-button inv-reverse-sale");setInventoryActionIcon(reverse,"reverse");reverse.type="button";reverse.onclick=()=>reverseSale(v);
-            let actions=docs.querySelector(".inv-document-actions");
-            if(!actions){actions=node("div",null,"inv-document-actions");docs.append(actions);}
-            actions.append(reverse);
-          }
+          syncReverseSaleAction(docs,v);
           if(v.status==="available"&&canDeleteVehicles&&tbody.id==="invRows"){
             let actions=docs.querySelector(".inv-document-actions");
             if(!actions){actions=node("div",null,"inv-document-actions");docs.append(actions);}
@@ -495,6 +508,7 @@
           const afterClose=fn=>{dialog.addEventListener("close",fn,{once:true});dialog.close();};
           if(sourceActions?.children.length){
             for(const sourceButton of Array.from(sourceActions.children)){
+              if(sourceButton.classList.contains("inv-reverse-sale")&&!canReverseSale)continue;
               const shortcut=sourceButton.cloneNode(true);
               shortcut.disabled=sourceButton.disabled;
               shortcut.addEventListener("click",()=>afterClose(()=>{if(sourceButton.isConnected)sourceButton.click();}));
@@ -512,7 +526,7 @@
             zip.onclick=()=>afterClose(()=>{void(async()=>{zip.disabled=true;try{const encoded=encodeURIComponent(customerId),result=await request("/api/upload-portal/customers/"+encoded),customer=result.customer;if(!customer)throw Error("Customer record unavailable.");const blob=await request("/api/upload-portal/customers/"+encoded+"/documents.zip",{},true);const safe=value=>String(value||"customer").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,80)||"customer";const filename=safe(customer.customerName)+"_"+safe(customer.chassisNumber)+".zip";if(typeof window.NdcDownload?.save==="function"){const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});window.NdcDownload.save(dataUrl,filename);}else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}}catch(e){toast(e.message||"Unable to download ZIP.");}finally{zip.disabled=false;}})();});
             shortcuts.append(zip);
           }
-          if(canReverseSale&&!shortcuts.querySelector(".inv-reverse-sale")){
+          if(canReverseSale&&v.customer?.id&&!shortcuts.querySelector(".inv-reverse-sale")){
             const reverse=node("button",null,"inv-document-button inv-reverse-sale");setInventoryActionIcon(reverse,"reverse");reverse.type="button";reverse.onclick=()=>afterClose(()=>reverseSale(v));shortcuts.append(reverse);
           }
           if(shortcuts.children.length){actionPanel.append(shortcuts);overview.append(actionPanel);}
@@ -680,8 +694,15 @@
         catch(error){status.textContent=error.message||"Deletion failed.";save.disabled=cancel.disabled=false;}
       };
     }
+    async function refreshAfterSaleReversal(){
+      transferPage=1;
+      const tasks=[loadStock(true),loadTransfers(true)];
+      if(!root.hidden&&root.dataset.mode==="reports"&&generatedReportParams)tasks.push(loadPreview());
+      else{++previewSeq;++previewFilterSeq;previewFetching=false;reportPreviewCache=null;}
+      await Promise.all(tasks);
+    }
     function reverseSale(v){
-      if(!canReverseSale)return;
+      if(!canReverseSale||v.status!=="sold"||!v.customer?.id)return;
       const dialog=node("dialog",null,"inv-dialog inv-history-dialog"),form=node("form"),title=node("h2","Reverse vehicle sale");
       const guidance=node("p","Restore "+v.chassisNumber+" to its last stock branch. Existing tax invoices require a formal cancellation / credit note and cannot be reversed here.","muted");
       const reason=input("text","invReversalReason","Explain why the sale is cancelled");reason.required=true;reason.minLength=8;reason.maxLength=300;
@@ -690,7 +711,7 @@
       dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
       form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{
         await request(API_BASE+"/vehicles/"+encodeURIComponent(v.id)+"/reverse-sale",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reason:reason.value.trim()})});
-        dialog.close();toast("Sale reversal recorded and vehicle restored.");transferPage=1;await Promise.all([loadStock(true),loadTransfers(true)]);
+        dialog.close();toast("Sale reversal recorded and vehicle restored.");await refreshAfterSaleReversal();
       }catch(error){toast(error.message||"Reversal denied.");save.disabled=false;}};
     }
     function setStockPeriodDates(){
@@ -801,7 +822,7 @@
     let viewSequence=0;
     return {
       root, toast, lookup,
-      async show(mode = "inventory") { const sequence = ++viewSequence; ++stockRequest; ++transferRequest; ++previewSeq; ++previewFilterSeq; clearTimeout(searchTimer); clearTimeout(transferTimer); previewFetching=false; if(root.dataset.mode==="reports" && mode!=="reports")renderFilteredReportRows(); root.hidden = false; root.dataset.mode=mode; for(const child of root.children){if(child===reports||child===preview)child.hidden=mode!=="reports";else if(child.matches(".inv-heading,.inv-stats,.inv-panel"))child.hidden=mode==="reports";} root.setAttribute("aria-busy","true"); $("invStockInfo").textContent = "Loading inventory…"; try { root.querySelector(".inv-grn-panel").hidden = mode==="reports" || !canManageGrn(); root.querySelector(".inv-transfer-panel").hidden = mode==="reports" || !canManageGrn(); await loadMeta(sequence); if (sequence===viewSequence && !root.hidden && root.dataset.mode===mode) {if(mode!=="reports"){await Promise.all([loadStock(),loadTransfers()]);}else {renderFilteredReportRows();}} } finally { if(sequence===viewSequence)root.removeAttribute("aria-busy"); } },
+      async show(mode = "inventory") { const sequence = ++viewSequence; canReverseSale=false;root.querySelectorAll(".inv-reverse-sale").forEach(button=>button.remove()); ++stockRequest; ++transferRequest; ++previewSeq; ++previewFilterSeq; clearTimeout(searchTimer); clearTimeout(transferTimer); previewFetching=false; if(root.dataset.mode==="reports" && mode!=="reports")renderFilteredReportRows(); root.hidden = false; root.dataset.mode=mode; for(const child of root.children){if(child===reports||child===preview)child.hidden=mode!=="reports";else if(child.matches(".inv-heading,.inv-stats,.inv-panel"))child.hidden=mode==="reports";} root.setAttribute("aria-busy","true"); $("invStockInfo").textContent = "Loading inventory…"; try { root.querySelector(".inv-grn-panel").hidden = mode==="reports" || !canManageGrn(); root.querySelector(".inv-transfer-panel").hidden = mode==="reports" || !canManageGrn(); await loadMeta(sequence); if (sequence===viewSequence && !root.hidden && root.dataset.mode===mode) {if(mode!=="reports"){await Promise.all([loadStock(),loadTransfers()]);}else {renderFilteredReportRows();}} } finally { if(sequence===viewSequence)root.removeAttribute("aria-busy"); } },
       hide() { root.hidden = true; ++viewSequence; ++previewSeq; ++previewFilterSeq; ++stockRequest; ++transferRequest; clearTimeout(searchTimer); clearTimeout(transferTimer); previewFetching=false; root.removeAttribute("aria-busy"); }
     };
   }
