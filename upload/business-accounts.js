@@ -165,7 +165,7 @@ function validProofFile(file){return !!file&&file.size>0&&file.size<=1048576&&Ob
 function create({request,downloadBlob}){
  const root=el("section",null,"ba-root");root.id="ndcBusinessAccounts";root.hidden=true;
  document.getElementById("appView").append(root);
- let rows=[],generation=0,month=today().slice(0,7),filter="all",section="vouchers",busy=false,erpReady=false,actionsReady=false,report="trial",ledgerName="Cash",reportFrom="",reportTo="";
+ let loaded=false,loading=null,needsRender=false,rows=[],generation=0,month=today().slice(0,7),filter="all",section="vouchers",busy=false,erpReady=false,actionsReady=false,report="trial",ledgerName="Cash",reportFrom="",reportTo="";
  const path="/api/upload-portal/business-accounts";
  let customerReady=false,customerMode=false,recordMode=false,selectedCustomerId="",financeReady=false,financeStatus="all",financeParty="";
  const title=el("div",null,"ba-heading");title.append(el("div","BUSINESS FINANCE","ba-eyebrow"),el("h2","Accounts"),el("p","Double-entry accounting · INR","muted"));root.append(title);
@@ -457,11 +457,11 @@ function create({request,downloadBlob}){
  }
  function customerReceiptPanel(){
    const panel=el("section",null,"ba-card"),searchForm=el("form",null,"ba-form"),q=inputField(searchForm,"Find TR customer (name, phone, ID, chassis or engine)","search"),find=el("button","Search customers","secondary"),results=selectField(searchForm,"Select customer",[["","Search or select a customer"]]),details=el("div"),message=el("p","","muted");
-   panel.append(el("h3","Customer receipt"),el("p","Search by name, chassis, mobile or invoice number. Select the exact TR customer.","muted"),searchForm,message,details);body.append(panel);
+   panel.append(el("h3","Customer receipt"),el("p","Select from the customer name – Customer ID list, or search by name, phone, ID, chassis, engine or invoice number.","muted"),searchForm,message,details);body.append(panel);
    find.type="submit";searchForm.append(find);results.required=false;let searchSeq=0,detailSeq=0;
-   const active=()=>panel.isConnected&&!root.hidden;
+   const active=()=>panel.isConnected;
    const customerPath=id=>path+"/customer/"+encodeURIComponent(id);
-   async function search(){const seq=++searchSeq;find.disabled=true;message.textContent="Searching customers…";try{const data=await request(path+"/customers?q="+encodeURIComponent(q.value.trim()),{cache:"no-store"});if(!active()||seq!==searchSeq)return;results.replaceChildren(new Option("Select customer",""));for(const c of data.customers||[])results.add(new Option([c.name,c.mobile,c.customerCode||c.id,c.chassis,c.engine,c.reference].filter(Boolean).join(" · "),c.id));if(selectedCustomerId&&![...results.options].some(o=>o.value===selectedCustomerId))results.add(new Option("Selected customer",selectedCustomerId));results.value=selectedCustomerId;message.textContent=data.customers?.length?"":"No matching TR customers.";}catch(e){if(active()&&seq===searchSeq)message.textContent=e.message||"Unable to search customers. Try again.";}finally{if(active()&&seq===searchSeq)find.disabled=false;}}
+   async function search(){const seq=++searchSeq;find.disabled=true;message.textContent="Searching customers…";try{const data=await request(path+"/customers?q="+encodeURIComponent(q.value.trim()),{cache:"no-store"});if(!active()||seq!==searchSeq)return;const previousLabel=results.selectedOptions[0]?.textContent;results.replaceChildren(new Option("Select customer",""));for(const c of data.customers||[])results.add(new Option([c.name,c.customerCode||"ID pending"].filter(Boolean).join(" – "),c.id));if(selectedCustomerId&&![...results.options].some(o=>o.value===selectedCustomerId))results.add(new Option(previousLabel||"Selected customer",selectedCustomerId));results.value=selectedCustomerId;message.textContent=data.customers?.length?"":"No matching TR customers.";}catch(e){if(active()&&seq===searchSeq)message.textContent=e.message||"Unable to search customers. Try again.";}finally{if(active()&&seq===searchSeq)find.disabled=false;}}
    searchForm.onsubmit=e=>{e.preventDefault();void search();};
    async function select(id){const seq=++detailSeq;selectedCustomerId=id;details.replaceChildren();if(!id)return;details.append(el("p","Loading customer account…","muted"));
      try{const c=await request(customerPath(id),{cache:"no-store"});if(!active()||seq!==detailSeq)return;details.replaceChildren();details.append(el("h3",c.name+" · "+c.chassis),el("p","Invoice / reference: "+c.reference,"muted"),el("strong",c.balance>=0?"Outstanding: "+money(c.balance):"Advance / credit: "+money(-c.balance)));
@@ -651,27 +651,31 @@ function create({request,downloadBlob}){
  function downloadCsv(values,name){downloadBlob(new Blob(["\ufeff",values.map(row=>row.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),name);}
  exportBtn.onclick=()=>{if(lastPreview)lastPreview();else{section="exports";render();}};
  async function load(){
+   if(loading)return loading;
+   const task=loadData();loading=task;try{return await task;}finally{if(loading===task)loading=null;}
+ }
+ async function loadData(){
    const seq=++generation;erpReady=false;actionsReady=false;form.hidden=true;body.hidden=true;notice.textContent="Loading accounts…";
    refresh.disabled=add.disabled=exportBtn.disabled=reloadData.disabled=true;reloadData.textContent="Reloading…";
    try{
-     const data=await request(path,{cache:"no-store"});if(seq!==generation||root.hidden)return;
+     const data=await request(path,{cache:"no-store"});if(seq!==generation)return;
      if(!Array.isArray(data?.records))throw Error("The server did not return valid account data.");
-     rows=data.records;customerReady=data.customerVersion===1;financeReady=data.financeVersion===1;erpReady=data.masterVersion===2;actionsReady=data.actionsVersion===1;render();loadError.hidden=true;body.hidden=false;
+     loaded=true;rows=data.records;customerReady=data.customerVersion===1;financeReady=data.financeVersion===1;erpReady=data.masterVersion===2;actionsReady=data.actionsVersion===1;if(root.hidden)needsRender=true;else{render();needsRender=false;}loadError.hidden=true;body.hidden=false;
      notice.textContent=erpReady?(actionsReady?"":"Edit/delete requires the latest server update."):"Read-only: server ERP update required before posting. Refresh after deployment.";
    }catch(e){
-     if(seq!==generation||root.hidden)return;
-     erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();lastPreview=null;notice.textContent="";
+     if(seq!==generation)return;
+     loaded=false;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();lastPreview=null;notice.textContent="";
      const message=String(e?.message||"");
      loadErrorMessage.textContent=/failed to fetch|networkerror|network error|load failed|failed to load resource|fetch failed|connection|timed? ?out/i.test(message)||!message
        ?"Check your internet connection and reload your accounts data. Your saved records are not affected."
        :message+" Select Reload data to try again.";
      loadError.hidden=false;
    }finally{
-     if(seq===generation&&!root.hidden){refresh.disabled=reloadData.disabled=false;reloadData.textContent="Reload data";add.disabled=exportBtn.disabled=body.hidden;}
+     if(seq===generation){refresh.disabled=reloadData.disabled=false;reloadData.textContent="Reload data";add.disabled=exportBtn.disabled=body.hidden;}
    }
  }
  reloadData.onclick=()=>{if(!reloadData.disabled)void load();};
- return {root,show(customerId){root.hidden=false;if(typeof customerId==="string"&&customerId){selectedCustomerId=customerId;customerMode=true;section="vouchers";}return load();},hide(){selectedCustomerId="";customerMode=false;customerReady=false;financeReady=false;financeStatus="all";financeParty="";++generation;for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;form.hidden=true;loadError.hidden=true;body.hidden=true;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent="";}};
+ return {root,show(customerId){root.hidden=false;const targeted=typeof customerId==="string"&&customerId;if(targeted){selectedCustomerId=customerId;customerMode=true;recordMode=false;section="vouchers";}if(loading){if(targeted)needsRender=true;return loading.then(()=>{if(!root.hidden&&needsRender&&loaded){render();needsRender=false;}});}if(loaded){if(targeted||needsRender){render();needsRender=false;}return Promise.resolve();}return load();},hide(){for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;},reset(){++generation;loaded=false;loading=null;needsRender=false;selectedCustomerId="";customerMode=false;recordMode=false;customerReady=false;financeReady=false;financeStatus="all";financeParty="";for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;form.hidden=true;loadError.hidden=true;body.hidden=true;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent="";}};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports={financePending,summarize,tasks,chartOf,journalOf,financials,masterOf,masterPath,xlsxBytes,proofAction,validProofFile,GROUPS,STANDARD};
 else window.NdcBusinessAccounts={create};
