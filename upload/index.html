@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="/logo.png?v=e43be25972f4">
   <meta name="robots" content="noindex, nofollow">
   <title>VAHAN Document Upload | NDC</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="upload.css?v=20261204-save-footer-final"><link rel="stylesheet" href="smart-scan/smart-scan.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="upload.css?v=20261207-required-orp-edit"><link rel="stylesheet" href="smart-scan/smart-scan.css">
   <link rel="stylesheet" href="vehicle-report-ui.css?v=20261205-wide-preview-theme">
   <link rel="stylesheet" href="inventory-workspace.css?v=20261207-customer-id">
   <link rel="stylesheet" href="business-accounts.css?v=20261206-accounts-reload">
@@ -830,8 +830,8 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
         <input id="invoiceAmount" type="number" min="0" step="0.01">
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>On-road price (ORP)</span><span class="optional">Optional</span></span>
-        <input id="onRoadPrice" type="number" min="0.01" step="0.01" placeholder="Total on-road price in ₹">
+        <span class="customer-field-heading"><span>On-road price (ORP)</span><span>Required</span></span>
+        <input id="onRoadPrice" required type="number" min="0.01" step="0.01" placeholder="Total on-road price in ₹">
       </label>
       <label class="customer-field">
         <span class="customer-field-heading"><span>Insurance amount</span><span class="optional">Optional</span></span>
@@ -924,9 +924,9 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
   <script src="/upload/vendor/jspdf.umd.min.js?v=2.5.1"></script>
   <script src="telangana-district-mandals.js?v=mandal-values-20261203"></script>
   <script src="vehicle-report-ui.js?v=20261204-vehicle-doc-final" defer></script>
-  <script src="inventory-workspace.js?v=20261207-customer-id" defer></script>
-  <script src="business-accounts.js?v=20261207-orp-receipts" defer></script>
-  <script src="upload.js?v=20261207-accounts-cache" defer></script>
+  <script src="inventory-workspace.js?v=20261207-required-orp-edit" defer></script>
+  <script src="business-accounts.js?v=20261207-required-orp-edit" defer></script>
+  <script src="upload.js?v=20261207-required-orp-edit" defer></script>
 </body>
 </html>
 
