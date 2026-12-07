@@ -58,16 +58,17 @@
       }
     });
   }
-  function missingCustomer(customer) {
+  function missingCustomer(customer, isInvoice) {
     const required = [
       ["customerName", "Customer name"], ["chassisNumber", "Chassis number"],
       ["engineNumber", "Engine number"], ["vehicleModel", "Vehicle model"],
-      ["vehicleColor", "Vehicle colour"], ["invoiceAmount", "Invoice amount"],
+      ["vehicleColor", "Vehicle colour"],
       ["houseNumber", "Buyer address line 1"], ["villageTown", "Buyer town / locality"],
       ["stateName", "Buyer state"], ["pincode", "Buyer PIN code"]
     ];
+    if (isInvoice) required.push(["invoiceAmount", "Invoice amount"]);
     const missing = required.filter(([key]) => !text(customer[key])).map(([, label]) => label);
-    if (text(customer.invoiceAmount) && !(Number(customer.invoiceAmount) > 0)) missing.push("Invoice amount greater than zero");
+    if (isInvoice && text(customer.invoiceAmount) && !(Number(customer.invoiceAmount) > 0)) missing.push("Invoice amount greater than zero");
     if (text(customer.pincode) && !/^\d{6}$/.test(text(customer.pincode))) missing.push("Valid buyer PIN code");
     return missing;
   }
@@ -125,11 +126,16 @@
       q("title").textContent = isInvoice ? "Vehicle Tax Invoice" : "Vehicle Delivery Challan";
       q("customer").textContent = customer.customerName || "Unknown customer";
       q("vehicle").textContent = [customer.vehicleModel, customer.vehicleColor, customer.chassisNumber].filter(Boolean).join(" · ");
-      q("amount").textContent = money(customer.invoiceAmount);
+      if (isInvoice) q("amount").textContent = money(customer.invoiceAmount);
+      else {
+        q("amount").parentElement.remove();
+        q("gst-field").remove();
+        q("cess-field").remove();
+        q("confirm").nextElementSibling.textContent = "I have verified the vehicle, customer and delivery details.";
+        dialog.querySelector(".ndc-vehicle-print-foot").textContent = "Vehicle handover acknowledgement only. Refer to the separate tax invoice.";
+      }
       q("hsn").textContent=text(customer.hsnCode)||"Not provided";
-      q("rate").textContent=configuredGst(customer.fuelType)===undefined?"Fuel classification missing":configuredGst(customer.fuelType)+"%";
-      q("gst-field").hidden = !isInvoice;
-      q("cess-field").hidden = !isInvoice;
+      if (isInvoice) q("rate").textContent=configuredGst(customer.fuelType)===undefined?"Fuel classification missing":configuredGst(customer.fuelType)+"%";
       q("reason-field").hidden = isInvoice;
       q("state").value = /^telangana$/i.test(text(customer.stateName)) ? "36" : /^andhra pradesh$/i.test(text(customer.stateName)) ? "37" : "";
       const dismiss = () => { if (dialog.open) dialog.close(); };
@@ -139,7 +145,7 @@
       const warning = q("warning"), print = q("print");
       if (downloadOnly) print.textContent = "Download PDF";
       let sellerMissing = ["Seller profile could not be loaded"], seller = null, issued = null, ready = false;
-      const customerMissing = missingCustomer(customer);
+      const customerMissing = missingCustomer(customer, isInvoice);
       const renderIssues = () => {
         const issues = issued ? [] : [...sellerMissing, ...customerMissing];
         if (!issued && isInvoice && !/^\d{4,8}$/.test(text(customer.hsnCode))) issues.push("Save a valid HSN code in customer vehicle details");
