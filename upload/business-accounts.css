@@ -81,3 +81,7 @@ body:has(#ndcBusinessAccounts:not([hidden])) #appView :is(.intro,.workspace-star
 #ndcBusinessAccounts .ba-report-field :is(input,select){width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:44px}
 #ndcBusinessAccounts .ba-report-search-status{font-size:12px;overflow-wrap:anywhere}
 #ndcBusinessAccounts .ba-report-search-status:empty{display:none}
+
+/* Keep the general entry submit action distinct from the input grid. */
+#ndcBusinessAccounts .ba-simple-entry > .ba-save-entry{grid-column:1/-1;justify-self:end;align-self:center;width:auto;min-width:min(100%,160px);max-width:100%;min-height:44px;padding:10px 20px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;font:700 13px/1.2 "DM Sans",system-ui,sans-serif;letter-spacing:0;color:#17130a!important;text-shadow:none!important}
+@media(max-width:680px){#ndcBusinessAccounts .ba-simple-entry > .ba-save-entry{justify-self:stretch;width:100%;min-width:0}}

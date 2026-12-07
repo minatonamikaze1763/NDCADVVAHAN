@@ -588,7 +588,7 @@ function create({request,downloadBlob}){
    if(selectedCustomerId){results.add(new Option("Selected customer",selectedCustomerId));results.value=selectedCustomerId;void select(selectedCustomerId);}void search();
  }
  function simpleEntry(){
-   const panel=el("form",null,"ba-form"),folders=masterOf(rows),chart=chartOf(rows);
+   const panel=el("form",null,"ba-form ba-simple-entry"),folders=masterOf(rows),chart=chartOf(rows);
    const kinds={payment:"Payment",receipt:"Receipt",expense:"Expense",income:"Income",journal:"Journal entry",contra:"Contra / transfer",opening:"Opening balance",sale:"Sales (ledger)",purchase:"Purchase (ledger)",creditNote:"Credit note (ledger)",debitNote:"Debit note (ledger)"};
    const kind=selectField(panel,"Entry type",Object.entries(kinds),"payment");
    const master=selectField(panel,"Master / account folder",[["","All masters"],...[...folders].map(([n])=>[n,masterPath(folders,n)])]);
@@ -596,7 +596,7 @@ function create({request,downloadBlob}){
    const amount=inputField(panel,"Amount (₹)","number");amount.min=".01";amount.max="1000000000";amount.step=".01";amount.required=true;
    const dateInput=inputField(panel,"Date","date",today());dateInput.required=true;const branch=branchField(panel);
    const desc=inputField(panel,"Particulars / description (optional)");desc.maxLength=180;
-   const post=el("button","Save entry","primary");post.type="submit";panel.append(post);
+   const post=el("button","Save entry","primary ba-save-entry");post.type="submit";panel.append(post);
    let id=newId();
    const within=(a,name)=>{let current=a.parent||a.group;const seen=new Set();while(current&&!seen.has(current)){if(!name||current===name)return true;seen.add(current);current=folders.get(current)?.parent;}return !name;};
    function populate(){

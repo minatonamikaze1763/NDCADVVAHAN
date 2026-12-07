@@ -428,7 +428,7 @@
     $("settingsToggle").before(home, desktopInventoryTab);
     desktopInventoryTab.onclick = () => void showInventory();
     const reportsTab=desktopInventoryTab.cloneNode(false);reportsTab.id="desktopReportsTab";reportsTab.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v18h17M8 16v-5m5 5V7m5 9V4"/></svg>Reports';desktopInventoryTab.after(reportsTab);reportsTab.onclick=()=>void showInventory("reports");
-    const accountsTab=desktopInventoryTab.cloneNode(false); accountsTab.id="desktopAccountsTab"; accountsTab.textContent="Accounts"; reportsTab.after(accountsTab); accountsTab.onclick=()=>void showBusinessAccounts();
+    const accountsTab=desktopInventoryTab.cloneNode(false); accountsTab.id="desktopAccountsTab"; accountsTab.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2M8 15h2m4 0h2M8 18h2m4 0h2" stroke-linecap="round"/></svg>Accounts'; reportsTab.after(accountsTab); accountsTab.onclick=()=>void showBusinessAccounts();
   }
   function apkInit() {
     if ($("apkAccount")) return;
