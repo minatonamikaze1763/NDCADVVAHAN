@@ -778,8 +778,8 @@
     accountsTab.hidden = !user;
     const restricted = !!user && !canManageAccounts(user);
     accountsTab.dataset.restricted = String(restricted);
-    accountsTab.title = restricted ? "Accounts Management permission required" : "Business accounts";
-    accountsTab.setAttribute("aria-label", restricted ? "Accounts (permission required)" : "Accounts");
+    accountsTab.title = "Accounts — Under Development";
+    accountsTab.setAttribute("aria-label", "Accounts (under development)");
     if (!canManageAccounts(user) && apkTab==="accounts") { businessAccounts?.hide(); showWorkspace(); }
     updateMainIdPolicyNotice(user);
     const u=apkProfile||{};
@@ -923,25 +923,10 @@
     }
   }
   async function showBusinessAccounts(customerId){
-    const sequence=++navSequence;
-    $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
-    if (!(await ensureActiveSession()) || sequence!==navSequence) return;
-    if (!canManageAccounts(apkProfile)) {
-      void workspaceDialog("Your Sub ID needs Accounts Management permission. Ask your administrator to enable it in the customer panel under Manage Sub IDs → Access Permissions, then reopen Accounts.", {title:"Accounts access restricted"});
-      return;
-    }
-    try {
-      if (!window.NdcBusinessAccounts?.create) throw Error("Accounts workspace unavailable. Reconnect and reopen the app.");
-      if (!businessAccounts) businessAccounts=window.NdcBusinessAccounts.create({request,downloadBlob});
-      inventoryWorkspace?.hide();
-      $("settingsView").hidden=true;
-      $("customerResults").closest(".search-card").hidden=true;
-      $("appView").querySelector(".intro").hidden=true;
-      $("appView").querySelector(".workspace-start-card").hidden=true;
-      $("customerView").hidden=true;
-      apkSelect("accounts");
-      window.scrollTo(0,0); await businessAccounts.show(customerId);
-    } catch(error){if(sequence===navSequence)void workspaceDialog(error.message,{title:"Accounts"});}
+    // Temporary maintenance gate shared by navigation and customer payment shortcuts.
+    // Do not create, render, or request the Accounts workspace while it is under development.
+    if (!apkProfile) return;
+    await workspaceDialog("The Accounts module is currently under development and temporarily unavailable. It will be available once development and testing are complete.", {title:"Accounts — Under Development",confirmLabel:"OK"});
   }
   function apkShowAccount(){
     ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");

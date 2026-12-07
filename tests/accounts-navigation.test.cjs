@@ -1,34 +1,38 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
 const source=fs.readFileSync(require("node:path").join(__dirname,"../upload/upload.js"),"utf8");
 const permission=source.match(/const canManageAccounts = [^;]+;/)[0];
-const visibility=source.slice(source.indexOf('for (const id of ["apkAccountsTab","desktopAccountsTab"])'),source.indexOf('    if (!canManageAccounts(user) && apkTab==="accounts")'));
+const visibility=source.slice(source.indexOf('for (const id of ["apkAccountsTab","desktopAccountsTab"])'),source.indexOf('    if (!canManageAccounts(user)) { businessAccounts?.reset();'));
 const open=source.slice(source.indexOf("  async function showBusinessAccounts(customerId){"),source.indexOf("  function apkShowAccount(){"));
-function setup(user,session=true){
+function setup(user){
  const tabs=Object.fromEntries(["apkAccountsTab","desktopAccountsTab"].map(id=>[id,{hidden:true,dataset:{},setAttribute(k,v){this[k]=v;}}]));
- const calls=[];
- const context={user,$:id=>tabs[id],apkProfile:user,navSequence:0,ensureActiveSession:async()=>session,workspaceDialog:(message)=>calls.push(message),window:{NdcBusinessAccounts:{create:()=>{calls.push("workspace");return{show:async()=>{}};}}},businessAccounts:null,request(){},downloadBlob(){}};
+ const notices=[],calls=[];
+ const context={user,$:id=>tabs[id],apkProfile:user,navSequence:0,ensureActiveSession:async()=>{calls.push("session");return true;},workspaceDialog:(message,options)=>notices.push({message,options}),window:{NdcBusinessAccounts:{create:()=>{calls.push("create");return{show:async()=>calls.push("show")};}}},businessAccounts:null,request(){calls.push("request");},downloadBlob(){},apkSelect(){calls.push("navigate");},desktopNav(){calls.push("navigate");}};
  vm.createContext(context);
  vm.runInContext(permission+"\n"+visibility+"\n"+open,context);
- return {tabs,calls,context};
+ return {tabs,notices,calls,context};
 }
-test("both nav tabs are visible for authenticated users, with restricted label for unprivileged sub IDs",()=>{
- for(const user of [{isSubUser:false},{isSubUser:true,permissions:{accountsManagement:true}},{isSubUser:true,permissions:{}},null]){
+const users=[{isSubUser:false},{isSubUser:true,permissions:{accountsManagement:true}},{isSubUser:true,permissions:{}}];
+test("both nav tabs are visible for authenticated users and advertise the development notice",()=>{
+ for(const user of [...users,null]){
  const {tabs}=setup(user);
- for(const tab of Object.values(tabs)){assert.equal(tab.hidden,!user);assert.equal(tab.dataset.restricted,String(!!user&&user.isSubUser===true&&user.permissions?.accountsManagement!==true));}
+ for(const tab of Object.values(tabs)){assert.equal(tab.hidden,!user);assert.equal(tab.dataset.restricted,String(!!user&&user.isSubUser===true&&user.permissions?.accountsManagement!==true));assert.match(tab.title,/Under Development/);}
  }
 });
-test("restricted Sub ID gets an explanation without creating or requesting accounting workspace",async()=>{
- const {context,calls}=setup({isSubUser:true,permissions:{}});
+test("all authenticated users get the same custom informational dialog with no rendering, request or navigation",async()=>{
+ for(const user of users){
+ const {context,notices,calls}=setup(user);
  await vm.runInContext("showBusinessAccounts()",context);
- assert.equal(calls.length,1);assert.match(calls[0],/needs Accounts Management permission/);
+ assert.equal(notices.length,1); assert.match(notices[0].options.title,/Under Development/);assert.match(notices[0].message,/temporarily unavailable/);assert.deepEqual(calls,[]);assert.equal(context.businessAccounts,null);
+ }
 });
 test("unauthenticated session cannot open accounting workspace",async()=>{
- const {context,calls}=setup(null,false);
+ const {context,notices,calls}=setup(null);
  await vm.runInContext("showBusinessAccounts()",context);
- assert.deepEqual(calls,[]);
+ assert.deepEqual(notices,[]);assert.deepEqual(calls,[]);
 });
-
-
-test("desktop customer profile has a permission-gated exact-customer receipt shortcut",()=>{
- assert.match(source,/canManageAccounts\(apkProfile\)&&customer.customerPurpose!=="document-upload"/);assert.match(source,/showBusinessAccounts\(String\(customer._id\)\)/);assert.match(source,/businessAccounts.show\(customerId\)/);
+test("customer receipt shortcut reaches the same development gate",async()=>{
+ assert.match(source,/canManageAccounts\(apkProfile\)&&customer.customerPurpose!=="document-upload"/);assert.match(source,/showBusinessAccounts\(String\(customer._id\)\)/);
+ const {context,notices,calls}=setup(users[0]);
+ await vm.runInContext('showBusinessAccounts("0123456789abcdef01234567")',context);
+ assert.match(notices[0].options.title,/Under Development/);assert.deepEqual(calls,[]);
 });
