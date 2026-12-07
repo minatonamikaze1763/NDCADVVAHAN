@@ -426,7 +426,7 @@
               if(typeof window.NdcDownload?.save==="function"){const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});window.NdcDownload.save(dataUrl,filename);}
               else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
             }catch(e){toast(e.message||"Unable to download ZIP.");}finally{zip.disabled=false;zipLabel.textContent="ZIP";}};
-            zip.hidden=false;actions.append(zip);docs.append(actions);
+            zip.hidden=false;actions.append(zip);const editCustomer=node("button","Edit customer details","inv-document-button inv-document-edit");editCustomer.type="button";editCustomer.dataset.employeeAction="editCustomers";editCustomer.onclick=()=>window.NdcEditCustomer?.(v.customer.id);actions.append(editCustomer);docs.append(actions);
           }else if(v.status==="available"&&canCreateGrn&&canManageGrn()&&tbody.id==="invRows"){
             const actions=node("div",null,"inv-document-actions");const edit=node("button",null,"inv-document-button inv-document-edit");setInventoryActionIcon(edit,"edit");edit.type="button";edit.onclick=()=>editVehicle(v);actions.append(edit);docs.append(actions);
           }else docs.classList.add("inv-empty-field");
