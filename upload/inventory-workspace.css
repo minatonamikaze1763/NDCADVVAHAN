@@ -613,6 +613,7 @@ body.ndc-apk-shell #apkEmployeeStats .desktop-activity-icon svg {
   body:not(.ndc-apk-shell) .inv-vehicle-history .inv-history-action-buttons {
     display:flex;
     flex-wrap:wrap;
+    align-items:stretch;
     gap:8px;
   }
   body:not(.ndc-apk-shell) .inv-vehicle-history .inv-history-action-buttons .inv-document-button {
@@ -691,7 +692,12 @@ body.ndc-apk-shell .inv-vehicle-history .inv-history-action-buttons .inv-documen
   justify-content:center;
   gap:6px;
   min-width:0;
-  min-height:40px;
+  width:100%;
+  min-height:44px;
+  margin:0;
+  box-sizing:border-box;
+  align-self:stretch;
+  text-align:center;
   padding:8px 9px;
   border:1px solid #48515d;
   border-radius:8px;
@@ -712,22 +718,35 @@ body.ndc-apk-shell .inv-vehicle-history .inv-history-action-buttons .inv-documen
   background:#1d2b24;
 }
 body.ndc-apk-shell .inv-vehicle-history .inv-history-action-buttons .inv-document-zip {
+  grid-column:1/-1;
   color:#b9cbe4;
   border-color:#414b5b;
   background:#20252d;
 }
+body.ndc-apk-shell .inv-vehicle-history .inv-history-action-buttons:has(>.inv-reverse-sale)>.inv-document-zip {
+  grid-column:auto;
+}
 body.ndc-apk-shell .inv-vehicle-history .inv-history-action-buttons .inv-reverse-sale {
-  grid-column:1/-1;
+  grid-column:auto;
   color:#d9b7b9;
   border-color:#69464a;
   background:#332629;
 }
-@media(max-width:380px) {
+body.ndc-apk-shell .inv-vehicle-history .inv-history-action-buttons>.inv-reverse-sale:only-child,
+body.ndc-apk-shell .inv-vehicle-history .inv-history-action-buttons>.inv-document-edit {
+  grid-column:1/-1;
+}
+@media(max-width:300px) {
   body.ndc-apk-shell .inv-vehicle-history .inv-history-action-buttons {
     grid-template-columns:minmax(0,1fr);
   }
 }
 
+
+/* The detached history dialog follows the same print permission as the vehicle rows. */
+body.ndc-deny-printDocuments .inv-vehicle-history .inv-history-action-buttons :is(.inv-document-challan,.inv-document-invoice){
+  display:none!important;
+}
 
 /* The history dialog lives outside the inventory root; size its semantic SVG icons here. */
 .inv-vehicle-history .inv-history-action-buttons .inv-action-icon {

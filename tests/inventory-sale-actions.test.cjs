@@ -59,3 +59,15 @@ test("mobile action styles pair ZIP with Reverse sale independently of print per
  assert.match(css,/\.inv-document-actions>\.inv-customer-edit\{grid-column:1\/-1\}/);
  assert.match(css,/td\.inv-history-cell\{grid-column:1\/-1\}/);
 });
+test("history popup uses paired ZIP and Reverse sale, full-width Edit and an accessible small-width fallback",()=>{
+ const css=fs.readFileSync(path.join(__dirname,"../upload/inventory-workspace.css"),"utf8");
+ const history=css.slice(css.indexOf("/* Sold vehicle history actions in the Android WebView. */"),css.indexOf("/* The history dialog lives outside"));
+ assert.match(history,/\.inv-history-action-buttons \{\s*display:grid;\s*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(history,/\.inv-history-action-buttons \.inv-document-zip \{\s*grid-column:1\/-1;/);
+ assert.match(history,/\.inv-history-action-buttons:has\(>\.inv-reverse-sale\)>\.inv-document-zip \{\s*grid-column:auto;/);
+ assert.match(history,/\.inv-history-action-buttons \.inv-reverse-sale \{\s*grid-column:auto;/);
+ assert.match(history,/\.inv-history-action-buttons>\.inv-document-edit \{\s*grid-column:1\/-1;/);
+ assert.match(history,/@media\(max-width:300px\)/);
+ assert.match(history,/min-height:44px/);
+ assert.match(history,/body\.ndc-deny-printDocuments \.inv-vehicle-history \.inv-history-action-buttons :is\(\.inv-document-challan,\.inv-document-invoice\)/);
+});
