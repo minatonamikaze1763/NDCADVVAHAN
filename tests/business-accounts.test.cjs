@@ -194,3 +194,52 @@ test("both desktop and APK read current financier names and preserve saved value
   assert.match(source,/await loadFinancierOptions\(\);/);assert.match(source,/await loadFinancierOptions\(customer\.financerName\|\|""\)/);
  }
 });
+
+test("report and ledger searches match text, master paths and exact ledger keys without changing eligibility",()=>{
+ const {ledgerReportChoices,matchReportChoices,chartOf,masterOf}=require("../upload/business-accounts");
+ const records=[
+  {type:"master",description:"banks",displayName:"Branch banks",ledgerGroup:"Cash & bank",parentMaster:"Cash & bank"},
+  {type:"ledger",description:"bank-z",displayName:"Union Bank of India",ledgerGroup:"Cash & bank",parentMaster:"banks"},
+  {type:"ledger",description:"bank-a",displayName:"Axis Bank",ledgerGroup:"Cash & bank",parentMaster:"banks"},
+  {type:"ledger",description:"TR:123",displayName:"Ramesh · CH123",ledgerGroup:"Receivables"},
+  {type:"ledger",description:"voided",displayName:"Old account",ledgerGroup:"Receivables",voidedAt:"x"}
+ ];
+ const accounts=[...chartOf(records).values()],folders=masterOf(records),choices=ledgerReportChoices(accounts,folders);
+ assert.deepEqual(matchReportChoices(choices,"  BRANCH  banks ").map(c=>c.value),["bank-a","bank-z"]);
+ assert.deepEqual(matchReportChoices(choices,"union INDIA").map(c=>c.value),["bank-z"]);
+ assert.deepEqual(matchReportChoices(choices,"ch123").map(c=>c.value),["TR:123"]);
+ assert.deepEqual(matchReportChoices(choices,"tr:123").map(c=>c.value),["TR:123"]);
+ assert.deepEqual(matchReportChoices(choices,"old account"),[]);
+ assert.deepEqual(matchReportChoices(ledgerReportChoices(accounts.filter(a=>a.group==="Cash & bank"),folders),"ramesh"),[]);
+ const reports=[{value:"ledger",label:"General ledger"},{value:"cash",label:"Cash & bank book"},{value:"trial",label:"Trial balance"}];
+ assert.deepEqual(matchReportChoices(reports,"BANK").map(c=>c.value),["cash"]);
+ assert.deepEqual(matchReportChoices(reports,""),reports);
+});
+
+test("searchable report selectors retain the active selection and only change the report on explicit selection",()=>{
+ const {searchableReportSelect}=require("../upload/business-accounts");
+ class Element{
+  constructor(tag){this.tag=tag;this.children=[];this.value="";this.textContent="";}
+  append(...nodes){this.children.push(...nodes);}
+  add(node){this.append(node);}
+  replaceChildren(){this.children=[];}
+  setAttribute(){}
+ }
+ const savedDocument=global.document,savedOption=global.Option;
+ global.document={createElement:tag=>new Element(tag)};
+ global.Option=class{constructor(text,value){this.text=text;this.value=value;}};
+ try{
+  const host=new Element("div"),changes=[],choices=[{value:"cash",label:"Cash",group:"Cash & bank"},{value:"union",label:"Union Bank",group:"Cash & bank"},{value:"customer",label:"Ramesh",group:"Receivables"}];
+  const select=searchableReportSelect(host,"Ledger account","Search ledger accounts",choices,"cash",v=>changes.push(v),true);
+  const [search,label,status]=host.children[0].children;
+  assert.equal(label.children[0],select);
+  assert.deepEqual(select.children.map(g=>g.label),["Cash & bank","Receivables"]);
+  search.value="union";search.oninput();
+  assert.equal(select.value,"cash");assert.deepEqual(changes,[]);assert.equal(status.textContent,"1 matching option");
+  assert.deepEqual(select.children.map(g=>g.children.map(o=>o.value)),[["cash"],["union"]]);
+  search.value="not found";search.oninput();assert.match(status.textContent,/No matching options/);assert.equal(select.value,"cash");
+  search.value="";search.oninput();assert.equal(status.textContent,"");assert.equal(select.value,"cash");
+  select.value="union";select.onchange();assert.deepEqual(changes,["union"]);
+  select.value="unknown";select.onchange();assert.deepEqual(changes,["union"]);
+ }finally{if(savedDocument===undefined)delete global.document;else global.document=savedDocument;if(savedOption===undefined)delete global.Option;else global.Option=savedOption;}
+});
