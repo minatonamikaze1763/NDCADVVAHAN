@@ -151,6 +151,7 @@ body.ndc-deny-createCustomers #apkInventoryTab,body.ndc-deny-createCustomers #de
  .ndc-inventory .inv-table td[data-label="Status"]::before{display:none}
  .ndc-inventory .inv-table td[data-label="Chassis"]{grid-column:1/-1;grid-row:2;font-weight:700;font-size:15px!important;border-bottom:1px solid #303338;padding-bottom:9px!important}
  .ndc-inventory .inv-table td[data-label="Customer name"]{grid-column:1/-1;grid-row:3;font-weight:600}
+ .ndc-inventory .inv-table td[data-label="Customer ID"]{grid-column:1/-1;grid-row:4;font-weight:650;color:#d6b866;overflow-wrap:anywhere}
  .ndc-inventory .inv-table td[data-label="Engine"]{grid-column:1/-1}
 }
 body.ndc-deny-createCustomers #apkReportsTab,body.ndc-deny-createCustomers #desktopReportsTab{display:none!important}
