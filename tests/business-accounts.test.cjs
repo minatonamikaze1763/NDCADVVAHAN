@@ -243,3 +243,50 @@ test("searchable report selectors retain the active selection and only change th
   select.value="unknown";select.onchange();assert.deepEqual(changes,["union"]);
  }finally{if(savedDocument===undefined)delete global.document;else global.document=savedDocument;if(savedOption===undefined)delete global.Option;else global.Option=savedOption;}
 });
+
+test("customer ledger separates receipt methods and discounts, with finance disbursements informational only",()=>{
+ const {ledgerMovements,journalOf,financials,financePending}=require("../upload/business-accounts");
+ const customer="TR:customer1",financier="TVS Credit",bank="Union Bank of India";
+ const line=(account,debit,credit)=>({account,debit,credit});
+ const voucher=(_id,date,sourceKind,lines,extra={})=>({_id,date,type:"voucher",entryKind:"receipt",sourceKind,description:_id,lines,...extra});
+ const records=[
+  {type:"ledger",description:customer,ledgerGroup:"Receivables"},{type:"ledger",description:financier,ledgerGroup:"Receivables"},{type:"ledger",description:bank,ledgerGroup:"Cash & bank"},
+  voucher("invoice","2026-11-30","trInvoice",[line(customer,10000000,0),line("Sales",0,10000000)]),
+  voucher("receipt","2026-12-01","trReceipt",[line("Cash",2000000,0),line(bank,3000000,0),line("Discounts Allowed",500000,0),line(customer,0,5500000)]),
+  voucher("allocation","2026-12-02","trFinanceAllocation",[line(financier,4500000,0),line(customer,0,4500000)]),
+  voucher("disbursement1","2026-12-03","trFinanceReceipt",[line(bank,2000000,0),line(financier,0,2000000)],{financeAllocationId:"allocation",reference:"UTR1"}),
+  voucher("disbursement2","2026-12-04","trFinanceReceipt",[line(bank,2500000,0),line(financier,0,2500000)],{financeAllocationId:"allocation"}),
+  voucher("voided","2026-12-05","trReceipt",[line("Cash",100,0),line(customer,0,100)],{voidedAt:"2026-12-05"}),
+  voucher("unrelated","2026-12-05","trFinanceReceipt",[line(bank,100,0),line(financier,0,100)],{financeAllocationId:"other-allocation"})
+ ];
+ const journal=journalOf(records),index=new Map(records.map(r=>[r._id,r])),statement=ledgerMovements(journal,index,customer,"2026-12-01","2026-12-31");
+ assert.equal(statement.opening,10000000);assert.equal(statement.closing,0);
+ assert.deepEqual(statement.movements.map(v=>[v.id,v.type,v.accounts,v.credit,v.balance]),[
+  ["receipt","Cash payment",["Cash"],2000000,8000000],
+  ["receipt","Cash / bank payment",[bank],3000000,5000000],
+  ["receipt","Discount allowed",["Discounts Allowed"],500000,4500000],
+  ["allocation","Finance allocation",[financier],4500000,0],
+  ["disbursement1","Finance disbursement (info)",[bank],0,0],
+  ["disbursement2","Finance disbursement (info)",[bank],0,0]
+ ]);
+ assert.match(statement.movements[4].description,/UTR1/);
+ assert.match(statement.movements[4].description,/no customer balance change/);
+ assert.equal(statement.movements[4].debit,0);
+ assert.equal(financePending(records)[0].pending,0);
+ const books=financials(records,"2026-12");assert.equal(statement.closing,books.accounts.find(a=>a.name===customer).balance);assert.equal(books.trialDifference,0);
+ const prior=ledgerMovements(journal,index,customer,"2026-12-03","2026-12-03");assert.equal(prior.opening,0);assert.equal(prior.movements.length,1);assert.equal(prior.movements[0].id,"disbursement1");
+ const bankReport=ledgerMovements(journal,index,bank,"2026-12-01","2026-12-31");assert.equal(bankReport.movements.length,4);assert.equal(bankReport.closing,books.accounts.find(a=>a.name===bank).balance);
+ assert.ok(bankReport.movements.every(v=>v.type!=="Finance disbursement (info)"));
+});
+
+test("ledger breakdown preserves compound vouchers and handles discount-only receipts",()=>{
+ const {ledgerMovements,journalOf}=require("../upload/business-accounts");
+ const customer="TR:1",date="2026-12-01",records=[
+ {_id:"1",date,type:"voucher",sourceKind:"trReceipt",lines:[{account:"Discounts Allowed",debit:100,credit:0},{account:customer,debit:0,credit:100}]},
+ {_id:"2",date,type:"voucher",entryKind:"journal",lines:[{account:"Cash",debit:150,credit:0},{account:"Bank",debit:50,credit:0},{account:customer,debit:0,credit:200}]},
+ {_id:"3",date,type:"voucher",sourceKind:"trReceipt",lines:[{account:"Cash",debit:100,credit:0},{account:"Other",debit:0,credit:50},{account:customer,debit:0,credit:50}]}
+ ];
+ const result=ledgerMovements(journalOf(records),new Map(records.map(r=>[r._id,r])),customer,date,date);
+ assert.equal(result.movements.length,3);assert.equal(result.movements[0].type,"Discount allowed");
+ assert.equal(result.movements[1].credit,200);assert.equal(result.movements[2].credit,50);assert.equal(result.closing,-350);
+});

@@ -81,6 +81,34 @@ function journalOf(rows){
  }
  return entries.sort((a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id)));
 }
+// Expand the customer-facing statement only; the original journal remains the accounting source.
+function ledgerMovements(journal,records,ledgerName,from,to){
+ const allocations=new Set(journal.filter(v=>v.date<=to&&records.get(v.id)?.sourceKind==="trFinanceAllocation"&&v.lines.some(l=>l.account===ledgerName&&l.credit>0)).map(v=>v.id));
+ let opening=0,running=0;const movements=[];
+ for(const v of journal){
+   if(v.date>to)continue;
+   const source=records.get(v.id),kind=source?.sourceKind,lines=v.lines.filter(l=>l.account===ledgerName),others=v.lines.filter(l=>l.account!==ledgerName);
+   const debit=lines.reduce((n,l)=>n+l.debit,0),credit=lines.reduce((n,l)=>n+l.credit,0);
+   if(v.date<from){opening+=debit-credit;running+=debit-credit;continue;}
+   const add=(type,accounts,d,c,description=v.description)=>{running+=d-c;movements.push({id:v.id,date:v.date,description,type,accounts:[...new Set(accounts)],debit:d,credit:c,balance:running});};
+   if(!lines.length){
+     // A disbursement settles the financier's receivable, already credited on allocation.
+     if(kind==="trFinanceReceipt"&&allocations.has(source.financeAllocationId)){
+       const amount=v.lines.reduce((n,l)=>n+l.debit,0);
+       add("Finance disbursement (info)",v.lines.filter(l=>l.debit>0).map(l=>l.account),0,0,[v.description,money(amount)+" received into bank; posted against financier receivable (no customer balance change)",v.reference].filter(Boolean).join(" · "));
+     }
+     continue;
+   }
+   // Split only unambiguous customer receipts: every opposing line is a positive debit
+   // and their total exactly equals the customer credit. Never synthesize journal entries.
+   if(kind==="trReceipt"&&debit===0&&credit>0&&others.length&&others.every(l=>l.debit>0&&l.credit===0)&&others.reduce((n,l)=>n+l.debit,0)===credit){
+     for(const l of others)add(l.account==="Discounts Allowed"?"Discount allowed":l.account==="Cash"?"Cash payment":"Cash / bank payment",[l.account],0,l.debit);
+   }else{
+     add(kind==="trFinanceAllocation"&&credit>0&&debit===0?"Finance allocation":v.type,others.map(l=>l.account),debit,credit);
+   }
+ }
+ return {opening,closing:running,movements};
+}
 function financials(rows,month,asOf=null){
  const chart=chartOf(rows),journal=journalOf(rows),[y,m]=month.split("-").map(Number),fy=(m<4?y-1:y)+"-04",prior=fy+"-01";
  const books=new Map([...chart].map(([name,l])=>[name,{...l,opening:0,debit:0,credit:0,monthDebit:0,monthCredit:0}]));
@@ -675,15 +703,10 @@ function create({request,downloadBlob}){
        const available=books.accounts.filter(b=>report!=="cash"||b.group==="Cash & bank");
        if(!available.some(b=>b.name===ledgerName))ledgerName=available[0]?.name||"Cash";
        searchableReportSelect(reportFilters,"Ledger account","Search ledger accounts",ledgerReportChoices(available,masterOf(rows)),ledgerName,value=>{ledgerName=value;render();},true);
-       let running=0;const movements=[];
-       for(const v of books.journal.filter(v=>v.date<=to)){
-         const lines=v.lines.filter(l=>l.account===ledgerName);if(!lines.length)continue;
-         const debit=lines.reduce((n,l)=>n+l.debit,0),credit=lines.reduce((n,l)=>n+l.credit,0);
-         if(v.date<from){running+=debit-credit;continue;}
-         if(!movements.length)movements.push(["","Opening balance","","","","","",drcr(running),""]);
-         running+=debit-credit;movements.push([v.date,v.description,v.type,[...new Set(v.lines.filter(l=>l.account!==ledgerName).map(l=>accountLabel(l.account)))].join(", "),recordCode(v.id),money(debit),money(credit),drcr(running),actionCell(()=>transactionMenu(v.id))]);
-       }if(!movements.length)movements.push(["","Opening balance","","","","","",drcr(running),""]);
-       headers=["Date","Particulars","Source type","Counterparty account(s)","Record ID","Debit","Credit","Balance","Actions"];values=[...movements,["","Closing balance","","","","","",drcr(running),""]];
+       const statement=ledgerMovements(books.journal,rowIndex,ledgerName,from,to);
+       if(statement.movements.some(v=>v.type==="Finance disbursement (info)")||new Set(statement.movements.map(v=>v.id)).size<statement.movements.length)paragraph("Receipt lines share the original record ID; actions apply to the whole voucher. Finance disbursements shown for information do not change the customer balance again.");
+       headers=["Date","Particulars","Source type","Counterparty account(s)","Record ID","Debit","Credit","Balance","Actions"];
+       values=[["","Opening balance","","","","","",drcr(statement.opening),""],...statement.movements.map(v=>[v.date,v.description,v.type,v.accounts.map(accountLabel).join(", "),recordCode(v.id),money(v.debit),money(v.credit),drcr(v.balance),actionCell(()=>transactionMenu(v.id))]),["","Closing balance","","","","","",drcr(statement.closing),""]];
      }
      table(headers,values);
    }else if(section==="exports"){
@@ -758,7 +781,7 @@ function create({request,downloadBlob}){
  reloadData.onclick=()=>{if(!reloadData.disabled)void load();};
  return {root,show(customerId){root.hidden=false;const targeted=typeof customerId==="string"&&customerId;if(targeted){selectedCustomerId=customerId;customerMode=true;recordMode=false;financeMode=false;section="vouchers";}if(loading){if(targeted)needsRender=true;return loading.then(()=>{if(!root.hidden&&needsRender&&loaded){render();needsRender=false;}});}if(loaded){if(targeted||needsRender){render();needsRender=false;}return Promise.resolve();}return load();},hide(){for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;},reset(){++generation;loaded=false;loading=null;needsRender=false;selectedCustomerId="";customerMode=false;recordMode=false;financeMode=false;customerReady=false;financeReady=false;financeEditReady=false;financeStatus="all";financeParty="";financePeriod="all";financeFrom=today().slice(0,7)+"-01";financeTo=today();for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;form.hidden=true;loadError.hidden=true;body.hidden=true;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent="";}};
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={ledgerReportChoices,matchReportChoices,searchableReportSelect,financePending,summarize,tasks,chartOf,journalOf,financials,masterOf,masterPath,xlsxBytes,proofAction,validProofFile,GROUPS,STANDARD};
+if(typeof module!=="undefined"&&module.exports)module.exports={ledgerMovements,ledgerReportChoices,matchReportChoices,searchableReportSelect,financePending,summarize,tasks,chartOf,journalOf,financials,masterOf,masterPath,xlsxBytes,proofAction,validProofFile,GROUPS,STANDARD};
 else window.NdcBusinessAccounts={create};
 })();
 
