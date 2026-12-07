@@ -292,7 +292,15 @@ function create({request,downloadBlob}){
  function menu(items,label="Row actions"){
    const details=el("details",null,"ba-row-menu");details.dataset.baAction="true";
    const summary=el("summary","⋮");summary.setAttribute("aria-label",label);details.append(summary);
-   const list=el("div",null,"ba-menu-items");for(const [name,fn,disabled] of items){const b=el("button",name,name==="Delete"?"ba-delete quiet":"quiet");b.type="button";b.disabled=!!disabled;b.onclick=e=>{e.stopPropagation();details.open=false;fn?.();};list.append(b);}details.append(list);return details;
+   const positionMenu=()=>{if(!details.open)return;const rect=summary.getBoundingClientRect(),list=details.querySelector(".ba-menu-items"),vw=document.documentElement.clientWidth,vh=window.innerHeight||document.documentElement.clientHeight;
+     const width=Math.min(280,Math.max(180,list.scrollWidth+14)),left=Math.max(12,Math.min(rect.right-width,vw-width-12)),spaceBelow=vh-rect.bottom-12,spaceAbove=rect.top-12,above=spaceBelow<Math.min(260,items.length*46+16)&&spaceAbove>spaceBelow;
+     const available=Math.max(80,above?spaceAbove:spaceBelow),height=Math.min(items.length*46+16,available);
+     details.style.setProperty("--ba-menu-left",left+"px");details.style.setProperty("--ba-menu-top",(above?Math.max(8,rect.top-height-6):rect.bottom+6)+"px");details.style.setProperty("--ba-menu-height",available+"px");};
+   const closeMenu=()=>{details.open=false;window.removeEventListener("scroll",positionMenu,true);window.removeEventListener("resize",positionMenu);document.removeEventListener("pointerdown",outsideMenu,true);};
+   const outsideMenu=e=>{if(!details.contains(e.target))closeMenu();};
+   details.addEventListener("toggle",()=>{if(details.open){document.querySelectorAll("#ndcBusinessAccounts .ba-row-menu[open]").forEach(other=>{if(other!==details)other.open=false;});positionMenu();window.addEventListener("scroll",positionMenu,true);window.addEventListener("resize",positionMenu);document.addEventListener("pointerdown",outsideMenu,true);}else{window.removeEventListener("scroll",positionMenu,true);window.removeEventListener("resize",positionMenu);document.removeEventListener("pointerdown",outsideMenu,true);}});
+
+   const list=el("div",null,"ba-menu-items");for(const [name,fn,disabled] of items){const b=el("button",name,name==="Delete"?"ba-delete quiet":"quiet");b.type="button";b.disabled=!!disabled;b.onclick=e=>{e.stopPropagation();closeMenu();fn?.();};list.append(b);}details.append(list);return details;
  }
  // The same custom dialog classes used by the inventory deletion/reversal flow.
  const accountDialogs=new Set();
