@@ -8,6 +8,29 @@ import android.view.*;
 import android.widget.*;
 public class MainActivity extends Activity {
  private WebView web;
+ private android.media.ToneGenerator feedbackTone;
+ private long lastFeedbackTone;
+ private void releaseFeedbackTone(){
+  if(feedbackTone!=null){feedbackTone.release();feedbackTone=null;}
+ }
+ private void playFeedbackTone(String kind){
+  if(!trustedPageOnUi()||!hasWindowFocus()||isFinishing()||isDestroyed())return;
+  android.media.AudioManager audio=(android.media.AudioManager)getSystemService(AUDIO_SERVICE);
+  if(audio==null||audio.getRingerMode()!=android.media.AudioManager.RINGER_MODE_NORMAL||audio.getStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION)==0)return;
+  android.app.NotificationManager notifications=getSystemService(android.app.NotificationManager.class);
+  if(notifications!=null&&notifications.getCurrentInterruptionFilter()!=android.app.NotificationManager.INTERRUPTION_FILTER_ALL)return;
+  int tone,duration;
+  if("success".equals(kind)){tone=android.media.ToneGenerator.TONE_PROP_ACK;duration=180;}
+  else if("failure".equals(kind)){tone=android.media.ToneGenerator.TONE_PROP_NACK;duration=240;}
+  else if("alert".equals(kind)){tone=android.media.ToneGenerator.TONE_PROP_BEEP2;duration=200;}
+  else return;
+  long now=android.os.SystemClock.elapsedRealtime();
+  if(now-lastFeedbackTone<350)return;
+  try{
+   if(feedbackTone==null)feedbackTone=new android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION,65);
+   if(feedbackTone.startTone(tone,duration))lastFeedbackTone=now;
+  }catch(RuntimeException ignored){releaseFeedbackTone();}
+ }
  private volatile boolean updateRunning;
  private volatile String updateState="{}";
  private void setUpdate(String status,long done,long total,String error,String version){
@@ -196,7 +219,8 @@ public class MainActivity extends Activity {
     java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();doc.writeTo(out);return android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);}finally{doc.close();}
    }catch(Exception e){return "";}
   }
-  @JavascriptInterface public void feedback(){runOnUiThread(()->{if(trustedPage())web.performHapticFeedback(HapticFeedbackConstants.CONFIRM);});}
+  @JavascriptInterface public void playFeedbackTone(String kind){runOnUiThread(()->MainActivity.this.playFeedbackTone(kind));}
+   @JavascriptInterface public void feedback(){runOnUiThread(()->{if(trustedPage())web.performHapticFeedback(HapticFeedbackConstants.CONFIRM);});}
   @JavascriptInterface public void scan(){scanPages(1);}
   @JavascriptInterface public void scanPages(int count){scanSized(count,count==3?126293:count==2?180000:400000);}
   @JavascriptInterface public void scanSized(int count,int maxBytes){
@@ -551,7 +575,7 @@ public class MainActivity extends Activity {
   if(request==100 && chooser!=null){chooser.onReceiveValue(cameraUri!=null?(result==RESULT_OK?new Uri[]{cameraUri}:null):WebChromeClient.FileChooserParams.parseResult(result,data));chooser=null;cameraUri=null;}
  }
  @Override protected void onSaveInstanceState(Bundle out){web.saveState(out);super.onSaveInstanceState(out);}
- @Override protected void onPause(){if(web!=null)web.onPause();CookieManager.getInstance().flush();super.onPause();}
+ @Override protected void onPause(){releaseFeedbackTone();if(web!=null)web.onPause();CookieManager.getInstance().flush();super.onPause();}
  @Override protected void onResume(){
   super.onResume();
   if(web!=null){web.onResume();web.post(()->restoreWorkspaceInput());}

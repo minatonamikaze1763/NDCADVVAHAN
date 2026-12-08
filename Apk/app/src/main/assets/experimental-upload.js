@@ -86,7 +86,21 @@
       mobileIntro.textContent = instructions + retentionCopy;
     }
   }
-  function status(el, message, type = "") { if (!el) return; el.textContent = message; el.className = `status ${type}`; }
+  function playFeedbackTone(type) {
+    try {
+      if (!document.hidden && localStorage.getItem("ndcApkSounds") !== "off") window.NdcDownload?.playFeedbackTone?.(type);
+    } catch (_) { /* Audio must not interrupt the workflow. */ }
+  }
+  function status(el, message, type = "") {
+    if (!el) return;
+    const changed = el.textContent !== message || !el.classList.contains(type || "status");
+    el.textContent = message; el.className = `status ${type}`;
+    if (changed && message) {
+      if (type === "success") playFeedbackTone("success");
+      else if (type === "error") playFeedbackTone("failure");
+      else if (type === "warning" || type === "warn") playFeedbackTone("alert");
+    }
+  }
   function hasPendingDocumentChanges(host) {
     if (host?.querySelector(".bulk-queue .bulk-file")) return false;
     return [...host.querySelectorAll(".doc-row[data-doc]")].some(row =>
@@ -713,6 +727,23 @@
     app.append(account);
     const general=document.createElement("section");general.id="apkGeneralContent";general.hidden=true;
     general.innerHTML='<div class="apk-actions"><button class="apk-action" id="apkGeneralBack" type="button"><span>‹ Back to account</span></button></div><div class="apk-account-hero"><div><h1>General</h1><p class="apk-muted">Session, permissions and app updates</p></div></div><section id="apkEmployeeSection"><div class="apk-session-card"><h3>Session details</h3><div class="apk-session-grid"><div><small>Active devices</small><strong id="apkMyDevices">—</strong></div><div><small>Last login</small><strong id="apkLastLogin">—</strong></div></div></div><details class="apk-permissions-card"><summary>My access permissions</summary><div id="apkRights"></div></details></section><div id="apkUpdateHost"></div><button class="apk-action" id="apkDealerShortcut" type="button"><span>Add dealership icon to Home screen<small>Use your saved dealer logo as an Android shortcut</small></span><b>›</b></button>';
+    const soundSetting = document.createElement("button");
+    soundSetting.type = "button"; soundSetting.className = "apk-action";
+    soundSetting.innerHTML = '<span>Sound effects<small>Success, failure and alert tones</small></span><b></b>';
+    soundSetting.setAttribute("role", "switch");
+    const refreshSoundSetting = () => {
+      const enabled = localStorage.getItem("ndcApkSounds") !== "off";
+      soundSetting.setAttribute("aria-checked", String(enabled));
+      soundSetting.querySelector("b").textContent = enabled ? "On" : "Off";
+    };
+    soundSetting.onclick = () => {
+      const enabled = soundSetting.getAttribute("aria-checked") !== "true";
+      localStorage.setItem("ndcApkSounds", enabled ? "on" : "off");
+      refreshSoundSetting();
+      if (enabled) playFeedbackTone("success");
+    };
+    refreshSoundSetting();
+    general.insertBefore(soundSetting, general.querySelector("#apkUpdateHost"));
     app.append(general);
     const nav=document.createElement("nav");nav.id="apkBottomNav";nav.setAttribute("aria-label","App navigation");nav.hidden=true;nav.innerHTML='<button id="apkHomeTab" type="button" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>Home</button><button id="apkInventoryTab" type="button"><svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Inventory</button><button id="apkReportsTab" type="button"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v18h17M8 16v-5m5 5V7m5 9V4"/></svg>Reports</button><button id="apkAccountsTab" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2M8 15h2m4 0h2"/></svg>Accounts</button><button id="apkAccountTab" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>Account</button>';document.body.append(nav);
     $("apkHomeTab").onclick=()=>{if(apkTab!=="home"){showWorkspace();window.scrollTo(0,0);animateApkView();}};
@@ -984,7 +1015,7 @@
     toast.style.cssText="position:fixed;top:calc(env(safe-area-inset-top, 0px) + 12px);left:12px;right:12px;max-width:480px;margin:auto;z-index:10000;background:#191811;color:#f5e6b3;border:1px solid #d4af37;border-radius:12px;padding:12px;box-shadow:0 6px 24px #0009;display:flex;align-items:center;gap:12px";
     const copy=document.createElement("div");copy.style.flex="1";const title=document.createElement("strong");title.textContent="Update available";const detail=document.createElement("div");detail.textContent="NDC Cloud v"+version;copy.append(title,detail);
     const button=document.createElement("button");button.type="button";button.className="primary";button.textContent="Update";button.onclick=()=>{dismissUpdateToast();download();};
-    toast.append(copy,button);document.body.append(toast);updateToastTimer=setTimeout(dismissUpdateToast,5000);
+    toast.append(copy,button);document.body.append(toast);playFeedbackTone("alert");updateToastTimer=setTimeout(dismissUpdateToast,5000);
   }
   function checkHomeUpdate(){if(updateHomeChecked||typeof window.NdcDownload?.installedVersion!=="function")return;updateHomeChecked=true;void loadAppUpdates(true);}
   async function loadAppUpdates(homeCheck=false) {
@@ -1238,7 +1269,7 @@
       dialog.addEventListener("cancel",e=>{e.preventDefault();dialog.close();});
       dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
       dialog.addEventListener("close",()=>{dialog.remove();resolve(accepted);},{once:true});
-      content.append(eyebrow,heading,copy,actions);dialog.append(content);document.body.append(dialog);dialog.showModal();(cancel||ok).focus();
+      content.append(eyebrow,heading,copy,actions);dialog.append(content);document.body.append(dialog);dialog.showModal();playFeedbackTone("alert");(cancel||ok).focus();
     });
   }
   window.ndcWorkspaceDialog=workspaceDialog;
@@ -1653,7 +1684,7 @@
       const body = JSON.stringify(customerData);
       const data = await request(id ? `/api/upload-portal/customers/${id}` : "/api/upload-portal/customers", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body });
       if (!id && customerSmartScan?.hasFiles()) { const attached = await customerSmartScan.afterCreate(data.customer._id, { request, prepareUploadFile }); if (!attached.success) { status($("createStatus"), "Customer was created, but attachments failed. Retry them above; do not submit again.", "error"); return; } customerSmartScan.clear(); }
-      $("customerDialog").close(); if (id && (businessAccounts?.root&&!businessAccounts.root.hidden || inventoryWorkspace?.root&&!inventoryWorkspace.root.hidden)) { if(businessAccounts?.root&&!businessAccounts.root.hidden) await showBusinessAccounts(String(id)); } else { if(id) await openCustomer(id); else await openCustomer(data.customer._id); await searchCustomers($("search").value); } if(apkShell&&apkProfile?.isSubUser)void apkRefreshEmployeeActivity();
+      playFeedbackTone("success"); $("customerDialog").close(); if (id && (businessAccounts?.root&&!businessAccounts.root.hidden || inventoryWorkspace?.root&&!inventoryWorkspace.root.hidden)) { if(businessAccounts?.root&&!businessAccounts.root.hidden) await showBusinessAccounts(String(id)); } else { if(id) await openCustomer(id); else await openCustomer(data.customer._id); await searchCustomers($("search").value); } if(apkShell&&apkProfile?.isSubUser)void apkRefreshEmployeeActivity();
     } catch (error) { status($("createStatus"), error.message, "error"); }
     finally { button.disabled = false; }
     };
@@ -2129,6 +2160,7 @@
   }
   function updateSavedDocumentRow(customer, host, row, category, saved) {
     try { window.NdcDownload?.feedback?.(); } catch (_) {}
+    playFeedbackTone("success");
     customer.documents = {...(customer.documents || {}), [category]:saved};
     currentCustomer = customer;
     row._file = null;
