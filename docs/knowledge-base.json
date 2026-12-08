@@ -1,0 +1,114 @@
+[
+  {
+    "id": "ndc-1",
+    "category": "Extension",
+    "title": "Automatic document import",
+    "body": "Enable Auto-import customer documents in extension preferences to import available files when a matched customer folder is opened. Review the imported files and their assigned categories before proceeding. This option is disabled by default.",
+    "source": "VAHAN/settings-schema.js"
+  },
+  {
+    "id": "ndc-2",
+    "category": "Extension",
+    "title": "Prepared document copies",
+    "body": "Enable Always store prepared docs in customer folder to retain prepared copies in the matched customer's Compressed folder. Grant write permission when requested. If saving fails, check folder selection and permission before trying again.",
+    "source": "VAHAN/settings-schema.js"
+  },
+  {
+    "id": "ndc-3",
+    "category": "Extension",
+    "title": "Image conversion",
+    "body": "Enable Images to PDF to convert JPG, PNG and WebP files during preparation. Review the resulting PDF for legibility and completeness before upload. The setting is disabled by default.",
+    "source": "VAHAN/settings-schema.js"
+  },
+  {
+    "id": "ndc-4",
+    "category": "Extension",
+    "title": "Automatic upload and ZIP",
+    "body": "Auto upload starts uploading after files are selected and prepared. Auto download ZIP downloads prepared documents after preparation. Both are disabled by default. Review document assignments before enabling unattended upload.",
+    "source": "VAHAN/settings-schema.js"
+  },
+  {
+    "id": "ndc-5",
+    "category": "Extension",
+    "title": "File Movement",
+    "body": "Auto submission completes File Movement after uploads finish and is enabled by default. Enable Confirm before submission if you want a confirmation dialog. Check the actual VAHAN application status before repeating a submission.",
+    "source": "VAHAN/settings-schema.js"
+  },
+  {
+    "id": "ndc-6",
+    "category": "Troubleshooting",
+    "title": "DMS services not responding",
+    "body": "The DMS max retries setting accepts 1–10 attempts and defaults to 4. If DMS errors persist, stop repeated attempts and check the VAHAN application status. Do not assume that a timeout means the upload failed.",
+    "source": "VAHAN/settings-schema.js"
+  },
+  {
+    "id": "ndc-7",
+    "category": "Troubleshooting",
+    "title": "Step timeout",
+    "body": "Step timeout accepts 5000–120000 milliseconds and defaults to 20000. Increase it cautiously if page operations take longer than expected. A longer timeout does not repair an unavailable VAHAN service.",
+    "source": "VAHAN/settings-schema.js"
+  },
+  {
+    "id": "ndc-8",
+    "category": "Troubleshooting",
+    "title": "Failed uploads",
+    "body": "Auto retry failed uploads retries failed uploads once when enabled. It is disabled by default. Skip uploaded files is enabled by default and skips files already uploaded in the current session. Verify actual uploaded documents before retrying.",
+    "source": "VAHAN/settings-schema.js"
+  },
+  {
+    "id": "ndc-9",
+    "category": "Extension",
+    "title": "Submission logs",
+    "body": "Show submission log is enabled by default. Auto copy submission log is disabled by default. Log preferences control customer name, timestamps, filenames, file sizes and address proof subcategories. Remove personal information before sharing logs with support.",
+    "source": "VAHAN/settings-schema.js"
+  },
+  {
+    "id": "ndc-10",
+    "category": "Extension",
+    "title": "Filename conventions",
+    "body": "Use .pdf with short filenames. Names are case-insensitive. Review assigned categories before uploading. The website filename guide provides full and quick filename formats and copy controls. If clipboard access fails, use the selected fallback text and copy manually.",
+    "source": "NDCADVVAHAN/filename-guide.js"
+  },
+  {
+    "id": "ndc-11",
+    "category": "Cloud",
+    "title": "Employee account capacity",
+    "body": "TR Operator account capacity follows the effective extension device allowance, including active paid extra-device slots. Sales Executive capacity follows the dedicated cloud login allowance. Ask the dealership administrator to check the relevant allowance if another employee cannot be added.",
+    "source": "ndcserver/cloud-sub-user-quotas.js"
+  },
+  {
+    "id": "ndc-12",
+    "category": "Cloud",
+    "title": "Smart Scan customer autofill",
+    "body": "Smart Scan extracts customer information independently of document auto-cropping. Browser OCR and PDF processing run locally according to the module documentation. Review extracted values against the original document; OCR is not identity verification.",
+    "source": "NDCADVVAHAN/upload/smart-scan/README.md"
+  },
+  {
+    "id": "ndc-13",
+    "category": "Billing",
+    "title": "Subscription plans unavailable",
+    "body": "The website loads active subscription plans from the server. If plans cannot be loaded, retry after checking connectivity. Do not rely on an old screenshot for pricing or entitlements; checkout calculations are controlled by the server.",
+    "source": "NDCADVVAHAN/plan-catalog.js"
+  },
+  {
+    "id": "ndc-14",
+    "category": "Android",
+    "title": "Preview application limitations",
+    "body": "The Android repository README describes a native WebView preview for the Cloud Workspace. It warns that debug-signed preview builds are not production releases and may require uninstalling before upgrading. Current production behavior must be verified separately; do not uninstall an app containing unsynced work.",
+    "source": "NDCADVVAHAN/Apk/README.md"
+  },
+  {
+    "id": "ndc-15",
+    "category": "Extension",
+    "title": "Experimental features",
+    "body": "Experimental features are disabled by default. The settings schema describes beta bulk rename assistance and offline preparation queue. Keep experimental features disabled for routine work unless specifically required and approved.",
+    "source": "VAHAN/settings-schema.js"
+  },
+  {
+    "id": "ndc-16",
+    "category": "Extension",
+    "title": "Form 20 and Inspection",
+    "body": "The Auto upload Form 20 as Inspection preference can prepare an Inspection copy from Form 20 when Inspection is missing. It is disabled by default. Only use this option where the relevant document requirements permit it; software availability does not establish regulatory acceptance.",
+    "source": "VAHAN/settings-schema.js"
+  }
+]
