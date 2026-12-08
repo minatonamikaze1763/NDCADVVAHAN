@@ -110,5 +110,68 @@
     "title": "Form 20 and Inspection",
     "body": "The Auto upload Form 20 as Inspection preference can prepare an Inspection copy from Form 20 when Inspection is missing. It is disabled by default. Only use this option where the relevant document requirements permit it; software availability does not establish regulatory acceptance.",
     "source": "VAHAN/settings-schema.js"
+  },
+  {
+    "id": "ndc-17",
+    "category": "Inventory & reports",
+    "title": "GRN CSV preparation",
+    "body": "Prepare a CSV with a header row and at least one vehicle. Include Chassis number and Engine number columns. Do not repeat column headings. Each chassis must contain exactly 17 alphanumeric characters, and each engine number must be present. Check for repeated chassis or engine numbers within the file before importing. If you use quoted fields, ensure every opening quote has a closing quote. Correct the source spreadsheet and export a fresh CSV if validation fails. Do not repeatedly submit the unchanged file.",
+    "source": "NDCADVVAHAN/upload/inventory-workspace.js"
+  },
+  {
+    "id": "ndc-18",
+    "category": "Inventory & reports",
+    "title": "GRN optional values",
+    "body": "When supplying HSN in a CSV, use four to eight digits. Leave it empty if it is not available and the workflow permits omission. Supported fuel values in the import validator are petrol, ethanol and electric. Correct unknown fuel values against the vehicle records rather than selecting an arbitrary substitute. The importer rejects invalid rows before proceeding. If an individual row exceeds the safe request size, remove unintended excess text from that row without removing required vehicle information.",
+    "source": "NDCADVVAHAN/upload/inventory-workspace.js"
+  },
+  {
+    "id": "ndc-19",
+    "category": "Inventory & reports",
+    "title": "Duplicate vehicle troubleshooting",
+    "body": "A duplicate chassis or engine error identifies a CSV row. Compare that row with the other vehicles in the import file. Confirm whether it represents the same physical vehicle or a transcription mistake. Correct the duplicate using the actual vehicle details. Do not invent a new chassis or engine number to bypass validation. After correcting the file, review existing stock before retrying an import that may already have partly succeeded.",
+    "source": "NDCADVVAHAN/upload/inventory-workspace.js"
+  },
+  {
+    "id": "ndc-20",
+    "category": "Inventory & reports",
+    "title": "Report date selection",
+    "body": "Sold reports use sale dates. GRN and available reports use receipt dates. Complete inventory reports use the sale date when available. Choose the report type and date range according to the event you want to review. A vehicle received in one period and sold in another may appear in different reports for those periods. This is not by itself evidence of missing stock. Exports include all matching vehicles rather than only the currently displayed page.",
+    "source": "NDCADVVAHAN/upload/inventory-workspace.js"
+  },
+  {
+    "id": "ndc-21",
+    "category": "Inventory & reports",
+    "title": "Incomplete report data",
+    "body": "The report loader checks the response limit, total and vehicle list while collecting pages. If the response changes during loading, the interface asks you to generate the report again. If the collected row count does not match the expected total, the interface also asks you to regenerate. Wait for the new preview to finish before relying on it. If the error persists, try a narrower date range and report the selected filters to support without sharing unnecessary customer data.",
+    "source": "NDCADVVAHAN/upload/inventory-workspace.js"
+  },
+  {
+    "id": "ndc-22",
+    "category": "Vehicle documents & reports",
+    "title": "Vehicle document review",
+    "body": "The print document dialog asks the operator to review saved customer and dealership details before issuing a document. Enter the buyer state code and buyer GSTIN if registered, where applicable. Review the delivery purpose or cess field when presented. Use Edit customer details to correct the underlying record instead of confirming incorrect information. The confirmation checkbox acknowledges that the operator has verified the details and that the action creates an issued document. Do not confirm until the information is correct.",
+    "source": "NDCADVVAHAN/upload/vehicle-report-ui.js"
+  },
+  {
+    "id": "ndc-23",
+    "category": "Vehicle documents & reports",
+    "title": "Large or empty report exports",
+    "body": "The vehicle report interface rejects reports larger than 70,000,000 bytes and recommends a shorter date range. It also rejects an empty Excel report. For a large report, split the requested period into smaller non-overlapping periods. Check each downloaded file before relying on the results. For an empty Excel response, verify the selected report criteria and regenerate. An empty download is not proof that the dealership has no records.",
+    "source": "NDCADVVAHAN/upload/vehicle-report-ui.js"
+  },
+  {
+    "id": "ndc-24",
+    "category": "SmartScan",
+    "title": "SmartScan field validation",
+    "body": "SmartScan validates PAN using five letters, four digits and a final letter. Chassis validation checks 17 alphanumeric characters after normalization. PIN codes contain six digits and cannot start with zero. Mobile validation expects ten digits beginning with 6, 7, 8 or 9. Aadhaar validation checks twelve digits and a checksum. These checks identify formatting problems; they do not establish ownership, authenticity or government verification. Compare every extracted field with the original document before saving.",
+    "source": "NDCADVVAHAN/upload/smart-scan/validators.js"
+  },
+  {
+    "id": "ndc-25",
+    "category": "SmartScan",
+    "title": "SmartScan dates and amounts",
+    "body": "The date validator expects a real calendar date in YYYY-MM-DD format. An impossible date is rejected even if it has the correct number of characters. Amount validation removes currency symbols, commas and whitespace and checks for a finite nonnegative number. Review the extracted amount against the original document because a number can pass validation while still being incorrect. Email validation checks basic address structure rather than whether the mailbox exists.",
+    "source": "NDCADVVAHAN/upload/smart-scan/validators.js"
   }
 ]
