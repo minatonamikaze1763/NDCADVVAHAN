@@ -645,7 +645,8 @@
     for (const id of ["apkAccountsTab","desktopAccountsTab"]) {
       const tab = $(id);
       if (!tab) continue;
-      tab.hidden = !user;
+      tab.hidden = true;
+      tab.style.setProperty("display", "none", "important");
       const restricted = !!user && !canManageAccounts(user);
       tab.dataset.restricted = String(restricted);
       tab.title = "Accounts — Under Development";
@@ -672,7 +673,7 @@
     $("apkEmployeeSection").hidden=!u.isSubUser;
     $("apkEmployeeStats").hidden=!u.isSubUser || apkTab!=="home";
     $("apkStats").hidden=u.isSubUser || apkTab!=="home";
-    const labels={createCustomers:"Create customers",editCustomers:"Edit customer details",uploadDocuments:"Upload documents",deleteDocuments:"Delete documents",exportExcel:"Export Excel",printDocuments:"Print invoice / delivery challan",grnManagement:"GRN MANAGEMENT",cancelSale:"Cancel Sale",deleteVehicles:"Delete vehicles",accountsManagement:"Accounts Management"};
+    const labels={createCustomers:"Create customers",editCustomers:"Edit customer details",uploadDocuments:"Upload documents",deleteDocuments:"Delete documents",exportExcel:"Export Excel",printDocuments:"Print invoice / delivery challan",grnManagement:"GRN MANAGEMENT",cancelSale:"Cancel Sale",deleteVehicles:"Delete vehicles"};
     $("apkRights").replaceChildren(...Object.entries(labels).map(([key,label])=>{
       const denied=["grnManagement","cancelSale","deleteVehicles","accountsManagement"].includes(key) ? (u.isSubUser===true && u.permissions?.[key]!==true) : u.permissions?.[key]===false;
       const row=document.createElement("div");row.className="apk-right-row";if(denied)row.dataset.denied="";
