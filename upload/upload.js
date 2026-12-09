@@ -1395,43 +1395,43 @@
   stockChassis.addEventListener("input",()=>{stockLookupFeedback.textContent="";stockLookupChoices.replaceChildren();});
   $("customerDialog").addEventListener("close",()=>{stockLookupFeedback.textContent="";stockLookupChoices.replaceChildren();});
 
-  // Keep the original select and its saved values intact; search only chooses existing options.
-  for (const [id, label] of [["insuranceCompany","insurance company"],["financerName","finance company"]]) {
-    const select = $(id);
-    const group = document.createElement("div");
-    group.style.cssText="display:flex;gap:6px;align-items:center;width:100%;min-width:0";
-    const input = document.createElement("input");
-    input.type="search"; input.placeholder="Search "+label; input.autocomplete="off";
-    input.setAttribute("aria-label","Search "+label);
-    input.style.cssText="flex:1;min-width:0;width:100%";
-    const button = stockLookupButton.cloneNode(true);
-    button.style.cssText="flex:0 0 44px;width:44px;min-height:40px;padding:0;display:grid;place-items:center";
-    button.title="Search "+label; button.setAttribute("aria-label",button.title);
-    const results=document.createElement("div");
-    results.style.cssText="display:grid;gap:4px;max-height:200px;overflow:auto";
-    results.setAttribute("role","region");results.setAttribute("aria-label",label+" search results");
-    select.before(group,results);group.append(input,button);
+  // A compact search button beside the native select preserves validation and form alignment.
+  for (const [id,label] of [["insuranceCompany","insurance company"],["financerName","finance company"]]) {
+    const select=$(id), group=document.createElement("div");
+    group.style.cssText="display:flex;align-items:center;gap:6px;min-width:0;width:100%;position:relative";
+    select.before(group);group.append(select);
+    select.style.flex="1";select.style.minWidth="0";select.style.width="100%";
+    const button=stockLookupButton.cloneNode(true);
+    button.style.cssText="flex:0 0 44px;width:44px;min-height:40px;padding:0;display:grid;place-items:center;color:#f2d477;background:#302817;border:1px solid #8b712f;border-radius:8px";
+    button.title="Search "+label;button.setAttribute("aria-label",button.title);button.setAttribute("aria-expanded","false");
+    group.append(button);
+    const panel=document.createElement("div");
+    panel.style.cssText="position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:30;background:#202020;color:#fff;border:1px solid #8b712f;border-radius:8px;padding:8px;box-shadow:0 8px 24px #0008";
+    panel.hidden=true;group.append(panel);
+    const input=document.createElement("input");input.type="search";input.placeholder="Search "+label;input.autocomplete="off";input.setAttribute("aria-label",input.placeholder);input.style.width="100%";
+    const results=document.createElement("div");results.style.cssText="display:grid;gap:4px;max-height:180px;overflow:auto;margin-top:6px";
+    panel.append(input,results);
+    function close(){panel.hidden=true;button.setAttribute("aria-expanded","false");input.value="";results.replaceChildren();}
     function search(){
       results.replaceChildren();
       if(select.disabled)return;
       const q=input.value.trim().toLowerCase();
-      if(!q)return;
       const matches=[...select.options].filter(o=>o.value&&!o.disabled&&o.textContent.toLowerCase().includes(q));
       if(!matches.length){results.textContent="No matching companies.";return;}
       for(const option of matches){
-        const item=document.createElement("button");item.type="button";item.className="secondary";item.textContent=option.textContent;
-        item.onclick=()=>{if(select.disabled||![...select.options].includes(option))return;select.value=option.value;select.dispatchEvent(new Event("input",{bubbles:true}));select.dispatchEvent(new Event("change",{bubbles:true}));input.value="";results.replaceChildren();};
+        const item=document.createElement("button");item.type="button";item.className="secondary";item.textContent=option.textContent;item.style.cssText="text-align:left;white-space:normal;min-height:36px";
+        item.onclick=()=>{if(select.disabled||![...select.options].includes(option))return;select.value=option.value;select.dispatchEvent(new Event("input",{bubbles:true}));select.dispatchEvent(new Event("change",{bubbles:true}));close();button.focus();};
         results.append(item);
       }
     }
-    function reset(){input.value="";results.replaceChildren();}
-    function sync(){input.disabled=button.disabled=select.disabled;if(select.disabled)reset();else if(input.value)search();}
+    function sync(){button.disabled=select.disabled;if(select.disabled)close();else if(!panel.hidden)search();}
+    button.onclick=()=>{if(!panel.hidden){close();return;}panel.hidden=false;button.setAttribute("aria-expanded","true");search();input.focus();};
     input.addEventListener("input",search);
-    input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();search();}if(e.key==="Escape"){e.preventDefault();e.stopPropagation();reset();}});
-    button.onclick=search;
-    select.addEventListener("change",reset);
-    $("customerForm").addEventListener("reset",reset);
-    $("customerDialog").addEventListener("close",reset);
+    panel.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close();button.focus();}else if(e.key==="Enter"&&e.target===input){e.preventDefault();if(results.children.length===1)results.firstElementChild.click();}});
+    document.addEventListener("pointerdown",e=>{if(!group.contains(e.target))close();});
+    select.addEventListener("change",close);
+    $("customerForm").addEventListener("reset",close);
+    $("customerDialog").addEventListener("close",close);
     new MutationObserver(sync).observe(select,{attributes:true,attributeFilter:["disabled"],childList:true,subtree:true});
     sync();
   }
