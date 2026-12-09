@@ -1304,11 +1304,11 @@
   let stockLookupPending = false;
   async function lookupStockSuffix(selectedVehicle = null) {
     const last5 = stockChassis.value.trim().toUpperCase();
-    if (editingCustomerId || stockLookupPending || !/^[A-Z0-9]{5}$/.test(last5)) return;
+    if (editingCustomerId || stockLookupPending || !/^(?:[A-Z0-9]{5}|[A-Z0-9]{17})$/.test(last5)) return;
     stockLookupPending = true;
     try {
       stockLookupFeedback.textContent = "Searching available stock…";
-      const data = await request("/api/upload-portal/inventory/lookup?last5="+encodeURIComponent(last5),{cache:"no-store"});
+      const data = selectedVehicle ? {matches:[selectedVehicle]} : await request("/api/upload-portal/inventory/lookup?"+(last5.length===17?"chassisNumber=":"last5=")+encodeURIComponent(last5),{cache:"no-store"});
       if(stockChassis.value.trim().toUpperCase()!==last5 || !$("customerDialog").open)return;
       if(data.truncated)throw Error("Too many matches. Enter the full chassis number.");
       if(!data.matches?.length)throw Error("No available vehicle matches "+last5+".");
@@ -1375,12 +1375,12 @@
   stockLookupButton.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>';
   stockLookupButton.style.cssText="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:calc(100% - 12px);min-height:0;padding:0;margin:0;display:grid;place-items:center;color:#f2d477;background:#302817;border:1px solid #8b712f;border-radius:8px;cursor:pointer;touch-action:manipulation";
   stockLookupButton.onclick = () => {
-    if (!/^[A-Z0-9]{5}$/.test(stockChassis.value.trim().toUpperCase())) {stockLookupFeedback.textContent="Enter the last 5 chassis characters to search.";return;}
+    if (!/^(?:[A-Z0-9]{5}|[A-Z0-9]{17})$/.test(stockChassis.value.trim().toUpperCase())) {stockLookupFeedback.textContent="Enter the last 5 or full 17 chassis characters to search.";return;}
     void lookupStockSuffix();
   };
   stockChassis.addEventListener("keydown", event => {
     if (!desktopChassisLookupEnabled() || event.repeat ||
-        !/^[A-Z0-9]{5}$/.test(stockChassis.value.trim().toUpperCase())) return;
+        !/^(?:[A-Z0-9]{5}|[A-Z0-9]{17})$/.test(stockChassis.value.trim().toUpperCase())) return;
     if (event.key === "Enter") event.preventDefault();
     if (event.key === "Enter" || (event.key === "Tab" && !event.shiftKey)) stockLookupButton.click();
   });
@@ -1394,6 +1394,47 @@
   stockLookupGroup.after(stockLookupFeedback,stockLookupChoices);
   stockChassis.addEventListener("input",()=>{stockLookupFeedback.textContent="";stockLookupChoices.replaceChildren();});
   $("customerDialog").addEventListener("close",()=>{stockLookupFeedback.textContent="";stockLookupChoices.replaceChildren();});
+
+  // Keep the original select and its saved values intact; search only chooses existing options.
+  for (const [id, label] of [["insuranceCompany","insurance company"],["financerName","finance company"]]) {
+    const select = $(id);
+    const group = document.createElement("div");
+    group.style.cssText="display:flex;gap:6px;align-items:center;width:100%;min-width:0";
+    const input = document.createElement("input");
+    input.type="search"; input.placeholder="Search "+label; input.autocomplete="off";
+    input.setAttribute("aria-label","Search "+label);
+    input.style.cssText="flex:1;min-width:0;width:100%";
+    const button = stockLookupButton.cloneNode(true);
+    button.style.cssText="flex:0 0 44px;width:44px;min-height:40px;padding:0;display:grid;place-items:center";
+    button.title="Search "+label; button.setAttribute("aria-label",button.title);
+    const results=document.createElement("div");
+    results.style.cssText="display:grid;gap:4px;max-height:200px;overflow:auto";
+    results.setAttribute("role","region");results.setAttribute("aria-label",label+" search results");
+    select.before(group,results);group.append(input,button);
+    function search(){
+      results.replaceChildren();
+      if(select.disabled)return;
+      const q=input.value.trim().toLowerCase();
+      if(!q)return;
+      const matches=[...select.options].filter(o=>o.value&&!o.disabled&&o.textContent.toLowerCase().includes(q));
+      if(!matches.length){results.textContent="No matching companies.";return;}
+      for(const option of matches){
+        const item=document.createElement("button");item.type="button";item.className="secondary";item.textContent=option.textContent;
+        item.onclick=()=>{if(select.disabled||![...select.options].includes(option))return;select.value=option.value;select.dispatchEvent(new Event("input",{bubbles:true}));select.dispatchEvent(new Event("change",{bubbles:true}));input.value="";results.replaceChildren();};
+        results.append(item);
+      }
+    }
+    function reset(){input.value="";results.replaceChildren();}
+    function sync(){input.disabled=button.disabled=select.disabled;if(select.disabled)reset();else if(input.value)search();}
+    input.addEventListener("input",search);
+    input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();search();}if(e.key==="Escape"){e.preventDefault();e.stopPropagation();reset();}});
+    button.onclick=search;
+    select.addEventListener("change",reset);
+    $("customerForm").addEventListener("reset",reset);
+    $("customerDialog").addEventListener("close",reset);
+    new MutationObserver(sync).observe(select,{attributes:true,attributeFilter:["disabled"],childList:true,subtree:true});
+    sync();
+  }
 
   function validateExShowroomPrice() {
     const field = $("exShowroomPrice");
