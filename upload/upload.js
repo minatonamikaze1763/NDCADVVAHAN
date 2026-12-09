@@ -1402,14 +1402,14 @@
     select.before(group);group.append(select);
     select.style.flex="1";select.style.minWidth="0";select.style.width="100%";
     const button=stockLookupButton.cloneNode(true);
-    button.style.cssText="flex:0 0 44px;width:44px;min-height:40px;padding:0;display:grid;place-items:center;color:#f2d477;background:#302817;border:1px solid #8b712f;border-radius:8px";
+    button.style.cssText="flex:0 0 44px;width:44px;min-height:40px;padding:0;display:grid;place-items:center;color:var(--gold2);background:var(--panel2);border:1px solid var(--line);border-radius:8px";
     button.title="Search "+label;button.setAttribute("aria-label",button.title);button.setAttribute("aria-expanded","false");
     group.append(button);
     const panel=document.createElement("div");
-    panel.style.cssText="position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:30;background:#202020;color:#fff;border:1px solid #8b712f;border-radius:8px;padding:8px;box-shadow:0 8px 24px #0008";
+    panel.style.cssText="position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:30;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:var(--shadow);isolation:isolate";
     panel.hidden=true;group.append(panel);
     const input=document.createElement("input");input.type="search";input.placeholder="Search "+label;input.autocomplete="off";input.setAttribute("aria-label",input.placeholder);input.style.width="100%";
-    const results=document.createElement("div");results.style.cssText="display:grid;gap:4px;max-height:180px;overflow:auto;margin-top:6px";
+    const results=document.createElement("div");results.style.cssText="display:grid;gap:0;max-height:200px;overflow:auto;margin-top:6px;scrollbar-width:thin;scrollbar-color:var(--line) var(--panel)";
     panel.append(input,results);
     function close(){panel.hidden=true;button.setAttribute("aria-expanded","false");input.value="";results.replaceChildren();}
     function search(){
@@ -1419,7 +1419,7 @@
       const matches=[...select.options].filter(o=>o.value&&!o.disabled&&o.textContent.toLowerCase().includes(q));
       if(!matches.length){results.textContent="No matching companies.";return;}
       for(const option of matches){
-        const item=document.createElement("button");item.type="button";item.className="secondary";item.textContent=option.textContent;item.style.cssText="text-align:left;white-space:normal;min-height:36px";
+        const item=document.createElement("button");item.type="button";item.className="company-search-option";item.textContent=option.textContent;item.style.cssText="display:block!important;width:100%;text-align:left!important;justify-content:flex-start!important;white-space:normal;overflow-wrap:anywhere;min-height:36px!important;padding:8px 10px!important;margin:0!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:5px!important;background:transparent!important;color:var(--text)!important;font:500 .82rem/1.4 inherit;box-shadow:none!important;transform:none!important;cursor:pointer";item.style.fontFamily="inherit";item.style.fontSize=".82rem";item.style.fontWeight="500";const highlight=()=>{item.style.setProperty("background","var(--panel2)","important");item.style.setProperty("color","var(--gold2)","important");};const unhighlight=()=>{item.style.setProperty("background","transparent","important");item.style.setProperty("color","var(--text)","important");};item.addEventListener("pointerenter",highlight);item.addEventListener("pointerleave",unhighlight);item.addEventListener("focus",highlight);item.addEventListener("blur",unhighlight);if(option.selected)highlight();
         item.onclick=()=>{if(select.disabled||![...select.options].includes(option))return;select.value=option.value;select.dispatchEvent(new Event("input",{bubbles:true}));select.dispatchEvent(new Event("change",{bubbles:true}));close();button.focus();};
         results.append(item);
       }
