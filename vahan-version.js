@@ -11,22 +11,8 @@
   const grid = section.querySelector(".ndc-release-grid");
   const note = section.querySelector(".ndc-release-note");
   const downloadLinks = [...document.querySelectorAll('a[href*="chromewebstore.google.com/detail/vahan-ndc-tool/"]')];
-  function lock() {
-    if (releaseDownload) {
-      releaseDownload.style.display = "none";
-      releaseDownload.removeAttribute("href");
-      releaseDownload.setAttribute("aria-disabled", "true");
-    }
-    if (status) status.textContent = "Currently unavailable for download — coming soon";
-    for (const link of downloadLinks) {
-      link.dataset.originalHref ||= link.getAttribute("href");
-      link.removeAttribute("href");
-      link.setAttribute("aria-disabled", "true");
-      link.setAttribute("tabindex", "-1");
-      link.style.opacity = "0.55";
-      link.style.cursor = "not-allowed";
-    }
-  }
+  const STORE = "https://chromewebstore.google.com/detail/vahan-ndc-tool/omohbolpkkehdkgifcdmpbhmfeegijea";
+  const fallbackVersion = "5.7.14";
   function unlock(url) {
     if (releaseDownload) {
       releaseDownload.href = url;
@@ -42,12 +28,16 @@
       link.style.cursor = "";
     }
   }
-  lock();
-  if (heading) heading.textContent = "Checking latest release…";
-  if (description) description.textContent = "Verifying the latest published Chrome Web Store version.";
-  if (badge) badge.textContent = "Checking…";
-  if (grid) grid.replaceChildren();
-  if (note) note.textContent = "Checking release availability.";
+  function fallback() {
+    unlock(STORE);
+    if (heading) heading.textContent = "Latest release — v" + fallbackVersion;
+    if (badge) badge.textContent = fallbackVersion;
+    if (releaseDownload) releaseDownload.textContent = "Download Extension";
+    if (status) status.textContent = "Download from Chrome Web Store";
+    if (description) description.textContent = "VAHAN NDC TOOL v5.7.14 — extension release information.";
+    if (note) note.textContent = "Showing saved release information. Check the Chrome Web Store for the currently published version.";
+  }
+  fallback();
   fetch(API, {cache:"no-store",headers:{"Accept":"application/json"}})
     .then(r => { if (!r.ok) throw new Error("Version service unavailable"); return r.json(); })
     .then(data => {
@@ -93,10 +83,10 @@
           }
         }
       }
-      if (description) description.textContent = data.description || "";
-      if (grid) {
+      if (description && typeof data.description === "string" && data.description.trim()) description.textContent = data.description;
+      if (grid && Array.isArray(data.notes) && data.notes.some(item => item && (item.title || item.description))) {
         grid.replaceChildren();
-        for (const item of (Array.isArray(data.notes) ? data.notes : []).slice(0,30)) {
+        for (const item of (Array.isArray(data.notes) ? data.notes : []).filter(item => item && (item.title || item.description)).slice(0,30)) {
           const article = document.createElement("article");
           article.className = "ndc-release-card";
           const title = document.createElement("h3");
@@ -110,15 +100,9 @@
       const available = data.download?.available === true && data.download?.status === "available" &&
         data.chromeStoreVersion === data.latestVersion &&
         data.download?.url === "https://chromewebstore.google.com/detail/vahan-ndc-tool/omohbolpkkehdkgifcdmpbhmfeegijea";
-      if (status) status.textContent = available ? "Available for public download." : "Currently unavailable for download — coming soon";
-      if (note) note.textContent = available ? "Version " + data.latestVersion + " is verified and available in the Chrome Web Store." : "Version " + data.latestVersion + " is awaiting verified Chrome Web Store availability.";
-      if (available) unlock(data.download.url);
-    }).catch(() => {
-      if (heading) heading.textContent = "Latest release verification unavailable";
-      if (description) description.textContent = "We could not verify the currently published extension version.";
-      if (badge) badge.textContent = "Unverified";
-      if (grid) grid.replaceChildren();
-      if (note) note.textContent = "Release verification is temporarily unavailable. Please check again later.";
-      lock();
-    });
+      if (status) status.textContent = "Download from Chrome Web Store";
+      if (note) note.textContent = available ? "Version " + data.latestVersion + " is verified and available in the Chrome Web Store." : "Check the Chrome Web Store for the currently published version.";
+      if (releaseDownload) releaseDownload.textContent = "Download Extension";
+      unlock(STORE);
+    }).catch(fallback);
 })();
