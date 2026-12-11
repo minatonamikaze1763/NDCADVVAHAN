@@ -31,7 +31,7 @@
   <meta name="twitter:description" content="Match customer folders, auto-import available documents, merge Aadhaar front and back, and follow VAHAN document preparation and uploads with NDC VAHAN TOOL for Chrome." />
   <meta name="twitter:image" content="https://nextdimensioncustoms.in/logo.png" />
   <script src="auth.js?v=c75a6f9e5c84" defer></script>
-  <script src="vahan-version.js?v=864144cf4b9a" defer></script>
+  <script src="vahan-version.js?v=5714-fallback-1" defer></script>
   <script src="content-catalog.js?v=a64c0c2bcc96" defer></script>
   <script src="website-settings.js?v=4cc17edda8bc" defer></script>
   <script src="verification.js?v=a1bbe7c3cc5a" defer></script>
@@ -1910,39 +1910,21 @@
         <div class="section-head">
           <div class="kicker">Version &amp; Updates</div>
           <h2 class="section-title" id="ndcReleaseHeading">
-            What's new in <span class="gold">v5.6.0</span>
+            What's new in <span class="gold">v5.7.14</span>
           </h2>
-          <p class="section-desc">
-            VAHAN's shorter DMS outage alert now enters the existing retry flow, while mandatory-document validation stays on its separate blocked-submission path.
-          </p>
+          <p class="section-desc">VAHAN NDC TOOL v5.7.14 — saved release information.</p>
         </div>
         <div class="ndc-release-meta">
-          <span class="ndc-release-coming-soon">Available for public download.</span>
-          <a id="ndcReleaseDownload" class="btn btn-primary" href="https://chromewebstore.google.com/detail/vahan-ndc-tool/omohbolpkkehdkgifcdmpbhmfeegijea" aria-disabled="true" tabindex="-1" style="display:none">Download v5.6.0</a>
-          <span class="ndc-version-badge">Current version <strong>5.6.0</strong></span>
-          <span>Last updated:
-            <time datetime="2026-11-20">20 November 2026</time></span>
+          <span class="ndc-release-coming-soon">Download from Chrome Web Store</span>
+          <a id="ndcReleaseDownload" class="btn btn-primary" href="https://chromewebstore.google.com/detail/vahan-ndc-tool/omohbolpkkehdkgifcdmpbhmfeegijea" target="_blank" rel="noopener noreferrer">Download Extension</a>
+          <span class="ndc-version-badge">Current version <strong>5.7.14</strong></span>
+          
         </div>
         <div class="ndc-release-grid">
-          <article class="ndc-release-card">
-            <span class="ndc-release-category"><svg class="ndc-icon ndc-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ndc-i-search" /></svg>DMS OUTAGE RECOVERY</span>
-            <h3>Recognize both DMS outage messages</h3>
-            <p>The existing longer alert and “DMS services is not responding.” now enter the established bounded retry flow for the same document or final submission.</p>
-          </article>
-          <article class="ndc-release-card">
-            <span class="ndc-release-category"><svg class="ndc-icon ndc-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ndc-i-file" /></svg>MANDATORY DOCUMENT VALIDATION</span>
-            <h3>Keep incomplete submissions on their own path</h3>
-            <p>A warning such as “Uploaded documents Total: 9 is less then Mandatory documents Total: 12” remains a blocked-submission validation. It is not retried as a DMS outage, and the existing monitor cleanup remains in effect.</p>
-          </article>
-          <article class="ndc-release-card">
-            <span class="ndc-release-category"><svg class="ndc-icon ndc-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ndc-i-settings" /></svg>WORKFLOW SAFETY</span>
-            <h3>Keep the upload and monitor logic intact</h3>
-            <p>The change is limited to matching the two known DMS alert texts. Retry limits, document navigation, upload acknowledgements, submission validation, and monitor closing behavior stay on their existing paths.</p>
-          </article>
+          <article class="ndc-release-card"><h3>Extension workflow</h3><p>Automated VAHAN document preparation and upload, with local folder and Cloud Workspace support.</p></article>
+          <article class="ndc-release-card"><h3>Release information</h3><p>Detailed version-specific change notes are loaded from the NDC server when available.</p></article>
         </div>
-        <p class="ndc-release-note">
-          Version 5.6.0 adds recognition for the shorter DMS outage alert. Public download remains available through the existing Chrome Web Store listing.
-        </p>
+        <p class="ndc-release-note">Showing saved release information. Check the Chrome Web Store for the currently published version.</p>
       </div>
     </section>
     
