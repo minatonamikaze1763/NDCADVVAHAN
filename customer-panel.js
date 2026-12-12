@@ -847,11 +847,23 @@
     fields.forEach(field => field.addEventListener("change", syncAll));
     syncAll();
     let savedInsurancePreference=false;
-    let hasAsset=false, pendingRemoval=false, pendingImage=null;
-    function syncAvailability(){const active=Boolean(pendingImage)||(hasAsset&&!pendingRemoval);form.elements.requestedEnabled.disabled=!active;all.disabled=!active;fields.forEach(field=>{field.disabled=!active;if(!active)field.checked=false;});if(!active)form.elements.requestedEnabled.checked=false;syncAll();}
+    let hasAsset=false, pendingRemoval=false, pendingImage=null, busy=false;
+    function syncAvailability(){if(busy)return;const active=Boolean(pendingImage)||(hasAsset&&!pendingRemoval);form.elements.requestedEnabled.disabled=!active;all.disabled=!active;fields.forEach(field=>{field.disabled=!active;if(!active)field.checked=false;});if(!active)form.elements.requestedEnabled.checked=false;syncAll();}
     let testPreviewUrl=null;
     let previewUrl=null;
     const setStatus=message=>{status.textContent=message;};
+    const loading=document.createElement("div");
+    loading.className="ndc-loading";loading.setAttribute("role","status");loading.setAttribute("aria-live","polite");
+    root.prepend(loading);loading.style.display="none";
+    function setBusy(message){
+      busy=Boolean(message);root.setAttribute("aria-busy",String(busy));
+      loading.style.display=busy?"":"none";loading.replaceChildren();
+      if(busy){const spinner=document.createElement("span");spinner.className="ndc-spinner";spinner.setAttribute("aria-hidden","true");loading.append(spinner,document.createTextNode(message));}
+      root.querySelectorAll("button,input,select").forEach(el=>el.disabled=busy);
+      if(!busy)syncAvailability();
+    }
+    function clearTest(){if(testPreviewUrl)URL.revokeObjectURL(testPreviewUrl);testPreviewUrl=null;const frame=$("ndcStampTryFrame");frame.hidden=true;frame.removeAttribute("src");const link=$("ndcStampTryDownload");link.hidden=true;link.removeAttribute("href");$("ndcStampTryStatus").textContent="";}
+
     function releasePreview(){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}}
     async function refresh(){
       const {settings}=await api("/api/panel/auto-sign-stamp");
@@ -873,34 +885,35 @@
       setStatus(settings.enabled ? "Automatic signing enabled for selected supported documents. Test placement below before production use." : (settings.assets?.combined ? "Automatic signing is disabled. You can still test placement below." : "Upload the combined PNG to use document previews."));
     }
     form.addEventListener("submit",async event=>{
-      event.preventDefault();const button=form.querySelector('[type="submit"]');button.disabled=true;
+      event.preventDefault();if(busy)return;setBusy(pendingImage?"Removing background and saving settings…":pendingRemoval?"Removing saved image and saving settings…":"Saving settings…");
       try{const targets=Object.fromEntries(Object.keys(autoSignTargets).map(key=>[key,Boolean(root.querySelector(`[data-sign-target="${key}"]`)?.checked)]));
         await api("/api/panel/auto-sign-stamp",{method:"PUT",body:JSON.stringify({requestedEnabled:form.elements.requestedEnabled.checked,targets:{...targets,insurance:savedInsurancePreference},removeCombined:pendingRemoval,imageData:pendingImage})});
-        await refresh();setStatus("Settings saved. Supported documents can now use text-anchored stamping when enabled.");
-      }catch(error){setStatus(error.message);}finally{button.disabled=false;}
+        clearTest();await refresh();setStatus("Settings saved. Supported documents can now use text-anchored stamping when enabled.");
+      }catch(error){setStatus(error.message);}finally{setBusy(null); }
     });
     upload.addEventListener("change",async()=>{
-      const file=upload.files?.[0];if(!file)return;upload.disabled=true;
+      const file=upload.files?.[0];if(!file||busy)return;setBusy("Loading selected image…");
       try{
         if(!["image/png","image/jpeg"].includes(file.type)||file.size===0||file.size>2*1024*1024)throw Error("Choose a PNG, JPG or JPEG no larger than 2 MB.");
         const imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error("Unable to read selected PNG."));reader.readAsDataURL(file);});
-        pendingImage=imageData;pendingRemoval=false;releasePreview();previewUrl=URL.createObjectURL(file);img.src=previewUrl;preview.hidden=false;$("ndcStampTryHere").hidden=true;syncAvailability();setStatus("Image selected. You can replace it or change settings before saving.");
-      }catch(error){setStatus(error.message);}finally{upload.value="";upload.disabled=false;}
+        clearTest();pendingImage=imageData;pendingRemoval=false;releasePreview();previewUrl=URL.createObjectURL(file);img.src=previewUrl;preview.hidden=false;$("ndcStampTryHere").hidden=true;syncAvailability();setStatus("Image selected. You can replace it or change settings before saving.");
+      }catch(error){setStatus(error.message);}finally{upload.value="";setBusy(null);}
     });
-    $("ndcSignReplace").addEventListener("click",()=>upload.click());
+    $("ndcSignReplace").addEventListener("click",()=>{if(!busy)upload.click();});
     $("ndcSignRemove").addEventListener("click",async ()=>{
+      if(busy)return;
       const dialog=document.createElement("dialog");
       dialog.className="ndc-logout-dialog";
       dialog.setAttribute("aria-labelledby","ndcStampRemoveTitle");
       dialog.setAttribute("aria-describedby","ndcStampRemoveMessage");
       dialog.innerHTML='<div class="ndc-logout-content"><p class="ndc-logout-eyebrow">AUTO SIGN &amp; STAMP</p><h2 id="ndcStampRemoveTitle">Remove signature and stamp?</h2><p id="ndcStampRemoveMessage">The saved image will only be deleted when you click Save settings.</p><form method="dialog" class="ndc-logout-actions"><button type="submit" value="cancel" class="ndc-logout-cancel" autofocus>Cancel</button><button type="submit" value="remove" class="ndc-logout-confirm">Confirm removal</button></form></div>';
       document.body.append(dialog);
-      dialog.addEventListener("close",()=>{const accepted=dialog.returnValue==="remove";dialog.remove();if(!accepted)return;pendingImage=null;pendingRemoval=hasAsset;upload.disabled=false;upload.value="";releasePreview();img.removeAttribute("src");preview.hidden=true;$("ndcStampTryHere").hidden=true;syncAvailability();setStatus("Image removed from draft. Choose another image or save settings to apply removal.");},{once:true});
+      dialog.addEventListener("close",()=>{const accepted=dialog.returnValue==="remove";dialog.remove();if(!accepted)return;clearTest();pendingImage=null;pendingRemoval=hasAsset;upload.disabled=false;upload.value="";releasePreview();img.removeAttribute("src");preview.hidden=true;$("ndcStampTryHere").hidden=true;syncAvailability();setStatus("Image removed from draft. Choose another image or save settings to apply removal.");},{once:true});
       dialog.showModal();
     });
     const testForm=$("ndcStampTryForm");
     testForm.addEventListener("submit",async event=>{
-      event.preventDefault();
+      event.preventDefault();if(busy)return;
       const file=$("ndcStampTryFile").files?.[0];
       const cat=$("ndcStampTryCategory").value;
       const feedback=$("ndcStampTryStatus"),button=testForm.querySelector('[type="submit"]');
@@ -909,7 +922,7 @@
         !["application/pdf","image/png","image/jpeg","image/webp"].includes(type)){
         feedback.textContent="Choose a PDF, JPG, PNG or WebP no larger than 5 MB.";return;
       }
-      button.disabled=true;feedback.textContent="Generating a private test preview…";
+      clearTest();setBusy("Generating stamped PDF preview…");feedback.textContent="Generating a private test preview…";
       try{
         const token=sessionStorage.getItem(TOKEN_KEY);
         const response=await fetch(API_BASE+"/api/panel/auto-sign-stamp/preview/"+encodeURIComponent(cat),{
@@ -926,7 +939,7 @@
       }catch(error){feedback.textContent=error.message;}
       finally{button.disabled=false;}
     });
-    try{await refresh();}catch(error){setStatus(error.message);}
+    setBusy("Loading signature and stamp settings…");try{await refresh();}catch(error){setStatus(error.message);}finally{setBusy(null);}
   }
 
   function renderDashboard() {
