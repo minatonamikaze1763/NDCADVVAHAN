@@ -49,10 +49,11 @@
         await post(path,data);requestId=null;await refresh();render();say("Saved successfully.");
       }catch(e){say(e.message||"Unable to save.");}finally{busy=false;save.disabled=false;}};
     }
-    function lines(parent){
+    function pricePaise(value){const raw=String(value??"").trim();if(!raw)return undefined;if(!/^\d+(?:\.\d{1,2})?$/.test(raw))throw Error("Enter a non-negative price with up to two decimal places.");const n=Math.round(Number(raw)*100);if(!Number.isSafeInteger(n)||n>10000000)throw Error("Price exceeds the permitted range.");return n;}
+    function lines(parent,prices=false){
       const box=el("div");box.className="inv-accessory-lines";parent.append(box);const entries=[];
-      function add(){const row=el("div");row.className="inv-accessory-line";const sku=field(row,"Accessory","sku","text",productOptions()),qty=field(row,"Quantity","quantity","number");qty.min=1;qty.value=1;qty.required=true;sku.required=true;const item={sku,qty};entries.push(item);row.append(button("Remove",()=>{if(entries.length>1){entries.splice(entries.indexOf(item),1);row.remove();}},"secondary inv-action-danger"));box.append(row);}
-      add();parent.append(button("+ Add accessory",add,"secondary inv-action-add"));return ()=>entries.map(r=>({sku:r.sku.value,quantity:Number(r.qty.value)}));
+      function add(){const row=el("div");row.className="inv-accessory-line";const sku=field(row,"Accessory","sku","text",productOptions()),qty=field(row,"Quantity","quantity","number");qty.min=1;qty.value=1;qty.required=true;sku.required=true;const item={sku,qty};if(prices){row.classList.add("inv-accessory-line-priced");for(const [key,label] of [["purchase","Purchase price (₹)"],["selling","Selling price before GST (₹)"]]){const input=field(row,label,key,"number");input.min=0;input.step="0.01";input.placeholder="Use master price";item[key]=input;}}entries.push(item);row.append(button("Remove",()=>{if(entries.length>1){entries.splice(entries.indexOf(item),1);row.remove();}},"secondary inv-action-danger"));box.append(row);}
+      add();parent.append(button("+ Add accessory",add,"secondary inv-action-add"));return ()=>entries.map(r=>({sku:r.sku.value,quantity:Number(r.qty.value),...(prices?{purchasePaise:pricePaise(r.purchase.value),sellingPaise:pricePaise(r.selling.value)}:{})}));
     }
     function render(){
       const token=++seq;content.replaceChildren();tabs.replaceChildren();say("");
@@ -69,9 +70,9 @@
       if(mode==="GRN"&&meta.canGrn){
         form("Manual GRN / bulk receipt",true,"/grn",(g,f)=>{
           const b=field(g,"Receiving branch","branchId","text",branchOptions()),s=field(g,"Supplier","supplier"),r=field(g,"Purchase invoice reference","reference");
-          const readLines=lines(f);const file=field(g,"Import CSV (SKU, quantity, purchase price ₹)","csv","file");file.accept=".csv,text/csv";
-          f.append(button("Download CSV template",()=>download("sku,quantity,purchasePrice\n","accessory-grn.csv"),"secondary inv-action-csv"));
-          return async()=>{let rows=readLines();if(file.files.length){const parsed=parseCsv(await file.files[0].text());if(parsed.shift()?.join(",").toLowerCase()!=="sku,quantity,purchaseprice")throw Error("Use the CSV template.");rows=parsed.map(r=>{if(r.length!==3)throw Error("Invalid CSV row.");return {sku:r[0],quantity:Number(r[1]),...(r[2].trim()?{purchasePaise:Math.round(Number(r[2])*100)}:{})};});}return {branchId:b.value,supplier:s.value,reference:r.value,rows};};
+          const readLines=lines(f,true);const file=field(g,"Import CSV (SKU, quantity, purchase / selling price ₹)","csv","file");file.accept=".csv,text/csv";
+          f.append(button("Download CSV template",()=>download("sku,quantity,purchasePrice,sellingPrice\n","accessory-grn.csv"),"secondary inv-action-csv"));
+          return async()=>{let rows;if(file.files.length){const parsed=parseCsv(await file.files[0].text());const header=parsed.shift()?.map(v=>v.trim().toLowerCase()).join(",");const columns=header==="sku,quantity,purchaseprice,sellingprice"?4:header==="sku,quantity,purchaseprice"?3:0;if(!columns)throw Error("Use the CSV template.");rows=parsed.map(r=>{if(r.length!==columns)throw Error("Invalid CSV row.");return {sku:r[0],quantity:Number(r[1]),purchasePaise:pricePaise(r[2]),sellingPaise:pricePaise(r[3])};});}else rows=readLines();return {branchId:b.value,supplier:s.value,reference:r.value,rows};};
         });
       }
       if(mode==="Transfers"&&meta.canGrn)form("Interbranch transfer",true,"/transfers",(g,f)=>{const b=field(g,"Source branch","branchId","text",branchOptions()),t=field(g,"Receiving branch","toBranchId","text",branchOptions()),r=field(g,"Reason","reason");r.required=true;const read=lines(f);return ()=>({branchId:b.value,toBranchId:t.value,reason:r.value,rows:read()});});

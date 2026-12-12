@@ -929,7 +929,7 @@ body.ndc-deny-printDocuments .inv-vehicle-history .inv-history-action-buttons :i
 /* Compact inventory entry and accessory workspace; shared desktop / Android. */
 .ndc-inventory .inv-inventory-nav{width:min(100%,420px);margin:0 auto 18px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .ndc-inventory :is(.inv-inventory-nav,.inv-accessory-tabs) button[aria-pressed=true]{background:#453921;color:#f5d887;box-shadow:inset 0 -2px #d4af37}
-.ndc-inventory .inv-grn-panel{width:100%;max-width:920px;margin-inline:auto;box-sizing:border-box}
+.ndc-inventory .inv-grn-panel{width:100%;max-width:none;margin-inline:0;box-sizing:border-box}
 .ndc-inventory .inv-grn-panel .inv-branch-bar label{flex:0 1 340px}
 .ndc-inventory .inv-grn-panel .inv-switch{max-width:440px}
 .ndc-inventory .inv-accessories{width:100%;max-width:1180px;margin-inline:auto;box-sizing:border-box;min-width:0}
@@ -978,3 +978,6 @@ body.ndc-deny-printDocuments .inv-vehicle-history .inv-history-action-buttons :i
 @media(max-width:400px){
   .ndc-inventory .inv-accessories .inv-fields{grid-template-columns:1fr}
 }
+
+@media(min-width:681px){.ndc-inventory .inv-accessory-line-priced{grid-template-columns:minmax(0,1.5fr) minmax(65px,.6fr) repeat(2,minmax(100px,1fr)) auto}}
+@media(max-width:680px){.ndc-inventory .inv-accessory-line-priced{grid-template-columns:repeat(2,minmax(0,1fr))}.ndc-inventory .inv-accessory-line-priced>button{align-self:end}}
