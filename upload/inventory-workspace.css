@@ -992,3 +992,8 @@ body.ndc-deny-printDocuments .inv-vehicle-history .inv-history-action-buttons :i
 .ndc-customer-accessories-dialog{width:min(760px,calc(100% - 24px));max-height:85dvh;overflow:auto;box-sizing:border-box;color:var(--text);background:var(--panel);padding:18px}
 .ndc-customer-accessory-record{border:1px solid #343636;border-radius:10px;margin:10px 0;padding:12px;overflow-wrap:anywhere}
 @media(max-width:680px){.ndc-customer-accessory-line{grid-template-columns:minmax(0,1fr) auto}.ndc-customer-accessory-line select{grid-column:1/-1}.ndc-customer-accessories-dialog button{min-height:44px}}
+
+/* Disabled accessory controls are unavailable, not necessarily loading. */
+.ndc-customer-accessories[hidden]{display:none!important}
+.ndc-customer-accessories button:disabled{cursor:not-allowed!important}
+.ndc-customer-accessories button:disabled[aria-busy="true"]{cursor:wait!important}

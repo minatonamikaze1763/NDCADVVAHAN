@@ -1421,6 +1421,7 @@
   function syncCustomerPurpose() {
     void syncNdcSmartScanCustomer();
     const documentOnly = $("customerPurpose").value === "document-upload";
+    if(customerAccessories){const show=!editingCustomerId&&!documentOnly;if(!show&&!customerAccessories.pending)customerAccessories.reset();customerAccessories.root.hidden=!show&&!customerAccessories.pending;}
     const exShowroomPrice = $("exShowroomPrice");
     const invoiceAmount = $("invoiceAmount");
     exShowroomPrice.setCustomValidity("");
@@ -1602,7 +1603,7 @@
         restorePurposeFieldStates();
         editingCustomerId = null;
         editingCustomerPurpose = null;
-        customerAccessories?.reset();if(customerAccessories)customerAccessories.root.hidden=false;
+        customerAccessories?.reset();if(customerAccessories)customerAccessories.root.hidden=true;
         $("customerForm").reset(); if ($("manufacturer")) $("manufacturer").value = configuredManufacturer;
         $("customerPurpose").value = defaultCustomerPurpose;
         await loadFinancierOptions();
@@ -1685,7 +1686,7 @@
         }
       }
       const pendingAccessoryCustomer=!id?customerAccessories?.pending:null;
-      const accessorySelection=!id&&!pendingAccessoryCustomer?customerAccessories?.read():null;
+      const accessorySelection=!id&&!pendingAccessoryCustomer&&customerPurpose==="tr-and-documents-upload"?customerAccessories?.read():null;
       const body = JSON.stringify(customerData);
       const data = pendingAccessoryCustomer?{customer:pendingAccessoryCustomer.customer}:await request(id ? `/api/upload-portal/customers/${id}` : "/api/upload-portal/customers", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body });
       if(!id&&customerAccessories){try{if(pendingAccessoryCustomer)await customerAccessories.retry();else if(accessorySelection)await customerAccessories.save(data.customer,accessorySelection);customerAccessories.clearPending();}catch(error){status($("createStatus"),"Customer saved, accessories not confirmed: "+error.message+". Retry the same sale, or continue and check View / Add Accessories before adding again.","error");customerAccessories.allowSkip(()=>$("customerForm").requestSubmit());return;}}
