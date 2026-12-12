@@ -856,7 +856,7 @@
     loading.className="ndc-loading";loading.setAttribute("role","status");loading.setAttribute("aria-live","polite");
     root.style.position="relative";
     root.prepend(loading);
-    Object.assign(loading.style,{display:"none",position:"absolute",inset:"0",zIndex:"20",margin:"0",minHeight:"0",height:"auto",width:"auto",borderRadius:"inherit",background:"rgba(15,18,22,.78)",backdropFilter:"blur(3px)",alignItems:"center",justifyContent:"center",pointerEvents:"auto"});
+    Object.assign(loading.style,{display:"none",position:"absolute",inset:"0",zIndex:"20",margin:"0",minHeight:"0",height:"auto",width:"auto",borderRadius:"inherit",background:"rgba(15,18,22,.78)",backdropFilter:"none",webkitBackdropFilter:"none",filter:"none",alignItems:"center",justifyContent:"center",pointerEvents:"auto"});
     function setBusy(message){
       busy=Boolean(message);root.setAttribute("aria-busy",String(busy));
       loading.style.display=busy?"flex":"none";loading.replaceChildren();
