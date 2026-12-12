@@ -997,3 +997,56 @@ body.ndc-deny-printDocuments .inv-vehicle-history .inv-history-action-buttons :i
 .ndc-customer-accessories[hidden]{display:none!important}
 .ndc-customer-accessories button:disabled{cursor:not-allowed!important}
 .ndc-customer-accessories button:disabled[aria-busy="true"]{cursor:wait!important}
+
+/* Shared inventory action hierarchy: explicit fills override generic workspace button themes. */
+.ndc-inventory button,.inv-vehicle-history button{
+  --inv-action-bg:#344154;--inv-action-fg:#f2f5fa;--inv-action-border:#63748a;
+  border-radius:9px;min-height:40px;font-weight:700;
+}
+.ndc-inventory button:is(.primary,.secondary,.inv-document-button,.inv-history-button),.inv-vehicle-history button.inv-document-button,.ndc-inventory .inv-switch button{
+  background:var(--inv-action-bg)!important;color:var(--inv-action-fg)!important;border:1px solid var(--inv-action-border)!important;
+  background-image:none!important;box-shadow:0 2px 3px #0003!important;
+}
+.ndc-inventory button.primary{--inv-action-bg:#e6bd58;--inv-action-fg:#211905;--inv-action-border:#f5d887}
+.ndc-inventory button:is(.inv-action-add,.inv-action-excel,.inv-document-invoice,#invAddBranch,#invManualSave,#invCsvSave,#invStockExcel,#invTransferExcel,#irExcel),.inv-vehicle-history button.inv-document-invoice{--inv-action-bg:#167044;--inv-action-border:#46aa76;--inv-action-fg:#fff}
+.ndc-inventory button:is(.inv-action-print,.inv-history-button,.inv-document-challan,#invReload,#invTransferRefresh,#invStockRefresh,#invHistoryLookup),.inv-vehicle-history button.inv-document-challan{--inv-action-bg:#245b9b;--inv-action-border:#6498d2;--inv-action-fg:#fff}
+.ndc-inventory button:is(.inv-action-transfer,.inv-document-edit,.inv-customer-edit,#invTransferSave){--inv-action-bg:#9a551b;--inv-action-border:#e1a364;--inv-action-fg:#fff}
+.ndc-inventory button:is(.inv-action-danger,.inv-reverse-sale,.inv-delete-button,.inv-delete-vehicle),.inv-vehicle-history button.inv-reverse-sale{--inv-action-bg:#992f40;--inv-action-border:#e37c89;--inv-action-fg:#fff}
+.ndc-inventory button:is(.inv-action-pdf,#irPdf){--inv-action-bg:#783a62;--inv-action-border:#c78ab0;--inv-action-fg:#fff}
+.ndc-inventory button:is(.inv-action-csv,#invTemplate){--inv-action-bg:#49546d;--inv-action-border:#8192af;--inv-action-fg:#fff}
+.ndc-inventory .inv-switch{gap:6px;padding:6px;background:#141921;border-color:#414c5b}
+.ndc-inventory .inv-switch button{--inv-action-bg:#293544;--inv-action-fg:#e4eaf2;--inv-action-border:#526074}
+.ndc-inventory .inv-switch button[aria-pressed=true]{--inv-action-bg:#e6bd58;--inv-action-fg:#211905;--inv-action-border:#f5d887}
+.ndc-inventory button:not(:disabled):hover,.inv-vehicle-history button:not(:disabled):hover{filter:brightness(1.12)}
+.ndc-inventory button:focus-visible,.inv-vehicle-history button:focus-visible{outline:2px solid #f5d887;outline-offset:3px}
+.ndc-inventory button:disabled{cursor:not-allowed!important;opacity:.55}
+.ndc-inventory button[aria-busy=true]:disabled{cursor:wait!important}
+.ndc-inventory .inv-field,.ndc-inventory :is(.inv-branch-bar,.inv-filters) label{color:#dce5ef;gap:7px;font-weight:650}
+.ndc-inventory .inv-panel{margin-bottom:18px}
+.ndc-inventory .inv-fields{gap:14px;margin-bottom:16px}
+.ndc-inventory .inv-accessory-form{max-width:none;width:100%;margin-bottom:20px}
+.ndc-inventory .inv-accessory-line{gap:12px;padding:12px}
+.ndc-inventory .inv-accessory-form>.inv-accessory-register{margin:12px 0 16px}
+.ndc-inventory .inv-sale-line-amounts{grid-column:1/-1;padding:10px 12px;border-radius:8px;background:#1f2c39;color:#dce8f5;font-size:13px;line-height:1.65;font-variant-numeric:tabular-nums}
+.ndc-inventory .inv-sale-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 16px}
+.ndc-inventory .inv-sale-summary>div{display:grid;gap:6px;padding:12px;border:1px solid #46586a;background:#202b38;border-radius:10px;min-width:0}
+.ndc-inventory .inv-sale-summary small{color:#d3deeb;font-size:12px}
+.ndc-inventory .inv-sale-summary strong{font-size:clamp(15px,2vw,21px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:#f5f7fa}
+.ndc-inventory .inv-sale-summary>div:last-child{background:#183d2c;border-color:#46aa76}
+.ndc-inventory .inv-sale-summary>div:last-child strong{color:#a4f0bc}
+@media(max-width:680px){
+  .ndc-inventory button{min-height:44px}
+  .ndc-inventory .inv-fields{gap:10px}
+  .ndc-inventory .inv-sale-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .ndc-inventory .inv-sale-summary>div:last-child{grid-column:1/-1}
+}
+
+/* Match specificity of earlier desktop and APK history action overrides. */
+body #ndcInventoryView .inv-document-button:is(.inv-document-edit,.inv-delete-vehicle,.inv-reverse-sale,.inv-history-button),
+body #ndcInventoryView .inv-history-cell .inv-document-button,
+body.ndc-apk-shell .ndc-inventory .inv-transfer-table .inv-document-button{
+  background:var(--inv-action-bg)!important;color:var(--inv-action-fg)!important;border-color:var(--inv-action-border)!important;
+}
+body:not(.ndc-apk-shell) #ndcInventoryView .inv-document-button:is(.inv-document-edit,.inv-delete-vehicle,.inv-reverse-sale):hover:not(:disabled){
+  background:var(--inv-action-bg)!important;color:var(--inv-action-fg)!important;border-color:var(--inv-action-border)!important;filter:brightness(1.12)!important;
+}

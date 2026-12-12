@@ -43,17 +43,18 @@
     }
     function form(title,action,path,build){
       const f=el("form"),grid=el("div");f.className="inv-accessory-form";grid.className="inv-fields";f.append(el("h3",title),grid);content.append(f);
-      const read=build(grid,f),save=el("button",({"/products":"Save accessory","/grn":"Save GRN","/transfers":"Transfer stock","/sales":"Finalize sale"})[path]||"Save");save.className="primary";save.type="submit";f.append(save);
+      const read=build(grid,f),save=el("button",({"/products":"Save accessory","/grn":"Save GRN","/transfers":"Transfer stock","/sales":"Finalize sale"})[path]||"Save");save.className="primary"+(path==="/transfers"?" inv-action-transfer":path==="/grn"?" inv-action-add":"");save.type="submit";f.append(save);
       f.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;save.disabled=true;try{
         const data=await read();if(action){requestId ||= crypto.randomUUID();data.requestId=requestId;}
         await post(path,data);requestId=null;await refresh();render();say("Saved successfully.");
       }catch(e){say(e.message||"Unable to save.");}finally{busy=false;save.disabled=false;}};
     }
     function pricePaise(value){const raw=String(value??"").trim();if(!raw)return undefined;if(!/^\d+(?:\.\d{1,2})?$/.test(raw))throw Error("Enter a non-negative price with up to two decimal places.");const n=Math.round(Number(raw)*100);if(!Number.isSafeInteger(n)||n>10000000)throw Error("Price exceeds the permitted range.");return n;}
-    function lines(parent,prices=false){
-      const box=el("div");box.className="inv-accessory-lines";parent.append(box);const entries=[];
-      function add(){const row=el("div");row.className="inv-accessory-line";const sku=field(row,"Accessory","sku","text",productOptions()),qty=field(row,"Quantity","quantity","number");qty.min=1;qty.value=1;qty.required=true;sku.required=true;const item={sku,qty};if(prices){row.classList.add("inv-accessory-line-priced");for(const [key,label] of [["purchase","Purchase price (₹)"],["selling","Selling price before GST (₹)"]]){const input=field(row,label,key,"number");input.min=0;input.step="0.01";input.placeholder="Use master price";item[key]=input;}}entries.push(item);row.append(button("Remove",()=>{if(entries.length>1){entries.splice(entries.indexOf(item),1);row.remove();}},"secondary inv-action-danger"));box.append(row);}
-      add();parent.append(button("+ Add accessory",add,"secondary inv-action-add"));return ()=>entries.map(r=>({sku:r.sku.value,quantity:Number(r.qty.value),...(prices?{purchasePaise:pricePaise(r.purchase.value),sellingPaise:pricePaise(r.selling.value)}:{})}));
+    function lines(parent,prices=false,sales=false){
+      const box=el("div");box.className="inv-accessory-lines";parent.append(box);const entries=[];const summary=el('div');summary.className='inv-sale-summary';summary.setAttribute('aria-live','polite');
+      function update(){if(!sales)return;let net=0,tax=0;for(const r of entries){const p=meta.products.find(p=>p.sku===r.sku.value),q=Number(r.qty.value),valid=p&&Number.isSafeInteger(q)&&q>0;const amount=valid?p.sellingPaise*q:0,gst=valid?Math.round(amount*p.gstRate/100):0;net+=amount;tax+=gst;r.amounts.textContent=p?'Unit ₹'+rupees(p.sellingPaise)+' · Taxable ₹'+rupees(amount)+' · GST '+p.gstRate+'% (₹'+rupees(gst)+') · Total ₹'+rupees(amount+gst):'Select an accessory';}summary.replaceChildren();for(const [label,value] of [['Taxable amount',net],['GST',tax],['Final payable',net+tax]]){const card=el('div');card.append(el('small',label),el('strong','₹'+rupees(value)));summary.append(card);}}
+      function add(){const row=el("div");row.className="inv-accessory-line";const sku=field(row,"Accessory","sku","text",productOptions()),qty=field(row,"Quantity","quantity","number");qty.min=1;qty.value=1;qty.required=true;sku.required=true;const item={sku,qty};if(prices){row.classList.add("inv-accessory-line-priced");for(const [key,label] of [["purchase","Purchase price (₹)"],["selling","Selling price before GST (₹)"]]){const input=field(row,label,key,"number");input.min=0;input.step="0.01";input.placeholder="Use master price";item[key]=input;}}if(sales){item.amounts=el('div');item.amounts.className='inv-sale-line-amounts';sku.addEventListener('change',update);qty.addEventListener('input',update);}entries.push(item);row.append(button("Remove",()=>{if(entries.length>1){entries.splice(entries.indexOf(item),1);row.remove();update();}},"secondary inv-action-danger"));if(sales)row.append(item.amounts);box.append(row);update();}
+      add();parent.append(button("+ Add accessory",add,"secondary inv-action-add"));if(sales)parent.append(summary);return ()=>entries.map(r=>({sku:r.sku.value,quantity:Number(r.qty.value),...(prices?{purchasePaise:pricePaise(r.purchase.value),sellingPaise:pricePaise(r.selling.value)}:{})}));
     }
     function render(){
       const token=++seq;content.replaceChildren();tabs.replaceChildren();say("");
@@ -86,7 +87,7 @@
         async function selectRecord(c){const token=++searchSeq;find.disabled=true;try{const data=await request("/api/upload-portal/customers/"+encodeURIComponent(c._id||c.id),{cache:"no-store"});if(token!==searchSeq||!f.isConnected)return;if(!data.customer?._id)throw Error("Customer unavailable.");selected=data.customer;showSelected();}catch(e){say(e.message);find.disabled=false;}}
         async function lookup(){const query=search.value.trim();if(!query){say("Enter a customer ID, name, mobile, chassis or engine.");return;}const token=++searchSeq;selected=null;find.disabled=true;try{const data=await request(API+"/customer-search?"+new URLSearchParams({q:query}),{cache:"no-store"});if(token!==searchSeq||!f.isConnected)return;recordTable(data.customers||[],true);say(data.total?"Select the correct customer. "+data.total+" match(es).":"No matching customers.");}catch(e){say(e.message);}finally{if(token===searchSeq)find.disabled=false;}}
         search.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();void lookup();}});search.oninput=()=>{++searchSeq;selected=null;results.replaceChildren();find.disabled=false;};
-        if(selected)showSelected();const read=lines(f);return ()=>{if(!selected?._id)throw Error("Search and select a saved customer first.");return {branchId:b.value,customerId:String(selected._id),rows:read()};};
+        if(selected)showSelected();const read=lines(f,false,true);return ()=>{if(!selected?._id)throw Error("Search and select a saved customer first.");return {branchId:b.value,customerId:String(selected._id),rows:read()};};
       });
       const filters=el("div");filters.className="inv-fields inv-accessory-filters";content.append(filters);
       const types=[["stock","Stock register"],["grn","GRN register"],["transfer","Transfer register"],["sale","Sales register"],["movements","Movement register"],["return","Returns register"]];
@@ -107,7 +108,7 @@
         const bar=el("div");bar.className="inv-pager";const prev=button("Previous",()=>{page--;load();}),next=button("Next",()=>{page++;load();});prev.disabled=page===1;next.disabled=page*10>=data.total;bar.append(prev,el("span","Page "+page+" · "+data.total+" records"),next);output.append(bar);
       }catch(e){say(e.message);}}
       for(const f of [type,branch,from,to,customerId])f.onchange=()=>{page=1;load();};
-      actions.append(button("Refresh",()=>{page=1;load();}));
+      actions.append(button("Refresh",()=>{page=1;load();},"secondary inv-action-print"));
       if(meta.canExport)actions.append(button("Export CSV",async()=>{try{const header=type.value==="stock"?stockLabels:labels,mapper=type.value==="stock"?stockValues:values;const out=[header.map(csvCell).join(",")];let p=1,total;do{const data=await request(API+"/register?"+query(p,100)+"&export=1");total=data.total;for(const r of data.rows)out.push(mapper(r).map(v=>csvCell(typeof v==="string"&&/^[=+@-]/.test(v)?"'"+v:v)).join(","));p++;}while((p-1)*100<total);download(out.join("\r\n"),"accessories-"+type.value+".csv");}catch(e){say(e.message);}},"secondary inv-action-csv"));
       if(meta.canExport)for(const format of ["xlsx","pdf"]){
         const exportButton=button(format==="xlsx"?"Export Excel":"Export PDF",async()=>{
