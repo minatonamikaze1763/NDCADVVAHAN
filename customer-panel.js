@@ -847,15 +847,15 @@
     fields.forEach(field => field.addEventListener("change", syncAll));
     syncAll();
     let savedInsurancePreference=false;
-    let hasAsset=false, pendingRemoval=false;
-    function syncAvailability(){const active=hasAsset&&!pendingRemoval;form.elements.requestedEnabled.disabled=!active;all.disabled=!active;fields.forEach(field=>{field.disabled=!active;if(!active)field.checked=false;});if(!active)form.elements.requestedEnabled.checked=false;syncAll();}
+    let hasAsset=false, pendingRemoval=false, pendingImage=null;
+    function syncAvailability(){const active=Boolean(pendingImage)||(hasAsset&&!pendingRemoval);form.elements.requestedEnabled.disabled=!active;all.disabled=!active;fields.forEach(field=>{field.disabled=!active;if(!active)field.checked=false;});if(!active)form.elements.requestedEnabled.checked=false;syncAll();}
     let testPreviewUrl=null;
     let previewUrl=null;
     const setStatus=message=>{status.textContent=message;};
     function releasePreview(){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}}
     async function refresh(){
       const {settings}=await api("/api/panel/auto-sign-stamp");
-      hasAsset=Boolean(settings.assets?.combined);pendingRemoval=false;
+      hasAsset=Boolean(settings.assets?.combined);pendingRemoval=false;pendingImage=null;
       form.elements.requestedEnabled.checked=hasAsset&&settings.requestedEnabled===true;
       for(const [key,value] of Object.entries(settings.targets||{})){const field=root.querySelector(`[data-sign-target="${key}"]`);if(field)field.checked=value===true;}
       syncAll();
@@ -875,7 +875,7 @@
     form.addEventListener("submit",async event=>{
       event.preventDefault();const button=form.querySelector('[type="submit"]');button.disabled=true;
       try{const targets=Object.fromEntries(Object.keys(autoSignTargets).map(key=>[key,Boolean(root.querySelector(`[data-sign-target="${key}"]`)?.checked)]));
-        await api("/api/panel/auto-sign-stamp",{method:"PUT",body:JSON.stringify({requestedEnabled:form.elements.requestedEnabled.checked,targets:{...targets,insurance:savedInsurancePreference},removeCombined:pendingRemoval})});
+        await api("/api/panel/auto-sign-stamp",{method:"PUT",body:JSON.stringify({requestedEnabled:form.elements.requestedEnabled.checked,targets:{...targets,insurance:savedInsurancePreference},removeCombined:pendingRemoval,imageData:pendingImage})});
         await refresh();setStatus("Settings saved. Supported documents can now use text-anchored stamping when enabled.");
       }catch(error){setStatus(error.message);}finally{button.disabled=false;}
     });
@@ -884,8 +884,7 @@
       try{
         if(!["image/png","image/jpeg"].includes(file.type)||file.size===0||file.size>2*1024*1024)throw Error("Choose a PNG, JPG or JPEG no larger than 2 MB.");
         const imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error("Unable to read selected PNG."));reader.readAsDataURL(file);});
-        await api("/api/panel/auto-sign-stamp/assets/combined",{method:"PUT",body:JSON.stringify({imageData})});
-        await refresh();setStatus("Combined signature and stamp uploaded successfully.");
+        pendingImage=imageData;pendingRemoval=false;releasePreview();previewUrl=URL.createObjectURL(file);img.src=previewUrl;preview.hidden=false;$("ndcStampTryHere").hidden=true;syncAvailability();setStatus("Image selected. You can replace it or change settings before saving.");
       }catch(error){setStatus(error.message);}finally{upload.value="";upload.disabled=false;}
     });
     $("ndcSignReplace").addEventListener("click",()=>upload.click());
@@ -896,7 +895,7 @@
       dialog.setAttribute("aria-describedby","ndcStampRemoveMessage");
       dialog.innerHTML='<div class="ndc-logout-content"><p class="ndc-logout-eyebrow">AUTO SIGN &amp; STAMP</p><h2 id="ndcStampRemoveTitle">Remove signature and stamp?</h2><p id="ndcStampRemoveMessage">The saved image will only be deleted when you click Save settings.</p><form method="dialog" class="ndc-logout-actions"><button type="submit" value="cancel" class="ndc-logout-cancel" autofocus>Cancel</button><button type="submit" value="remove" class="ndc-logout-confirm">Confirm removal</button></form></div>';
       document.body.append(dialog);
-      dialog.addEventListener("close",()=>{const accepted=dialog.returnValue==="remove";dialog.remove();if(!accepted)return;pendingRemoval=true;preview.hidden=true;$("ndcStampTryHere").hidden=true;syncAvailability();setStatus("Removal pending. Click Save settings to permanently remove the image.");},{once:true});
+      dialog.addEventListener("close",()=>{const accepted=dialog.returnValue==="remove";dialog.remove();if(!accepted)return;pendingImage=null;pendingRemoval=hasAsset;upload.disabled=false;upload.value="";releasePreview();img.removeAttribute("src");preview.hidden=true;$("ndcStampTryHere").hidden=true;syncAvailability();setStatus("Image removed from draft. Choose another image or save settings to apply removal.");},{once:true});
       dialog.showModal();
     });
     const testForm=$("ndcStampTryForm");
