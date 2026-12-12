@@ -23,9 +23,23 @@
     const post=(path,data)=>request(API+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
     async function refresh(){meta=await request(API+"/meta",{cache:"no-store"});}
     function download(text,filename,type="text/csv"){
-      const blob=new Blob([text],{type});
+      const blob=text instanceof Blob?text:new Blob([text],{type});
       if(window.NdcDownload?.save){const r=new FileReader();r.onload=()=>window.NdcDownload.save(r.result,filename);r.readAsDataURL(blob);}
       else{const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+    }
+    async function printInvoice(s,print=false){
+      let popup;
+      if(print&&!window.NdcDownload?.printPdf&&!window.NdcDownload?.save){try{popup=window.open("","_blank");if(popup)popup.document.body.textContent="Preparing accessory PDF…";}catch{}}
+      try{
+        const blob=await request(API+"/sales/"+encodeURIComponent(s.requestId)+"/invoice",{},true);
+        const filename=s.invoiceNumber+".pdf";
+        if(print&&window.NdcDownload?.printPdf){
+          const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
+          window.NdcDownload.printPdf(data,filename);
+        }else if(popup){const url=URL.createObjectURL(blob);popup.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),300000);}
+        else download(blob,filename,"application/pdf");
+        say("Accessory PDF prepared.");
+      }catch(e){popup?.close();say(e.message||"Unable to prepare invoice.");}
     }
     function form(title,action,path,build){
       content.append(el("h3",title));const f=el("form"),grid=el("div");grid.className="inv-fields";f.append(grid);content.append(f);
@@ -83,12 +97,20 @@
       for(const f of [type,branch,from,to,customerId])f.onchange=()=>{page=1;load();};
       filters.append(button("Refresh",()=>{page=1;load();}));
       if(meta.canExport)filters.append(button("Export CSV",async()=>{try{const header=type.value==="stock"?stockLabels:labels,mapper=type.value==="stock"?stockValues:values;const out=[header.map(csvCell).join(",")];let p=1,total;do{const data=await request(API+"/register?"+query(p,100)+"&export=1");total=data.total;for(const r of data.rows)out.push(mapper(r).map(v=>csvCell(typeof v==="string"&&/^[=+@-]/.test(v)?"'"+v:v)).join(","));p++;}while((p-1)*100<total);download(out.join("\r\n"),"accessories-"+type.value+".csv");}catch(e){say(e.message);}}));
+      if(meta.canExport)for(const format of ["xlsx","pdf"]){
+        const exportButton=button(format==="xlsx"?"Export Excel":"Export PDF",async()=>{
+          if(from.value&&to.value&&from.value>to.value){say("Select a valid date range.");return;}
+          exportButton.disabled=true;say("Preparing report…");
+          try{const params=query(1);params.set("format",format);const blob=await request(API+"/register?"+params,{},true);download(blob,"accessories-"+params.get("type")+"."+format);say("Report prepared.");}
+          catch(e){say(e.message||"Report export failed.");}finally{exportButton.disabled=false;}
+        });filters.append(exportButton);
+      }
       load();
     }
     function table(rows,headers,parent=content,sales=null){
       const wrap=el("div");wrap.className="inv-scroll";const t=el("table");t.className="inv-table";const head=el("thead"),tr=el("tr");for(const h of ["S.No.",...headers,...(sales?["Actions"]:[])])tr.append(el("th",h));head.append(tr);t.append(head);const tbody=el("tbody");
       rows.forEach((row,i)=>{const tr=el("tr");[i+1,...row].forEach((v,j)=>{const td=el("td",v??"");td.dataset.label=["S.No.",...headers][j];tr.append(td);});if(sales){const s=sales[i],td=el("td");td.dataset.label="Actions";
-        if(meta.canPrint)td.append(button("Invoice details",()=>{const text=["Accessory sale record",s.invoiceNumber,s.customerName,"Date: "+new Date(s.createdAt).toLocaleString("en-IN"),...s.lines.map(l=>l.name+" × "+l.quantity+" | ₹"+rupees(l.netPaise)+" + GST ₹"+rupees(l.taxPaise)),"Total ₹"+rupees(s.totalPaise),"Status: "+s.status].join("\n");download(text,s.invoiceNumber+".txt","text/plain");}));
+        if(meta.canPrint)td.append(button("Download invoice PDF",()=>printInvoice(s)),button("Print invoice",()=>printInvoice(s,true)));
         if(meta.canCancel&&s.status==="finalized")td.append(button("Return sale",async()=>{const reason=prompt("Return reason");if(!reason)return;try{await post("/returns",{requestId:crypto.randomUUID(),saleId:s.requestId,reason});render();say("Sale returned.");}catch(e){say(e.message);}}));tr.append(td);}tbody.append(tr);});t.append(tbody);wrap.append(t);parent.append(wrap);
     }
     return {root,async show(selectedCustomer=null){const token=++seq;customer=selectedCustomer;mode=customer?"Sales":"Stock";page=1;requestId=null;root.hidden=false;content.replaceChildren();say("Loading accessories…");try{await refresh();if(token===seq&&!root.hidden)render();}catch(e){if(token===seq)say(e.message);}},hide(){++seq;root.hidden=true;customer=null;content.replaceChildren();}};
