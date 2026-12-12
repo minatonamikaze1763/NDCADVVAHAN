@@ -1050,3 +1050,21 @@ body.ndc-apk-shell .ndc-inventory .inv-transfer-table .inv-document-button{
 body:not(.ndc-apk-shell) #ndcInventoryView .inv-document-button:is(.inv-document-edit,.inv-delete-vehicle,.inv-reverse-sale):hover:not(:disabled){
   background:var(--inv-action-bg)!important;color:var(--inv-action-fg)!important;border-color:var(--inv-action-border)!important;filter:brightness(1.12)!important;
 }
+
+/* Single itemized sales calculation table; existing selection controls stay above it. */
+.ndc-inventory .inv-sale-summary{display:block;margin:14px 0 18px}
+.ndc-inventory .inv-sale-summary>.inv-scroll{display:block;padding:0;background:transparent;border:1px solid #46586a}
+.ndc-inventory .inv-sale-billing{min-width:650px;font-variant-numeric:tabular-nums}
+.ndc-inventory .inv-sale-billing :is(th,td):not(:first-child){text-align:right;white-space:nowrap}
+.ndc-inventory .inv-sale-billing tfoot th{text-align:right}
+.ndc-inventory .inv-sale-billing tfoot td{font-weight:750}
+.ndc-inventory .inv-sale-billing tfoot tr:last-child :is(th,td){background:#183d2c;color:#a4f0bc;font-size:15px}
+@media(max-width:680px){
+  .ndc-inventory .inv-sale-billing{display:table;min-width:650px}
+  .ndc-inventory .inv-sale-billing thead{display:table-header-group}
+  .ndc-inventory .inv-sale-billing tbody{display:table-row-group}
+  .ndc-inventory .inv-sale-billing tfoot{display:table-footer-group}
+  .ndc-inventory .inv-sale-billing tr{display:table-row!important}
+  .ndc-inventory .inv-sale-billing :is(th,td){display:table-cell!important;padding:9px!important}
+  .ndc-inventory .inv-sale-billing td::before{display:none!important}
+}
