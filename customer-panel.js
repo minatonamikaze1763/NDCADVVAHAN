@@ -406,8 +406,8 @@
     const branchCreate=root.querySelector("[data-branch-create]");
     const branchName=root.querySelector("[data-branch-name]");
     const newBranchSelect=form.elements.branch;
-    const PERMISSIONS=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments","grnManagement","cancelSale","deleteVehicles","accountsManagement"];
-    const DEFAULTS={createCustomers:true,editCustomers:true,uploadDocuments:true,deleteDocuments:false,exportExcel:false,printDocuments:true,grnManagement:false,cancelSale:false,deleteVehicles:false,accountsManagement:false};
+    const PERMISSIONS=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments","grnManagement","cancelSale","deleteVehicles","accountsManagement","accessoriesManagement"];
+    const DEFAULTS={createCustomers:true,editCustomers:true,uploadDocuments:true,deleteDocuments:false,exportExcel:false,printDocuments:true,grnManagement:false,cancelSale:false,deleteVehicles:false,accountsManagement:false,accessoriesManagement:false};
     const filledForm=(form,keys)=>Object.fromEntries(keys.map(key=>[key,form.elements[key]?.value.trim()||""]));
     const renderBranches=()=>{
       newBranchSelect.replaceChildren(new Option("No branch selected",""));
@@ -508,7 +508,7 @@
            const rights=document.createElement("fieldset");rights.style.cssText="grid-column:1/-1;padding:12px;border:1px solid #49412c;border-radius:10px";
            const legend=document.createElement("legend");legend.textContent="Access permissions";rights.append(legend);
            const rightsInput={};
-           for(const key of PERMISSIONS){const label=document.createElement("label");label.style.cssText="display:inline-flex;align-items:center;gap:6px;margin:6px 14px 6px 0";const check=document.createElement("input");check.type="checkbox";check.checked=["grnManagement","cancelSale","deleteVehicles","accountsManagement"].includes(key)?person.permissions?.[key]===true:person.permissions?.[key]!==false;rightsInput[key]=check;label.append(check,document.createTextNode(key==="grnManagement"?"GRN MANAGEMENT":key==="cancelSale"?"Cancel Sale":key==="deleteVehicles"?"Delete vehicles":key==="accountsManagement"?"Accounts Management":key.replace(/([A-Z])/g," $1")));if(key==="accountsManagement")label.hidden=true; if(key==="accountsManagement")label.style.display="none";rights.append(label);}
+           for(const key of PERMISSIONS){const label=document.createElement("label");label.style.cssText="display:inline-flex;align-items:center;gap:6px;margin:6px 14px 6px 0";const check=document.createElement("input");check.type="checkbox";check.checked=["grnManagement","cancelSale","deleteVehicles","accountsManagement","accessoriesManagement"].includes(key)?person.permissions?.[key]===true:person.permissions?.[key]!==false;rightsInput[key]=check;label.append(check,document.createTextNode(key==="grnManagement"?"GRN MANAGEMENT":key==="cancelSale"?"Cancel Sale":key==="deleteVehicles"?"Delete vehicles":key==="accountsManagement"?"Accounts Management":key==="accessoriesManagement"?"Accessories Management":key.replace(/([A-Z])/g," $1")));if(key==="accountsManagement")label.hidden=true; if(key==="accountsManagement")label.style.display="none";rights.append(label);}
            editor.append(rights);
            const save=document.createElement("button");save.type="submit";save.className="ndc-home-button";save.textContent="Save employee details";editor.append(save);
            editor.onsubmit=async event=>{event.preventDefault();if(!/^[6-9][0-9]{9}$/.test(mobileEdit.value.trim())||!profSelect.value){status.textContent="Valid mobile number and profession required.";return;}save.disabled=true;try{const body={...filledForm(editor,["name","employeeId","branch","email","joiningDate","reportingManager","accountExpiresAt","mobileNumber","profession"]),permissions:Object.fromEntries(PERMISSIONS.map(key=>[key,rightsInput[key].checked]))};await api("/api/panel/cloud-sub-users/"+encodeURIComponent(person.id),{method:"PATCH",body:JSON.stringify(body)});status.textContent="Employee profile and access permissions updated.";await refresh();}catch(error){status.textContent=error.message;save.disabled=false;}};
@@ -1588,6 +1588,7 @@
               <label><input type="checkbox" name="permission_exportExcel"> Export Excel</label>
               <label><input type="checkbox" name="permission_printDocuments" checked> Print invoice / delivery challan</label>
                <label hidden style="display:none"><input type="checkbox" name="permission_accountsManagement"> Accounts Management <small>Access confidential business financial registers and compliance records.</small></label>
+               <label><input type="checkbox" name="permission_accessoriesManagement"> Accessories Management <small>Access accessory inventory, customer accessories and sales, subject to other permissions.</small></label>
                <label><input type="checkbox" name="permission_grnManagement"> GRN MANAGEMENT <small>Manage vehicle stock and Goods Receipt Notes.</small></label>
                <label><input type="checkbox" name="permission_cancelSale"> Cancel Sale <small>Reverse a linked sale and restore vehicle stock.</small></label>
                <label><input type="checkbox" name="permission_deleteVehicles"> Delete vehicles <small>Permanently delete available stock and vehicle movement history.</small></label>

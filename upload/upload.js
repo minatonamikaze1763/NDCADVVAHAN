@@ -413,6 +413,7 @@
   const apkShell = !!window.NdcDownload;
   let apkProfile = null, apkTab = "home";
   let inventoryWorkspace = null, businessAccounts = null;
+  const canManageAccessories = user => !!user && (!user.isSubUser || user.permissions?.accessoriesManagement === true);
   const canManageAccounts = user => !!user && (!user.isSubUser || user.permissions?.accountsManagement === true);
   if (!apkShell) {
     const desktopInventoryTab = document.createElement("button");
@@ -609,11 +610,13 @@
   function applyEmployeeUiPermissions(user) {
     const rights=user?.isSubUser?user.permissions:null;
     const keys=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments","grnManagement"];
+    document.body.classList.toggle("ndc-deny-accessoriesManagement",!canManageAccessories(user));
     const deniedGrn=user?.isSubUser===true && user.permissions?.grnManagement!==true;
     for(const key of keys)document.body.classList.toggle("ndc-deny-"+key,key==="grnManagement"?deniedGrn:rights?.[key]===false);
     if(!document.getElementById("ndcEmployeePermissionStyles")){
       const style=document.createElement("style");style.id="ndcEmployeePermissionStyles";
       style.textContent=`
+        body.ndc-deny-accessoriesManagement :is(.inv-inventory-nav,.inv-accessories,.inv-add-accessories,.ndc-customer-accessories,.ndc-customer-accessories-dialog,[data-employee-action="accessoriesManagement"]),
         body.ndc-deny-createCustomers #newCustomer,
         body.ndc-deny-editCustomers [data-employee-action="editCustomers"],
         body.ndc-deny-uploadDocuments [data-employee-action="uploadDocuments"],
@@ -673,9 +676,9 @@
     $("apkEmployeeSection").hidden=!u.isSubUser;
     $("apkEmployeeStats").hidden=!u.isSubUser || apkTab!=="home";
     $("apkStats").hidden=u.isSubUser || apkTab!=="home";
-    const labels={createCustomers:"Create customers",editCustomers:"Edit customer details",uploadDocuments:"Upload documents",deleteDocuments:"Delete documents",exportExcel:"Export Excel",printDocuments:"Print invoice / delivery challan",grnManagement:"GRN MANAGEMENT",cancelSale:"Cancel Sale",deleteVehicles:"Delete vehicles"};
+    const labels={createCustomers:"Create customers",editCustomers:"Edit customer details",uploadDocuments:"Upload documents",deleteDocuments:"Delete documents",exportExcel:"Export Excel",printDocuments:"Print invoice / delivery challan",grnManagement:"GRN MANAGEMENT",cancelSale:"Cancel Sale",deleteVehicles:"Delete vehicles",accessoriesManagement:"Accessories Management"};
     $("apkRights").replaceChildren(...Object.entries(labels).map(([key,label])=>{
-      const denied=["grnManagement","cancelSale","deleteVehicles","accountsManagement"].includes(key) ? (u.isSubUser===true && u.permissions?.[key]!==true) : u.permissions?.[key]===false;
+      const denied=["grnManagement","cancelSale","deleteVehicles","accountsManagement","accessoriesManagement"].includes(key) ? (u.isSubUser===true && u.permissions?.[key]!==true) : u.permissions?.[key]===false;
       const row=document.createElement("div");row.className="apk-right-row";if(denied)row.dataset.denied="";
       const icon=document.createElement("span");icon.className="apk-right-icon";icon.setAttribute("aria-hidden","true");icon.textContent=denied?"🔒":"✓";
       const name=document.createElement("span");name.textContent=label;
@@ -787,7 +790,7 @@
     try {
       businessAccounts?.hide();
       if (!window.NdcInventory?.create) throw new Error("Inventory workspace unavailable. Refresh the application.");
-      if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request, canManageGrn: () => !apkProfile?.isSubUser || apkProfile.permissions?.grnManagement === true });
+      if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request, canManageGrn: () => !apkProfile?.isSubUser || apkProfile.permissions?.grnManagement === true, canManageAccessories: () => canManageAccessories(apkProfile) });
       apkInit();
       $("settingsView").hidden = true;
       setCustomerSearchCardVisible(false);
@@ -1249,7 +1252,7 @@
   function syncCustomerPurpose() {
     void syncNdcSmartScanCustomer();
     const documentOnly = $("customerPurpose").value === "document-upload";
-    if(customerAccessories){const show=!editingCustomerId&&!documentOnly;if(!show&&!customerAccessories.pending)customerAccessories.reset();customerAccessories.root.hidden=!show&&!customerAccessories.pending;}
+    if(customerAccessories){const show=canManageAccessories(apkProfile)&&!editingCustomerId&&!documentOnly;if(!show&&!customerAccessories.pending)customerAccessories.reset();customerAccessories.root.hidden=!show&&!customerAccessories.pending;}
     const exShowroomPrice = $("exShowroomPrice");
     const invoiceAmount = $("invoiceAmount");
     $("onRoadPrice").setCustomValidity("");
@@ -1566,7 +1569,7 @@
         }
       }
       const pendingAccessoryCustomer=!id?customerAccessories?.pending:null;
-      const accessorySelection=!id&&!pendingAccessoryCustomer&&customerPurpose==="tr-and-documents-upload"?customerAccessories?.read():null;
+      const accessorySelection=canManageAccessories(apkProfile)&&!id&&!pendingAccessoryCustomer&&customerPurpose==="tr-and-documents-upload"?customerAccessories?.read():null;
       const body = JSON.stringify(customerData);
       const data = pendingAccessoryCustomer?{customer:pendingAccessoryCustomer.customer}:await request(id ? `/api/upload-portal/customers/${id}` : "/api/upload-portal/customers", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body });
       if(!id&&customerAccessories){try{if(pendingAccessoryCustomer)await customerAccessories.retry();else if(accessorySelection)await customerAccessories.save(data.customer,accessorySelection);customerAccessories.clearPending();}catch(error){status($("createStatus"),"Customer saved, accessories not confirmed: "+error.message+". Retry the same sale, or continue and check View / Add Accessories before adding again.","error");customerAccessories.allowSkip(()=>$("customerForm").requestSubmit());return;}}
@@ -2720,7 +2723,7 @@
     const missing=document.createElement("input");missing.type="checkbox";missing.className="ndc-missing-filter";missing.addEventListener("change",()=>applyMissingFilter(host));missingLabel.append(missing,document.createTextNode("Missing documents only"));
     toolbar.append(label, count, missingLabel, shareZip, zip, zipStatus); host.append(toolbar);
     window.NDCVehicleReports?.mountCustomer({ customer, toolbar, request, downloadBlob, onEdit: () => edit.click() });
-    window.NdcAccessories?.mountCustomer({customer,toolbar,request,downloadBlob});
+    if(canManageAccessories(apkProfile))window.NdcAccessories?.mountCustomer({customer,toolbar,request,downloadBlob});
     const list = document.createElement("div"); list.className = "doc-list";
     documentDisplayOrder.filter(id => id !== "form20").forEach(id => {
       const name = categories.find(([category]) => category === id)?.[1] || id;
