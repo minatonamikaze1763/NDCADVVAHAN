@@ -1029,17 +1029,13 @@ body.ndc-deny-printDocuments .inv-vehicle-history .inv-history-action-buttons :i
 .ndc-inventory .inv-accessory-form>.inv-accessory-register{margin:12px 0 16px}
 .ndc-inventory .inv-sale-line-amounts{grid-column:1/-1;padding:10px 12px;border-radius:8px;background:#1f2c39;color:#dce8f5;font-size:13px;line-height:1.65;font-variant-numeric:tabular-nums}
 .ndc-inventory .inv-sale-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 16px}
-.ndc-inventory .inv-sale-summary>div{display:grid;gap:6px;padding:12px;border:1px solid #46586a;background:#202b38;border-radius:10px;min-width:0}
 .ndc-inventory .inv-sale-summary small{color:#d3deeb;font-size:12px}
 .ndc-inventory .inv-sale-summary strong{font-size:clamp(15px,2vw,21px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:#f5f7fa}
-.ndc-inventory .inv-sale-summary>div:last-child{background:#183d2c;border-color:#46aa76}
-.ndc-inventory .inv-sale-summary>div:last-child strong{color:#a4f0bc}
 @media(max-width:680px){
   .ndc-inventory button{min-height:44px}
   .ndc-inventory .inv-fields{gap:10px}
   .ndc-inventory .inv-sale-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .ndc-inventory .inv-sale-summary>div:last-child{grid-column:1/-1}
-}
+  }
 
 /* Match specificity of earlier desktop and APK history action overrides. */
 body #ndcInventoryView .inv-document-button:is(.inv-document-edit,.inv-delete-vehicle,.inv-reverse-sale,.inv-history-button),
@@ -1068,3 +1064,15 @@ body:not(.ndc-apk-shell) #ndcInventoryView .inv-document-button:is(.inv-document
   .ndc-inventory .inv-sale-billing :is(th,td){display:table-cell!important;padding:9px!important}
   .ndc-inventory .inv-sale-billing td::before{display:none!important}
 }
+
+/* Billing table must not inherit the retired totals-card background. */
+body #ndcInventoryView .inv-sale-summary>.inv-scroll{background:transparent!important;overflow-x:auto}
+body #ndcInventoryView .inv-sale-billing{background:transparent!important;border-collapse:collapse}
+body #ndcInventoryView .inv-sale-billing thead th{background:#293544!important;color:#e4eaf2!important}
+body #ndcInventoryView .inv-sale-billing tbody tr,
+body #ndcInventoryView .inv-sale-billing tbody td,
+body #ndcInventoryView .inv-sale-billing tfoot tr:not(:last-child),
+body #ndcInventoryView .inv-sale-billing tfoot tr:not(:last-child)>*{background:#202b38!important;color:#e4eaf2!important}
+body #ndcInventoryView .inv-sale-billing tbody tr:nth-child(even)>td{background:#253342!important}
+body #ndcInventoryView .inv-sale-billing tfoot tr:last-child,
+body #ndcInventoryView .inv-sale-billing tfoot tr:last-child>*{background:#183d2c!important;color:#a4f0bc!important}
