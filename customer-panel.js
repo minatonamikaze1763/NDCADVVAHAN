@@ -803,7 +803,7 @@
         <div class="ndc-sign-upload-card"><div class="ndc-sign-upload-symbol" aria-hidden="true">⇧</div><h3>Upload signature &amp; stamp</h3><p>Single transparent PNG image</p>
           <label class="ndc-sign-file-button" for="ndcCombinedSignFile">Browse PNG file</label>
           <input class="ndc-sign-file-input" type="file" id="ndcCombinedSignFile" accept=".png,image/png" aria-label="Upload combined signature and stamp PNG">
-          <small>Maximum 256 KB · 2048 × 2048 pixels</small></div>
+          <small>Maximum 2 MB · 2048 × 2048 pixels</small></div>
         <div class="ndc-sign-preview-area" id="ndcCombinedPreview" hidden><h3>Uploaded image preview</h3>
           <div class="ndc-sign-preview-checker"><img id="ndcCombinedImage" alt="Your uploaded signature and stamp combined"></div>
           <p class="ndc-sign-upload-success">✓ Image uploaded successfully</p>
@@ -857,7 +857,7 @@
       for(const [key,value] of Object.entries(settings.targets||{})){const field=root.querySelector(`[data-sign-target="${key}"]`);if(field)field.checked=value===true;}
       syncAll();
       savedInsurancePreference=settings.targets?.insurance===true;
-      $("ndcStampTryHere").hidden=settings.enabled!==true;
+      $("ndcStampTryHere").hidden=!settings.assets?.combined;
       $("ndcSignLegacyNote").hidden=!settings.legacyAssetsPresent;
       preview.hidden=true;releasePreview();img.removeAttribute("src");
       if(settings.assets?.combined){
@@ -866,7 +866,7 @@
         if(!response.ok)throw Error("Saved image preview could not be loaded.");
         previewUrl=URL.createObjectURL(await response.blob());img.src=previewUrl;preview.hidden=false;
       }
-      setStatus(settings.enabled ? "Automatic signing enabled for selected supported documents. Test placement below before production use." : "Upload the combined PNG and enable signing to use document previews.");
+      setStatus(settings.enabled ? "Automatic signing enabled for selected supported documents. Test placement below before production use." : (settings.assets?.combined ? "Automatic signing is disabled. You can still test placement below." : "Upload the combined PNG to use document previews."));
     }
     form.addEventListener("submit",async event=>{
       event.preventDefault();const button=form.querySelector('[type="submit"]');button.disabled=true;
@@ -878,7 +878,7 @@
     upload.addEventListener("change",async()=>{
       const file=upload.files?.[0];if(!file)return;upload.disabled=true;
       try{
-        if(file.type!=="image/png"||file.size===0||file.size>256*1024)throw Error("Choose a transparent PNG smaller than 256 KB.");
+        if(file.type!=="image/png"||file.size===0||file.size>2*1024*1024)throw Error("Choose a transparent PNG no larger than 2 MB.");
         const imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error("Unable to read selected PNG."));reader.readAsDataURL(file);});
         await api("/api/panel/auto-sign-stamp/assets/combined",{method:"PUT",body:JSON.stringify({imageData})});
         await refresh();setStatus("Combined signature and stamp uploaded successfully.");
