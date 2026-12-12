@@ -110,19 +110,21 @@
       const customerId=field(filters,"Customer ID","customerId");if(customer&&mode==="Sales")customerId.value=customer.customerCode||"";
       const actions=el("div");actions.className="inv-accessory-actions";content.append(actions);const output=el("div");output.className="inv-accessory-register";content.append(output);
       function query(p,limit=10){return new URLSearchParams({type:type.value,branchId:branch.value,from:from.value,to:to.value,customerId:customerId.value,page:p,limit});}
-      const labels=["Date","Reference","Branch","Destination","Customer ID","Customer","SKU / items","Quantity","Status / reason","Total ₹"];
-      function values(r){return [r.createdAt?new Date(r.createdAt).toLocaleString("en-IN"):"",r.saleCode||r.invoiceNumber||r.reference||r.requestId||"",branchName(r.branchId),branchName(r.toBranchId),r.customerCode||"",r.customerName||"",r.lines?.map(l=>l.sku+" × "+l.quantity).join("; ")||r.sku,r.delta??r.quantity??r.lines?.reduce((s,l)=>s+l.quantity,0),r.status||r.reason||r.type||"",r.totalPaise==null?"":rupees(r.totalPaise)];}
+      const eventLabels=["Date","Reference","Branch","Destination","Customer ID","Customer","SKU / items","Quantity","Status / reason","Total ₹"];
+      const hasDestination=t=>t==="transfer"||t==="movements";
+      const labels=t=>hasDestination(t)?eventLabels:eventLabels.filter((_,i)=>i!==3);
+      function values(r,t=type.value){const row=[r.createdAt?new Date(r.createdAt).toLocaleString("en-IN"):"",r.saleCode||r.invoiceNumber||r.reference||r.requestId||"",branchName(r.branchId),branchName(r.toBranchId),r.customerCode||"",r.customerName||"",r.lines?.map(l=>l.sku+" × "+l.quantity).join("; ")||r.sku,r.delta??r.quantity??r.lines?.reduce((s,l)=>s+l.quantity,0),r.status||r.reason||r.type||"",r.totalPaise==null?"":rupees(r.totalPaise)];return hasDestination(t)?row:row.filter((_,i)=>i!==3);}
       const stockLabels=["SKU","Name","Branch","Quantity","Minimum","Status"];
       const stockValues=r=>[r.sku,r.name,branchName(r.branchId),r.quantity,r.minimum,r.lowStock?"Low stock":"Available"];
       let loading=0;
       async function load(){const current=++loading;try{const data=await request(API+"/register?"+query(page),{cache:"no-store"});if(token!==seq||current!==loading)return;output.replaceChildren();
-        const stock=type.value==="stock",headers=stock?stockLabels:labels,rows=data.rows.map(stock?stockValues:values);
+        const stock=type.value==="stock",headers=stock?stockLabels:labels(type.value),rows=data.rows.map(stock?stockValues:r=>values(r,type.value));
         table(rows,headers,output,type.value==="sale"?data.rows:null);
         const bar=el("div");bar.className="inv-pager";const prev=button("Previous",()=>{page--;load();}),next=button("Next",()=>{page++;load();});prev.disabled=page===1;next.disabled=page*10>=data.total;bar.append(prev,el("span","Page "+page+" · "+data.total+" records"),next);output.append(bar);
       }catch(e){say(e.message);}}
       for(const f of [type,branch,from,to,customerId])f.onchange=()=>{page=1;load();};
       actions.append(button("Refresh",()=>{page=1;load();},"secondary inv-action-print"));
-      if(meta.canExport)actions.append(button("Export CSV",async()=>{try{const header=type.value==="stock"?stockLabels:labels,mapper=type.value==="stock"?stockValues:values;const out=[header.map(csvCell).join(",")];let p=1,total;do{const data=await request(API+"/register?"+query(p,100)+"&export=1");total=data.total;for(const r of data.rows)out.push(mapper(r).map(v=>csvCell(typeof v==="string"&&/^[=+@-]/.test(v)?"'"+v:v)).join(","));p++;}while((p-1)*100<total);download(out.join("\r\n"),"accessories-"+type.value+".csv");}catch(e){say(e.message);}},"secondary inv-action-csv"));
+      if(meta.canExport)actions.append(button("Export CSV",async()=>{try{const selectedType=type.value,header=selectedType==="stock"?stockLabels:labels(selectedType),mapper=selectedType==="stock"?stockValues:r=>values(r,selectedType);const out=[header.map(csvCell).join(",")];let p=1,total;do{const data=await request(API+"/register?"+query(p,100)+"&export=1");total=data.total;for(const r of data.rows)out.push(mapper(r).map(v=>csvCell(typeof v==="string"&&/^[=+@-]/.test(v)?"'"+v:v)).join(","));p++;}while((p-1)*100<total);download(out.join("\r\n"),"accessories-"+type.value+".csv");}catch(e){say(e.message);}},"secondary inv-action-csv"));
       if(meta.canExport)for(const format of ["xlsx","pdf"]){
         const exportButton=button(format==="xlsx"?"Export Excel":"Export PDF",async()=>{
           if(from.value&&to.value&&from.value>to.value){say("Select a valid date range.");return;}
@@ -133,11 +135,23 @@
       }
       load();
     }
+    function returnSale(s){
+      if(!meta.canCancel||s.status!=="finalized"||document.querySelector(".inv-accessory-return-dialog"))return;
+      const dialog=el("dialog"),form=el("form"),title=el("h2","Return accessory sale"),guidance=el("p","Return "+(s.saleCode||s.invoiceNumber)+" and restore its quantities to the original stock branch.");
+      dialog.className="inv-dialog inv-history-dialog inv-accessory-return-dialog";dialog.setAttribute("aria-label","Return accessory sale");guidance.className="muted";
+      const reason=field(form,"Return reason","reason");reason.required=true;reason.maxLength=300;reason.placeholder="Explain why the accessories are being returned";
+      const actions=el("div"),error=el("p");actions.className="inv-dialog-actions";error.setAttribute("role","alert");
+      let submitting=false;const requestId=crypto.randomUUID();
+      const cancel=button("Cancel",()=>dialog.close()),save=el("button","Confirm return");save.type="submit";save.className="primary inv-action-danger";actions.append(cancel,save);
+      form.prepend(title,guidance);form.append(error,actions);dialog.append(form);document.body.append(dialog);
+      dialog.addEventListener("cancel",e=>{if(submitting)e.preventDefault();});dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+      form.onsubmit=async e=>{e.preventDefault();if(submitting)return;const why=reason.value.trim();if(!why){error.textContent="Enter a return reason.";return;}submitting=true;save.disabled=cancel.disabled=true;reason.disabled=true;try{await post("/returns",{requestId,saleId:s.requestId,reason:why});dialog.close();render();say("Sale returned.");}catch(e){error.textContent=e.message||"Return failed.";submitting=false;save.disabled=cancel.disabled=reason.disabled=false;}};
+    }
     function table(rows,headers,parent=content,sales=null){
       const wrap=el("div");wrap.className="inv-scroll";const t=el("table");t.className="inv-table";const head=el("thead"),tr=el("tr");for(const h of ["S.No.",...headers,...(sales?["Actions"]:[])])tr.append(el("th",h));head.append(tr);t.append(head);const tbody=el("tbody");
       rows.forEach((row,i)=>{const tr=el("tr");[i+1,...row].forEach((v,j)=>{const td=el("td",v??"");td.dataset.label=["S.No.",...headers][j];if(td.dataset.label==="Status")td.classList.add(v==="Low stock"?"inv-accessory-low":"inv-accessory-available");tr.append(td);});if(sales){const s=sales[i],td=el("td");td.dataset.label="Actions";const actionGroup=el("div");actionGroup.className="inv-accessory-row-actions";td.append(actionGroup);
         if(meta.canPrint)actionGroup.append(button("Download invoice PDF",()=>printInvoice(s),"secondary inv-action-pdf"),button("Print invoice",()=>printInvoice(s,true),"secondary inv-action-print"));
-        if(meta.canCancel&&s.status==="finalized")actionGroup.append(button("Return sale",async()=>{const reason=prompt("Return reason");if(!reason)return;try{await post("/returns",{requestId:crypto.randomUUID(),saleId:s.requestId,reason});render();say("Sale returned.");}catch(e){say(e.message);}},"secondary inv-action-danger"));tr.append(td);}tbody.append(tr);});t.append(tbody);wrap.append(t);parent.append(wrap);
+        if(meta.canCancel&&s.status==="finalized")actionGroup.append(button("Return sale",async()=>{returnSale(s);},"secondary inv-action-danger"));tr.append(td);}tbody.append(tr);});t.append(tbody);wrap.append(t);parent.append(wrap);
     }
     return {root,async show(selectedCustomer=null){const token=++seq;customer=selectedCustomer;mode=customer?"Sales":"Stock";page=1;requestId=null;root.hidden=false;content.replaceChildren();say("Loading accessories…");try{await refresh();if(selectedCustomer){const id=selectedCustomer._id||selectedCustomer.id;if(!id)throw Error("Customer record unavailable.");const result=await request("/api/upload-portal/customers/"+encodeURIComponent(id),{cache:"no-store"});if(!result.customer?._id)throw Error("Customer record unavailable.");if(token!==seq||root.hidden)return;customer=result.customer;}if(token===seq&&!root.hidden)render();}catch(e){if(token===seq)say(e.message);}},hide(){++seq;root.hidden=true;customer=null;content.replaceChildren();}};
   }
