@@ -836,6 +836,8 @@
   function showApp() { if ($("desktopHomeTab")) $("desktopHomeTab").hidden = false; desktopNav((apkTab === "inventory" || apkTab === "reports" || apkTab === "accounts") ? apkTab : apkTab === "home" ? "home" : "account"); if ($("desktopReportsTab")) $("desktopReportsTab").hidden=false; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = false; apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate(); if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else if(apkProfile)void apkRefreshStatistics(); }
   let configuredManufacturer = "";
   const branchSelect=document.createElement("select");branchSelect.id="customerBranchId";const branchLabel=document.createElement("label");branchLabel.textContent="Branch";branchLabel.append(branchSelect);branchSelect.add(new Option("HO",""));branchLabel.className="customer-field full";branchLabel.htmlFor="customerBranchId";$("ndcSmartScanCustomerHost").after(branchLabel);
+  const customerAccessories=window.NdcAccessories?.customerPicker({request,branchSelect,host:$("customerForm")});
+  if(customerAccessories)customerAccessories.root.hidden=true;
   async function loadSettings() {
     const settingsToken = token;
     const data = await request("/api/upload-portal/settings", { cache: "no-store" });
@@ -1479,6 +1481,7 @@
         restorePurposeFieldStates();
         editingCustomerId = null;
         editingCustomerPurpose = null;
+        customerAccessories?.reset();if(customerAccessories)customerAccessories.root.hidden=false;
         $("customerForm").reset(); if ($("manufacturer")) $("manufacturer").value = configuredManufacturer;
         $("customerPurpose").value = defaultCustomerPurpose;
         await loadFinancierOptions();
@@ -1498,8 +1501,8 @@
       button.disabled = false;
     }
   });
-  $("closeDialog").addEventListener("click", () => { if (customerSmartScan?.pendingCustomerId && !customerSmartScan.attachmentsComplete) { status($("createStatus"), "Finish retrying the saved customer's document attachments before closing.", "error"); return; } if (!customerSmartScan?.pendingCustomerId) customerSmartScan?.clear(); $("customerDialog").close(); });
-  $("customerDialog").addEventListener("cancel", event => { if (customerSmartScan?.pendingCustomerId && !customerSmartScan.attachmentsComplete) { event.preventDefault(); status($("createStatus"), "Finish retrying the saved customer's document attachments before closing.", "error"); } });
+  $("closeDialog").addEventListener("click", () => { if(customerAccessories?.pending){status($("createStatus"),"Customer saved. Retry accessories or choose Continue without retrying accessories.","error");return;} if (customerSmartScan?.pendingCustomerId && !customerSmartScan.attachmentsComplete) { status($("createStatus"), "Finish retrying the saved customer's document attachments before closing.", "error"); return; } if (!customerSmartScan?.pendingCustomerId) customerSmartScan?.clear(); $("customerDialog").close(); });
+  $("customerDialog").addEventListener("cancel", event => { if(customerAccessories?.pending){event.preventDefault();status($("createStatus"),"Customer saved. Retry accessories or choose Continue without retrying accessories.","error");return;} if (customerSmartScan?.pendingCustomerId && !customerSmartScan.attachmentsComplete) { event.preventDefault(); status($("createStatus"), "Finish retrying the saved customer's document attachments before closing.", "error"); } });
   $("customerDialog").addEventListener("close", () => { if (!customerSmartScan?.pendingCustomerId) customerSmartScan?.clear(); });
   $("keepEditing").addEventListener("click", () => {
     pendingCloseHost = null;
@@ -1561,8 +1564,11 @@
           if (!field.disabled) customerData[field.id] = field.id === "hypothecationStatus" ? field.value : field.value.trim();
         }
       }
+      const pendingAccessoryCustomer=!id?customerAccessories?.pending:null;
+      const accessorySelection=!id&&!pendingAccessoryCustomer?customerAccessories?.read():null;
       const body = JSON.stringify(customerData);
-      const data = await request(id ? `/api/upload-portal/customers/${id}` : "/api/upload-portal/customers", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body });
+      const data = pendingAccessoryCustomer?{customer:pendingAccessoryCustomer.customer}:await request(id ? `/api/upload-portal/customers/${id}` : "/api/upload-portal/customers", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body });
+      if(!id&&customerAccessories){try{if(pendingAccessoryCustomer)await customerAccessories.retry();else if(accessorySelection)await customerAccessories.save(data.customer,accessorySelection);customerAccessories.clearPending();}catch(error){status($("createStatus"),"Customer saved, accessories not confirmed: "+error.message+". Retry the same sale, or continue and check View / Add Accessories before adding again.","error");customerAccessories.allowSkip(()=>$("customerForm").requestSubmit());return;}}
       if (!id && customerSmartScan?.hasFiles()) { const attached = await customerSmartScan.afterCreate(data.customer._id, { request, prepareUploadFile }); if (!attached.success) { status($("createStatus"), "Customer was created, but attachments failed. Retry them above; do not submit again.", "error"); return; } customerSmartScan.clear(); }
       $("customerDialog").close(); if (id && (businessAccounts?.root&&!businessAccounts.root.hidden || inventoryWorkspace?.root&&!inventoryWorkspace.root.hidden)) { if(businessAccounts?.root&&!businessAccounts.root.hidden) await showBusinessAccounts(String(id)); } else { if(id) await openCustomer(id); else await openCustomer(data.customer._id); await searchCustomers($("search").value); }
     } catch (error) { status($("createStatus"), error.message, "error"); }
@@ -2565,6 +2571,7 @@
         restorePurposeFieldStates();
         editingCustomerId = customer._id;
         editingCustomerPurpose = customer.customerPurpose || "tr-and-documents-upload";
+        customerAccessories?.reset();if(customerAccessories)customerAccessories.root.hidden=true;
         $("customerForm").reset();
         if ($("manufacturer")) $("manufacturer").value = configuredManufacturer;
         $("customerPurpose").value = editingCustomerPurpose;
@@ -2712,6 +2719,7 @@
     const missing=document.createElement("input");missing.type="checkbox";missing.className="ndc-missing-filter";missing.addEventListener("change",()=>applyMissingFilter(host));missingLabel.append(missing,document.createTextNode("Missing documents only"));
     toolbar.append(label, count, missingLabel, shareZip, zip, zipStatus); host.append(toolbar);
     window.NDCVehicleReports?.mountCustomer({ customer, toolbar, request, downloadBlob, onEdit: () => edit.click() });
+    window.NdcAccessories?.mountCustomer({customer,toolbar,request,downloadBlob});
     const list = document.createElement("div"); list.className = "doc-list";
     documentDisplayOrder.filter(id => id !== "form20").forEach(id => {
       const name = categories.find(([category]) => category === id)?.[1] || id;

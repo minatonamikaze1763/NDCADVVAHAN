@@ -981,3 +981,14 @@ body.ndc-deny-printDocuments .inv-vehicle-history .inv-history-action-buttons :i
 
 @media(min-width:681px){.ndc-inventory .inv-accessory-line-priced{grid-template-columns:minmax(0,1.5fr) minmax(65px,.6fr) repeat(2,minmax(100px,1fr)) auto}}
 @media(max-width:680px){.ndc-inventory .inv-accessory-line-priced{grid-template-columns:repeat(2,minmax(0,1fr))}.ndc-inventory .inv-accessory-line-priced>button{align-self:end}}
+
+/* Shared optional accessory picker in customer forms and linked-sales dialog. */
+.ndc-customer-accessories{grid-column:1/-1;min-width:0;border:1px solid #454039;border-radius:12px;padding:12px;margin:8px 0;background:var(--panel2,#191b1b)}
+.ndc-customer-accessories summary{cursor:pointer;font-weight:750;color:var(--gold2,#e9d093)}
+.ndc-customer-accessories p,.ndc-customer-accessories small{font-size:13px;color:var(--muted,#aaa);overflow-wrap:anywhere}
+.ndc-customer-accessory-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(65px,100px) auto;align-items:center;gap:8px;margin:10px 0}
+.ndc-customer-accessory-line small{grid-column:1/-1}.ndc-customer-accessory-line :is(input,select){min-width:0;width:100%;box-sizing:border-box}
+.ndc-customer-accessories button,.ndc-customer-accessories-dialog button{margin:4px 6px 4px 0;min-height:38px}
+.ndc-customer-accessories-dialog{width:min(760px,calc(100% - 24px));max-height:85dvh;overflow:auto;box-sizing:border-box;color:var(--text);background:var(--panel);padding:18px}
+.ndc-customer-accessory-record{border:1px solid #343636;border-radius:10px;margin:10px 0;padding:12px;overflow-wrap:anywhere}
+@media(max-width:680px){.ndc-customer-accessory-line{grid-template-columns:minmax(0,1fr) auto}.ndc-customer-accessory-line select{grid-column:1/-1}.ndc-customer-accessories-dialog button{min-height:44px}}
