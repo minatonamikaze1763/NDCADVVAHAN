@@ -68,3 +68,21 @@
 .ndc-sign-try #ndcStampTryDownload{display:inline-block;margin:10px 0;color:#d4af37;text-decoration:underline}
 #ndcStampTryStatus{min-height:1.25em;color:#e8c76b}
 @media(max-width:850px){.ndc-sign-try form{grid-template-columns:1fr}.ndc-sign-try form .ndc-sign-save{width:100%}.ndc-sign-try iframe{height:450px}}
+
+/* Disabled asset-dependent settings: labels must not look or act clickable. */
+.ndc-sign-settings #ndcSignPolicyForm :is(.ndc-sign-toggle,.ndc-sign-targets label,.ndc-sign-all):has(input:disabled),
+.ndc-sign-settings #ndcSignPolicyForm :is(.ndc-sign-toggle,.ndc-sign-targets label,.ndc-sign-all):has(input:disabled):hover {
+  opacity:.45;
+  color:#a3a3a3!important;
+  background:#202020!important;
+  border-color:#555!important;
+  box-shadow:none!important;
+  transform:none!important;
+  cursor:default!important;
+  pointer-events:none!important;
+}
+.ndc-sign-settings #ndcSignPolicyForm input:disabled {
+  pointer-events:none!important;
+  cursor:default!important;
+  accent-color:#777;
+}
