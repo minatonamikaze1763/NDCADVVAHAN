@@ -820,7 +820,7 @@
       return chooseVehicle(data.matches);
     }
     const accessories=window.NdcAccessories?.create({request,parseCsv});
-    const accessoryNav=node("div",null,"inv-switch");
+    const accessoryNav=node("div",null,"inv-switch inv-inventory-nav");
     const vehiclesTab=node("button","Vehicles"),accessoryTab=node("button","Accessories");
     vehiclesTab.type=accessoryTab.type="button";accessoryNav.append(vehiclesTab,accessoryTab);root.prepend(accessoryNav);
     if(accessories)root.append(accessories.root);else accessoryTab.hidden=true;

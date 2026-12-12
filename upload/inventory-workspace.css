@@ -925,3 +925,56 @@ body.ndc-deny-printDocuments .inv-vehicle-history .inv-history-action-buttons :i
 @media(min-width:681px){
   .ndc-inventory .inv-document-actions{align-items:stretch}
 }
+
+/* Compact inventory entry and accessory workspace; shared desktop / Android. */
+.ndc-inventory .inv-inventory-nav{width:min(100%,420px);margin:0 auto 18px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ndc-inventory :is(.inv-inventory-nav,.inv-accessory-tabs) button[aria-pressed=true]{background:#453921;color:#f5d887;box-shadow:inset 0 -2px #d4af37}
+.ndc-inventory .inv-grn-panel{width:100%;max-width:920px;margin-inline:auto;box-sizing:border-box}
+.ndc-inventory .inv-grn-panel .inv-branch-bar label{flex:0 1 340px}
+.ndc-inventory .inv-grn-panel .inv-switch{max-width:440px}
+.ndc-inventory .inv-accessories{width:100%;max-width:1180px;margin-inline:auto;box-sizing:border-box;min-width:0}
+.ndc-inventory .inv-accessory-tabs{display:flex;flex-wrap:wrap;gap:5px;width:fit-content;max-width:100%;box-sizing:border-box}
+.ndc-inventory .inv-accessory-tabs button{flex:0 0 auto;min-width:90px;padding:10px 15px}
+.ndc-inventory .inv-accessory-form{max-width:880px;margin:0 0 22px;padding:16px;border:1px solid #343636;border-radius:12px;background:var(--panel2,#191b1b);box-sizing:border-box}
+.ndc-inventory .inv-accessory-form h3{margin:0 0 15px;color:var(--gold2,#e9d093);font-size:16px}
+.ndc-inventory .inv-accessories .inv-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;align-items:end}
+.ndc-inventory .inv-accessory-form .inv-field,.ndc-inventory .inv-accessory-filters .inv-field{margin:0;min-width:0}
+.ndc-inventory .inv-accessory-lines{display:grid;gap:8px;margin:0 0 12px}
+.ndc-inventory .inv-accessory-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,120px) auto;align-items:end;gap:10px;padding:10px;border:1px solid #393b3b;border-radius:9px;background:var(--panel,#111212)}
+.ndc-inventory .inv-accessory-form>button{width:auto;margin:0 8px 8px 0}
+.ndc-inventory .inv-accessory-filters{max-width:100%;padding-top:12px;border-top:1px solid #393b3b}
+.ndc-inventory .inv-accessory-actions,.ndc-inventory .inv-accessory-row-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
+.ndc-inventory .inv-accessory-row-actions{margin:0;min-width:150px}
+.ndc-inventory .inv-accessory-row-actions button{min-height:34px;padding:7px 10px;font-size:12px;white-space:normal}
+.ndc-inventory .inv-accessories .inv-table td{overflow-wrap:anywhere}
+.ndc-inventory .inv-accessories .inv-table :is(th,td){padding:10px}
+.ndc-inventory .inv-accessories .inv-accessory-available{color:#9ed7b3;font-weight:750}
+.ndc-inventory .inv-accessories .inv-accessory-low{color:#ffbf76;font-weight:750}
+.ndc-inventory .inv-accessories .inv-action-excel,.ndc-inventory .inv-accessories .inv-action-add{background:#1c3025;border-color:#365b43;color:#a7e5b9}
+.ndc-inventory .inv-accessories .inv-action-pdf{background:#392727;border-color:#704443;color:#ffc0b8}
+.ndc-inventory .inv-accessories .inv-action-print{background:#243448;border-color:#405b79;color:#b6d5ff}
+.ndc-inventory .inv-accessories .inv-action-csv{background:#302b1d;border-color:#665632;color:#e8cb83}
+.ndc-inventory .inv-accessories .inv-action-danger{background:#3b2328;border-color:#75424c;color:#ffb2bb}
+.ndc-inventory .inv-accessories button:not(:disabled):hover{filter:brightness(1.12)}
+@media(max-width:680px){
+  .ndc-inventory .inv-grn-panel .inv-branch-bar label{min-width:0}
+  .ndc-inventory .inv-inventory-nav{width:100%;margin-bottom:12px}
+  .ndc-inventory .inv-accessory-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:4px}
+  .ndc-inventory .inv-accessory-tabs button{min-width:0;padding:10px 4px;font-size:12px}
+  .ndc-inventory .inv-accessory-form{padding:12px}
+  .ndc-inventory .inv-accessories .inv-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .ndc-inventory .inv-accessory-form .inv-fields label:has(input[type=file]){grid-column:1/-1}
+  .ndc-inventory .inv-accessory-line{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .ndc-inventory .inv-accessory-line label:first-child{grid-column:1/-1}
+  .ndc-inventory .inv-accessory-form>button{min-height:44px;margin:0 0 8px;width:100%}
+  .ndc-inventory .inv-accessory-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ndc-inventory .inv-accessory-actions button{min-width:0;min-height:44px}
+  .ndc-inventory .inv-accessories .inv-table :is(th,td){padding:0}
+  .ndc-inventory .inv-accessories .inv-table td[data-label="Actions"]{display:block}
+  .ndc-inventory .inv-accessories .inv-table td[data-label="Actions"]::before{display:none}
+  .ndc-inventory .inv-accessory-row-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;margin-top:6px}
+  .ndc-inventory .inv-accessory-row-actions button{min-height:44px}
+}
+@media(max-width:400px){
+  .ndc-inventory .inv-accessories .inv-fields{grid-template-columns:1fr}
+}
