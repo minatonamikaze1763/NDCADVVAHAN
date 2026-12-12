@@ -1785,7 +1785,7 @@
   }
   function refreshCustomerSummary(customer) {
     const row = Array.from($("customerResults").querySelectorAll("[data-customer-id]")).find(el=>el.dataset.customerId===String(customer._id));
-    if (row && !customer.storageUnavailable) row.querySelector("small").textContent = `${customer.customerCode||customer._id} · ${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · ${Object.keys(customer.documents || {}).length} documents saved · ${readinessLabel(customer)}`;
+    if (row && !customer.storageUnavailable) row.querySelector("small").textContent = `${customer.customerCode||"ID pending"} · ${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · ${Object.keys(customer.documents || {}).length} documents saved · ${readinessLabel(customer)}`;
   }
   function applyMissingFilter(host) {
     if (!host) return;
@@ -1817,8 +1817,8 @@
       data.customers.forEach(customer => {
         const button = document.createElement("button"); button.type = "button"; button.className = "result-row"; button.dataset.customerId=String(customer._id);
         const title = document.createElement("span"); title.textContent = customer.customerName; const meta = document.createElement("small"); meta.textContent = customer.storageUnavailable
-          ? `${customer.customerCode||customer._id} · ${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · Google Drive unavailable; document status not checked`
-          : `${customer.customerCode||customer._id} · ${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · ${Object.keys(customer.documents || {}).length} documents saved · ${readinessLabel(customer)}`;
+          ? `${customer.customerCode||"ID pending"} · ${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · Google Drive unavailable; document status not checked`
+          : `${customer.customerCode||"ID pending"} · ${customer.chassisNumber} · Created ${formatRecordCreatedAt(customer.createdAt)} · ${Object.keys(customer.documents || {}).length} documents saved · ${readinessLabel(customer)}`;
         const right = document.createElement("span"); right.append(title, meta); const arrow = document.createElement("b"); arrow.textContent = "›"; button.append(right, arrow); button.addEventListener("click", () => openCustomer(customer._id, { scrollToAddressProof: true })); host.append(button);
       });
       status($("searchStatus"), data.customers.length ? `${data.customers.length} customer${data.customers.length === 1 ? "" : "s"} found.` : query ? "No matching customer found." : "Create a customer to start uploading.");
@@ -2811,7 +2811,7 @@
     const host = $("customerView"); host.replaceChildren(); host.hidden = false;
     const head = document.createElement("div"); head.className = "customer-heading";
     const titleBlock = document.createElement("div"); titleBlock.className = "customer-title-block"; const title = document.createElement("h2"); title.textContent = customer.customerName + " - " + customer.chassisNumber;
-    const created = document.createElement("p"); created.className = "customer-created-date"; created.textContent = `Customer ID: ${customer.customerCode||customer._id} · Created ${formatRecordCreatedAt(customer.createdAt)}` + (customer.createdBy ? ` · By ${customer.createdBy}` : "") + (customer.modifiedBy ? ` · Last modified by ${customer.modifiedBy}` : ""); titleBlock.append(title, created);
+    const created = document.createElement("p"); created.className = "customer-created-date"; created.textContent = `Customer ID: ${customer.customerCode||"ID pending"} · Created ${formatRecordCreatedAt(customer.createdAt)}` + (customer.createdBy ? ` · By ${customer.createdBy}` : "") + (customer.modifiedBy ? ` · Last modified by ${customer.modifiedBy}` : ""); titleBlock.append(title, created);
     const controls = document.createElement("div"); controls.className = "customer-controls";
     const edit = document.createElement("button"); edit.type = "button"; edit.className = "quiet"; setIconButton(edit, "edit", "Edit details"); edit.addEventListener("click",()=>openCustomerEdit(customer._id, customer));
     const close = document.createElement("button"); close.type = "button"; close.className = "quiet"; setIconButton(close, "close", "Close customer"); close.addEventListener("click", () => {
