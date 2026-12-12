@@ -29,3 +29,14 @@
 @media(max-width:600px){.ndc-sign-settings{padding:16px}.ndc-sign-upload-card{padding:24px 12px}.ndc-sign-targets{grid-template-columns:1fr}.ndc-sign-actions{gap:8px}}
 
 .ndc-sign-target-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}.ndc-sign-all{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #806a35;border-radius:9px;color:#e8c76b;cursor:pointer;background:#211c10}.ndc-sign-all input{margin:0}
+
+/* Compact responsive settings layout */
+.ndc-sign-settings{max-width:1100px;margin-inline:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.ndc-sign-settings>h2,.ndc-sign-settings>p,.ndc-sign-settings>form{grid-column:1/-1;margin-block:0}
+.ndc-sign-settings>h2+ p{margin-top:-10px}
+.ndc-sign-upload-card,.ndc-sign-preview-area{margin:0;min-width:0;box-sizing:border-box;min-height:260px}
+.ndc-sign-preview-checker{height:150px;min-height:0;box-sizing:border-box}
+.ndc-sign-preview-checker img{max-height:100%;max-width:100%;width:auto;height:auto;object-fit:contain}
+.ndc-sign-settings .ndc-sign-save{width:auto;min-width:160px;max-width:100%}
+.ndc-sign-targets{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+@media(max-width:760px){.ndc-sign-settings{grid-template-columns:minmax(0,1fr);gap:14px}.ndc-sign-upload-card,.ndc-sign-preview-area{min-height:0}.ndc-sign-settings .ndc-sign-save{width:100%}.ndc-sign-targets{grid-template-columns:1fr}}
