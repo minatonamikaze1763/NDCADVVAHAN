@@ -4,7 +4,7 @@
   const el=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;};
   const csvCell=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   const rupees=v=>(Number(v||0)/100).toFixed(2);
-  function create({request,parseCsv}) {
+  function create({request,parseCsv,withLoadingBarrier=(_title,_description,action)=>action()}) {
     const root=el("section");root.className="inv-panel inv-accessories";root.hidden=true;
     root.innerHTML='<div class="inv-section-title"><h2>Accessories management</h2><p class="muted">Branch-wise accessory inventory, receipts, transfers, sales and reports.</p></div><div class="inv-switch inv-accessory-tabs" data-tabs></div><div data-content></div><p class="inv-status" role="status"></p>';
     const tabs=root.querySelector("[data-tabs]"),content=root.querySelector("[data-content]"),status=root.querySelector("[role=status]");
@@ -44,10 +44,15 @@
     function form(title,action,path,build){
       const f=el("form"),grid=el("div");f.className="inv-accessory-form";grid.className="inv-fields";f.append(el("h3",title),grid);content.append(f);
       const read=build(grid,f),save=el("button",({"/products":"Save accessory","/grn":"Save GRN","/transfers":"Transfer stock","/sales":"Finalize sale"})[path]||"Save");save.className="primary"+(path==="/transfers"?" inv-action-transfer":path==="/grn"?" inv-action-add":"");save.type="submit";f.append(save);
-      f.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;save.disabled=true;try{
-        const data=await read();if(action){requestId ||= crypto.randomUUID();data.requestId=requestId;}
-        await post(path,data);requestId=null;await refresh();render();say("Saved successfully.");
-      }catch(e){say(e.message||"Unable to save.");}finally{busy=false;save.disabled=false;}};
+      const localStatus=el("p");localStatus.className="inv-status";localStatus.setAttribute("role","status");f.append(localStatus);
+      const sync=()=>{save.disabled=busy||Boolean(read.canSubmit&&!read.canSubmit());};f.addEventListener("sale-eligibility",sync);sync();
+      f.onsubmit=async e=>{e.preventDefault();if(busy||save.disabled)return;busy=true;sync();localStatus.textContent="";localStatus.classList.remove("is-error");
+        const perform=async()=>{const data=await read();if(action){requestId ||= crypto.randomUUID();data.requestId=requestId;}const result=await post(path,data);requestId=null;
+          try{await refresh();busy=false;render();say(path==="/sales"?"Sale finalized successfully"+(result?.record?.saleCode?" · "+result.record.saleCode:"")+".":"Saved successfully.");if(path==="/sales"){const nextStatus=content.querySelector(".inv-accessory-form>.inv-status");if(nextStatus)nextStatus.textContent=status.textContent;}}
+          catch(error){localStatus.textContent="Saved successfully, but refresh failed. Refresh before creating another record.";save.hidden=true;}
+        };
+        try{if(path==="/sales")await withLoadingBarrier("Finalizing accessory sale…","Please wait while the sale is saved and stock is updated.",perform);else await perform();}
+        catch(e){localStatus.textContent=e.message||"Unable to save.";localStatus.classList.add("is-error");}finally{busy=false;sync();}};
     }
     function pricePaise(value){const raw=String(value??"").trim();if(!raw)return undefined;if(!/^\d+(?:\.\d{1,2})?$/.test(raw))throw Error("Enter a non-negative price with up to two decimal places.");const n=Math.round(Number(raw)*100);if(!Number.isSafeInteger(n)||n>10000000)throw Error("Price exceeds the permitted range.");return n;}
     function pager(parent,current,total,onPage){
@@ -99,14 +104,18 @@
       if(mode==="Sales"&&meta.canSale)form("Accessory sale",true,"/sales",(g,f)=>{
         const b=field(g,"Stock branch","branchId","text",branchOptions());
         const search=field(g,"Search saved customer (ID, name, mobile, chassis or engine)","customerSearch","search");search.placeholder="CX0000001, name, mobile, chassis or engine";
-        const find=button("Search customer",lookup,"secondary inv-action-print"),change=button("Change customer",()=>{selected=null;search.disabled=false;find.disabled=false;change.hidden=true;results.replaceChildren();search.focus();});change.hidden=true;
+        const find=button("Search customer",lookup,"secondary inv-action-print"),change=button("Change customer",()=>{selected=null;syncEligibility();search.disabled=false;find.disabled=false;change.hidden=true;results.replaceChildren();search.focus();});change.hidden=true;
         g.append(find,change);const results=el("div");results.className="inv-accessory-register";f.append(results);let selected=customer,searchSeq=0;
         function recordTable(records,choose,current=1){results.replaceChildren();const wrap=el("div");wrap.className="inv-scroll";const t=el("table");t.className="inv-table";const labels=["S.No.","Customer ID","Customer name","Mobile","Chassis","Engine","Vehicle model","Branch",...(choose?["Action"]:[])];const head=el("thead"),tr=el("tr");for(const label of labels){const th=el("th",label);if(label==="S.No.")th.className="inv-serial";tr.append(th);}head.append(tr);t.append(head);const tbody=el("tbody");for(const [i,c] of records.slice((current-1)*10,current*10).entries()){const tr=el("tr");const values=[(current-1)*10+i+1,c.customerCode||"ID pending",c.customerName||c.name,c.mobileNumber||c.mobile,c.chassisNumber||c.chassis,c.engineNumber||c.engine,c.vehicleModel,c.branch||branchName(c.branchId)];values.forEach((v,i)=>{const td=el("td",v||"—");td.dataset.label=labels[i];if(!i)td.className="inv-serial";tr.append(td);});if(choose){const td=el("td");td.dataset.label="Action";td.append(button("Select customer",()=>selectRecord(c),"primary"));tr.append(td);}tbody.append(tr);}t.append(tbody);wrap.append(t);results.append(wrap);if(choose)pager(results,current,records.length,p=>recordTable(records,choose,p));}
-        function showSelected(){search.value=selected.customerCode||"";search.disabled=true;find.disabled=true;change.hidden=false;if(selected.branchId&&meta.branches.some(br=>br.id===String(selected.branchId)))b.value=String(selected.branchId);recordTable([selected],false);}
+        function showSelected(){search.value=selected.customerCode||"";search.disabled=true;find.disabled=true;change.hidden=false;if(selected.branchId&&meta.branches.some(br=>br.id===String(selected.branchId)))b.value=String(selected.branchId);recordTable([selected],false);syncEligibility();}
         async function selectRecord(c){const token=++searchSeq;find.disabled=true;try{const data=await request("/api/upload-portal/customers/"+encodeURIComponent(c._id||c.id),{cache:"no-store"});if(token!==searchSeq||!f.isConnected)return;if(!data.customer?._id)throw Error("Customer unavailable.");selected=data.customer;showSelected();}catch(e){say(e.message);find.disabled=false;}}
-        async function lookup(){const query=search.value.trim();if(!query){say("Enter a customer ID, name, mobile, chassis or engine.");return;}const token=++searchSeq;selected=null;find.disabled=true;try{const data=await request(API+"/customer-search?"+new URLSearchParams({q:query}),{cache:"no-store"});if(token!==searchSeq||!f.isConnected)return;recordTable(data.customers||[],true);say(data.total?"Select the correct customer. "+data.total+" match(es).":"No matching customers.");}catch(e){say(e.message);}finally{if(token===searchSeq)find.disabled=false;}}
-        search.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();void lookup();}});search.oninput=()=>{++searchSeq;selected=null;results.replaceChildren();find.disabled=false;};
-        if(selected)showSelected();const read=lines(f,false,true);return ()=>{if(!selected?._id)throw Error("Search and select a saved customer first.");return {branchId:b.value,customerId:String(selected._id),rows:read()};};
+        async function lookup(){const query=search.value.trim();if(!query){say("Enter a customer ID, name, mobile, chassis or engine.");return;}const token=++searchSeq;selected=null;syncEligibility();find.disabled=true;try{const data=await request(API+"/customer-search?"+new URLSearchParams({q:query}),{cache:"no-store"});if(token!==searchSeq||!f.isConnected)return;recordTable(data.customers||[],true);say(data.total?"Select the correct customer. "+data.total+" match(es).":"No matching customers.");}catch(e){say(e.message);}finally{if(token===searchSeq)find.disabled=false;}}
+        search.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();void lookup();}});search.oninput=()=>{++searchSeq;selected=null;syncEligibility();results.replaceChildren();find.disabled=false;};
+        const entry=el("fieldset");entry.style.cssText="border:0;padding:0;margin:0;min-width:0";const hint=el("p","Search and select a saved customer to add accessories and finalize the sale.");hint.className="muted";f.append(hint,entry);
+        const read=lines(entry,false,true);
+        function syncEligibility(){const enabled=Boolean(selected?._id);entry.disabled=!enabled;hint.hidden=enabled;f.dispatchEvent(new Event("sale-eligibility"));}
+        if(selected)showSelected();else syncEligibility();
+        const collect=()=>{if(!selected?._id)throw Error("Search and select a saved customer first.");return {branchId:b.value,customerId:String(selected._id),rows:read()};};collect.canSubmit=()=>Boolean(selected?._id);return collect;
       });
       const filters=el("div");filters.className="inv-fields inv-accessory-filters";content.append(filters);
       const types=[["stock","Stock register"],["grn","GRN register"],["transfer","Transfer register"],["sale","Sales register"],["movements","Movement register"],["return","Returns register"]];

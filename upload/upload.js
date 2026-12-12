@@ -790,7 +790,7 @@
     try {
       businessAccounts?.hide();
       if (!window.NdcInventory?.create) throw new Error("Inventory workspace unavailable. Refresh the application.");
-      if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request, canManageGrn: () => !apkProfile?.isSubUser || apkProfile.permissions?.grnManagement === true, canManageAccessories: () => canManageAccessories(apkProfile) });
+      if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request, canManageGrn: () => !apkProfile?.isSubUser || apkProfile.permissions?.grnManagement === true, canManageAccessories: () => canManageAccessories(apkProfile), withLoadingBarrier });
       apkInit();
       $("settingsView").hidden = true;
       setCustomerSearchCardVisible(false);
