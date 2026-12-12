@@ -391,9 +391,14 @@
     const photoPreview = root.querySelector("[data-sub-new-photo-preview]");
     photoInput.onchange=()=>{const file=photoInput.files?.[0];if(!photoPreview)return;photoPreview.hidden=!file;if(file){const url=URL.createObjectURL(file);photoPreview.onload=()=>URL.revokeObjectURL(url);photoPreview.onerror=()=>URL.revokeObjectURL(url);photoPreview.src=url;}};
     const createButton = form.querySelector("button");
+    const defaultProfessions=["TR Operator","Sales Executive","MD","Manager","General Manager","Branch Manager","PDI Manager","PDI Executive","Sales Manager","Accounts Manager","Accountant","Inventory Manager","Stock Executive","Service Manager","Service Advisor","Service Executive","Customer Relations Executive","Cashier","Data Entry Operator","Receptionist","Admin Executive","HR Manager","IT Executive"];
+    const professions=new Set(defaultProfessions);
+    function professionOptions(select,value=""){select.replaceChildren(new Option("Select profession",""));for(const p of professions)select.add(new Option(p,p));select.add(new Option("+ Add custom profession","__custom__"));select.value=value;}
+    function configureProfession(select,value=""){if(value)professions.add(value);professionOptions(select,value);select.addEventListener("change",()=>{if(select.value!=="__custom__")return;const raw=prompt("Enter custom profession (up to 80 characters)");const name=(raw||"").normalize("NFKC").trim().replace(/\s+/g," ");if(name&&name.length<=80&&/[\p{L}\p{N}]/u.test(name)&&!/[^\p{L}\p{N} .,&()\/+-]/u.test(name)){const existing=[...professions].find(p=>p.toLowerCase()===name.toLowerCase());professions.add(existing||name);professionOptions(select,existing||name);}else{professionOptions(select);if(raw)status.textContent="Enter a valid profession name (1–80 characters).";}syncCreate();});}
+    configureProfession(form.elements.profession);
     let limitsLoaded = false;
     let roleCounts = {}, roleLimits = {}, creating = false;
-    const canCreate = () => { const role = form.elements.profession.value; return limitsLoaded && !creating && Object.hasOwn(roleLimits, role) && roleCounts[role] < roleLimits[role]; };
+    const canCreate = () => { const profession = form.elements.profession.value;const role=profession==="TR Operator"?"TR Operator":"Sales Executive"; return limitsLoaded && !creating && professions.has(profession) && roleCounts[role] < roleLimits[role]; };
     const syncCreate = () => { createButton.disabled = !canCreate(); };
     form.elements.profession.addEventListener("change", syncCreate);
     let branchOptions = [];
@@ -433,11 +438,12 @@
         branchOptions=branchResponse.branches||[];
         renderBranches();
         const activityById=new Map((activityResponse.employees||[]).map(item=>[item.id,item]));
+        for(const person of data.employees)if(person.profession)professions.add(person.profession);professionOptions(form.elements.profession,form.elements.profession.value);
         const active = data.employees.filter(x => !x.disabled);
         roleCounts = {"TR Operator": active.filter(x => x.profession === "TR Operator").length, "Sales Executive": active.filter(x => x.profession !== "TR Operator").length};
         roleLimits = {"TR Operator": data.limits?.trOperator, "Sales Executive": data.limits?.salesExecutive};
         if (!Object.values(roleLimits).every(n => Number.isSafeInteger(n) && n >= 0)) throw Error("Role-specific account limits unavailable. Please update the server.");
-        quota.textContent = roleCounts["Sales Executive"] + " / " + roleLimits["Sales Executive"] + " active Sales Executive IDs";
+        quota.textContent = Math.max(0,roleLimits["Sales Executive"]-roleCounts["Sales Executive"]) + " other profession users left to create";
         trQuota.textContent = roleCounts["TR Operator"] + " / " + roleLimits["TR Operator"] + " active TR Operator IDs";
         limitsLoaded = true;
         syncCreate();
@@ -497,7 +503,7 @@
            const field=(name,label,type="text")=>{const wrap=document.createElement("label");wrap.textContent=label;const input=document.createElement("input");input.name=name;input.type=type;input.value=person[name]||"";wrap.append(input);editor.append(wrap);return input;};
            field("name","Full name");field("employeeId","Employee ID");field("email","Email address","email");field("joiningDate","Joining date","date");field("reportingManager","Reporting manager");field("accountExpiresAt","Account expiry date","date");
            const mobileEdit=field("mobileNumber","Mobile number","tel");mobileEdit.maxLength=10;
-           const prof=document.createElement("label");prof.textContent="Profession";const profSelect=document.createElement("select");profSelect.name="profession";for(const value of ["","TR Operator","Sales Executive"])profSelect.add(new Option(value||"Select profession",value));profSelect.value=person.profession||"";prof.append(profSelect);editor.append(prof);
+           const prof=document.createElement("label");prof.textContent="Profession";const profSelect=document.createElement("select");profSelect.name="profession";configureProfession(profSelect,person.profession||"");prof.append(profSelect);editor.append(prof);
            const branchWrap=document.createElement("label");branchWrap.textContent="Branch / Outlet";const branchSelect=document.createElement("select");branchSelect.name="branch";branchSelect.add(new Option("No branch selected",""));for(const branch of branchOptions)branchSelect.add(new Option(branch.name,branch.name));branchSelect.value=person.branch||"";branchWrap.append(branchSelect);editor.append(branchWrap);
            const rights=document.createElement("fieldset");rights.style.cssText="grid-column:1/-1;padding:12px;border:1px solid #49412c;border-radius:10px";
            const legend=document.createElement("legend");legend.textContent="Access permissions";rights.append(legend);
@@ -513,7 +519,7 @@
       }catch(error){
         limitsLoaded = false;
         createButton.disabled = true;
-        quota.textContent = "Sales Executive limit unavailable.";
+        quota.textContent = "Other profession user limit unavailable.";
         trQuota.textContent = "TR Operator limit unavailable.";
         status.textContent = /\b404\b/.test(error.message) ? "Sales executive API unavailable (404). Please contact support or try again after the server update." : error.message;
       }
@@ -524,7 +530,7 @@
       creating=true;syncCreate();status.textContent="Creating secure employee login…";
       try{
         const username=form.elements.username.value.trim();
-        if(!photoInput.files?.[0])throw Error("Select a profile photo for this executive.");
+        if(!photoInput.files?.[0])throw Error("Select a profile photo for this employee.");
          const profilePhoto=await optimizeExecutivePhoto(photoInput.files[0]);
          await api("/api/panel/cloud-sub-users",{method:"POST",body:JSON.stringify({
            username,name:form.elements.name.value.trim(),password:form.elements.password.value,profilePhoto,
@@ -1555,14 +1561,14 @@
         <div class="ndc-page-heading"><span class="ndc-eyebrow">CUSTOMER CLOUD</span><h1>Cloud Dashboard</h1><p>Buy a cloud record allowance once. Upload access pauses if your paid subscription expires, but the allowance remains on your account and is available again after renewal. Uploaded documents auto-delete after 30 days; customer records remain as usage history.</p></div>
         <section class="ndc-panel-card" id="ndcCloudSubUserSettings" style="padding:clamp(16px,4vw,28px)">
           <span class="ndc-eyebrow">DEALERSHIP EMPLOYEES</span><h2 style="margin:8px 0">Cloud Sub-User Logins</h2>
-          <p>Create individual IDs for dealership staff. Sales Executives use one shared Cloud session. TR Operators may use one website, one APK and one extension session (subject to available extension slots). Only your administrator can manage employee passwords.</p>
-          <div style="display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px"><strong data-sub-quota style="display:inline-block;padding:8px 14px;border:1px solid #a88b45;border-radius:999px;color:#e1bf62;background:#302719;max-width:100%;box-sizing:border-box">Loading Sales Executive limit…</strong><strong data-tr-quota style="display:inline-block;padding:8px 14px;border:1px solid #a88b45;border-radius:999px;color:#e1bf62;background:#302719;max-width:100%;box-sizing:border-box">Loading TR Operator limit…</strong></div>
+          <p>Create individual IDs for dealership staff. Other professions use Cloud Workspace sessions under the existing Cloud user allowance. TR Operators may use one website, one APK and one extension session (subject to available extension slots). Only your administrator can manage employee passwords.</p>
+          <div style="display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px"><strong data-sub-quota style="display:inline-block;padding:8px 14px;border:1px solid #a88b45;border-radius:999px;color:#e1bf62;background:#302719;max-width:100%;box-sizing:border-box">Loading other profession user limit…</strong><strong data-tr-quota style="display:inline-block;padding:8px 14px;border:1px solid #a88b45;border-radius:999px;color:#e1bf62;background:#302719;max-width:100%;box-sizing:border-box">Loading TR Operator limit…</strong></div>
           <details style="margin:12px 0;padding:12px;border:1px solid #49412c;border-radius:12px"><summary>Manage dealership branches / outlets</summary>
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><input data-branch-name maxlength="80" placeholder="Branch / Outlet name" style="flex:1;min-width:150px"><button type="button" data-branch-create class="ndc-text-button">Add branch</button></div>
             <div data-branch-list style="margin-top:10px"></div>
           </details>
           <form autocomplete="off" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0">
-            <label>Executive name<input name="name" maxlength="80" placeholder="Sales executive name" required></label>
+            <label>Employee name<input name="name" maxlength="80" placeholder="Employee full name" required></label>
             <label>Unique user ID<input name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,31}" autocapitalize="off" spellcheck="false" placeholder="sales_exec01" required></label>
             <label>Password<input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" placeholder="Minimum 12 characters" required></label>
             <label>Mobile number<input name="mobileNumber" type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit mobile number" required></label>
