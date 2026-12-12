@@ -854,10 +854,12 @@
     const setStatus=message=>{status.textContent=message;};
     const loading=document.createElement("div");
     loading.className="ndc-loading";loading.setAttribute("role","status");loading.setAttribute("aria-live","polite");
-    root.prepend(loading);loading.style.display="none";
+    root.style.position="relative";
+    root.prepend(loading);
+    Object.assign(loading.style,{display:"none",position:"absolute",inset:"0",zIndex:"20",margin:"0",minHeight:"0",height:"auto",width:"auto",borderRadius:"inherit",background:"rgba(15,18,22,.78)",backdropFilter:"blur(3px)",alignItems:"center",justifyContent:"center",pointerEvents:"auto"});
     function setBusy(message){
       busy=Boolean(message);root.setAttribute("aria-busy",String(busy));
-      loading.style.display=busy?"":"none";loading.replaceChildren();
+      loading.style.display=busy?"flex":"none";loading.replaceChildren();
       if(busy){const spinner=document.createElement("span");spinner.className="ndc-spinner";spinner.setAttribute("aria-hidden","true");loading.append(spinner,document.createTextNode(message));}
       root.querySelectorAll("button,input,select").forEach(el=>el.disabled=busy);
       if(!busy)syncAvailability();
