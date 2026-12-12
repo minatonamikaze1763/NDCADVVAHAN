@@ -795,7 +795,7 @@
 
 
   // Dealer settings: a single combined transparent PNG.
-  const autoSignTargets = {form21:"Form 21",form20:"Form 20 – Second page","dealer-invoice":"Invoice",insurance:"Insurance",inspection:"Inspection"};
+  const autoSignTargets = {form21:"Form 21",form20:"Form 20 – Second page","dealer-invoice":"Invoice",inspection:"Inspection"};
   function autoSignStampSection() {
     return `<section class="ndc-page-heading"><span class="ndc-eyebrow">DEALERSHIP SETTINGS</span><h1>Settings</h1><p>Manage your authorized dealership documents.</p></section>
       <section class="ndc-panel-card ndc-sign-settings" id="ndcAutoSignSettings">
@@ -810,10 +810,25 @@
           <div class="ndc-sign-actions"><button type="button" class="ndc-sign-replace" id="ndcSignReplace">↻ Replace</button>
           <button type="button" class="ndc-sign-remove" id="ndcSignRemove">Remove</button></div></div>
         <p class="ndc-sign-legacy-note" id="ndcSignLegacyNote" hidden>Previous separate signature and stamp images remain securely stored, but will not be used by this new combined-image setting.</p>
-        <form id="ndcSignPolicyForm"><label class="ndc-sign-toggle"><input name="requestedEnabled" type="checkbox"> Enable automatic sign and stamp when placements are ready</label>
+        <form id="ndcSignPolicyForm"><label class="ndc-sign-toggle"><input name="requestedEnabled" type="checkbox"> Enable automatic sign and stamp for selected supported documents</label>
           <div class="ndc-sign-target-heading"><h3>Apply to documents</h3><label class="ndc-sign-all"><input type="checkbox" id="ndcSignSelectAll"> <span id="ndcSignSelectAllLabel">Select all</span></label></div><div class="ndc-sign-targets">${Object.entries(autoSignTargets).map(([key,label]) => `<label><input type="checkbox" data-sign-target="${key}"> ${label}</label>`).join("")}</div>
-          <p class="ndc-sign-notice">Automatic stamping remains disabled until placement coordinates are configured.</p>
-          <button type="submit" class="ndc-sign-save">Save settings</button><p id="ndcSignStatus" role="status" aria-live="polite"></p></form></section>`;
+          <p class="ndc-sign-notice">Documents are stamped only when a verified dealership signature anchor is found. Unrecognized layouts stay unchanged. Insurance is not supported yet.</p>
+          <button type="submit" class="ndc-sign-save">Save settings</button><p id="ndcSignStatus" role="status" aria-live="polite"></p></form>
+        <section class="ndc-sign-try" id="ndcStampTryHere" hidden>
+          <div><span class="ndc-eyebrow">SAFE TESTING</span><h3>Try here — preview the stamped PDF</h3><p>Upload a sample PDF to inspect signature placement. Nothing is saved as a customer document.</p></div>
+          <form id="ndcStampTryForm">
+            <label>Document type<select id="ndcStampTryCategory" required>
+              <option value="form21">Form 21</option><option value="form20">Form 20 (page 2)</option>
+              <option value="dealer-invoice">Dealer invoice</option><option value="inspection">Inspection</option>
+            </select></label>
+            <label>Sample PDF<input type="file" id="ndcStampTryFile" accept=".pdf,application/pdf" required></label>
+            <button type="submit" class="ndc-sign-save">Generate preview</button>
+          </form>
+          <p id="ndcStampTryStatus" role="status" aria-live="polite"></p>
+          <iframe title="Stamped PDF test preview" id="ndcStampTryFrame" hidden></iframe>
+          <a id="ndcStampTryDownload" download="NDC-stamp-preview.pdf" hidden>Download preview PDF</a>
+        </section>
+      </section>`;
   }
   async function mountAutoSignStamp() {
     const root=$("ndcAutoSignSettings"),form=$("ndcSignPolicyForm");
@@ -831,6 +846,8 @@
     all.addEventListener("change", () => { fields.forEach(field => { field.checked = all.checked; }); syncAll(); });
     fields.forEach(field => field.addEventListener("change", syncAll));
     syncAll();
+    let savedInsurancePreference=false;
+    let testPreviewUrl=null;
     let previewUrl=null;
     const setStatus=message=>{status.textContent=message;};
     function releasePreview(){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}}
@@ -839,6 +856,8 @@
       form.elements.requestedEnabled.checked=settings.requestedEnabled===true;
       for(const [key,value] of Object.entries(settings.targets||{})){const field=root.querySelector(`[data-sign-target="${key}"]`);if(field)field.checked=value===true;}
       syncAll();
+      savedInsurancePreference=settings.targets?.insurance===true;
+      $("ndcStampTryHere").hidden=settings.enabled!==true;
       $("ndcSignLegacyNote").hidden=!settings.legacyAssetsPresent;
       preview.hidden=true;releasePreview();img.removeAttribute("src");
       if(settings.assets?.combined){
@@ -847,13 +866,13 @@
         if(!response.ok)throw Error("Saved image preview could not be loaded.");
         previewUrl=URL.createObjectURL(await response.blob());img.src=previewUrl;preview.hidden=false;
       }
-      setStatus("Configuration only — stamping disabled until positions are configured.");
+      setStatus(settings.enabled ? "Automatic signing enabled for selected supported documents. Test placement below before production use." : "Upload the combined PNG and enable signing to use document previews.");
     }
     form.addEventListener("submit",async event=>{
       event.preventDefault();const button=form.querySelector('[type="submit"]');button.disabled=true;
       try{const targets=Object.fromEntries(Object.keys(autoSignTargets).map(key=>[key,Boolean(root.querySelector(`[data-sign-target="${key}"]`)?.checked)]));
-        await api("/api/panel/auto-sign-stamp",{method:"PUT",body:JSON.stringify({requestedEnabled:form.elements.requestedEnabled.checked,targets})});
-        await refresh();setStatus("Settings saved. Stamping remains disabled until coordinates are configured.");
+        await api("/api/panel/auto-sign-stamp",{method:"PUT",body:JSON.stringify({requestedEnabled:form.elements.requestedEnabled.checked,targets:{...targets,insurance:savedInsurancePreference}})});
+        await refresh();setStatus("Settings saved. Supported documents can now use text-anchored stamping when enabled.");
       }catch(error){setStatus(error.message);}finally{button.disabled=false;}
     });
     upload.addEventListener("change",async()=>{
@@ -871,6 +890,32 @@
       const button=event.currentTarget;button.disabled=true;
       try{await api("/api/panel/auto-sign-stamp/assets/combined",{method:"DELETE"});await refresh();setStatus("Combined image removed.");}
       catch(error){setStatus(error.message);}finally{button.disabled=false;}
+    });
+    const testForm=$("ndcStampTryForm");
+    testForm.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const file=$("ndcStampTryFile").files?.[0];
+      const cat=$("ndcStampTryCategory").value;
+      const feedback=$("ndcStampTryStatus"),button=testForm.querySelector('[type="submit"]');
+      if(!file||file.size===0||file.size>5*1024*1024||!file.name.toLowerCase().endsWith(".pdf")){
+        feedback.textContent="Choose a PDF smaller than 5 MB.";return;
+      }
+      button.disabled=true;feedback.textContent="Generating a private test preview…";
+      try{
+        const token=sessionStorage.getItem(TOKEN_KEY);
+        const response=await fetch(API_BASE+"/api/panel/auto-sign-stamp/preview/"+encodeURIComponent(cat),{
+          method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/pdf"},
+          body:file,cache:"no-store",credentials:"omit"
+        });
+        if(!response.ok){const msg=await response.json().catch(()=>({}));throw Error(msg.error||"Preview failed.");}
+        if(testPreviewUrl) URL.revokeObjectURL(testPreviewUrl);
+        testPreviewUrl=URL.createObjectURL(await response.blob());
+        $("ndcStampTryFrame").src=testPreviewUrl;
+        $("ndcStampTryFrame").hidden=false;
+        const link=$("ndcStampTryDownload");link.href=testPreviewUrl;link.hidden=false;
+        feedback.textContent="Preview created. Check placement before saving documents.";
+      }catch(error){feedback.textContent=error.message;}
+      finally{button.disabled=false;}
     });
     try{await refresh();}catch(error){setStatus(error.message);}
   }
