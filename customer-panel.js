@@ -815,13 +815,13 @@
           <p class="ndc-sign-notice">Documents are stamped only when a verified dealership signature anchor is found. Unrecognized layouts stay unchanged. Insurance is not supported yet.</p>
           <button type="submit" class="ndc-sign-save">Save settings</button><p id="ndcSignStatus" role="status" aria-live="polite"></p></form>
         <section class="ndc-sign-try" id="ndcStampTryHere" hidden>
-          <div><span class="ndc-eyebrow">SAFE TESTING</span><h3>Try here — preview the stamped PDF</h3><p>Upload a sample PDF to inspect signature placement. Nothing is saved as a customer document.</p></div>
+          <div><span class="ndc-eyebrow">SAFE TESTING</span><h3>Try here — preview the stamped PDF</h3><p>Upload a PDF, scanned PDF or JPG/PNG/WebP image to inspect signature placement. OCR runs when no searchable signature text is found. Nothing is saved as a customer document.</p></div>
           <form id="ndcStampTryForm">
             <label>Document type<select id="ndcStampTryCategory" required>
               <option value="form21">Form 21</option><option value="form20">Form 20 (page 2)</option>
               <option value="dealer-invoice">Dealer invoice</option><option value="inspection">Inspection</option>
             </select></label>
-            <label>Sample PDF<input type="file" id="ndcStampTryFile" accept=".pdf,application/pdf" required></label>
+            <label>Sample document<input type="file" id="ndcStampTryFile" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required></label>
             <button type="submit" class="ndc-sign-save">Generate preview</button>
           </form>
           <p id="ndcStampTryStatus" role="status" aria-live="polite"></p>
@@ -897,14 +897,16 @@
       const file=$("ndcStampTryFile").files?.[0];
       const cat=$("ndcStampTryCategory").value;
       const feedback=$("ndcStampTryStatus"),button=testForm.querySelector('[type="submit"]');
-      if(!file||file.size===0||file.size>5*1024*1024||!file.name.toLowerCase().endsWith(".pdf")){
-        feedback.textContent="Choose a PDF smaller than 5 MB.";return;
+      const type = file?.type || (file?.name?.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
+      if(!file||file.size===0||file.size>5*1024*1024||
+        !["application/pdf","image/png","image/jpeg","image/webp"].includes(type)){
+        feedback.textContent="Choose a PDF, JPG, PNG or WebP no larger than 5 MB.";return;
       }
       button.disabled=true;feedback.textContent="Generating a private test preview…";
       try{
         const token=sessionStorage.getItem(TOKEN_KEY);
         const response=await fetch(API_BASE+"/api/panel/auto-sign-stamp/preview/"+encodeURIComponent(cat),{
-          method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/pdf"},
+          method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":type},
           body:file,cache:"no-store",credentials:"omit"
         });
         if(!response.ok){const msg=await response.json().catch(()=>({}));throw Error(msg.error||"Preview failed.");}
