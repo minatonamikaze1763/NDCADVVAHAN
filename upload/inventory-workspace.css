@@ -1048,13 +1048,21 @@ body:not(.ndc-apk-shell) #ndcInventoryView .inv-document-button:is(.inv-document
 /* Accessory tables use the same inv-table, inv-scroll, inv-serial and inv-pager styles as Reports. */
 .ndc-inventory .inv-sale-summary{display:block;margin:14px 0 18px}
 .ndc-inventory .inv-sale-billing{font-variant-numeric:tabular-nums}
-.ndc-inventory .inv-sale-billing tfoot th{text-align:right}
-.ndc-inventory .inv-sale-billing tfoot td{font-weight:750;text-align:right}
-.ndc-inventory .inv-sale-billing tfoot tr:last-child :is(th,td){font-weight:750;color:var(--gold2,#e9d093)}
+.ndc-inventory .inv-sale-billing :is(th,td){text-align:left}
+.ndc-inventory .inv-sale-billing thead th:nth-child(n+3),
+.ndc-inventory .inv-sale-billing tbody td:nth-child(n+3),
+.ndc-inventory .inv-sale-billing tfoot td{text-align:right}
+.ndc-inventory .inv-sale-billing tfoot td{background:transparent;font-weight:750;border-bottom:1px solid #303232;border-top:1px solid #303232}
+.ndc-inventory .inv-sale-billing tfoot td.inv-billing-total-label{text-align:left}
+.ndc-inventory .inv-sale-billing tfoot tr:last-child td{color:var(--gold2,#e9d093)}
 @media(max-width:680px){
-  .ndc-inventory .inv-sale-billing tfoot{display:block}
-  .ndc-inventory .inv-sale-billing tfoot tr{display:grid;grid-template-columns:1fr auto;align-items:center;padding:12px}
-  .ndc-inventory .inv-sale-billing tfoot :is(th,td){display:block;text-align:right}
-  .ndc-inventory .inv-sale-billing tfoot td::before{display:none}
+  .ndc-inventory .inv-sale-summary .inv-scroll{overflow-x:auto;border:1px solid #343636}
+  .ndc-inventory .inv-sale-summary .inv-table.inv-sale-billing{display:table;width:100%;min-width:660px;border-collapse:collapse}
+  .ndc-inventory .inv-sale-summary .inv-sale-billing thead{display:table-header-group}
+  .ndc-inventory .inv-sale-summary .inv-sale-billing tbody{display:table-row-group}
+  .ndc-inventory .inv-sale-summary .inv-sale-billing tfoot{display:table-footer-group}
+  .ndc-inventory .inv-sale-summary .inv-sale-billing tr{display:table-row;background:transparent;border:0}
+  .ndc-inventory .inv-sale-summary .inv-sale-billing :is(th,td){display:table-cell!important;padding:12px!important;border-bottom:1px solid #303232;white-space:nowrap}
+  .ndc-inventory .inv-sale-summary .inv-sale-billing td::before{display:none!important}
   .ndc-inventory .inv-accessories .inv-table td[data-label="Actions"],.ndc-inventory .inv-accessories .inv-table td[data-label="Action"]{grid-column:1/-1}
 }
