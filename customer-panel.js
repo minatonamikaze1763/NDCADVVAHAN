@@ -939,7 +939,7 @@
         const link=$("ndcStampTryDownload");link.href=testPreviewUrl;link.hidden=false;
         feedback.textContent="Preview created. Check placement before saving documents.";
       }catch(error){feedback.textContent=error.message;}
-      finally{button.disabled=false;}
+      finally{setBusy(null);}
     });
     setBusy("Loading signature and stamp settings…");try{await refresh();}catch(error){setStatus(error.message);}finally{setBusy(null);}
   }
