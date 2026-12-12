@@ -799,10 +799,10 @@
   function autoSignStampSection() {
     return `<section class="ndc-page-heading"><span class="ndc-eyebrow">DEALERSHIP SETTINGS</span><h1>Settings</h1><p>Manage your authorized dealership documents.</p></section>
       <section class="ndc-panel-card ndc-sign-settings" id="ndcAutoSignSettings">
-        <h2>Auto Sign &amp; Stamp</h2><p>Single transparent PNG containing signature and stamp together.</p>
-        <div class="ndc-sign-upload-card"><div class="ndc-sign-upload-symbol" aria-hidden="true">⇧</div><h3>Upload signature &amp; stamp</h3><p>Single transparent PNG image</p>
-          <label class="ndc-sign-file-button" for="ndcCombinedSignFile">Browse PNG file</label>
-          <input class="ndc-sign-file-input" type="file" id="ndcCombinedSignFile" accept=".png,image/png" aria-label="Upload combined signature and stamp PNG">
+        <h2>Auto Sign &amp; Stamp</h2><p>Upload a combined PNG or JPEG. Light paper backgrounds are automatically removed.</p>
+        <div class="ndc-sign-upload-card"><div class="ndc-sign-upload-symbol" aria-hidden="true">⇧</div><h3>Upload signature &amp; stamp</h3><p>PNG, JPG or JPEG · automatic background removal</p>
+          <label class="ndc-sign-file-button" for="ndcCombinedSignFile">Browse image</label>
+          <input class="ndc-sign-file-input" type="file" id="ndcCombinedSignFile" accept=".png,.jpg,.jpeg,image/png,image/jpeg" aria-label="Upload combined signature and stamp image">
           <small>Maximum 2 MB · 2048 × 2048 pixels</small></div>
         <div class="ndc-sign-preview-area" id="ndcCombinedPreview" hidden><h3>Uploaded image preview</h3>
           <div class="ndc-sign-preview-checker"><img id="ndcCombinedImage" alt="Your uploaded signature and stamp combined"></div>
@@ -847,15 +847,19 @@
     fields.forEach(field => field.addEventListener("change", syncAll));
     syncAll();
     let savedInsurancePreference=false;
+    let hasAsset=false, pendingRemoval=false;
+    function syncAvailability(){const active=hasAsset&&!pendingRemoval;form.elements.requestedEnabled.disabled=!active;all.disabled=!active;fields.forEach(field=>{field.disabled=!active;if(!active)field.checked=false;});if(!active)form.elements.requestedEnabled.checked=false;syncAll();}
     let testPreviewUrl=null;
     let previewUrl=null;
     const setStatus=message=>{status.textContent=message;};
     function releasePreview(){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}}
     async function refresh(){
       const {settings}=await api("/api/panel/auto-sign-stamp");
-      form.elements.requestedEnabled.checked=settings.requestedEnabled===true;
+      hasAsset=Boolean(settings.assets?.combined);pendingRemoval=false;
+      form.elements.requestedEnabled.checked=hasAsset&&settings.requestedEnabled===true;
       for(const [key,value] of Object.entries(settings.targets||{})){const field=root.querySelector(`[data-sign-target="${key}"]`);if(field)field.checked=value===true;}
       syncAll();
+      syncAvailability();
       savedInsurancePreference=settings.targets?.insurance===true;
       $("ndcStampTryHere").hidden=!settings.assets?.combined;
       $("ndcSignLegacyNote").hidden=!settings.legacyAssetsPresent;
@@ -871,25 +875,28 @@
     form.addEventListener("submit",async event=>{
       event.preventDefault();const button=form.querySelector('[type="submit"]');button.disabled=true;
       try{const targets=Object.fromEntries(Object.keys(autoSignTargets).map(key=>[key,Boolean(root.querySelector(`[data-sign-target="${key}"]`)?.checked)]));
-        await api("/api/panel/auto-sign-stamp",{method:"PUT",body:JSON.stringify({requestedEnabled:form.elements.requestedEnabled.checked,targets:{...targets,insurance:savedInsurancePreference}})});
+        await api("/api/panel/auto-sign-stamp",{method:"PUT",body:JSON.stringify({requestedEnabled:form.elements.requestedEnabled.checked,targets:{...targets,insurance:savedInsurancePreference},removeCombined:pendingRemoval})});
         await refresh();setStatus("Settings saved. Supported documents can now use text-anchored stamping when enabled.");
       }catch(error){setStatus(error.message);}finally{button.disabled=false;}
     });
     upload.addEventListener("change",async()=>{
       const file=upload.files?.[0];if(!file)return;upload.disabled=true;
       try{
-        if(file.type!=="image/png"||file.size===0||file.size>2*1024*1024)throw Error("Choose a transparent PNG no larger than 2 MB.");
+        if(!["image/png","image/jpeg"].includes(file.type)||file.size===0||file.size>2*1024*1024)throw Error("Choose a PNG, JPG or JPEG no larger than 2 MB.");
         const imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error("Unable to read selected PNG."));reader.readAsDataURL(file);});
         await api("/api/panel/auto-sign-stamp/assets/combined",{method:"PUT",body:JSON.stringify({imageData})});
         await refresh();setStatus("Combined signature and stamp uploaded successfully.");
       }catch(error){setStatus(error.message);}finally{upload.value="";upload.disabled=false;}
     });
     $("ndcSignReplace").addEventListener("click",()=>upload.click());
-    $("ndcSignRemove").addEventListener("click",async event=>{
-      if(!confirm("Remove combined signature and stamp image?"))return;
-      const button=event.currentTarget;button.disabled=true;
-      try{await api("/api/panel/auto-sign-stamp/assets/combined",{method:"DELETE"});await refresh();setStatus("Combined image removed.");}
-      catch(error){setStatus(error.message);}finally{button.disabled=false;}
+    $("ndcSignRemove").addEventListener("click",async ()=>{
+      const dialog=document.createElement("dialog");
+      dialog.className="ndc-logout-dialog";
+      dialog.style.cssText="background:#171717;color:#fff;border:1px solid #b89442;border-radius:14px;padding:24px;max-width:420px";
+      dialog.innerHTML='<h2>Remove signature and stamp?</h2><p>The saved image will only be deleted when you click Save settings.</p><form method="dialog"><button value="cancel" class="ndc-sign-replace">Cancel</button> <button value="remove" class="ndc-sign-remove">Confirm removal</button></form>';
+      document.body.append(dialog);
+      dialog.addEventListener("close",()=>{const accepted=dialog.returnValue==="remove";dialog.remove();if(!accepted)return;pendingRemoval=true;preview.hidden=true;$("ndcStampTryHere").hidden=true;syncAvailability();setStatus("Removal pending. Click Save settings to permanently remove the image.");},{once:true});
+      dialog.showModal();
     });
     const testForm=$("ndcStampTryForm");
     testForm.addEventListener("submit",async event=>{
