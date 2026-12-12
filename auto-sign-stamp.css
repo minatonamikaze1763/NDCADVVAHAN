@@ -40,3 +40,17 @@
 .ndc-sign-settings .ndc-sign-save{width:auto;min-width:160px;max-width:100%}
 .ndc-sign-targets{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
 @media(max-width:760px){.ndc-sign-settings{grid-template-columns:minmax(0,1fr);gap:14px}.ndc-sign-upload-card,.ndc-sign-preview-area{min-height:0}.ndc-sign-settings .ndc-sign-save{width:100%}.ndc-sign-targets{grid-template-columns:1fr}}
+
+/* Equal-height asset cards and compact inline document choices. */
+.ndc-sign-settings{align-items:stretch}
+.ndc-sign-upload-card{justify-content:center}
+.ndc-sign-preview-area:not([hidden]){display:flex;flex-direction:column;justify-content:center}
+.ndc-sign-preview-area .ndc-sign-actions{margin-top:auto}
+.ndc-sign-settings:has(>.ndc-sign-preview-area[hidden])>.ndc-sign-upload-card{grid-column:1/-1}
+.ndc-sign-targets{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ndc-sign-targets label{flex:0 0 auto;width:auto;min-width:0;min-height:36px;padding:7px 11px;gap:7px;font-size:.875rem;box-sizing:border-box}
+.ndc-sign-targets input[type=checkbox]{width:16px;height:16px;margin:0}
+.ndc-sign-target-heading{margin-top:12px}
+.ndc-sign-target-heading h3{margin:0}
+@media(max-width:760px){.ndc-sign-targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ndc-sign-targets label{width:100%;min-height:42px}.ndc-sign-preview-area .ndc-sign-actions{margin-top:0}}
+@media(max-width:360px){.ndc-sign-targets{grid-template-columns:1fr}}
