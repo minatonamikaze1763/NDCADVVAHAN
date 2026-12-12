@@ -4,6 +4,21 @@
   const el=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;};
   const csvCell=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   const rupees=v=>(Number(v||0)/100).toFixed(2);
+  function amountInWords(paise){
+    const small=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+    const tens=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+    function words(n){
+      if(n<20)return small[n];
+      if(n<100)return tens[Math.floor(n/10)]+(n%10?" "+small[n%10]:"");
+      for(const [size,label] of [[10000000,"Crore"],[100000,"Lakh"],[1000,"Thousand"],[100,"Hundred"]]){
+        if(n>=size)return words(Math.floor(n/size))+" "+label+(n%size?" "+words(n%size):"");
+      }
+    }
+    const value=Number(paise||0);
+    if(!Number.isSafeInteger(value)||value<0)throw new Error("Invalid invoice total in paise.");
+    const rupees=Math.floor(value/100),fraction=value%100;
+    return "Rupees "+words(rupees)+(fraction?" and "+words(fraction)+(fraction===1?" Paisa":" Paise"):"")+" Only";
+  }
   function create({request,parseCsv,withLoadingBarrier=(_title,_description,action)=>action()}) {
     const root=el("section");root.className="inv-panel inv-accessories";root.hidden=true;
     root.innerHTML='<div class="inv-section-title"><h2>Accessories management</h2><p class="muted">Branch-wise accessory inventory, receipts, transfers, sales and reports.</p></div><div class="inv-switch inv-accessory-tabs" data-tabs></div><div data-content></div><p class="inv-status" role="status"></p>';
@@ -43,7 +58,7 @@
     }
     function form(title,action,path,build){
       const f=el("form"),grid=el("div");f.className="inv-accessory-form";grid.className="inv-fields";f.append(el("h3",title),grid);content.append(f);
-      const read=build(grid,f),save=el("button",({"/products":"Save accessory","/grn":"Save GRN","/transfers":"Transfer stock","/sales":"Finalize sale"})[path]||"Save");save.className="primary"+(path==="/transfers"?" inv-action-transfer":path==="/grn"?" inv-action-add":"");save.type="submit";f.append(save);
+      const read=build(grid,f),save=el("button",({"/products":"Save accessory","/grn":"Save GRN","/transfers":"Transfer stock","/sales":"Finalize sale"})[path]||"Save");save.className="primary"+(path==="/transfers"?" inv-action-transfer":path==="/grn"?" inv-action-add":"");save.type="submit";if(path==="/sales")save.style.marginTop="16px";f.append(save);
       const localStatus=el("p");localStatus.className="inv-status";localStatus.setAttribute("role","status");f.append(localStatus);
       const sync=()=>{save.disabled=busy||Boolean(read.canSubmit&&!read.canSubmit());};f.addEventListener("sale-eligibility",sync);sync();
       f.onsubmit=async e=>{e.preventDefault();if(busy||save.disabled)return;busy=true;sync();localStatus.textContent="";localStatus.classList.remove("is-error");
@@ -65,17 +80,17 @@
       const box=el("div");box.className="inv-accessory-lines";parent.append(box);const entries=[];let billingPage=1;const summary=el('div');summary.className='inv-sale-summary';summary.setAttribute('aria-live','polite');
       function update(){
         if(!sales)return;
-        let net=0,tax=0;const rows=[];
+        let net=0,tax=0,quantity=0,unit=0;const rows=[];
         for(const r of entries){
           const p=meta.products.find(p=>p.sku===r.sku.value),q=Number(r.qty.value),valid=p&&Number.isSafeInteger(q)&&q>0;
           const amount=valid?p.sellingPaise*q:0,gst=valid?Math.round(amount*p.gstRate/100):0;
-          net+=amount;tax+=gst;
+          net+=amount;tax+=gst;if(valid){quantity+=q;unit+=p.sellingPaise;}
           rows.push([p?p.sku+" — "+p.name:"Select an accessory",valid?q:"—",p?rupees(p.sellingPaise):"—",rupees(amount),p?p.gstRate+"%":"—",rupees(gst),rupees(amount+gst)]);
         }
         summary.replaceChildren();const wrap=el("div");wrap.className="inv-scroll";const t=el("table");t.className="inv-table inv-sale-billing";
         billingPage=Math.min(billingPage,Math.max(1,Math.ceil(rows.length/10)));const headers=["S.No.","Accessory","Qty","Unit ₹","Taxable ₹","GST %","GST ₹","Total ₹"],head=el("thead"),hr=el("tr");for(const h of headers){const th=el("th",h);if(h==="S.No.")th.className="inv-serial";hr.append(th);}head.append(hr);t.append(head);
         const body=el("tbody");for(const [i,values] of rows.slice((billingPage-1)*10,billingPage*10).entries()){const tr=el("tr");[(billingPage-1)*10+i+1,...values].forEach((v,k)=>{const td=el("td",v);td.dataset.label=headers[k];if(!k)td.className="inv-serial";tr.append(td);});body.append(tr);}t.append(body);
-        const foot=el("tfoot");for(const [label,value] of [["Taxable subtotal",net],["Total GST",tax],["Final payable",net+tax]]){const tr=el("tr"),caption=el("th",label),amount=el("td","₹"+rupees(value));caption.colSpan=7;tr.append(caption,amount);foot.append(tr);}t.append(foot);wrap.append(t);summary.append(wrap);pager(summary,billingPage,rows.length,p=>{billingPage=p;update();});
+        const foot=el("tfoot"),totalRow=el("tr"),totalLabel=el("th","Totals");totalLabel.colSpan=2;totalRow.append(totalLabel);for(const [i,v] of [quantity,rupees(unit),rupees(net),"—",rupees(tax),rupees(net+tax)].entries()){const td=el("td",v);td.dataset.label=headers[i+2];totalRow.append(td);}foot.append(totalRow);for(const [label,value] of [["Taxable subtotal",net],["Total GST",tax],["Final payable",net+tax]]){const tr=el("tr"),caption=el("th",label),amount=el("td","₹"+rupees(value));caption.colSpan=7;tr.append(caption,amount);foot.append(tr);}t.append(foot);wrap.append(t);summary.append(wrap);pager(summary,billingPage,rows.length,p=>{billingPage=p;update();});const words=el("p",Number.isSafeInteger(net+tax)&&net+tax>=0?"Amount in words: "+amountInWords(net+tax):"Amount in words: —");words.className="muted";words.style.cssText="margin:12px 0;overflow-wrap:anywhere";summary.append(words);
       }
       function add(){const row=el("div");row.className="inv-accessory-line";const sku=field(row,"Accessory","sku","text",productOptions()),qty=field(row,"Quantity","quantity","number");qty.min=1;qty.value=1;qty.required=true;sku.required=true;const item={sku,qty};if(prices){row.classList.add("inv-accessory-line-priced");for(const [key,label] of [["purchase","Purchase price (₹)"],["selling","Selling price before GST (₹)"]]){const input=field(row,label,key,"number");input.min=0;input.step="0.01";input.placeholder="Use master price";item[key]=input;}}if(sales){sku.addEventListener('change',update);qty.addEventListener('input',update);}entries.push(item);row.append(button("Remove",()=>{if(entries.length>1){entries.splice(entries.indexOf(item),1);row.remove();update();}},"secondary inv-action-danger"));box.append(row);update();}
       add();parent.append(button("+ Add accessory",add,"secondary inv-action-add"));if(sales)parent.append(summary);return ()=>entries.map(r=>({sku:r.sku.value,quantity:Number(r.qty.value),...(prices?{purchasePaise:pricePaise(r.purchase.value),sellingPaise:pricePaise(r.selling.value)}:{})}));
