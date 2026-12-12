@@ -892,8 +892,9 @@
     $("ndcSignRemove").addEventListener("click",async ()=>{
       const dialog=document.createElement("dialog");
       dialog.className="ndc-logout-dialog";
-      dialog.style.cssText="background:#171717;color:#fff;border:1px solid #b89442;border-radius:14px;padding:24px;max-width:420px";
-      dialog.innerHTML='<h2>Remove signature and stamp?</h2><p>The saved image will only be deleted when you click Save settings.</p><form method="dialog"><button value="cancel" class="ndc-sign-replace">Cancel</button> <button value="remove" class="ndc-sign-remove">Confirm removal</button></form>';
+      dialog.setAttribute("aria-labelledby","ndcStampRemoveTitle");
+      dialog.setAttribute("aria-describedby","ndcStampRemoveMessage");
+      dialog.innerHTML='<div class="ndc-logout-content"><p class="ndc-logout-eyebrow">AUTO SIGN &amp; STAMP</p><h2 id="ndcStampRemoveTitle">Remove signature and stamp?</h2><p id="ndcStampRemoveMessage">The saved image will only be deleted when you click Save settings.</p><form method="dialog" class="ndc-logout-actions"><button type="submit" value="cancel" class="ndc-logout-cancel" autofocus>Cancel</button><button type="submit" value="remove" class="ndc-logout-confirm">Confirm removal</button></form></div>';
       document.body.append(dialog);
       dialog.addEventListener("close",()=>{const accepted=dialog.returnValue==="remove";dialog.remove();if(!accepted)return;pendingRemoval=true;preview.hidden=true;$("ndcStampTryHere").hidden=true;syncAvailability();setStatus("Removal pending. Click Save settings to permanently remove the image.");},{once:true});
       dialog.showModal();
