@@ -794,118 +794,72 @@
   }
 
 
-  // NDC Auto Sign & Stamp — Phase 1. Settings are shared across cloud and local workspaces.
-  const autoSignKinds = ["signature", "stamp"];
-  const autoSignTargets = {
-    form21: "Form 21",
-    form20: "Form 20 – Second page",
-    "dealer-invoice": "Dealer invoice",
-    insurance: "Insurance",
-    inspection: "Inspection"
-  };
+  // Dealer settings: a single combined transparent PNG.
+  const autoSignTargets = {form21:"Form 21",form20:"Form 20 – Second page","dealer-invoice":"Invoice",insurance:"Insurance",inspection:"Inspection"};
   function autoSignStampSection() {
-    return `<section class="ndc-page-heading"><span class="ndc-eyebrow">DEALERSHIP SETTINGS</span>
-      <h1>Auto Sign &amp; Stamp</h1><p>Manage the dealer signature and stamp for Local Workspace and Cloud Workspace.</p></section>
+    return `<section class="ndc-page-heading"><span class="ndc-eyebrow">DEALERSHIP SETTINGS</span><h1>Settings</h1><p>Manage your authorized dealership documents.</p></section>
       <section class="ndc-panel-card ndc-sign-settings" id="ndcAutoSignSettings">
-        <p class="ndc-sign-notice">Placement coordinates are not configured yet. Automatic signing remains disabled, even when you save your preferences.</p>
-        <div class="ndc-sign-assets">
-          ${autoSignKinds.map(kind => `<div class="ndc-sign-asset">
-            <h3>${kind === "signature" ? "Dealer signature" : "Dealer stamp"}</h3>
-            <p>Transparent PNG only · Maximum 256 KB · 2048 × 2048 pixels</p>
-            <img data-sign-preview="${kind}" alt="${kind} preview" hidden>
-            <p data-sign-state="${kind}">Checking image…</p>
-            <input type="file" data-sign-upload="${kind}" accept="image/png">
-            <button type="button" class="ndc-home-button" data-sign-remove="${kind}">Remove ${kind}</button>
-          </div>`).join("")}
-        </div>
-        <form id="ndcSignPolicyForm">
-          <label class="ndc-sign-toggle"><input name="requestedEnabled" type="checkbox"> Enable automatic sign and stamp when placements are ready</label>
-          <h3>Documents to stamp</h3>
-          <div class="ndc-sign-targets">${Object.entries(autoSignTargets).map(([key, label]) => `<label><input type="checkbox" data-sign-target="${key}"> ${label}</label>`).join("")}</div>
-          <button type="submit" class="ndc-home-button">Save settings</button>
-          <p role="status" id="ndcSignStatus" aria-live="polite"></p>
-        </form>
-      </section>`;
+        <h2>Auto Sign &amp; Stamp</h2><p>Single transparent PNG containing signature and stamp together.</p>
+        <div class="ndc-sign-upload-card"><div class="ndc-sign-upload-symbol" aria-hidden="true">⇧</div><h3>Upload signature &amp; stamp</h3><p>Single transparent PNG image</p>
+          <label class="ndc-sign-file-button" for="ndcCombinedSignFile">Browse PNG file</label>
+          <input class="ndc-sign-file-input" type="file" id="ndcCombinedSignFile" accept=".png,image/png" aria-label="Upload combined signature and stamp PNG">
+          <small>Maximum 256 KB · 2048 × 2048 pixels</small></div>
+        <div class="ndc-sign-preview-area" id="ndcCombinedPreview" hidden><h3>Uploaded image preview</h3>
+          <div class="ndc-sign-preview-checker"><img id="ndcCombinedImage" alt="Your uploaded signature and stamp combined"></div>
+          <p class="ndc-sign-upload-success">✓ Image uploaded successfully</p>
+          <div class="ndc-sign-actions"><button type="button" class="ndc-sign-replace" id="ndcSignReplace">↻ Replace</button>
+          <button type="button" class="ndc-sign-remove" id="ndcSignRemove">Remove</button></div></div>
+        <p class="ndc-sign-legacy-note" id="ndcSignLegacyNote" hidden>Previous separate signature and stamp images remain securely stored, but will not be used by this new combined-image setting.</p>
+        <form id="ndcSignPolicyForm"><label class="ndc-sign-toggle"><input name="requestedEnabled" type="checkbox"> Enable automatic sign and stamp when placements are ready</label>
+          <h3>Apply to documents</h3><div class="ndc-sign-targets">${Object.entries(autoSignTargets).map(([key,label]) => `<label><input type="checkbox" data-sign-target="${key}"> ${label}</label>`).join("")}</div>
+          <p class="ndc-sign-notice">Automatic stamping remains disabled until placement coordinates are configured.</p>
+          <button type="submit" class="ndc-sign-save">Save settings</button><p id="ndcSignStatus" role="status" aria-live="polite"></p></form></section>`;
   }
   async function mountAutoSignStamp() {
-    const root = $("ndcAutoSignSettings"), form = $("ndcSignPolicyForm");
-    if (!root || !form) return;
-    const status = $("ndcSignStatus");
-    const setStatus = message => { status.textContent = message; };
-    async function refresh() {
-      const { settings } = await api("/api/panel/auto-sign-stamp");
-      form.elements.requestedEnabled.checked = settings.requestedEnabled;
-      for (const [key, enabled] of Object.entries(settings.targets)) {
-        const input = root.querySelector(`[data-sign-target="${key}"]`);
-        if (input) input.checked = enabled;
+    const root=$("ndcAutoSignSettings"),form=$("ndcSignPolicyForm");
+    if(!root||!form)return;
+    const upload=$("ndcCombinedSignFile"),preview=$("ndcCombinedPreview"),img=$("ndcCombinedImage"),status=$("ndcSignStatus");
+    let previewUrl=null;
+    const setStatus=message=>{status.textContent=message;};
+    function releasePreview(){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}}
+    async function refresh(){
+      const {settings}=await api("/api/panel/auto-sign-stamp");
+      form.elements.requestedEnabled.checked=settings.requestedEnabled===true;
+      for(const [key,value] of Object.entries(settings.targets||{})){const field=root.querySelector(`[data-sign-target="${key}"]`);if(field)field.checked=value===true;}
+      $("ndcSignLegacyNote").hidden=!settings.legacyAssetsPresent;
+      preview.hidden=true;releasePreview();img.removeAttribute("src");
+      if(settings.assets?.combined){
+        const token=sessionStorage.getItem(TOKEN_KEY);
+        const response=await fetch(`${API_BASE}/api/panel/auto-sign-stamp/assets/combined`,{headers:{Authorization:`Bearer ${token}`},cache:"no-store",credentials:"omit"});
+        if(!response.ok)throw Error("Saved image preview could not be loaded.");
+        previewUrl=URL.createObjectURL(await response.blob());img.src=previewUrl;preview.hidden=false;
       }
-      for (const kind of autoSignKinds) {
-        const present = settings.assets[kind];
-        root.querySelector(`[data-sign-state="${kind}"]`).textContent = present ? "Image saved securely" : "No image uploaded";
-        const preview = root.querySelector(`[data-sign-preview="${kind}"]`);
-        preview.hidden = true;
-        if (present) {
-          try {
-            const token = sessionStorage.getItem(TOKEN_KEY);
-            const response = await fetch(`${API_BASE}/api/panel/auto-sign-stamp/assets/${kind}`, {
-              headers: { Authorization: `Bearer ${token}` }, cache: "no-store"
-            });
-            if (!response.ok) throw Error("Preview unavailable");
-            const objectUrl = URL.createObjectURL(await response.blob());
-            preview.onload = () => URL.revokeObjectURL(objectUrl);
-            preview.onerror = () => URL.revokeObjectURL(objectUrl);
-            preview.src = objectUrl;
-            preview.hidden = false;
-          } catch { root.querySelector(`[data-sign-state="${kind}"]`).textContent = "Saved (preview unavailable)"; }
-        }
-      }
-      setStatus(settings.enabled ? "Automatic stamping active" : "Configuration only — stamping disabled until positions are configured.");
+      setStatus("Configuration only — stamping disabled until positions are configured.");
     }
-    form.addEventListener("submit", async event => {
-      event.preventDefault();
-      const button = form.querySelector('[type="submit"]');
-      button.disabled = true;
-      try {
-        const targets = Object.fromEntries(Object.keys(autoSignTargets).map(key =>
-          [key, Boolean(root.querySelector(`[data-sign-target="${key}"]`)?.checked)]));
-        await api("/api/panel/auto-sign-stamp", { method: "PUT", body: JSON.stringify({
-          requestedEnabled: form.elements.requestedEnabled.checked, targets
-        }) });
-        await refresh();
-        setStatus("Settings saved. Actual stamping stays disabled until placement coordinates are configured.");
-      } catch (error) { setStatus(error.message); } finally { button.disabled = false; }
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();const button=form.querySelector('[type="submit"]');button.disabled=true;
+      try{const targets=Object.fromEntries(Object.keys(autoSignTargets).map(key=>[key,Boolean(root.querySelector(`[data-sign-target="${key}"]`)?.checked)]));
+        await api("/api/panel/auto-sign-stamp",{method:"PUT",body:JSON.stringify({requestedEnabled:form.elements.requestedEnabled.checked,targets})});
+        await refresh();setStatus("Settings saved. Stamping remains disabled until coordinates are configured.");
+      }catch(error){setStatus(error.message);}finally{button.disabled=false;}
     });
-    root.querySelectorAll("[data-sign-upload]").forEach(input => input.addEventListener("change", async () => {
-      const kind = input.dataset.signUpload, file = input.files?.[0];
-      if (!file) return;
-      if (file.type !== "image/png" || file.size > 256 * 1024) {
-        setStatus("Choose a transparent PNG file under 256 KB."); input.value = ""; return;
-      }
-      input.disabled = true;
-      try {
-        const imageData = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = () => reject(Error("Unable to read image."));
-          reader.readAsDataURL(file);
-        });
-        await api(`/api/panel/auto-sign-stamp/assets/${kind}`, {
-          method: "PUT", body: JSON.stringify({ imageData })
-        });
-        await refresh();
-        setStatus(`${kind === "signature" ? "Signature" : "Stamp"} saved securely.`);
-      } catch (error) { setStatus(error.message); } finally { input.disabled = false; input.value = ""; }
-    }));
-    root.querySelectorAll("[data-sign-remove]").forEach(button => button.addEventListener("click", async () => {
-      const kind = button.dataset.signRemove;
-      if (!confirm(`Remove dealer ${kind}?`)) return;
-      button.disabled = true;
-      try {
-        await api(`/api/panel/auto-sign-stamp/assets/${kind}`, { method: "DELETE" });
-        await refresh();
-      } catch (error) { setStatus(error.message); } finally { button.disabled = false; }
-    }));
-    try { await refresh(); } catch (error) { setStatus(error.message); }
+    upload.addEventListener("change",async()=>{
+      const file=upload.files?.[0];if(!file)return;upload.disabled=true;
+      try{
+        if(file.type!=="image/png"||file.size===0||file.size>256*1024)throw Error("Choose a transparent PNG smaller than 256 KB.");
+        const imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error("Unable to read selected PNG."));reader.readAsDataURL(file);});
+        await api("/api/panel/auto-sign-stamp/assets/combined",{method:"PUT",body:JSON.stringify({imageData})});
+        await refresh();setStatus("Combined signature and stamp uploaded successfully.");
+      }catch(error){setStatus(error.message);}finally{upload.value="";upload.disabled=false;}
+    });
+    $("ndcSignReplace").addEventListener("click",()=>upload.click());
+    $("ndcSignRemove").addEventListener("click",async event=>{
+      if(!confirm("Remove combined signature and stamp image?"))return;
+      const button=event.currentTarget;button.disabled=true;
+      try{await api("/api/panel/auto-sign-stamp/assets/combined",{method:"DELETE"});await refresh();setStatus("Combined image removed.");}
+      catch(error){setStatus(error.message);}finally{button.disabled=false;}
+    });
+    try{await refresh();}catch(error){setStatus(error.message);}
   }
 
   function renderDashboard() {
