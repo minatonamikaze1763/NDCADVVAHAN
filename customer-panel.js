@@ -811,7 +811,7 @@
           <button type="button" class="ndc-sign-remove" id="ndcSignRemove">Remove</button></div></div>
         <p class="ndc-sign-legacy-note" id="ndcSignLegacyNote" hidden>Previous separate signature and stamp images remain securely stored, but will not be used by this new combined-image setting.</p>
         <form id="ndcSignPolicyForm"><label class="ndc-sign-toggle"><input name="requestedEnabled" type="checkbox"> Enable automatic sign and stamp when placements are ready</label>
-          <h3>Apply to documents</h3><div class="ndc-sign-targets">${Object.entries(autoSignTargets).map(([key,label]) => `<label><input type="checkbox" data-sign-target="${key}"> ${label}</label>`).join("")}</div>
+          <div class="ndc-sign-target-heading"><h3>Apply to documents</h3><label class="ndc-sign-all"><input type="checkbox" id="ndcSignSelectAll"> <span id="ndcSignSelectAllLabel">Select all</span></label></div><div class="ndc-sign-targets">${Object.entries(autoSignTargets).map(([key,label]) => `<label><input type="checkbox" data-sign-target="${key}"> ${label}</label>`).join("")}</div>
           <p class="ndc-sign-notice">Automatic stamping remains disabled until placement coordinates are configured.</p>
           <button type="submit" class="ndc-sign-save">Save settings</button><p id="ndcSignStatus" role="status" aria-live="polite"></p></form></section>`;
   }
@@ -819,6 +819,18 @@
     const root=$("ndcAutoSignSettings"),form=$("ndcSignPolicyForm");
     if(!root||!form)return;
     const upload=$("ndcCombinedSignFile"),preview=$("ndcCombinedPreview"),img=$("ndcCombinedImage"),status=$("ndcSignStatus");
+    const all = root.querySelector("#ndcSignSelectAll");
+    const allLabel = root.querySelector("#ndcSignSelectAllLabel");
+    const fields = [...root.querySelectorAll("[data-sign-target]")];
+    function syncAll() {
+      const count = fields.filter(field => field.checked).length;
+      all.checked = count === fields.length;
+      all.indeterminate = count > 0 && count < fields.length;
+      allLabel.textContent = all.checked ? "Deselect all" : "Select all";
+    }
+    all.addEventListener("change", () => { fields.forEach(field => { field.checked = all.checked; }); syncAll(); });
+    fields.forEach(field => field.addEventListener("change", syncAll));
+    syncAll();
     let previewUrl=null;
     const setStatus=message=>{status.textContent=message;};
     function releasePreview(){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}}
@@ -826,6 +838,7 @@
       const {settings}=await api("/api/panel/auto-sign-stamp");
       form.elements.requestedEnabled.checked=settings.requestedEnabled===true;
       for(const [key,value] of Object.entries(settings.targets||{})){const field=root.querySelector(`[data-sign-target="${key}"]`);if(field)field.checked=value===true;}
+      syncAll();
       $("ndcSignLegacyNote").hidden=!settings.legacyAssetsPresent;
       preview.hidden=true;releasePreview();img.removeAttribute("src");
       if(settings.assets?.combined){

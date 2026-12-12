@@ -27,3 +27,5 @@
 .ndc-sign-save{width:100%;margin-top:6px}
 #ndcSignStatus{color:#e8c76b;min-height:1.5em;margin:13px 0}
 @media(max-width:600px){.ndc-sign-settings{padding:16px}.ndc-sign-upload-card{padding:24px 12px}.ndc-sign-targets{grid-template-columns:1fr}.ndc-sign-actions{gap:8px}}
+
+.ndc-sign-target-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}.ndc-sign-all{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #806a35;border-radius:9px;color:#e8c76b;cursor:pointer;background:#211c10}.ndc-sign-all input{margin:0}

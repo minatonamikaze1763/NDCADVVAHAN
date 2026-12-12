@@ -15,6 +15,7 @@
             'gst-invoices': '<path d="M7 3.75h7l4 4v12.5H7z"/><path d="M14 3.75v4h4M10 12h5M10 15.5h5M10 19h3"/>',
             sessions: '<rect x="2" y="4" width="14" height="12" rx="2"/><path d="M6 20h6M9 16v4"/><rect x="17" y="9" width="5" height="12" rx="1"/>',
             features: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
+            'auto-sign-stamp': '<path d="M10 2h4l.7 3 2 .9 2.6-1.6 2.4 2.4-1.6 2.6.9 2 3 .7v4l-3 .7-.9 2 1.6 2.6-2.4 2.4-2.6-1.6-2 .9-.7 3h-4l-.7-3-2-.9-2.6 1.6-2.4-2.4 1.6-2.6-.9-2-3-.7v-4l3-.7.9-2-1.6-2.6 2.4-2.4 2.6 1.6 2-.9Z" transform="translate(2 0) scale(.8)"/><circle cx="11.6" cy="11.2" r="3"/>',
             security: '<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/>',
             contact: '<path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="2" y="11" width="4" height="7" rx="2"/><rect x="18" y="11" width="4" height="7" rx="2"/><path d="M18 18c0 2-2 3-6 3"/>',
             logout: '<path d="M9 4H4v16h5M14 8l4 4-4 4M8 12h13"/>'
