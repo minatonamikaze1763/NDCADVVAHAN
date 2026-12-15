@@ -95,3 +95,25 @@
   .ndc-portfolio-page .ndc-automotive-brands .ndc-brand-title-row{flex-wrap:wrap}
   .ndc-portfolio-page .ndc-automotive-brands .ndc-brand-title-row .ndc-brand-active{margin-left:auto}
 }
+
+/* Keep the wide Hero MotoCorp SVG fully visible inside its full-width logo panel. */
+.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-symbol--logo:has(.ndc-brand-logo[src*="/hero.svg"]){
+  place-items:center;
+  padding:12px 18px;
+}
+.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-logo[src*="/hero.svg"]{
+  display:block;
+  width:auto;
+  height:auto;
+  max-width:100%;
+  max-height:100%;
+  object-fit:scale-down;
+  object-position:center;
+  justify-self:center;
+  align-self:center;
+}
+@media(max-width:580px){
+  .ndc-portfolio-page .ndc-automotive-brands .ndc-brand-symbol--logo:has(.ndc-brand-logo[src*="/hero.svg"]){
+    padding:9px 12px;
+  }
+}
