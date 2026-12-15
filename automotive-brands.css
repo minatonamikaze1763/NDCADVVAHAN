@@ -51,3 +51,31 @@
 /* Verified paying dealerships exist under TVS Motor; status badges are not OEM endorsements. */
 .ndc-portfolio-page .ndc-automotive-brands .ndc-brand-active{display:inline-flex;align-items:center;gap:7px;align-self:flex-start;width:max-content;max-width:100%;margin-top:12px;padding:6px 10px;border:1px solid rgba(68,190,126,.38);border-radius:999px;background:rgba(35,139,83,.13);color:#a5ebbd;font:700 11px/1.3 var(--portfolio-ui,"DM Sans",sans-serif);letter-spacing:.015em;white-space:nowrap}
 .ndc-portfolio-page .ndc-automotive-brands .ndc-brand-active-dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#54d889;box-shadow:0 0 0 3px rgba(84,216,137,.12)}
+
+/* Honda wing/wordmark and Suzuki emblem/wordmark have taller intrinsic SVGs.
+   Give these two images an aspect-ratio-safe fitted area; other brands are untouched. */
+.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-logo[src*="/honda.svg"],
+.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-logo[src*="/suzuki.svg"]{
+  display:block;
+  width:auto;
+  height:auto;
+  max-width:100%;
+  max-height:100%;
+  min-width:0;
+  min-height:0;
+  object-fit:scale-down;
+  object-position:center;
+  justify-self:center;
+  align-self:center;
+}
+.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-symbol--logo:has(.ndc-brand-logo[src*="/honda.svg"]),
+.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-symbol--logo:has(.ndc-brand-logo[src*="/suzuki.svg"]){
+  padding:8px 14px;
+  place-items:center;
+}
+@media(max-width:580px){
+  .ndc-portfolio-page .ndc-automotive-brands .ndc-brand-symbol--logo:has(.ndc-brand-logo[src*="/honda.svg"]),
+  .ndc-portfolio-page .ndc-automotive-brands .ndc-brand-symbol--logo:has(.ndc-brand-logo[src*="/suzuki.svg"]){
+    padding:6px 10px;
+  }
+}
