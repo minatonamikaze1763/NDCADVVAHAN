@@ -13,6 +13,11 @@
 .ndc-automotive-brands .ndc-brand-card:hover{transform:translateY(-5px);border-color:rgba(242,216,137,.62);box-shadow:0 18px 36px rgba(0,0,0,.28),0 0 30px rgba(215,189,85,.045)}
 .ndc-automotive-brands .ndc-brand-card:hover::before{opacity:1}
 .ndc-automotive-brands .ndc-brand-symbol{display:grid;place-items:center;width:49px;height:49px;padding:4px;border:1px solid rgba(215,189,85,.24);border-radius:14px;background:linear-gradient(145deg,rgba(215,189,85,.17),rgba(215,189,85,.045));color:var(--gold,#d7bd55);font:700 16px/1 var(--portfolio-heading,"Space Grotesk",sans-serif);letter-spacing:-.05em}
+/* Keep original manufacturer colours legible without changing NDC's dark card palette. */
+.ndc-automotive-brands .ndc-brand-symbol--logo{width:min(100%,168px);height:67px;padding:10px 13px;background:linear-gradient(145deg,#fffefa,#ece8dc);border-color:rgba(215,189,85,.4);border-radius:13px;overflow:hidden}
+.ndc-automotive-brands .ndc-brand-logo{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;color:#5a4823;font:700 14px/1.3 var(--portfolio-heading,"Space Grotesk",sans-serif)}
+@media(max-width:720px){.ndc-automotive-brands .ndc-brand-symbol--logo{width:min(100%,150px);height:60px;padding:9px}}
+@media(max-width:380px){.ndc-automotive-brands .ndc-brand-symbol--logo{width:min(100%,138px);height:54px;padding:7px}}
 .ndc-automotive-brands .ndc-brand-name{margin:0;color:var(--text,#f7f3e9);font:600 18px/1.3 var(--portfolio-heading,"Space Grotesk",sans-serif);letter-spacing:-.025em}
 .ndc-automotive-brands .ndc-brand-category{margin:4px 0 0;color:var(--muted,#a9a49a);font:400 12px/1.5 var(--portfolio-ui,"DM Sans",sans-serif)}
 .ndc-automotive-brands .ndc-brand-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:27px;padding:18px 20px;border:1px solid rgba(215,189,85,.19);border-radius:15px;background:rgba(215,189,85,.045)}
