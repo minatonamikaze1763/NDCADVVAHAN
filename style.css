@@ -4779,3 +4779,11 @@ footer {
 @media (max-width: 540px) {
   .pricing .ndc-plan-savings { gap: 6px; }
 }
+
+/* Chrome extension system compatibility guidance */
+#access .ndc-extension-compatibility{margin-top:22px;padding:18px 20px;border:1px solid rgba(215,182,79,.35);border-radius:14px;background:linear-gradient(145deg,#191712,#111110);color:#d3cec2}
+#access .ndc-extension-compatibility h4{margin:0 0 12px;color:#e1bf62;font-size:1rem;line-height:1.4}
+#access .ndc-extension-compatibility p{margin:0 0 10px;font-size:.88rem;line-height:1.65}
+#access .ndc-extension-compatibility p:last-child{margin-bottom:0}
+#access .ndc-extension-compatibility strong{color:#f5f1e5}
+@media(max-width:600px){#access .ndc-extension-compatibility{padding:15px 16px;margin-top:18px}}
