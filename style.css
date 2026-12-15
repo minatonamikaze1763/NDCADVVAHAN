@@ -4745,3 +4745,37 @@ footer {
 /* Payment terms notice shown immediately before payment actions. */
 .ndc-payment-terms { margin: 12px 0 8px; color: var(--muted, #aaa); font-size: 12px; line-height: 1.5; }
 .ndc-payment-terms a { color: var(--gold, #d7bd55); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Live plan comparison: equivalent Basic device allowance versus a multi-device subscription. */
+.pricing .ndc-plan-savings {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+.pricing .ndc-plan-savings:empty { display: none; }
+.pricing .ndc-plan-original {
+  color: #b6b1a5;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: line-through;
+  text-decoration-color: #c6baa3;
+  text-decoration-thickness: 1.5px;
+}
+.pricing .ndc-plan-save-badge {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(71, 217, 145, .48);
+  border-radius: 999px;
+  padding: 4px 9px;
+  color: #b7f5d4;
+  background: rgba(23, 110, 70, .24);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+@media (max-width: 540px) {
+  .pricing .ndc-plan-savings { gap: 6px; }
+}

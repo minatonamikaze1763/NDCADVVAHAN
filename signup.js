@@ -329,6 +329,13 @@
                 update();
             });
             await NDCPlans.ready;
+            // Keep comparisons in sync with the live subscription catalog.
+            // This shows the cost of purchasing the same number of one-device Basic subscriptions.
+            const availablePlans = NDCPlans.visible;
+            const basicPlan = availablePlans.find(plan => String(plan.name || '').trim().toLowerCase() === 'basic' && Number(plan.maxDevices) === 1);
+            const basicPrice = basicPlan ? Number(basicPlan.monthlyPrice) : NaN;
+            const basicDays = basicPlan ? Number(basicPlan.durationDays) : NaN;
+            const formatPlanMoney = value => new Intl.NumberFormat('en-IN', {style:'currency',currency:'INR',maximumFractionDigits:2,minimumFractionDigits:0}).format(value);
             const container = document.querySelector('.pricing');
             const custom = container.querySelector('.plan');
             const iconMarkup = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
@@ -338,19 +345,39 @@
             custom.querySelector('ul').innerHTML = '<li><strong>Flexible</strong><span>device limits, tailored to you</span></li>';
             custom.querySelector('.plan-label').textContent = 'Custom';
             $('ndcPlanLoading')?.remove();
-            for (const p of NDCPlans.visible) {
+            for (const p of availablePlans) {
                 plans[p.id] = p;
                 const card = document.createElement('article'); card.className = 'plan';
                 const icon = document.createElement('span'); icon.className = 'ndc-plan-icon'; icon.innerHTML = iconMarkup;
                 const heading = document.createElement('div'); heading.className = 'plan-label'; heading.textContent = p.name;
                 const price = document.createElement('div'); price.className = 'price'; price.textContent = new Intl.NumberFormat('en-IN', {style:'currency',currency:'INR',maximumFractionDigits:2,minimumFractionDigits:0}).format(p.monthlyPrice);
                 const per = document.createElement('div'); per.className = 'per'; per.textContent = `per ${p.durationDays} days`;
+                // Compare matching durations only, and never show a misleading discount.
+                const planPrice = Number(p.monthlyPrice);
+                const deviceCount = Number(p.maxDevices);
+                const comparison = basicPrice * deviceCount;
+                const comparable = basicPlan && p !== basicPlan && Number.isFinite(basicPrice) && basicPrice > 0 &&
+                    Number.isInteger(deviceCount) && deviceCount > 1 && Number.isFinite(planPrice) && planPrice >= 0 &&
+                    Number(p.durationDays) === basicDays && comparison > planPrice;
+                const savings = document.createElement('div'); savings.className = 'ndc-plan-savings';
+                if (comparable) {
+                    const baseline = document.createElement('del');
+                    baseline.className = 'ndc-plan-original';
+                    baseline.textContent = formatPlanMoney(comparison);
+                    baseline.setAttribute('aria-label', 'Equivalent cost at Basic per-device price: ' + baseline.textContent);
+                    const percent = Math.round((comparison - planPrice) / comparison * 100);
+                    const badge = document.createElement('span');
+                    badge.className = 'ndc-plan-save-badge';
+                    badge.textContent = 'Save ' + percent + '%';
+                    badge.setAttribute('aria-label', 'Save ' + percent + '% compared with ' + deviceCount + ' Basic device subscriptions');
+                    savings.append(baseline, badge);
+                }
                 const ul = document.createElement('ul');
                 for (const text of [`${p.maxDevices} device login${p.maxDevices === 1 ? "" : "s"}`]) {
                     const li = document.createElement('li'); const count = document.createElement('strong'); count.textContent = p.maxDevices; const caption = document.createElement('span'); caption.textContent = p.maxDevices === 1 ? 'device login' : 'device logins'; li.append(count,caption); ul.append(li);
                 }
                 const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-outline'; button.textContent = 'Choose ' + p.name; button.onclick = () => window.selectPlan(p.id);
-                card.append(icon,heading,price,per,document.createElement('hr'),ul,button); container.insertBefore(card,custom);
+                card.append(icon,heading,price,savings,per,document.createElement('hr'),ul,button); container.insertBefore(card,custom);
             }
             if (!NDCPlans.visible.length) status('No subscription plans are currently available.');
         } catch (error) { $('ndcPlanLoading').textContent = 'Plans are unavailable. Refresh to retry.'; status(error.message); return; }
