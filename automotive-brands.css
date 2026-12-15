@@ -47,3 +47,7 @@
 .ndc-portfolio-page .ndc-automotive-brands .ndc-brand-category{font:400 12px/1.55 var(--portfolio-ui,"DM Sans",sans-serif)}
 @media(max-width:960px){.ndc-portfolio-page .ndc-automotive-brands .ndc-brands-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:580px){.ndc-portfolio-page .ndc-automotive-brands .ndc-brands-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-card{min-height:155px;padding:16px;gap:12px}.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-symbol--logo,.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-card:last-child .ndc-brand-symbol{height:55px;flex-basis:55px;max-width:100%;padding:8px 11px}.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-name{font-size:15px}.ndc-portfolio-page .ndc-automotive-brands .ndc-brands-heading .section-desc{font-size:14px}}
+
+/* Verified paying dealerships exist under TVS Motor; status badges are not OEM endorsements. */
+.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-active{display:inline-flex;align-items:center;gap:7px;align-self:flex-start;width:max-content;max-width:100%;margin-top:12px;padding:6px 10px;border:1px solid rgba(68,190,126,.38);border-radius:999px;background:rgba(35,139,83,.13);color:#a5ebbd;font:700 11px/1.3 var(--portfolio-ui,"DM Sans",sans-serif);letter-spacing:.015em;white-space:nowrap}
+.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-active-dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#54d889;box-shadow:0 0 0 3px rgba(84,216,137,.12)}
