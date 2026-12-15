@@ -1,0 +1,27 @@
+/* Automotive brand showcase: brand compatibility, not OEM endorsement. */
+.ndc-automotive-brands{position:relative;isolation:isolate;overflow:hidden;border-block:1px solid rgba(215,189,85,.17);background:radial-gradient(ellipse at 50% -18%,rgba(215,189,85,.13),transparent 58%),linear-gradient(180deg,#11100d 0%,#090909 100%)}
+.ndc-automotive-brands::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.24;background-image:radial-gradient(rgba(215,189,85,.25) .7px,transparent .8px);background-size:19px 19px;mask-image:linear-gradient(180deg,#000,transparent 83%)}
+.ndc-automotive-brands .ndc-brands-heading{max-width:790px;text-align:center;margin:0 auto 38px}
+.ndc-automotive-brands .ndc-brands-eyebrow{display:inline-flex;align-items:center;gap:11px;margin-bottom:15px;color:var(--gold,#d7bd55);font:700 11px/1.5 var(--portfolio-ui,"DM Sans",sans-serif);letter-spacing:.18em;text-transform:uppercase}
+.ndc-automotive-brands .ndc-brands-eyebrow::before,.ndc-automotive-brands .ndc-brands-eyebrow::after{content:"";width:27px;height:1px;background:rgba(215,189,85,.53)}
+.ndc-automotive-brands h2{margin:0 0 17px;font:600 clamp(30px,4.2vw,51px)/1.13 var(--portfolio-heading,"Space Grotesk",sans-serif);letter-spacing:-.048em;color:var(--text,#f7f3e9);text-wrap:balance}
+.ndc-automotive-brands h2 span{color:var(--gold,#d7bd55)}
+.ndc-automotive-brands .ndc-brands-intro{max-width:660px;margin:0 auto;color:var(--muted,#a9a49a);font:400 15px/1.8 var(--portfolio-ui,"DM Sans",sans-serif)}
+.ndc-automotive-brands .ndc-brands-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.ndc-automotive-brands .ndc-brand-card{position:relative;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:15px;min-height:164px;padding:23px;border:1px solid rgba(215,189,85,.22);border-radius:19px;background:linear-gradient(145deg,rgba(34,29,19,.9),rgba(17,16,13,.97) 76%);box-shadow:inset 0 1px 0 rgba(255,255,255,.045);transition:transform .24s ease,border-color .24s ease,box-shadow .24s ease}
+.ndc-automotive-brands .ndc-brand-card::before{content:"";position:absolute;inset:0 0 auto;height:2px;border-radius:19px 19px 0 0;background:linear-gradient(90deg,transparent,rgba(215,189,85,.55),transparent);opacity:0;transition:opacity .24s ease}
+.ndc-automotive-brands .ndc-brand-card:hover{transform:translateY(-5px);border-color:rgba(242,216,137,.62);box-shadow:0 18px 36px rgba(0,0,0,.28),0 0 30px rgba(215,189,85,.045)}
+.ndc-automotive-brands .ndc-brand-card:hover::before{opacity:1}
+.ndc-automotive-brands .ndc-brand-symbol{display:grid;place-items:center;width:49px;height:49px;padding:4px;border:1px solid rgba(215,189,85,.24);border-radius:14px;background:linear-gradient(145deg,rgba(215,189,85,.17),rgba(215,189,85,.045));color:var(--gold,#d7bd55);font:700 16px/1 var(--portfolio-heading,"Space Grotesk",sans-serif);letter-spacing:-.05em}
+.ndc-automotive-brands .ndc-brand-name{margin:0;color:var(--text,#f7f3e9);font:600 18px/1.3 var(--portfolio-heading,"Space Grotesk",sans-serif);letter-spacing:-.025em}
+.ndc-automotive-brands .ndc-brand-category{margin:4px 0 0;color:var(--muted,#a9a49a);font:400 12px/1.5 var(--portfolio-ui,"DM Sans",sans-serif)}
+.ndc-automotive-brands .ndc-brand-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:27px;padding:18px 20px;border:1px solid rgba(215,189,85,.19);border-radius:15px;background:rgba(215,189,85,.045)}
+.ndc-automotive-brands .ndc-brand-footer p{margin:0;max-width:770px;color:var(--muted,#a9a49a);font:400 12px/1.75 var(--portfolio-ui,"DM Sans",sans-serif)}
+.ndc-automotive-brands .ndc-brand-footer strong{color:var(--text,#f7f3e9)}
+.ndc-automotive-brands .ndc-brand-footer a{color:var(--gold,#d7bd55);font:700 12px/1.5 var(--portfolio-ui,"DM Sans",sans-serif);text-decoration:none;white-space:nowrap}
+.ndc-automotive-brands .ndc-brand-footer a:hover{text-decoration:underline}
+.ndc-automotive-brands .ndc-brand-footer a:focus-visible{outline:2px solid var(--gold,#d7bd55);outline-offset:5px;border-radius:3px}
+@media(max-width:980px){.ndc-automotive-brands .ndc-brands-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:720px){.ndc-automotive-brands .ndc-brands-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.ndc-automotive-brands .ndc-brand-card{min-height:146px;padding:18px;gap:12px}.ndc-automotive-brands .ndc-brand-name{font-size:16px}.ndc-automotive-brands .ndc-brand-footer{padding:16px}.ndc-automotive-brands .ndc-brands-heading{margin-bottom:28px}}
+@media(max-width:380px){.ndc-automotive-brands .ndc-brand-card{padding:14px;min-height:142px}.ndc-automotive-brands .ndc-brand-name{font-size:14px}.ndc-automotive-brands .ndc-brand-symbol{width:42px;height:42px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){.ndc-automotive-brands .ndc-brand-card,.ndc-automotive-brands .ndc-brand-card::before{transition:none}.ndc-automotive-brands .ndc-brand-card:hover{transform:none}}
