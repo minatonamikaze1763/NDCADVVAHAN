@@ -339,6 +339,17 @@
             const container = document.querySelector('.pricing');
             const custom = container.querySelector('.plan');
             const iconMarkup = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
+            const planIconPaths = {
+                basic: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+                starter: '<path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/>',
+                pro: '<path d="M12 2 3 7l9 5 9-5-9-5ZM3 12l9 5 9-5M3 17l9 5 9-5"/>',
+                advanced: '<path d="m3 6 4 4 5-7 5 7 4-4-2 12H5L3 6ZM5 21h14"/>'
+            };
+            const planIcon = plan => {
+                const key = String(plan.name || '').trim().toLowerCase();
+                const path = Object.prototype.hasOwnProperty.call(planIconPaths, key) ? planIconPaths[key] : null;
+                return path ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>' : iconMarkup;
+            };
             custom.classList.add('ndc-custom-plan');
             const customIcon = document.createElement('span'); customIcon.className = 'ndc-plan-icon'; customIcon.innerHTML = iconMarkup; custom.prepend(customIcon);
             custom.querySelector('h4')?.remove();
@@ -348,7 +359,7 @@
             for (const p of availablePlans) {
                 plans[p.id] = p;
                 const card = document.createElement('article'); card.className = 'plan';
-                const icon = document.createElement('span'); icon.className = 'ndc-plan-icon'; icon.innerHTML = iconMarkup;
+                const icon = document.createElement('span'); icon.className = 'ndc-plan-icon'; icon.innerHTML = planIcon(p);
                 const heading = document.createElement('div'); heading.className = 'plan-label'; heading.textContent = p.name;
                 const price = document.createElement('div'); price.className = 'price'; price.textContent = new Intl.NumberFormat('en-IN', {style:'currency',currency:'INR',maximumFractionDigits:2,minimumFractionDigits:0}).format(p.monthlyPrice);
                 const per = document.createElement('div'); per.className = 'per'; per.textContent = `per ${p.durationDays} days`;
