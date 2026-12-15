@@ -79,3 +79,19 @@
     padding:6px 10px;
   }
 }
+
+/* Active dealer badges sit beside the brand titles at the bottom of their cards. */
+.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-copy--active{width:100%;min-width:0;margin-top:auto}
+.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;width:100%}
+.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-title-row .ndc-brand-name{min-width:0;overflow-wrap:normal}
+.ndc-portfolio-page .ndc-automotive-brands .ndc-brand-title-row .ndc-brand-active{margin:0 0 0 auto;flex:0 0 auto;white-space:nowrap}
+@media(max-width:580px){
+  .ndc-portfolio-page .ndc-automotive-brands .ndc-brand-title-row{gap:4px}
+  .ndc-portfolio-page .ndc-automotive-brands .ndc-brand-title-row .ndc-brand-name{font-size:12px;line-height:1.25}
+  .ndc-portfolio-page .ndc-automotive-brands .ndc-brand-title-row .ndc-brand-active{gap:4px;padding:4px 5px;font-size:9px;letter-spacing:0}
+  .ndc-portfolio-page .ndc-automotive-brands .ndc-brand-title-row .ndc-brand-active-dot{width:5px;height:5px;flex-basis:5px;box-shadow:none}
+}
+@media(max-width:350px){
+  .ndc-portfolio-page .ndc-automotive-brands .ndc-brand-title-row{flex-wrap:wrap}
+  .ndc-portfolio-page .ndc-automotive-brands .ndc-brand-title-row .ndc-brand-active{margin-left:auto}
+}
