@@ -545,8 +545,7 @@
   // Android WebView only: keep browser workspace and existing dialogs unchanged.
   const apkShell = !!window.NdcDownload;
   let apkProfile = null, apkTab = "home";
-  let inventoryWorkspace = null, businessAccounts = null;
-  const canManageAccounts = user => !!user && (!user.isSubUser || user.permissions?.accountsManagement === true);
+  let inventoryWorkspace = null;
   if (!apkShell) {
     const desktopInventoryTab = document.createElement("button");
     desktopInventoryTab.id = "desktopInventoryTab";
@@ -572,7 +571,7 @@
       .apk-activity-error[hidden]{display:none!important}
       .apk-activity-error button{background:#d4af37;color:#141414;border:0;border-radius:8px;padding:7px 12px;font-weight:700}
       #apkBottomNav{position:fixed;bottom:0;left:0;right:0;z-index:90;background:#10100f;border-top:1px solid #51452b;display:flex;padding:8px 0 calc(8px + env(safe-area-inset-bottom));}
-      #apkAccountsTab[hidden],#apkGeneralContent[hidden],#apkBottomNav[hidden],#apkAccount[hidden],#apkBrand[hidden],#apkStats[hidden],#apkEmployeeStats[hidden]{display:none!important}
+      #apkGeneralContent[hidden],#apkBottomNav[hidden],#apkAccount[hidden],#apkBrand[hidden],#apkStats[hidden],#apkEmployeeStats[hidden]{display:none!important}
       #apkBottomNav button{flex:1 1 0;min-width:0;background:none;border:0;color:#eee;display:grid;justify-items:center;gap:4px;font-size:12px;padding:6px 2px}
       #apkBottomNav button[aria-current="page"]{color:#f2d477}
       #apkBottomNav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8}
@@ -745,11 +744,10 @@
     refreshSoundSetting();
     general.insertBefore(soundSetting, general.querySelector("#apkUpdateHost"));
     app.append(general);
-    const nav=document.createElement("nav");nav.id="apkBottomNav";nav.setAttribute("aria-label","App navigation");nav.hidden=true;nav.innerHTML='<button id="apkHomeTab" type="button" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>Home</button><button id="apkInventoryTab" type="button"><svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Inventory</button><button id="apkReportsTab" type="button"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v18h17M8 16v-5m5 5V7m5 9V4"/></svg>Reports</button><button id="apkAccountsTab" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2M8 15h2m4 0h2"/></svg>Accounts</button><button id="apkAccountTab" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>Account</button>';document.body.append(nav);
+    const nav=document.createElement("nav");nav.id="apkBottomNav";nav.setAttribute("aria-label","App navigation");nav.hidden=true;nav.innerHTML='<button id="apkHomeTab" type="button" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>Home</button><button id="apkInventoryTab" type="button"><svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Inventory</button><button id="apkReportsTab" type="button"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v18h17M8 16v-5m5 5V7m5 9V4"/></svg>Reports</button><button id="apkAccountTab" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>Account</button>';document.body.append(nav);
     $("apkHomeTab").onclick=()=>{if(apkTab!=="home"){showWorkspace();window.scrollTo(0,0);animateApkView();}};
     $("apkInventoryTab").onclick=()=>{if(apkTab!=="inventory" || $("apkReportsTab").getAttribute("aria-busy")==="true")void showInventory();};
     $("apkReportsTab").onclick=()=>{if(apkTab!=="reports" || $("apkInventoryTab").getAttribute("aria-busy")==="true")void showInventory("reports");};
-    $("apkAccountsTab").onclick=()=>{if(apkTab!=="accounts")void showBusinessAccounts();};
     $("apkAccountTab").onclick=()=>{if(apkTab!=="account"){apkShowAccount();animateApkView();}};
     $("apkGeneral").onclick=async()=>{if(await ensureActiveSession()){apkSelect("general");window.scrollTo(0,0);animateApkView();void loadAppUpdates();}};
     $("apkGeneralBack").onclick=()=>{apkShowAccount();animateApkView();};
@@ -805,13 +803,6 @@
     applyEmployeeUiPermissions(user);
     if(!apkShell)return;
     apkInit();apkProfile=user||null;
-    const accountsTab = $("apkAccountsTab");
-    accountsTab.hidden = !canManageAccounts(user);
-    const restricted = !!user && !canManageAccounts(user);
-    accountsTab.dataset.restricted = String(restricted);
-    accountsTab.title = "Open VaultSphere";
-    accountsTab.setAttribute("aria-label", "Accounts — Open VaultSphere");
-    if (!canManageAccounts(user) && apkTab==="accounts") { businessAccounts?.hide(); showWorkspace(); }
     updateMainIdPolicyNotice(user);
     const u=apkProfile||{};
     $("apkName").textContent=u.name||u.username||"—";
@@ -894,8 +885,6 @@
   function apkSelect(tab) {
     if(!apkShell)return;
     apkInit();apkTab=tab;
-    if(tab!=="accounts")businessAccounts?.hide();
-    $("apkAccountsTab").setAttribute("aria-current",tab==="accounts"?"page":"false");
     $("apkAccount").hidden=tab!=="account";
     $("apkGeneralContent").hidden=tab!=="general";
     $("apkStats").hidden=tab!=="home" || !!apkProfile?.isSubUser;
@@ -953,15 +942,6 @@
       else void workspaceDialog(error.message, {title:"Inventory"});
     }
   }
-  async function showBusinessAccounts(customerId){
-    if (!canManageAccounts(apkProfile)) return;
-    if (customerId) {
-      await workspaceDialog("Open VaultSphere from Accounts to record payments. Customer-specific payment links are not available here yet.", {title:"Record payment in VaultSphere",confirmLabel:"OK"});
-      return;
-    }
-    if (!await ensureActiveSession()) return;
-    window.location.assign("https://vaultsphere.nextdimensioncustoms.in/");
-  }
   function apkShowAccount(){
     ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
     inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
@@ -981,7 +961,7 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { businessAccounts?.hide(); businessAccounts?.root.remove(); businessAccounts=null; ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy"); inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopReportsTab")) $("desktopReportsTab").hidden=true; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); if(apkShell){apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;$("apkAccountsTab").hidden=true;apkProfile=null;++apkActivitySequence;updateMainIdPolicyNotice(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showLogin() { ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy"); inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopReportsTab")) $("desktopReportsTab").hidden=true; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); if(apkShell){apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;updateMainIdPolicyNotice(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
   function showApp() { if ($("desktopReportsTab")) $("desktopReportsTab").hidden=false; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = false; const enteringWorkspace = $("appView").hidden; if(apkShell){apkInit();$("apkBottomNav").hidden=false;refreshOfflineQueue();} $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if ($("welcomeBack").hidden) setWelcomeBack(""); if(apkShell && enteringWorkspace) showWorkspace(); checkHomeUpdate(); }
   let configuredManufacturer = "";
   const branchSelect=document.createElement("select");branchSelect.id="customerBranchId";const branchLabel=document.createElement("label");branchLabel.textContent="Branch";branchLabel.append(branchSelect);branchSelect.add(new Option("HO",""));branchLabel.className="customer-field full";branchLabel.htmlFor="customerBranchId";$("ndcSmartScanCustomerHost").after(branchLabel);
@@ -1694,7 +1674,7 @@
       const data = pendingAccessoryCustomer?{customer:pendingAccessoryCustomer.customer}:await request(id ? `/api/upload-portal/customers/${id}` : "/api/upload-portal/customers", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body });
       if(!id&&customerAccessories){try{if(pendingAccessoryCustomer)await customerAccessories.retry();else if(accessorySelection)await customerAccessories.save(data.customer,accessorySelection);customerAccessories.clearPending();}catch(error){status($("createStatus"),"Customer saved, accessories not confirmed: "+error.message+". Retry the same sale, or continue and check View / Add Accessories before adding again.","error");customerAccessories.allowSkip(()=>$("customerForm").requestSubmit());return;}}
       if (!id && customerSmartScan?.hasFiles()) { const attached = await customerSmartScan.afterCreate(data.customer._id, { request, prepareUploadFile }); if (!attached.success) { status($("createStatus"), "Customer was created, but attachments failed. Retry them above; do not submit again.", "error"); return; } customerSmartScan.clear(); }
-      playFeedbackTone("success"); $("customerDialog").close(); if (id && (businessAccounts?.root&&!businessAccounts.root.hidden || inventoryWorkspace?.root&&!inventoryWorkspace.root.hidden)) { if(businessAccounts?.root&&!businessAccounts.root.hidden) await showBusinessAccounts(String(id)); } else { if(id) await openCustomer(id); else await openCustomer(data.customer._id); await searchCustomers($("search").value); } if(apkShell&&apkProfile?.isSubUser)void apkRefreshEmployeeActivity();
+      playFeedbackTone("success"); $("customerDialog").close(); if(id)await openCustomer(id);else await openCustomer(data.customer._id);await searchCustomers($("search").value);if(apkShell&&apkProfile?.isSubUser)void apkRefreshEmployeeActivity();
     } catch (error) { status($("createStatus"), error.message, "error"); }
     finally { button.disabled = false; }
     };
@@ -2824,7 +2804,7 @@
       }
       pendingCloseHost = host;
       $("discardChangesDialog").showModal();
-    }); controls.append(edit, close);if(canManageAccounts(apkProfile)&&customer.customerPurpose!=="document-upload"){const receipt=document.createElement("button");receipt.type="button";receipt.className="secondary";receipt.textContent="Record payment";receipt.onclick=async()=>{if(hasUnsavedEditorChanges(host)&&!await workspaceDialog("Unsaved document changes will not be saved. Continue to Accounts?",{title:"Record payment",confirmLabel:"Continue",cancelLabel:"Cancel"}))return;await showBusinessAccounts(String(customer._id));};controls.append(receipt);} head.append(titleBlock, controls); host.append(head);
+    }); controls.append(edit, close); head.append(titleBlock, controls); host.append(head);
     const fields = document.createElement("div"); fields.className = "customer-fields"; const savedAddress = [["House number", customer.houseNumber], ["Building", customer.buildingName], ["Street", customer.street], ["Village / town", customer.villageTown], ["Landmark", customer.landmark], ["Locality", customer.locality], ["Colony", customer.colony], ["Post office", customer.postOffice], ["State", customer.stateName || "Telangana"], ["District", customer.districtName], ["Pincode", customer.pincode], ["Mandal / taluka", customer.talukaName]].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join(", "); [["Address", savedAddress || customer.address], ["Date of birth", customer.dateOfBirth], ["Gender", customer.gender], ["Invoice", customer.invoiceNumber], ["Special number", customer.specialNumberSelection], ["Engine number", customer.engineNumber], ["Father / C/O / S/O", customer.careOfName], ["Mobile", customer.mobileNumber], ["PAN", customer.panNumber], ["Owner category", customer.ownerCategoryName], ["Cash or finance", customer.paymentMode], ["Financer", customer.financerName], ["Insurance type", customer.insuranceTypeName], ["Insurance company", customer.insuranceCompanyName], ["Insurance policy no.", customer.insurancePolicyNumber], ["Insurance start date", customer.insuranceStartDate], ["HP", customer.hp], ["Application no.", customer.applicationNumber],
       ...financeFields.map(field => [field.labels[0].querySelector(".customer-field-heading > span").textContent, customer[field.id]])
     ].forEach(([label, value]) => { if (value) { const span = document.createElement("span"); span.textContent = `${label}: ${value}`; fields.append(span); } }); host.append(fields);
