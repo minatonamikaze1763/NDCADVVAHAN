@@ -412,9 +412,8 @@
   // Android WebView only: keep browser workspace and existing dialogs unchanged.
   const apkShell = !!window.NdcDownload;
   let apkProfile = null, apkTab = "home";
-  let inventoryWorkspace = null, businessAccounts = null;
+  let inventoryWorkspace = null;
   const canManageAccessories = user => !!user && (!user.isSubUser || user.permissions?.accessoriesManagement === true);
-  const canManageAccounts = user => !!user && (!user.isSubUser || user.permissions?.accountsManagement === true);
   if (!apkShell) {
     const desktopInventoryTab = document.createElement("button");
     desktopInventoryTab.id = "desktopInventoryTab";
@@ -429,7 +428,6 @@
     $("settingsToggle").before(home, desktopInventoryTab);
     desktopInventoryTab.onclick = () => void showInventory();
     const reportsTab=desktopInventoryTab.cloneNode(false);reportsTab.id="desktopReportsTab";reportsTab.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v18h17M8 16v-5m5 5V7m5 9V4"/></svg>Reports';desktopInventoryTab.after(reportsTab);reportsTab.onclick=()=>void showInventory("reports");
-    const accountsTab=desktopInventoryTab.cloneNode(false); accountsTab.id="desktopAccountsTab"; accountsTab.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2M8 15h2m4 0h2M8 18h2m4 0h2" stroke-linecap="round"/></svg>Accounts'; reportsTab.after(accountsTab); accountsTab.onclick=()=>void showBusinessAccounts();
   }
   function apkInit() {
     if ($("apkAccount")) return;
@@ -585,11 +583,10 @@
       account.desktopShowInfo=(title,copy,button)=>{info.replaceChildren();const h=document.createElement("h2");h.textContent=title;const p=document.createElement("p");p.textContent=copy;info.append(h,p);if(button===$("apkSupport")){info.innerHTML="<section class=\"ndc-contact\" id=\"desktopSupportContact\" aria-labelledby=\"desktopContactHeading\">\n      <div class=\"container\">\n        <div class=\"ndc-contact-heading\">\n          <div>\n            <span class=\"kicker\">LET’S TALK</span>\n            <h2 class=\"section-title\" id=\"desktopContactHeading\">\n              A real person.<br /><span class=\"gold\">A clearer next step.</span>\n            </h2>\n          </div>\n          <p>\n            From your first VAHAN upload to account and subscription\n            questions, get in touch with Next Dimension Customs.\n          </p>\n        </div>\n        <div class=\"ndc-contact-grid\">\n          <div class=\"ndc-contact-main\">\n            <div class=\"ndc-contact-brand\">\n              <img src=\"../logo.png?v=e43be25972f4\" alt=\"Next Dimension Customs\" width=\"48\" height=\"48\" /><span>NEXT DIMENSION CUSTOMS<small>Support for NDC VAHAN TOOL</small></span>\n            </div>\n            <span class=\"ndc-contact-channel\">START A CONVERSATION</span>\n            <h3>Tell us what<br />you need help with.</h3>\n            <p>\n              Send your question on WhatsApp. For account or payment help,\n              include your username or payment reference so we can find the\n              right details.\n            </p>\n            <a class=\"btn btn-primary\" href=\"https://wa.me/919052691719?text=Hi%2C%20I%20need%20assistance%20with%20NDC%20VAHAN%20TOOL.\" target=\"_blank\" rel=\"noopener noreferrer\">Chat on WhatsApp <span aria-hidden=\"true\">↗</span></a>\n            <small class=\"ndc-contact-safety\">Please keep passwords and verification codes private.</small>\n          </div>\n          <div class=\"ndc-contact-options\">\n            <a class=\"ndc-contact-option\" href=\"tel:+919052691719\"><span class=\"ndc-contact-option-icon\" aria-hidden=\"true\"><svg class=\"ndc-icon ndc-ui-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\">\n                  <path d=\"M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4c0 2-2 2-3 2C9 20 4 15 3 6c0-2 0-3 2-3Z\"/>\n                </svg></span><span><small>GIVE US A CALL</small><strong>+91 90526 91719</strong><span>Talk through setup or account questions.</span></span><span aria-hidden=\"true\">↗</span></a>\n            <a class=\"ndc-contact-option\" href=\"mailto:nextdimensioncustoms@gmail.com\"><span class=\"ndc-contact-option-icon\" aria-hidden=\"true\"><svg class=\"ndc-icon ndc-ui-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\">\n                  <rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"m3 6 9 7 9-7\"/>\n                </svg></span><span><small>WRITE TO US</small><strong>nextdimensioncustoms@gmail.com</strong><span>Share your question and any useful details.</span></span><span aria-hidden=\"true\">↗</span></a>\n            <a class=\"ndc-contact-option\" href=\"https://nextdimensioncustoms.in/\" target=\"_blank\" rel=\"noopener noreferrer\"><span class=\"ndc-contact-option-icon\" aria-hidden=\"true\"><svg class=\"ndc-icon ndc-ui-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\">\n                  <path d=\"M5 19 19 5M8 5h11v11\"/>\n                </svg></span><span><small>MEET NEXT DIMENSION CUSTOMS</small><strong>Explore our company</strong><span>Discover more of what we do.</span></span><span aria-hidden=\"true\">↗</span></a>\n          </div>\n        </div>\n        <section aria-label=\"Legal and business details\" style=\"margin-top:24px;padding:18px;border:1px solid #d4af3740;border-radius:12px;line-height:1.75;overflow-wrap:anywhere;text-align:left\">\n  <h3 style=\"font-size:1rem;margin:0 0 10px;color:inherit\">Legal &amp; business details</h3>\n  <div style=\"font-size:.875rem\"><strong>Legal name:</strong> Adepu Nandu Kumar<br />\n<strong>Trade name:</strong> NEXT DIMENSION CUSTOMS<br />\n<strong>GSTIN:</strong> 36GGXPA5237E1Z6<br />\n<strong>GST state code:</strong> 36<br />\n<strong>SAC:</strong> 997331<br />\n<strong>GST rate:</strong> 18% (where applicable)<br />\n<strong>Business address:</strong> 1st Floor, House No. 3-3-591/A M2 M2, Nagaram Electricity Section, Chandra Nagar, Nizamabad, Telangana - 503001, India</div>\n  <a href=\"../privacy-policy.html\" style=\"display:inline-block;margin-top:10px;text-decoration:underline;color:inherit\">Privacy policy ↗</a>\n</section>\n        <div class=\"ndc-contact-bottom\">\n          <span>Ready to get started on your own?</span><a href=\"../index.html#access\">Get the extension ↗</a><a href=\"../index.html#pricing\">Compare plans ↗</a><a href=\"../customer-panel.html\">Customer portal ↗</a>\n        </div>\n      </div>\n    </section>";}select("info",button);};
       const logout=$("logout");logout.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg><span>Log out</span>';
     }
-    const nav=document.createElement("nav");nav.id="apkBottomNav";nav.setAttribute("aria-label","App navigation");nav.hidden=true;nav.innerHTML='<button id="apkHomeTab" type="button" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>Home</button><button id="apkInventoryTab" type="button"><svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Inventory</button><button id="apkReportsTab" type="button"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v18h17M8 16v-5m5 5V7m5 9V4"/></svg>Reports</button><button id="apkAccountsTab" type="button" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h5"/></svg>Accounts</button><button id="apkAccountTab" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>Account</button>';document.body.append(nav); if(!apkShell)nav.hidden=true;
+    const nav=document.createElement("nav");nav.id="apkBottomNav";nav.setAttribute("aria-label","App navigation");nav.hidden=true;nav.innerHTML='<button id="apkHomeTab" type="button" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>Home</button><button id="apkInventoryTab" type="button"><svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Inventory</button><button id="apkReportsTab" type="button"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v18h17M8 16v-5m5 5V7m5 9V4"/></svg>Reports</button><button id="apkAccountTab" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>Account</button>';document.body.append(nav); if(!apkShell)nav.hidden=true;
     $("apkHomeTab").onclick=()=>{if(apkTab!=="home"){showWorkspace();window.scrollTo(0,0);animateApkView();}};
     $("apkInventoryTab").onclick=()=>{if(apkTab!=="inventory" || $("apkReportsTab").getAttribute("aria-busy")==="true")void showInventory();};
     $("apkReportsTab").onclick=()=>{if(apkTab!=="reports" || $("apkInventoryTab").getAttribute("aria-busy")==="true")void showInventory("reports");};
-    $("apkAccountsTab").onclick=()=>{if(apkTab!=="accounts")void showBusinessAccounts();};
     $("apkAccountTab").onclick=()=>{if(apkTab!=="account"){apkShowAccount();animateApkView();}};
     $("apkDealerShortcut").hidden=true;
     $("apkSettings").onclick=async()=>{if(await ensureActiveSession())await showSettings();};
@@ -645,17 +642,6 @@
     applyEmployeeUiPermissions(user);
     
     apkInit();apkProfile=user||null;
-    for (const id of ["apkAccountsTab","desktopAccountsTab"]) {
-      const tab = $(id);
-      if (!tab) continue;
-      tab.hidden = !canManageAccounts(user);
-      tab.style.removeProperty("display");
-      const restricted = !!user && !canManageAccounts(user);
-      tab.dataset.restricted = String(restricted);
-      tab.title = "Open VaultSphere";
-      tab.setAttribute("aria-label", "Accounts — Open VaultSphere");
-    }
-    if (!canManageAccounts(user)) { businessAccounts?.reset(); if(apkTab==="accounts")showWorkspace(); }
     updateMainIdPolicyNotice(user);
     const u=apkProfile||{};
     $("apkName").textContent=u.name||u.username||"—";
@@ -738,8 +724,6 @@
   function apkSelect(tab) {
     
     apkInit();apkTab=tab;
-    if(tab!=="accounts")businessAccounts?.hide();
-    $("apkAccountsTab").setAttribute("aria-current",tab==="accounts"?"page":"false");
     $("apkAccount").hidden=tab!=="account";
     $("apkStats").hidden=tab!=="home" || !!apkProfile?.isSubUser;
     $("apkEmployeeStats").hidden=tab!=="home" || !apkProfile?.isSubUser;
@@ -753,7 +737,7 @@
     if (apkShell) return;
     const account = $("settingsToggle");
     account.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account';
-    for (const [id,key] of [["desktopHomeTab","home"],["desktopInventoryTab","inventory"],["desktopReportsTab","reports"],["desktopAccountsTab","accounts"],["settingsToggle","account"]]) {
+    for (const [id,key] of [["desktopHomeTab","home"],["desktopInventoryTab","inventory"],["desktopReportsTab","reports"],["settingsToggle","account"]]) {
       const el = $(id); if (!el) continue;
       if (view === key) el.setAttribute("aria-current","page"); else el.removeAttribute("aria-current");
     }
@@ -788,7 +772,6 @@
     try { if (!(await ensureActiveSession()) || sequence !== navSequence) return; }
     finally { if (sequence === navSequence) tab?.removeAttribute("aria-busy"); }
     try {
-      businessAccounts?.hide();
       if (!window.NdcInventory?.create) throw new Error("Inventory workspace unavailable. Refresh the application.");
       if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request, canManageGrn: () => !apkProfile?.isSubUser || apkProfile.permissions?.grnManagement === true, canManageAccessories: () => canManageAccessories(apkProfile), withLoadingBarrier });
       apkInit();
@@ -810,15 +793,6 @@
       else void workspaceDialog(error.message, {title:"Inventory"});
     }
   }
-  async function showBusinessAccounts(customerId){
-    if (!canManageAccounts(apkProfile)) return;
-    if (customerId) {
-      await workspaceDialog("Open VaultSphere from Accounts to record payments. Customer-specific payment links are not available here yet.", {title:"Record payment in VaultSphere",confirmLabel:"OK"});
-      return;
-    }
-    if (!await ensureActiveSession()) return;
-    window.location.assign("https://vaultsphere.nextdimensioncustoms.in/");
-  }
   function apkShowAccount(){
     ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
     inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
@@ -838,8 +812,8 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { businessAccounts?.reset(); businessAccounts?.root.remove(); businessAccounts=null; ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy"); if ($("desktopHomeTab")) $("desktopHomeTab").hidden = true; desktopNav(""); inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopReportsTab")) $("desktopReportsTab").hidden=true; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
-  function showApp() { if ($("desktopHomeTab")) $("desktopHomeTab").hidden = false; desktopNav((apkTab === "inventory" || apkTab === "reports" || apkTab === "accounts") ? apkTab : apkTab === "home" ? "home" : "account"); if ($("desktopReportsTab")) $("desktopReportsTab").hidden=false; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = false; apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate(); if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else if(apkProfile)void apkRefreshStatistics(); }
+  function showLogin() { ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy"); if ($("desktopHomeTab")) $("desktopHomeTab").hidden = true; desktopNav(""); inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopReportsTab")) $("desktopReportsTab").hidden=true; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showApp() { if ($("desktopHomeTab")) $("desktopHomeTab").hidden = false; desktopNav((apkTab === "inventory" || apkTab === "reports") ? apkTab : apkTab === "home" ? "home" : "account"); if ($("desktopReportsTab")) $("desktopReportsTab").hidden=false; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = false; apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate(); if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else if(apkProfile)void apkRefreshStatistics(); }
   let configuredManufacturer = "";
   const branchSelect=document.createElement("select");branchSelect.id="customerBranchId";const branchLabel=document.createElement("label");branchLabel.textContent="Branch";branchLabel.append(branchSelect);branchSelect.add(new Option("HO",""));branchLabel.className="customer-field full";branchLabel.htmlFor="customerBranchId";$("ndcSmartScanCustomerHost").after(branchLabel);
   const customerAccessories=window.NdcAccessories?.customerPicker({request,branchSelect,host:$("customerForm")});
@@ -1577,7 +1551,7 @@
       const data = pendingAccessoryCustomer?{customer:pendingAccessoryCustomer.customer}:await request(id ? `/api/upload-portal/customers/${id}` : "/api/upload-portal/customers", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body });
       if(!id&&customerAccessories){try{if(pendingAccessoryCustomer)await customerAccessories.retry();else if(accessorySelection)await customerAccessories.save(data.customer,accessorySelection);customerAccessories.clearPending();}catch(error){status($("createStatus"),"Customer saved, accessories not confirmed: "+error.message+". Retry the same sale, or continue and check View / Add Accessories before adding again.","error");customerAccessories.allowSkip(()=>$("customerForm").requestSubmit());return;}}
       if (!id && customerSmartScan?.hasFiles()) { const attached = await customerSmartScan.afterCreate(data.customer._id, { request, prepareUploadFile }); if (!attached.success) { status($("createStatus"), "Customer was created, but attachments failed. Retry them above; do not submit again.", "error"); return; } customerSmartScan.clear(); }
-      $("customerDialog").close(); if (id && (businessAccounts?.root&&!businessAccounts.root.hidden || inventoryWorkspace?.root&&!inventoryWorkspace.root.hidden)) { if(businessAccounts?.root&&!businessAccounts.root.hidden) await showBusinessAccounts(String(id)); } else { if(id) await openCustomer(id); else await openCustomer(data.customer._id); await searchCustomers($("search").value); }
+      $("customerDialog").close();if(id)await openCustomer(id);else await openCustomer(data.customer._id);await searchCustomers($("search").value);
     } catch (error) { status($("createStatus"), error.message, "error"); }
     finally { button.disabled = false; }
     };
@@ -2625,7 +2599,7 @@
       }
       pendingCloseHost = host;
       $("discardChangesDialog").showModal();
-    }); controls.append(edit, close);if(canManageAccounts(apkProfile)&&customer.customerPurpose!=="document-upload"){const receipt=document.createElement("button");receipt.type="button";receipt.className="secondary customer-payment-action";receipt.textContent="Record payment";receipt.onclick=async()=>{if(hasUnsavedEditorChanges(host)&&!await workspaceDialog("Unsaved document changes will not be saved. Continue to Accounts?",{title:"Record payment",confirmLabel:"Continue",cancelLabel:"Cancel"}))return;await showBusinessAccounts(String(customer._id));};controls.append(receipt);} head.append(titleBlock, controls); host.append(head);
+    }); controls.append(edit, close); head.append(titleBlock, controls); host.append(head);
     const fields = document.createElement("div"); fields.className = "customer-fields"; const savedAddress = [["House number", customer.houseNumber], ["Building", customer.buildingName], ["Street", customer.street], ["Village / town", customer.villageTown], ["Landmark", customer.landmark], ["Locality", customer.locality], ["Colony", customer.colony], ["Post office", customer.postOffice], ["State", customer.stateName || "Telangana"], ["District", customer.districtName], ["Pincode", customer.pincode], ["Mandal / taluka", customer.talukaName]].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join(", "); [["Address", savedAddress || customer.address], ["Date of birth", customer.dateOfBirth], ["Gender", customer.gender], ["Invoice", customer.invoiceNumber], ["Special number", customer.specialNumberSelection], ["Engine number", customer.engineNumber], ["Father / C/O / S/O", customer.careOfName], ["Mobile", customer.mobileNumber], ["PAN", customer.panNumber], ["Owner category", customer.ownerCategoryName], ["On-road price (ORP)", customer.onRoadPrice], ["Cash or finance", customer.paymentMode], ["Financer", customer.financerName], ["Insurance type", customer.insuranceTypeName], ["Insurance company", customer.insuranceCompanyName], ["Insurance policy no.", customer.insurancePolicyNumber], ["Insurance start date", customer.insuranceStartDate], ["HP", customer.hp], ["Application no.", customer.applicationNumber],
       ...financeFields.map(field => [field.labels[0].querySelector(".customer-field-heading > span").textContent, customer[field.id]])
     ].forEach(([label, value]) => { if (value) { const span = document.createElement("span"); span.textContent = `${label}: ${value}`; fields.append(span); } }); host.append(fields);
