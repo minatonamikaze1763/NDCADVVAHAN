@@ -643,6 +643,7 @@
     
     apkInit();apkProfile=user||null;
     updateMainIdPolicyNotice(user);
+    const addFinancier=document.getElementById("addFinancierName");if(addFinancier)addFinancier.hidden=!user||user.isSubUser===true;
     const u=apkProfile||{};
     $("apkName").textContent=u.name||u.username||"—";
     const photo=typeof u.profilePhoto==="string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(u.profilePhoto)?u.profilePhoto:null;
@@ -1152,7 +1153,26 @@
   let financierLoadSeq=0, savedFinancierName="";
   const financierStatus=document.createElement("span"),financierRetry=document.createElement("button");
   financierStatus.className="muted";financierStatus.setAttribute("role","status");financierRetry.type="button";financierRetry.className="secondary";financierRetry.textContent="Reload financiers";financierRetry.hidden=true;
-  $("financerField").append(financierStatus,financierRetry);
+  const addFinancierButton=document.createElement("button");
+  addFinancierButton.type="button";addFinancierButton.id="addFinancierName";
+  addFinancierButton.className="secondary";addFinancierButton.textContent="+ Add finance company";
+  addFinancierButton.hidden=!apkProfile||apkProfile.isSubUser===true;
+  addFinancierButton.style.cssText="margin-top:7px;min-height:36px;width:auto;max-width:100%;font-weight:650";
+  $("financerField").append(financierStatus,financierRetry,addFinancierButton);
+  addFinancierButton.onclick=async()=>{
+    if(!apkProfile||apkProfile.isSubUser===true)return;
+    const value=window.prompt("New finance company name (2–100 characters):");
+    if(value===null)return;
+    const name=value.trim().replace(/\s+/g," ");
+    if(name.length<2||name.length>100){financierStatus.textContent="Enter a name between 2 and 100 characters.";return;}
+    addFinancierButton.disabled=true;
+    try{
+      const saved=await request("/api/upload-portal/financiers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name})});
+      await loadFinancierOptions(saved.name,saved.name);
+      financierStatus.textContent="Finance company added and available to linked VaultSphere workspaces after refresh.";
+    }catch(error){financierStatus.textContent=error.message||"Unable to add finance company.";}
+    finally{addFinancierButton.disabled=false;}
+  };
   async function loadFinancierOptions(saved="",previous="") {
     const seq=++financierLoadSeq,session=token,select=$("financerName");savedFinancierName=saved;
     select.replaceChildren(new Option("Loading financiers…",""));financierStatus.textContent="Loading finance-company ledgers…";financierRetry.hidden=true;
@@ -1160,8 +1180,9 @@
     try {
       const data=await request("/api/upload-portal/financiers",{cache:"no-store"});if(seq!==financierLoadSeq||!session||token!==session)return;
       if(!Array.isArray(data.financiers))throw Error("Invalid financier catalogue");
+      addFinancierButton.hidden=!data.canManage||!apkProfile||apkProfile.isSubUser===true;
       select.replaceChildren(new Option("Select financer",""));for(const name of data.financiers)if(typeof name==="string"&&name)select.add(new Option(name,name));retainSaved();select.value=previous||saved;if(!select.value&&saved)select.value=saved;
-      financierStatus.textContent=data.financiers.length?"":"No active finance company ledgers. Ask your administrator to add one under Accounts → Receivables → Finance companies.";financierRetry.hidden=!!data.financiers.length;
+      financierStatus.textContent=data.financiers.length?"":"No finance companies found. Ask your dealership administrator to add one here.";financierRetry.hidden=!!data.financiers.length;
     } catch {
       if(seq!==financierLoadSeq||token!==session)return;
       select.replaceChildren(new Option("Financiers unavailable — reload",""));retainSaved();select.value=saved;financierStatus.textContent="Unable to load finance-company ledgers. Reload to try again.";financierRetry.hidden=false;
