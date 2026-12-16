@@ -648,12 +648,12 @@
     for (const id of ["apkAccountsTab","desktopAccountsTab"]) {
       const tab = $(id);
       if (!tab) continue;
-      tab.hidden = true;
-      tab.style.setProperty("display", "none", "important");
+      tab.hidden = !canManageAccounts(user);
+      tab.style.removeProperty("display");
       const restricted = !!user && !canManageAccounts(user);
       tab.dataset.restricted = String(restricted);
-      tab.title = "Accounts — Under Development";
-      tab.setAttribute("aria-label", "Accounts (under development)");
+      tab.title = "Open VaultSphere";
+      tab.setAttribute("aria-label", "Accounts — Open VaultSphere");
     }
     if (!canManageAccounts(user)) { businessAccounts?.reset(); if(apkTab==="accounts")showWorkspace(); }
     updateMainIdPolicyNotice(user);
@@ -811,10 +811,13 @@
     }
   }
   async function showBusinessAccounts(customerId){
-    // Temporary maintenance gate shared by navigation and customer payment shortcuts.
-    // Do not create, render, or request the Accounts workspace while it is under development.
-    if (!apkProfile) return;
-    await workspaceDialog("The Accounts module is currently under development and temporarily unavailable. It will be available once development and testing are complete.", {title:"Accounts — Under Development",confirmLabel:"OK"});
+    if (!canManageAccounts(apkProfile)) return;
+    if (customerId) {
+      await workspaceDialog("Open VaultSphere from Accounts to record payments. Customer-specific payment links are not available here yet.", {title:"Record payment in VaultSphere",confirmLabel:"OK"});
+      return;
+    }
+    if (!await ensureActiveSession()) return;
+    window.location.assign("https://vaultsphere.nextdimensioncustoms.in/");
   }
   function apkShowAccount(){
     ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
