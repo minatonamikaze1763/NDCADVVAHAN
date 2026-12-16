@@ -824,7 +824,7 @@
     $("apkEmployeeSection").hidden=!u.isSubUser;
     $("apkEmployeeStats").hidden=!u.isSubUser || apkTab!=="home";
     $("apkStats").hidden=u.isSubUser || apkTab!=="home";
-    const labels={createCustomers:"Create customers",editCustomers:"Edit customer details",uploadDocuments:"Upload documents",deleteDocuments:"Delete documents",exportExcel:"Export Excel",printDocuments:"Print invoice / delivery challan",grnManagement:"GRN MANAGEMENT",cancelSale:"Cancel Sale",deleteVehicles:"Delete vehicles",accountsManagement:"Accounts Management"};
+    const labels={createCustomers:"Create customers",editCustomers:"Edit customer details",uploadDocuments:"Upload documents",deleteDocuments:"Delete documents",exportExcel:"Export Excel",printDocuments:"Print invoice / delivery challan",grnManagement:"GRN MANAGEMENT",cancelSale:"Cancel Sale",deleteVehicles:"Delete vehicles"};
     $("apkRights").replaceChildren(...Object.entries(labels).map(([key,label])=>{
       const denied=["grnManagement","cancelSale","deleteVehicles","accountsManagement"].includes(key) ? (u.isSubUser===true && u.permissions?.[key]!==true) : u.permissions?.[key]===false;
       const row=document.createElement("div");row.className="apk-right-row";if(denied)row.dataset.denied="";
