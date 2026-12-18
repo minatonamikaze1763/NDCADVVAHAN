@@ -31,9 +31,9 @@
   function fallback() {
     unlock(STORE);
     if (heading) heading.textContent = "Latest release — v" + fallbackVersion;
-    if (badge) badge.textContent = fallbackVersion;
+    if (badge) badge.textContent = "Unverified";
     if (releaseDownload) releaseDownload.textContent = "Download Extension";
-    if (status) status.textContent = "Download from Chrome Web Store";
+    if (status) status.textContent = "Published version not verified";
     if (description) description.textContent = "VAHAN NDC TOOL v5.7.14 — extension release information.";
     if (note) note.textContent = "Showing saved release information. Check the Chrome Web Store for the currently published version.";
   }
@@ -43,8 +43,9 @@
     .then(data => {
       if (!data.success || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(data.latestVersion)) throw new Error("Invalid release");
       if (heading) heading.textContent = "What's new in v" + data.latestVersion;
-      if (badge) badge.textContent = data.latestVersion;
-      if (releaseDownload) releaseDownload.textContent = "Download v" + data.latestVersion;
+      const published = typeof data.chromeStoreVersion === "string" && /^\d+\.\d+\.\d+(?:\.\d+)?$/.test(data.chromeStoreVersion) ? data.chromeStoreVersion : "";
+      if (badge) badge.textContent = published || "Unverified";
+      if (releaseDownload) releaseDownload.textContent = "Open Chrome Web Store";
       const heroVersion = document.querySelector(".ndc-hero-version");
       if (heroVersion) {
         for (const element of heroVersion.querySelectorAll("strong, b")) {
@@ -100,9 +101,9 @@
       const available = data.download?.available === true && data.download?.status === "available" &&
         data.chromeStoreVersion === data.latestVersion &&
         data.download?.url === "https://chromewebstore.google.com/detail/vahan-ndc-tool/omohbolpkkehdkgifcdmpbhmfeegijea";
-      if (status) status.textContent = "Download from Chrome Web Store";
-      if (note) note.textContent = available ? "Version " + data.latestVersion + " is verified and available in the Chrome Web Store." : "Check the Chrome Web Store for the currently published version.";
-      if (releaseDownload) releaseDownload.textContent = "Download Extension";
+      if (status) status.textContent = available ? "Available on Chrome Web Store" : published && published !== data.latestVersion ? "Latest announced release not yet verified as published" : "Release availability not verified";
+      if (note) note.textContent = available ? "Version " + data.latestVersion + " is verified and available in the Chrome Web Store." : published ? "Announced release: v" + data.latestVersion + ". Reported Chrome Web Store version: v" + published + ". Check the store before installing." : "Published version could not be verified. Check the Chrome Web Store.";
+      if (releaseDownload) releaseDownload.textContent = published ? "Download published v" + published : "Open Chrome Web Store";
       unlock(STORE);
     }).catch(fallback);
 })();
