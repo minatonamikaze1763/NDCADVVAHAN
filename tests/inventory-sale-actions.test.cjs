@@ -27,6 +27,20 @@ test("Inventory and Reports render permitted linked sale actions in paired order
    actions.querySelector(".inv-reverse-sale").onclick();assert.deepEqual(calls,[vehicle.id]);
  }
 });
+test("Sold by column identifies the creator on both stock and report preview tables",()=>{
+  for(const name of ["invRows","irRows"]){
+    const {context,node}=makeContext(),tbody=node("tbody");tbody.id=name;
+    const sold={...vehicle,soldBy:"sales.operator"};
+    const available={...vehicle,id:"vehicle-2",status:"available",soldBy:""};
+    context.renderRows(tbody,{vehicles:[sold,available],limit:10},1);
+    const soldCell=tbody.children[0].children.find(cell=>cell.dataset.label==="Sold by");
+    const availableCell=tbody.children[1].children.find(cell=>cell.dataset.label==="Sold by");
+    assert.equal(soldCell?.textContent,"sales.operator");
+    assert.equal(availableCell?.textContent,"");
+  }
+  assert.match(source,/<th>Customer name<\\/th><th>Sold by<\\/th>/);
+});
+
 test("permission denied, available stock or missing linked sale never exposes Reverse sale; cached rows respond to permission changes",()=>{
  const {context,node}=makeContext(false);const tbody=node("tbody");tbody.id="irRows";context.renderRows(tbody,{vehicles:[vehicle,{...vehicle,id:"stock",status:"available"},{...vehicle,id:"unlinked",customer:null}],limit:10},1);
  for(const row of tbody.children)assert.equal(row.querySelector(".inv-reverse-sale"),null);
