@@ -38,7 +38,7 @@ test("Sold by column identifies the creator on both stock and report preview tab
     assert.equal(soldCell?.textContent,"sales.operator");
     assert.equal(availableCell?.textContent,"");
   }
-  assert.match(source,/<th>Customer name<\\/th><th>Sold by<\\/th>/);
+  assert.match(source,/<th>Customer name<\/th><th>Sold by<\/th>/);
 });
 
 test("permission denied, available stock or missing linked sale never exposes Reverse sale; cached rows respond to permission changes",()=>{
