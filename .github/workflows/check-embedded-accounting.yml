@@ -1,0 +1,31 @@
+name: Embedded Cloud Accounting UI Checks
+on:
+  push:
+    paths:
+      - 'upload/business-accounts.js'
+      - 'upload/business-accounts.css'
+      - 'upload/upload.js'
+      - 'upload/index.html'
+      - 'tests/accounts-navigation.test.cjs'
+      - 'tests/accounts-ui.test.cjs'
+      - '.github/workflows/check-embedded-accounting.yml'
+  pull_request:
+    paths:
+      - 'upload/business-accounts.js'
+      - 'upload/business-accounts.css'
+      - 'upload/upload.js'
+      - 'upload/index.html'
+      - 'tests/accounts-navigation.test.cjs'
+      - 'tests/accounts-ui.test.cjs'
+jobs:
+  accounting-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check upload/business-accounts.js
+      - run: node --check upload/upload.js
+      - run: node --test tests/accounts-navigation.test.cjs tests/accounts-ui.test.cjs
