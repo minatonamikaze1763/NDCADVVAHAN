@@ -4,7 +4,7 @@
  const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
  const button=(txt,fn)=>{const b=el("button","ndc-table-button",txt);b.type="button";b.onclick=fn;return b;};
  const value=c=>c?.dataset.sortValue??c?.textContent.trim()??"";
- const serial=/^(?:s\.?\s*no\.?|sr\.?\s*no\.?|#|row no\.?|serial(?: no\.?)?)$/i;
+ const serial=/^(?:no\.?|row number|serial number|s\.?\s*no\.?|sr\.?\s*no\.?|#|row no\.?|serial(?: no\.?)?)$/i;
  const action=/^(?:actions?|options?|manage)$/i;
  const dateHeader=/date|created|updated|received on|sold on/i;
  function date(v){const m=v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:\s|$)/);if(m){const d=new Date(+m[3],+m[2]-1,+m[1]);return d.getFullYear()===+m[3]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[1]?d.getTime():NaN;}return /\d{4}/.test(v)?Date.parse(v):NaN;}
@@ -15,6 +15,7 @@
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&popup){const a=popup.anchor;close();a.focus();e.stopPropagation();}},true);
  window.addEventListener("resize",close);window.addEventListener("scroll",e=>{if(popup&&!popup.panel.contains(e.target))close();},true);
  function attach(t){
+  const dateFilters=t.closest("[data-ndc-date-filters]")?.dataset.ndcDateFilters!=="off";
   if(states.has(t)||t.closest("[data-ndc-table-exclude]")||!t.tHead||t.tHead.rows.length!==1||t.tBodies.length!==1)return;
   const head=t.tHead.rows[0],body=t.tBodies[0],headers=[...head.cells];if(!headers.length||headers.some(c=>c.colSpan!==1||c.rowSpan!==1))return;
   const names=headers.map(value),existingSerial=names.findIndex(n=>serial.test(n)),dateCols=names.map((n,i)=>dateHeader.test(n)?i:-1).filter(i=>i>=0);
@@ -33,11 +34,12 @@
     if(node.matches("section,dialog,main"))break;
   }return null;}
   let remote=!!sourcePager();
+  const rowOffset=()=>remote?Math.max(0,Number(t.closest("[data-ndc-row-offset]")?.dataset.ndcRowOffset)||0):0;
   const toolbar=el("div","ndc-table-toolbar"),footer=el("div","ndc-table-footer"),search=el("input","ndc-table-search");search.type="search";search.placeholder="Search table…";search.setAttribute("aria-label","Search all table columns");
   const size=el("select");size.setAttribute("aria-label","Rows per page");for(const n of ["10","25","50","All"])size.add(new Option(n,n));const count=el("span","ndc-table-count");let page=1,sort=-1,dir=1;const filters=new Map();
   const from=el("input"),to=el("input"),dateCol=el("select");from.type=to.type="date";from.setAttribute("aria-label","From date");to.setAttribute("aria-label","To date");dateCol.setAttribute("aria-label","Date column");for(const i of dateCols)dateCol.add(new Option(names[i],String(i)));
   const label=(txt,node)=>{const l=el("label","ndc-table-field",txt);l.append(node);return l;};
-  size.classList.add("ndc-table-page-size");const sizeField=label("Rows per page",size);sizeField.classList.add("ndc-table-size-field");toolbar.append(search,sizeField);if(dateCols.length)toolbar.append(label("Date field",dateCol),label("From",from),label("To",to));
+  size.classList.add("ndc-table-page-size");const sizeField=label("Rows per page",size);sizeField.classList.add("ndc-table-size-field");toolbar.append(search,sizeField);if(dateFilters&&dateCols.length)toolbar.append(label("Date field",dateCol),label("From",from),label("To",to));
   const reset=button("Reset filters",()=>{search.value=from.value=to.value="";filters.clear();sort=-1;page=1;apply();});toolbar.append(reset);
   let exportRows=[];
   const csvCell=v=>{let text=String(v??"");if(/^[\s\u0000-\u001f]*[=+@-]/.test(text)&&! /^-?\d+(?:\.\d+)?$/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};
@@ -45,7 +47,7 @@
    apply();
    const cols=names.map((name,i)=>({name,i})).filter(({name,i})=>name&&!action.test(name)&&!headers[i].hasAttribute("data-no-export")&&!headers[i].hidden);
    const autoSerial=existingSerial<0&&!t.tFoot;
-   const lines=[[...(autoSerial?["#"]:[]),...cols.map(c=>c.name)],...exportRows.map((row,index)=>[...(autoSerial?[index+1]:[]),...cols.map(c=>{const td=cell(row,c.i);return td?.dataset.exportValue??td?.innerText?.trim()??td?.textContent?.trim()??"";})])];
+   const lines=[[...(autoSerial?["#"]:[]),...cols.map(c=>c.name)],...exportRows.map((row,index)=>[...(autoSerial?[index+1+rowOffset()]:[]),...cols.map(c=>{if(c.i===existingSerial)return index+1+rowOffset();const td=cell(row,c.i);return td?.dataset.exportValue??td?.innerText?.trim()??td?.textContent?.trim()??"";})])];
    const csv="\uFEFF"+lines.map(row=>row.map(csvCell).join(",")).join("\r\n");
    const title=t.dataset.exportName||t.caption?.textContent||t.closest("section")?.querySelector("h1,h2,h3")?.textContent||"ndc-table";
    const filename=title.trim().replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,80)||"ndc-table";
@@ -71,13 +73,13 @@
   function apply(){
    if(!t.isConnected)return;const source=sourcePager();remote=!!source;sizeField.hidden=remote;footer.hidden=remote;prev.hidden=next.hidden=remote;if(source)source.classList.add("ndc-table-source-pager");const all=t.getAttribute("aria-busy")==="true"?[]:rows().filter(r=>!r.classList.contains("inv-report-skeleton-row"));for(const r of all){if(!originalHidden.has(r))originalHidden.set(r,r.hidden);if(existingSerial<0&&!t.tFoot&&!r.querySelector("[data-ndc-serial]")){const c=el("td","ndc-table-serial");c.dataset.ndcSerial="";r.prepend(c);}}
    const query=search.value.trim().toLowerCase(),lo=from.value?new Date(from.value+"T00:00:00").getTime():-Infinity,hi=to.value?new Date(to.value+"T23:59:59.999").getTime():Infinity;
-   let matched=all.filter(r=>!originalHidden.get(r)&&(!query||r.textContent.toLowerCase().includes(query))&&[...filters].every(([i,set])=>set.has(value(cell(r,i))))&&(!(from.value||to.value)||(()=>{const d=date(value(cell(r,+dateCol.value)));return d>=lo&&d<=hi;})()));
+   let matched=all.filter(r=>!originalHidden.get(r)&&(!query||r.textContent.toLowerCase().includes(query))&&[...filters].every(([i,set])=>set.has(value(cell(r,i))))&&(!dateFilters||!(from.value||to.value)||(()=>{const d=date(value(cell(r,+dateCol.value)));return d>=lo&&d<=hi;})()));
    if(sort>=0)matched.sort((a,b)=>dir*compare(value(cell(a,sort)),value(cell(b,sort)),dateCols.includes(sort)));
    exportRows=matched;exportButton.disabled=!matched.length;exportButton.title=remote?"Export matching rows from the currently loaded page":"Export all matching rows across local pages";exportButton.textContent=remote?"Export loaded CSV":"Export CSV";
    const n=remote||size.value==="All"?Math.max(1,matched.length):+size.value,max=Math.max(1,Math.ceil(matched.length/n));page=Math.max(1,Math.min(page,max));const start=(page-1)*n,visible=new Set(matched.slice(start,start+n));
    for(const r of all){const hidden=!visible.has(r);if(r.hidden!==hidden)r.hidden=hidden;}
-   matched.forEach((r,i)=>{const c=existingSerial<0?r.querySelector("[data-ndc-serial]"):cell(r,existingSerial);if(c&&(!remote||existingSerial<0)&&!c.querySelector("input,button")&&c.textContent!==String(i+1))c.textContent=String(i+1);});
-   if(sort>=0){const ordered=[...matched,...all.filter(r=>!matched.includes(r))];if(ordered.some((r,i)=>r!==all[i]))for(const r of ordered)body.append(r);}
+   matched.forEach((r,i)=>{const c=existingSerial<0?r.querySelector("[data-ndc-serial]"):cell(r,existingSerial);if(c&&!c.querySelector("input,button")&&c.textContent!==String(rowOffset()+i+1))c.textContent=String(rowOffset()+i+1);});
+   {const ordered=[...matched,...all.filter(r=>!matched.includes(r))];if(ordered.some((r,i)=>r!==all[i]))for(const r of ordered)body.append(r);}
    headers.forEach((h,i)=>{if(i===sort)h.setAttribute("aria-sort",dir===1?"ascending":"descending");else h.removeAttribute("aria-sort");});for(const [i,b] of filterButtons)b.classList.toggle("active",filters.has(i));
    count.textContent=(matched.length?start+1:0)+"–"+Math.min(start+n,matched.length)+" of "+matched.length+" records";prev.disabled=page===1;next.disabled=page===max;
   }
