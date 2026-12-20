@@ -331,7 +331,7 @@
           if(data.rows.length&&profile()?.permissions?.printDocuments!==false)actions.append(button("Preview / print price list",()=>printPrices(data.rows,data.dealer,period)));
           summary.append(heading,actions);result.replaceChildren(summary);
           if(!data.rows.length){result.append(el("p","No price revisions match the selected filters.","sale-history-empty"));return;}
-          result.append(table(["Model","Variant","Effective from","Effective until","Cash ORP","Finance ORP","Charge breakdown","Revised by"],data.rows.map(r=>[r.model,r.variant,dateTime(r.effectiveFrom),r.effectiveTo?dateTime(r.effectiveTo):el("span","Current","sale-status is-good"),money(totalPrice(r,"Cash")),money(totalPrice(r)),priceChargeDetails(r),r.updatedBy||"—"])));
+          result.dataset.ndcDateFilters="off";result.append(table(["Model","Variant","Effective from","Effective until","Cash ORP","Finance ORP","Charge breakdown","Revised by"],data.rows.map(r=>[r.model,r.variant,dateTime(r.effectiveFrom),r.effectiveTo?dateTime(r.effectiveTo):el("span","Current","sale-status is-good"),money(totalPrice(r,"Cash")),money(totalPrice(r)),priceChargeDetails(r),r.updatedBy||"—"])));
         }catch(e){if(n===ticket)result.replaceChildren(el("p",e.message),button("Retry",search));}
       }
       const apply=button("Apply filters",search);apply.classList.replace("secondary","primary");
@@ -381,7 +381,7 @@
           const data=await api("/masters?page="+page);if(n!==ticket||seq!==sequence)return;
           host.replaceChildren();
           if(kind==="customers"){
-            host.append(el("h3","Customers master · Read only"),table(["Customer ID","Customer name","Mobile"],data.customers.map(c=>[c.customerCode,c.customer?.customerName||"—",c.customer?.mobileNumber||"—"])));
+            host.dataset.ndcRowOffset=String(page*50);host.append(el("h3","Customers master · Read only"),table(["Customer ID","Customer name","Mobile"],data.customers.map(c=>[c.customerCode,c.customer?.customerName||"—",c.customer?.mobileNumber||"—"])));
             const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>open(kind,page-1)),next=button("Next",()=>open(kind,page+1));prev.disabled=page===0;next.disabled=(page+1)*50>=data.total;pager.append(prev,el("span",data.total+" customers"),next);host.append(pager);return;
           }
           if(kind==="vehicle"){
@@ -490,7 +490,7 @@
           const headers=["Customer ID","Customer","Model","Status",completed?"Completed on":"Created on","ORP","Discount","Final price","Finance DD","Down payment","Finance charges (info)","Paid","Balance",completed?"Closed by":"Sales executive","Actions"];
           host.replaceChildren(totalsBlock(data.summary,data.total));
           if(completed&&canPrint)host.append(button("Print report page",()=>printReport(data.dockets,data.summary,data.total,(from.value||"All dates")+" — "+(to.value||"Present"))));
-          host.append(table(headers,data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,statusLabel(d.status),dateText(completed?d.closedAt:d.createdAt),money(d.pricing.orp??d.pricing.net),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),money(d.pricing.net-d.paid),completed?d.closedBy:d.createdBy,actions(d)])));
+          host.dataset.ndcDateFilters=dateFields.hidden?"on":"off";host.dataset.ndcRowOffset=String(p*50);host.append(table(headers,data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,statusLabel(d.status),dateText(completed?d.closedAt:d.createdAt),money(d.pricing.orp??d.pricing.net),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),money(d.pricing.net-d.paid),completed?d.closedBy:d.createdBy,actions(d)])));
           if(!data.dockets.length)host.append(el("p","No matching dockets."));
           const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>loadRows(p-1)),next=button("Next",()=>loadRows(p+1));prev.disabled=p===0;next.disabled=(p+1)*50>=data.total;pager.append(prev,el("span","Page "+(p+1)+" · "+data.total+" records"),next);host.append(pager);
         }catch(e){if(seq===sequence&&requestId===latest)host.replaceChildren(el("p",e.message),button("Retry",()=>loadRows(p,recover)));}
