@@ -270,3 +270,23 @@ body:has(.sale-workspace:not([hidden])) .workspace-use-section,body:has(.sale-wo
 .sale-themed .sale-master-editor .sale-actions{justify-content:flex-end;padding-top:4px}
 @media(max-width:900px){.sale-themed .sale-master-sections{grid-template-columns:1fr}}
 @media(max-width:480px){.sale-themed .sale-master-fields,.sale-themed .sale-master-totals,.sale-themed .sale-master-section:last-child .sale-master-charge{grid-template-columns:1fr}.sale-themed .sale-master-section{padding:12px}}
+
+
+/* Historical price reports: compact filters and bounded, expandable breakdowns. */
+#appView .sale-themed .sale-history-filters{display:grid;grid-template-columns:repeat(2,minmax(120px,1fr)) repeat(2,minmax(150px,1.2fr)) auto;align-items:end;gap:12px}
+#appView .sale-themed .sale-history-filters>label{min-width:0;width:auto}
+#appView .sale-themed .sale-history-filters :is(input,select){width:100%;min-width:0}
+.sale-themed .sale-history-filter-actions{display:flex;gap:8px;align-items:center}
+#appView .sale-themed .sale-history-filter-actions button{width:auto;flex:none}
+.sale-themed .sale-history-summary{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.sale-themed .sale-history-summary h3{margin:0 0 4px}
+.sale-themed .sale-history-summary p{font-size:.78rem}
+.sale-themed .sale-history-results .sale-data-table td:is([data-label="Effective from"],[data-label="Effective until"],[data-label="Revised by"],[data-label="Variant"]){white-space:normal;overflow-wrap:anywhere}
+.sale-themed .sale-history-results .sale-data-table td[data-label="Charge breakdown"]{min-width:150px;max-width:280px;vertical-align:top}
+.sale-themed .sale-history-results .sale-price-details summary{white-space:normal}
+.sale-themed .sale-history-results .sale-price-charge-list{font-size:.75rem}
+.sale-themed .sale-history-results .sale-price-charge-list>div{gap:8px}
+.sale-themed .sale-history-empty{padding:24px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:center}
+@media(max-width:1100px){#appView .sale-themed .sale-history-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.sale-themed .sale-history-filter-actions{grid-column:1/-1;justify-content:flex-end}}
+@media(max-width:680px){.sale-themed .sale-history-results .sale-data-table td[data-label="Charge breakdown"]{min-width:0;max-width:none}.sale-themed .sale-history-summary{align-items:flex-start}}
+@media(max-width:420px){#appView .sale-themed .sale-history-filters{grid-template-columns:1fr}}
