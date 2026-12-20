@@ -1602,8 +1602,8 @@
     try {
       await withLoadingBarrier("Loading customer creation form", "Please wait while the customer creation form loads.", async () => {
         if (!(await ensureActiveSession())) return;
-        if (customerSmartScan?.pendingCustomerId) {
-          status($("createStatus"), "Retry the pending customer document attachments before starting another customer.", "error");
+        if (customerSmartScan?.pendingCustomerId||pendingSaleCreation) {
+          status($("createStatus"), "Finish the pending document attachments in the existing customer form before starting another customer.", "error");
           return;
         }
         const settingsToken = token;
@@ -1639,8 +1639,8 @@
       button.disabled = false;
     }
   });
-  $("closeDialog").addEventListener("click", () => { if(customerAccessories?.pending){status($("createStatus"),"Customer saved. Retry accessories or choose Continue without retrying accessories.","error");return;} if (customerSmartScan?.pendingCustomerId && !customerSmartScan.attachmentsComplete) { status($("createStatus"), "Finish retrying the saved customer's document attachments before closing.", "error"); return; } if (!customerSmartScan?.pendingCustomerId) customerSmartScan?.clear(); $("customerDialog").close(); });
-  $("customerDialog").addEventListener("cancel", event => { if(customerAccessories?.pending){event.preventDefault();status($("createStatus"),"Customer saved. Retry accessories or choose Continue without retrying accessories.","error");return;} if (customerSmartScan?.pendingCustomerId && !customerSmartScan.attachmentsComplete) { event.preventDefault(); status($("createStatus"), "Finish retrying the saved customer's document attachments before closing.", "error"); } });
+  $("closeDialog").addEventListener("click", () => { if(customerAccessories?.pending){status($("createStatus"),"Customer saved. Retry accessories or choose Continue without retrying accessories.","error");return;} if (pendingSaleCreation||(customerSmartScan?.pendingCustomerId && !customerSmartScan.attachmentsComplete)) { status($("createStatus"), "Finish retrying the saved customer's document attachments before closing.", "error"); return; } if (!customerSmartScan?.pendingCustomerId) customerSmartScan?.clear(); $("customerDialog").close(); });
+  $("customerDialog").addEventListener("cancel", event => { if(customerAccessories?.pending){event.preventDefault();status($("createStatus"),"Customer saved. Retry accessories or choose Continue without retrying accessories.","error");return;} if (pendingSaleCreation||(customerSmartScan?.pendingCustomerId && !customerSmartScan.attachmentsComplete)) { event.preventDefault(); status($("createStatus"), "Finish retrying the saved customer's document attachments before closing.", "error"); } });
   $("customerDialog").addEventListener("close", () => { if (!customerSmartScan?.pendingCustomerId) customerSmartScan?.clear(); });
   $("keepEditing").addEventListener("click", () => {
     pendingCloseHost = null;
@@ -1713,7 +1713,7 @@
   };
   // One submit action creates the customer and its draft. Keep the legacy button inert and hidden.
   draftButton.remove();
-  let pendingSaleCreation=null;
+  let pendingSaleCreation=null,customerCreationRequestId=crypto.randomUUID();
   const saleDocumentInputs=[{id:"saleAddressProofFile",category:"address-proof",label:"Address proof"},{id:"salePanCardFile",category:"pan-card",label:"PAN card"}];
   const saleCreationRequired=()=>!editingCustomerId&&$("customerPurpose").value!=="document-upload"&&!!window.NdcDealerSales?.roles(apkProfile).sales;
   function syncRequiredSaleDocuments(){
@@ -1736,7 +1736,7 @@
     if(missing)throw Error("Attach required "+missing.label+" in the form or Smart Scan before creating the sale.");
     const attachments=[];
     for(const item of saleDocumentInputs){
-      const file=$(item.id)?.files?.[0];if(!file)continue;
+      const file=$(item.id)?.files?.[0],scanned=item.category==="address-proof"?customerSmartScan?.hasAddressProof?.():customerSmartScan?.hasPan?.();if(!file||scanned)continue;
       const prepared=await prepareUploadFile(file,item.category);
       if(prepared.size>400000)throw Error(item.label+" exceeds the 400 KB prepared-document limit.");
       attachments.push({...item,file,prepared,uploaded:false});
@@ -1772,6 +1772,7 @@
   }
   $("customerForm").addEventListener("reset",()=>{
     if(!pendingSaleCreation){for(const item of saleDocumentInputs){const control=$(item.id);if(control)control.value="";}}
+    if(!pendingSaleCreation)customerCreationRequestId=crypto.randomUUID();
     syncRequiredSaleDocuments();
   });
   $("customerForm").addEventListener("submit", async event => {
@@ -1806,7 +1807,7 @@
       if (!id && customerSmartScan?.pendingCustomerId) { pendingSaleCreation={customer:{_id:customerSmartScan.pendingCustomerId},attachments:[]};await completeNewSale(pendingSaleCreation);return; }
       const customerPurpose = $("customerPurpose").value || "tr-and-documents-upload";
       const customerData = { branchId:branchSelect.value, chassisNumber: id ? $("chassisNumber").value : chassisNumber, customerName: $("customerName").value, registrationNumber: $("registrationNumber")?.value.trim().toUpperCase() || "" };
-      if (!id) customerData.customerPurpose = customerPurpose;
+      if (!id){customerData.customerPurpose = customerPurpose;customerData.clientRequestId=customerCreationRequestId;}
       else if (editingCustomerPurpose === "document-upload" && customerPurpose === "tr-and-documents-upload") customerData.customerPurpose = customerPurpose;
       if(saleDraft)customerData.saleDraft=saleDraft;
       else if(strictSaleContext()&&customerPurpose!=="document-upload"&&matchedPriceMaster)customerData.priceSelection={masterId:matchedPriceMaster._id,...(matchedPriceMaster.updatedAt?{masterRevision:matchedPriceMaster.updatedAt}:{}),selected:[...selectedMasterCharges],...customerAmountInput()};
@@ -1823,6 +1824,7 @@
       if(!id&&customerAccessories&&!saleDraft){try{if(pendingAccessoryCustomer)await customerAccessories.retry();else if(accessorySelection)await customerAccessories.save(data.customer,accessorySelection);customerAccessories.clearPending();}catch(error){status($("createStatus"),"Customer saved, accessories not confirmed: "+error.message+". Retry the same sale, or continue and check View / Add Accessories before adding again.","error");customerAccessories.allowSkip(()=>$("customerForm").requestSubmit());return;}}
       if(!id&&saleDraft){
         pendingSaleCreation={customer:data.customer,attachments:saleAttachments};
+        $("customerFormSubmit").textContent="Finish sale document attachments";
         await completeNewSale(pendingSaleCreation);
         return;
       }
