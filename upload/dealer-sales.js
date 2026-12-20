@@ -285,11 +285,24 @@
             if(canPrint){a.append(button(d.status==="sold"?"Print docket":"Preview / print draft",()=>print(d)));for(const receipt of d.payments||[])a.append(button("Receipt "+money(receipt.amount),()=>print(d,receipt)));}
             if(accountsView&&rs.accounts&&d.status==="pending"&&!completed){
               if(d.paid<d.pricing.net)a.append(button("Receive payment",()=>{
-                const dialog=el("dialog",null,"sale-payment"),amount=input("number",((d.pricing.net-d.paid)/100).toFixed(2)),method=select(["Cash","UPI","Bank Transfer","Cheque","Card","Finance DD","Other"].map(x=>[x,x])),reference=input(),paymentRequestId=crypto.randomUUID(),msg=el("p");
+                const outstanding=d.pricing.net-d.paid;
+                const dialog=el("dialog",null,"sale-payment"),amount=input("number",""),method=select(["Cash","UPI","Bank Transfer","Cheque","Card","Finance DD","Other"].map(x=>[x,x])),reference=input(),paymentRequestId=crypto.randomUUID(),msg=el("p");
+                amount.required=true;amount.min="0.01";amount.max=(outstanding/100).toFixed(2);amount.step="0.01";amount.placeholder="Enter actual amount received";
+                reference.placeholder="Optional transaction reference (not amount)";
                 const close=button("Cancel",()=>dialog.close());
-                const submit=button("Record payment",async()=>{try{const result=await api("/dockets/"+d._id+"/payments","POST",{amount:amount.value,mode:method.value,reference:reference.value,requestId:paymentRequestId});dialog.close();await loadRows(p);if(canPrint)print(result.docket,result.payment);}catch(e){msg.textContent=e.message;}});
-                dialog.append(el("h3","Receive payment — "+d.customerCode),field("Amount (₹)",amount),field("Mode",method),field("Reference",reference),msg,submit,close);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
-              }));else a.append(button("Close sale",async()=>{if(confirm("Confirm fully settled sale?")){await api("/dockets/"+d._id+"/close","POST",{});await loadRows(p);}}));
+                let busy=false;
+                const submit=button("Record payment",async()=>{
+                  if(busy)return;
+                  const raw=amount.value.trim(),paise=Math.round(Number(raw)*100);
+                  if(!/^\d+(?:\.\d{1,2})?$/.test(raw)||!Number.isSafeInteger(paise)||paise<=0||paise>outstanding){msg.textContent="Enter the actual received amount, between ₹0.01 and "+money(outstanding);return;}
+                  if(!confirm("Record actual receipt of "+money(paise)+"? Remaining balance: "+money(outstanding-paise)))return;
+                  busy=true;submit.disabled=true;close.disabled=true;
+                  try{const result=await api("/dockets/"+d._id+"/payments","POST",{amount:raw,mode:method.value,reference:reference.value,requestId:paymentRequestId});dialog.close();await loadRows(p);if(canPrint)print(result.docket,result.payment);}catch(e){msg.textContent=e.message;}finally{busy=false;submit.disabled=false;close.disabled=false;}
+                });
+                submit.disabled=true;
+                amount.addEventListener("input",()=>{const raw=amount.value.trim(),n=Math.round(Number(raw)*100);const valid=/^\d+(?:\.\d{1,2})?$/.test(raw)&&Number.isSafeInteger(n)&&n>0&&n<=outstanding;submit.disabled=!valid||busy;msg.textContent=valid?"Balance after this payment: "+money(outstanding-n):"Enter the actual amount received.";});
+                dialog.append(el("h3","Receive payment — "+d.customerCode),el("p","Outstanding: "+money(outstanding)),field("Actual amount received (₹)",amount),field("Mode",method),field("Reference (optional)",reference),msg,submit,close);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();amount.focus();
+              }));else if(d.paid===d.pricing.net&&Array.isArray(d.payments)&&d.payments.reduce((sum,p)=>sum+p.amount,0)===d.pricing.net)a.append(button("Close sale",async()=>{if(confirm("Confirm fully settled sale?")){try{await api("/dockets/"+d._id+"/close","POST",{});await loadRows(p);}catch(e){alert(e.message);}}}));else a.append(el("span","Payment ledger mismatch — contact support."));
             }
             if(!a.childNodes.length)a.append(el("span","View only"));return a;
           };
