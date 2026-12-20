@@ -900,6 +900,15 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
         <input id="paymentRemarks" data-finance-field maxlength="500">
       </label>
 
+      <section id="saleRequiredAttachments" class="customer-field full" hidden aria-labelledby="saleRequiredAttachmentsTitle">
+        <h3 id="saleRequiredAttachmentsTitle">Required sale documents</h3>
+        <p class="sale-attachment-hint">Attach address proof and PAN before creating the customer and sale docket. Documents selected in Smart Scan also count. Any failed uploads can be retried here without creating another customer.</p>
+        <div class="sale-required-document-grid">
+          <label class="customer-field"><span class="customer-field-heading"><span>Address proof (required)</span><span class="required">Required</span></span><input id="saleAddressProofFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*"></label>
+          <label class="customer-field"><span class="customer-field-heading"><span>PAN card (required)</span><span class="required">Required</span></span><input id="salePanCardFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*"></label>
+        </div>
+        <p id="saleDocumentStatus" class="status" role="status" aria-live="polite"></p>
+      </section>
     </form>
     <footer class="customer-dialog-footer">
       <p id="createStatus" class="status" role="status" aria-live="polite"></p>
@@ -936,8 +945,8 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
   <script src="vehicle-report-ui.js?v=20261220-price-master-hotfix" defer></script>
   <script src="accessories-workspace.js?v=20261212-sale-gate" defer></script>
   <script src="inventory-workspace.js?v=20261212-sale-gate" defer></script>
-  <script src="dealer-sales.js?v=20261220-sale-discount" defer></script>
-  <script src="upload.js?v=20261220-sale-discount" defer></script>
+  <script src="dealer-sales.js?v=20261220-docket-one-step" defer></script>
+  <script src="upload.js?v=20261220-docket-one-step" defer></script>
   <script src="button-icons.js?v=20261212" defer></script>
 </body>
 </html>
