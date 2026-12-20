@@ -128,142 +128,49 @@
         else window.alert(error.message||"Unable to refresh customer details.");
         return;
       }
-      const dialog = makeDialog();
-      const q = suffix => dialog.querySelector("[data-vp-" + suffix + "]");
-      const isInvoice = type === "invoice";
-      q("title").textContent = isInvoice ? "Vehicle Tax Invoice" : "Vehicle Delivery Challan";
-      q("customer").textContent = customer.customerName || "Unknown customer";
-      q("vehicle").textContent = [customer.vehicleModel, customer.vehicleColor, customer.chassisNumber].filter(Boolean).join(" · ");
-      const address=[customer.houseNumber,customer.villageTown,customer.landmark,customer.districtName,customer.stateName,customer.pincode].filter(Boolean).join(", ");
-      if(address)addText(q("vehicle").parentElement,address);
-      if (isInvoice) q("amount").value = Number(customer.exShowroomPrice)>0 ? customer.exShowroomPrice : (Number(customer.invoiceAmount)>0?customer.invoiceAmount:"");
-      else {
-        q("amount").parentElement.remove();
-        q("gst-field").remove();
-        q("cess-field").remove();
-        q("confirm").nextElementSibling.textContent = "I have verified the vehicle, customer and delivery details.";
-        dialog.querySelector(".ndc-vehicle-print-foot").textContent = "Vehicle handover acknowledgement only. Refer to the separate tax invoice.";
-      }
-      q("hsn").textContent=text(customer.hsnCode)||"Not provided";
-      if (isInvoice) q("rate").textContent=configuredGst(customer.fuelType)===undefined?"Fuel classification missing":configuredGst(customer.fuelType)+"%";
-      q("reason-field").hidden = isInvoice;
-      q("state").value = savedStateCode(customer);
-      q("buyer-gstin").value=text(customer.buyerGstin || customer.gstin);
-      if(isInvoice)q("cess").value = text(customer.cessRate) || "0";
-      for(const key of ["state","buyer-gstin","reason","cess"]){const input=q(key);if(input)input.closest("label").hidden=true;}
-      // Delivery acknowledgements intentionally have no tax, price or additional input fields.
-      if(!isInvoice)dialog.querySelector(".ndc-vehicle-print-fields").style.display="none";
-      const dismiss = () => { if (dialog.open) dialog.close(); };
-      q("close").onclick = dismiss; q("cancel").onclick = dismiss;
-      q("edit").hidden = !onEdit;
-      q("edit").onclick = () => { dismiss(); onEdit?.(); };
-      const warning = q("warning"), print = q("print");
-      if (downloadOnly) print.textContent = "Download PDF";
-      let sellerMissing = ["Seller profile could not be loaded"], seller = null, issued = null, ready = false;
-      const customerMissing = missingCustomer(customer, isInvoice);
-      const renderIssues = () => {
-        const issues = issued ? [] : [...sellerMissing, ...customerMissing];
-        if(isInvoice){
-          const total=Number(q("amount").value),rate=issued?.rate??configuredGst(customer.fuelType),cessRate=Number(q("cess").value)||0;
-          const round=n=>Math.round((n+Number.EPSILON)*100)/100,fmt=n=>n.toLocaleString("en-IN",{style:"currency",currency:"INR"});
-          if(total>0&&rate!==undefined){const taxable=issued?.taxable??round(total/(1+(rate+cessRate)/100)),cess=issued?.cess??round(taxable*cessRate/100),gst=round(total-taxable-cess);q("tax-breakdown").textContent="Taxable "+fmt(taxable)+" · GST "+fmt(gst)+(cess?" · Cess "+fmt(cess):"");}
-          else q("tax-breakdown").textContent="";
-        }
-        if (!issued && isInvoice && !/^\d{4,8}$/.test(text(customer.hsnCode))) issues.push("Save a valid HSN code in customer vehicle details");
-        if (!issued && isInvoice && !/^\d{2}$/.test(q("state").value.trim())) issues.push("Save buyer state in customer details");
-        if (!issued && isInvoice && !(Number(q("amount").value)>0 && Number(q("amount").value)<=1000000000)) issues.push("Save a valid ex-showroom price in customer details");
-        if (!issued && isInvoice && q("buyer-gstin").value.trim() && !validGstin(q("buyer-gstin").value)) issues.push("Valid buyer GSTIN");
-        if (!issued && isInvoice && configuredGst(customer.fuelType)===undefined) issues.push("Save a valid fuel type in customer vehicle details");
-        if (!issued && isInvoice && (!Number.isFinite(Number(q("cess").value)) || Number(q("cess").value) < 0 || Number(q("cess").value) > 100)) issues.push("Valid cess rate");
+      const isInvoice=type==="invoice", title=isInvoice?"Vehicle Tax Invoice":"Vehicle Delivery Challan";
+      const dialog=document.createElement("dialog");
+      dialog.className="ndc-vehicle-print-dialog";
+      dialog.style.cssText="width:min(1100px,96vw);max-height:94vh;padding:0";
+      dialog.innerHTML='<div style="display:flex;flex-direction:column;height:85vh;padding:16px;gap:12px"><header style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 data-title></h2><button type="button" class="secondary" data-close>Close</button></header><p role="status" data-status>Preparing PDF preview…</p><iframe title="Vehicle PDF preview" style="flex:1;min-height:0;width:100%;border:0;background:white" hidden></iframe><div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap"><button type="button" class="secondary" data-download disabled>Download PDF</button><button type="button" class="primary" data-print disabled>Print PDF</button></div></div>';
+      const q=k=>dialog.querySelector("[data-"+k+"]"),frame=dialog.querySelector("iframe"),status=q("status"),print=q("print"),download=q("download");
+      q("title").textContent=title;
+      let url="",pdf=null,issued=false,busy=false;
+      const filename=(isInvoice?"Vehicle-Invoice-":"Delivery-Challan-")+text(customer.chassisNumber).replace(/[^A-Za-z0-9-]/g,"-")+".pdf";
+      const endpoint="/api/upload-portal/customers/"+encodeURIComponent(customer._id)+"/vehicle-document";
+      const payload={type,buyerStateCode:savedStateCode(customer),buyerGstin:text(customer.buyerGstin||customer.gstin).toUpperCase(),cessRate:isInvoice?Number(customer.cessRate||0):0,reason:"Vehicle delivered to buyer"};
+      const getPdf=async preview=>request(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,preview,confirmed:!preview})},true);
+      const showPdf=blob=>{if(!blob?.size||blob.type!=="application/pdf")throw Error("PDF unavailable.");if(url)URL.revokeObjectURL(url);pdf=blob;url=URL.createObjectURL(blob);frame.src=url;frame.hidden=false;};
+      q("close").onclick=()=>dialog.close();
+      dialog.addEventListener("close",()=>{if(url)URL.revokeObjectURL(url);dialog.remove();},{once:true});
+      document.body.append(dialog);dialog.showModal();
+      const action=async mode=>{
+        if(busy||!pdf)return;
+        busy=true;print.disabled=download.disabled=true;
+        let popup=null;
+        if(mode==="print"&&!window.NdcDownload?.printPdf){try{popup=window.open("","_blank");if(popup)popup.document.body.textContent="Preparing PDF…";}catch{}}
+        try{
+          if(!issued){status.textContent="Issuing verified document…";const blob=await getPdf(false);if(!dialog.isConnected){popup?.close();return;}showPdf(blob);issued=true;}
+          if(mode==="download")await saveReport(pdf,filename,downloadBlob);
+          else if(typeof window.NdcDownload?.printPdf==="function"){const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(pdf);});window.NdcDownload.printPdf(data,filename);}
+          else if(popup&&!popup.closed){const printUrl=URL.createObjectURL(pdf);popup.location.href=printUrl;setTimeout(()=>URL.revokeObjectURL(printUrl),120000);}
+          else await saveReport(pdf,filename,downloadBlob);
+          status.textContent="Issued document ready to print or download.";
+        }catch(error){popup?.close();status.textContent=error.message||"Unable to prepare PDF.";}
+        finally{busy=false;print.disabled=download.disabled=false;print.textContent=issued?"Print PDF":"Issue & Print PDF";download.textContent=issued?"Download PDF":"Issue & Download PDF";}
+      };
+      print.onclick=()=>action("print");download.onclick=()=>action("download");
+      try{
+        const saved=await request(endpoint+"/status",{cache:"no-store"});
+        issued=(saved.issued||[]).some(item=>item.type===type);
+        const blob=await getPdf(true);
+        if(!dialog.isConnected)return;
+        showPdf(blob);
+        status.textContent=issued?"Saved document · ready to print or download.":"Draft preview · verify the PDF before issuing.";
+        print.textContent=issued?"Print PDF":"Issue & Print PDF";download.textContent=issued?"Download PDF":"Issue & Download PDF";
+        print.disabled=download.disabled=false;
+      }catch(error){if(dialog.isConnected)status.textContent=error.message||"Unable to load PDF preview.";}
 
-        if (!issued && !q("confirm").checked) issues.push("Verification confirmation");
-        if (!issued && isInvoice && text(customer.invoiceNumber) && !/^[A-Za-z0-9/-]{1,16}$/.test(text(customer.invoiceNumber))) issues.push("Invoice number must be at most 16 letters, numbers, / or -");
-        print.disabled = !ready || issues.length > 0;
-        warning.replaceChildren();
-        if (issues.length) {
-          addText(warning, "Required before printing:", "ndc-vehicle-print-warning-title");
-          const ul = document.createElement("ul");
-          issues.forEach(item => { const li = document.createElement("li"); li.textContent = item; ul.append(li); });
-          warning.append(ul);
-        } else {
-          addText(warning, issued ? "Ready to reprint the saved document." : "All checks complete. You can issue and print this document.");
-        }
-      };
-      dialog.querySelectorAll("input").forEach(input => { input.addEventListener("input", renderIssues);input.addEventListener("change", renderIssues); });
-      dialog.showModal();
-      renderIssues();
-      try {
-        const [profile, saved] = await Promise.all([
-          request("/api/upload-portal/print-profile"),
-          request("/api/upload-portal/customers/" + encodeURIComponent(customer._id) + "/vehicle-document/status")
-        ]);
-        if (!dialog.isConnected) return;
-        seller = profile.seller;
-        sellerMissing = Array.isArray(profile.missing) ? profile.missing : [];
-        q("seller").textContent = seller?.name || "Business details unavailable";
-        q("seller-info").textContent = [seller?.gstin, seller?.address].filter(Boolean).join(" · ");
-        issued = (saved.issued || []).find(item => item.type === type) || null;
-        if (issued) {
-          q("number").textContent = "Issued: " + issued.number;
-          q("hsn").textContent = issued.hsn || text(customer.hsnCode) || "Not provided";
-          q("state").value = issued.buyerStateCode || q("state").value;
-          if (isInvoice) {
-            q("amount").value = issued.total ?? customer.exShowroomPrice ?? customer.invoiceAmount ?? "";
-            q("amount").readOnly = true;
-            q("rate").textContent = (issued.rate ?? configuredGst(customer.fuelType) ?? "—") + "%";
-            q("cess").value = issued.cessRate ?? 0;
-          }
-        } else if (isInvoice && customer.invoiceNumber) q("number").textContent = "Saved invoice no: " + customer.invoiceNumber;
-        ready = true;
-        renderIssues();
-      } catch (error) {
-        sellerMissing = [error.message || "Unable to load seller details"];
-        renderIssues();
-      }
-      print.onclick = async () => {
-        if (print.disabled) return;
-        print.disabled = true;
-        warning.replaceChildren();
-        addText(warning, "Preparing PDF for printing…");
-        let popup = null;
-        if (!downloadOnly && !window.NdcDownload?.printPdf && window.matchMedia("(min-width:681px)").matches) {
-          try { popup = window.open("", "_blank");if (popup) popup.document.body.textContent = "Preparing vehicle PDF…"; } catch {}
-        }
-        try {
-          const payload = {
-            type, buyerStateCode: q("state").value.trim(),
-            buyerGstin: q("buyer-gstin").value.trim().toUpperCase(),
-            cessRate: isInvoice ? Number(q("cess").value) : 0, reason: q("reason").value.trim(),
-            confirmed: q("confirm").checked
-          };
-          const pdf = await request("/api/upload-portal/customers/" + encodeURIComponent(customer._id) + "/vehicle-document",
-            { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }, true);
-          const filename = (isInvoice ? "Vehicle-Invoice-" : "Delivery-Challan-") +
-            text(customer.chassisNumber).replace(/[^A-Za-z0-9-]/g,"-") + ".pdf";
-          if (downloadOnly) {
-            await saveReport(pdf, filename, downloadBlob);
-          } else if (typeof window.NdcDownload?.printPdf === "function") {
-            const data = await new Promise((resolve,reject) => {
-              const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(pdf);
-            });
-            window.NdcDownload.printPdf(data, filename);
-            warning.textContent = "Android print dialog requested.";
-          } else if (popup && !popup.closed) {
-            const url=URL.createObjectURL(pdf);
-            popup.location.href=url;
-            window.setTimeout(()=>URL.revokeObjectURL(url),120000);
-            warning.textContent = "PDF opened. Use the viewer Print button.";
-          } else {
-            await saveReport(pdf, filename, downloadBlob);
-            warning.textContent = "PDF downloaded. Open it to print.";
-          }
-        } catch (error) {
-          if (popup && !popup.closed) popup.close();
-          warning.textContent = error.message || "Could not print this document.";
-        } finally {
-          renderIssues();
-        }
-      };
     }
   }
   window.NDCVehicleReports = { mountSearch, mountCustomer };
