@@ -126,7 +126,7 @@
       }
       settlementFields.push(["Actually received",money(received)],[record.customerId&&p.advance>0?"Accounts outstanding (receipts only)":"Outstanding",money(outstanding)]);
       fields(settlement,settlementFields);
-      if(record.payments?.length)printTable(section("Recorded receipts"),["Mode","Receipt ID","Amount"],record.payments.map(entry=>[entry.mode||"Payment",entry.id||"",money(entry.amount)]),"docket-receipt-table",[2]);
+      if(record.payments?.length)printTable(section("Recorded receipts"),["Mode","Payment reference / remarks","Amount"],record.payments.map(entry=>[entry.mode||"Payment",String(entry.reference||"").trim()||"—",money(entry.amount)]),"docket-receipt-table",[2]);
       if(d.bankDetails)add(section("Dealer bank details"),"p",d.bankDetails,"docket-note");
       if(d.terms)add(section("Terms and conditions"),"p",d.terms,"docket-note");
       add(content,"p","I confirm that the above customer and vehicle particulars are correct.","docket-note");
@@ -355,7 +355,7 @@
                 const outstanding=d.pricing.net-d.paid;
                 const dialog=el("dialog",null,"sale-payment"),amount=input("number",""),method=select(["Cash","UPI","Bank Transfer","Cheque","Card","Finance DD","Other"].map(x=>[x,x])),reference=input(),paymentRequestId=crypto.randomUUID(),msg=el("p");
                 amount.required=true;amount.min="0.01";amount.max=(outstanding/100).toFixed(2);amount.step="0.01";amount.placeholder="Enter actual amount received";
-                reference.placeholder="Optional transaction reference (not amount)";
+                reference.placeholder="Payment reference or remarks (optional)";
                 const close=button("Cancel",()=>dialog.close());
                 let busy=false;
                 const submit=button("Record payment",async()=>{
@@ -368,7 +368,7 @@
                 });
                 submit.disabled=true;
                 amount.addEventListener("input",()=>{const raw=amount.value.trim(),n=Math.round(Number(raw)*100);const valid=/^\d+(?:\.\d{1,2})?$/.test(raw)&&Number.isSafeInteger(n)&&n>0&&n<=outstanding;submit.disabled=!valid||busy;msg.textContent=valid?"Balance after this payment: "+money(outstanding-n):"Enter the actual amount received.";});
-                dialog.append(el("h3","Receive payment — "+d.customerCode),el("p","Outstanding: "+money(outstanding)),field("Actual amount received (₹)",amount),field("Mode",method),field("Reference (optional)",reference),msg,submit,close);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();amount.focus();
+                dialog.append(el("h3","Receive payment — "+d.customerCode),el("p","Outstanding: "+money(outstanding)),field("Actual amount received (₹)",amount),field("Mode",method),field("Reference / remarks (optional)",reference),msg,submit,close);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();amount.focus();
               }));else if(d.paid===d.pricing.net&&Array.isArray(d.payments)&&d.payments.reduce((sum,p)=>sum+p.amount,0)===d.pricing.net)a.append(button("Close sale",async()=>{if(confirm("Confirm fully settled sale?")){try{await api("/dockets/"+d._id+"/close","POST",{});await loadRows(p);}catch(e){alert(e.message);}}}));else a.append(el("span","Payment ledger mismatch — contact support."));
             }
             if(!a.childNodes.length)a.append(el("span","View only"));return a;

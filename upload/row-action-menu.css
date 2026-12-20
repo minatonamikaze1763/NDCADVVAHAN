@@ -1,0 +1,30 @@
+/* Shared, compact row actions; never reparent the original controls. */
+[data-ndc-menu-compact] > button:not([data-ndc-row-trigger]){display:none!important}
+button.ndc-row-action-trigger{
+  display:inline-flex!important;align-items:center;justify-content:center;
+  width:38px!important;min-width:38px!important;max-width:38px!important;
+  height:38px;min-height:38px;padding:0!important;line-height:1;
+  font-size:25px!important;font-weight:700;flex:none;
+  border:1px solid var(--border,#47443c);border-radius:8px;
+  background:var(--card,#232328);color:#e4c76f;cursor:pointer;
+}
+button.ndc-row-action-trigger[hidden]{display:none!important}
+.ndc-row-action-panel{
+  position:fixed;z-index:2147483000;box-sizing:border-box;
+  min-width:min(200px,calc(100vw - 16px));max-width:calc(100vw - 16px);
+  max-height:calc(100vh - 16px);overflow:auto;display:grid;gap:3px;
+  padding:6px;background:var(--card,#202125);color:var(--text,#f1efea);
+  border:1px solid var(--border,#514938);border-radius:10px;
+  box-shadow:0 8px 24px #0008;font-family:inherit;
+}
+.ndc-row-action-panel button.ndc-row-action-item{
+  display:flex;justify-content:flex-start;align-items:center;gap:8px;
+  width:100%;min-height:36px;padding:8px 12px;text-align:left;white-space:normal;
+  overflow-wrap:anywhere;background:transparent;color:inherit;border:0;border-radius:6px;
+  font:inherit;cursor:pointer;
+}
+.ndc-row-action-panel button.ndc-row-action-item:hover:not(:disabled),
+.ndc-row-action-panel button.ndc-row-action-item:focus-visible,
+button.ndc-row-action-trigger:hover{background:#d4af371a;color:#e9ca70}
+.ndc-row-action-panel button.ndc-row-action-item:disabled{opacity:.45;cursor:not-allowed}
+button.ndc-row-action-trigger:focus-visible,.ndc-row-action-panel button:focus-visible{outline:2px solid #d4af37;outline-offset:1px}
