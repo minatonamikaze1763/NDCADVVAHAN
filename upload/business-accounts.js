@@ -222,12 +222,12 @@ function create({request,downloadBlob}){
  const path="/api/upload-portal/business-accounts";
  let accountBranchOptions=[["HO","HO"]],historyReady=false;
  let customerReady=false,customerMode=false,recordMode=false,financeMode=false,selectedCustomerId="",financeReady=false,financeEditReady=false,financeStatus="all",financeParty="",financePeriod="all",financeFrom=today().slice(0,7)+"-01",financeTo=today();
- const title=el("div",null,"ba-heading");title.append(el("div","BUSINESS FINANCE","ba-eyebrow"),el("h2","Accounts"),el("p","Double-entry accounting · INR","muted"));root.append(title);
+ const title=el("div",null,"ba-heading");title.append(el("div","NEXT DIMENSION CUSTOMS · FINANCE","ba-eyebrow"),el("h2","Accounting workspace"),el("p","VaultSphere accounting logic · Integrated with VAHAN Cloud · INR","muted"));root.append(title);
  const bar=el("div",null,"ba-toolbar"),monthInput=el("input");monthInput.type="month";monthInput.value=month;monthInput.setAttribute("aria-label","Accounting month");
  const exportBtn=el("button","Export Excel","secondary"),refresh=el("button","Refresh","secondary"),add=el("button","+ New entry","primary");
  bar.append(monthInput,add,refresh,exportBtn);root.append(bar);
  const nav=el("div",null,"ba-tabs"),body=el("div"),notice=el("p",null,"ba-message");notice.setAttribute("role","status");
- const tabs={vouchers:"Entries",ledgers:"Master of accounts",financials:"Reports",register:"Controls",exports:"Exports"};
+ const tabs={dashboard:"Home",vouchers:"Accounts",journal:"Journal",ledgers:"Masters",financials:"Reports",register:"Controls",exports:"Exports"};
  for(const [k,v] of Object.entries(tabs)){const b=el("button",v,"quiet");b.dataset.key=k;b.onclick=()=>{section=k;render();};nav.append(b);}
  const loadError=el("section",null,"ba-card ba-load-error"),loadErrorTitle=el("strong","Unable to load accounts"),loadErrorMessage=el("p","","muted"),reloadData=el("button","Reload data","primary");
  loadError.hidden=true;loadError.setAttribute("role","alert");reloadData.type="button";loadError.append(loadErrorTitle,loadErrorMessage,reloadData);
@@ -653,7 +653,30 @@ function create({request,downloadBlob}){
    filters.onsubmit=e=>{e.preventDefault();run();};run();
  }
  function render(){if(root.hidden)return;editing=null;form.hidden=true;lastPreview=null;body.replaceChildren();displayChart=chartOf(rows);rowIndex=new Map(rows.map(r=>[r._id,r]));for(const b of nav.children)b.setAttribute("aria-current",b.dataset.key===section||b.dataset.key==="register"&&["gst","compliance","receivables"].includes(section)?"page":"false");const cfg=settings(),summary=summarize(rows,month,cfg?.registrationDate),books=financials(rows,section==="financials"&&reportTo?reportTo.slice(0,7):month,section==="financials"&&reportTo?reportTo:null);
-   if(section==="ledgers"){
+   if(section==="dashboard"){
+     heading("Financial overview");
+     paragraph("Live dealership accounting balances based on recorded ledger entries. Values are unaudited; reconcile outstanding receipts and opening balances.");
+     const grouped=group=>books.accounts.filter(a=>a.group===group).reduce((sum,a)=>sum+a.balance,0);
+     const cash=grouped("Cash & bank"),receivables=grouped("Receivables"),payables=grouped("Payables");
+     const finance=financePending(rows).reduce((sum,x)=>sum+Math.max(0,x.pending),0);
+     cards([["Cash & bank",drcr(cash)],["Customer receivables",drcr(receivables)],["Payables",drcr(payables)],["Finance pending",money(finance)],["Net profit / loss",money(books.profit)],["Trial balance difference",money(books.trialDifference)]]);
+     const quick=el("div",null,"ba-toolbar ba-quick-actions");
+     for(const [label,destination] of [["Record entry","vouchers"],["New journal voucher","journal"],["View ledgers","financials"],["Manage masters","ledgers"],["View reports","financials"]]){
+       const b=el("button",label,"secondary");b.type="button";b.onclick=()=>{section=destination;report=destination==="financials"?"trial":report;render();if(label==="New journal voucher")open("voucher",{voucherType:"journal"});};quick.append(b);
+     }
+     body.append(quick);
+     heading("Recent accounting transactions");
+     const recent=[...books.journal].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,15);
+     if(recent.length)table(["Date","Entry","Particulars","Debit account","Credit account","Amount","Record ID","Actions"],recent.map(transactionValues));
+     else paragraph("No accounting entries recorded yet. Create an opening balance or journal entry to begin.");
+   }else if(section==="journal"){
+     heading("Journal vouchers");
+     paragraph("Post balanced debit and credit entries, including contra and adjustments. Every posting remains attributed to its employee.");
+     const actions=el("div",null,"ba-toolbar"),create=el("button","+ New journal voucher","primary"),contra=el("button","+ Contra transfer","secondary");
+     create.type=contra.type="button";create.onclick=()=>open("voucher",{voucherType:"journal"});contra.onclick=()=>open("voucher",{voucherType:"contra"});actions.append(create,contra);body.append(actions);
+     const journal=books.journal.filter(v=>v.type==="journal"||rowIndex.get(v.id)?.type==="voucher").filter(v=>v.date.slice(0,7)===month);
+     table(["Date","Entry","Particulars","Debit account","Credit account","Amount","Record ID","Actions"],journal.map(transactionValues));
+   }else if(section==="ledgers"){
      heading("Master of accounts");paragraph("Create folders inside accounting groups, then add subfolders or posting accounts. Only posting accounts can be used in entries.");mastersPanel(books);
    }else if(section==="vouchers"){
      heading("Accounting entries");
@@ -779,7 +802,20 @@ function create({request,downloadBlob}){
    }
  }
  reloadData.onclick=()=>{if(!reloadData.disabled)void load();};
- return {root,show(customerId){root.hidden=false;const targeted=typeof customerId==="string"&&customerId;if(targeted){selectedCustomerId=customerId;customerMode=true;recordMode=false;financeMode=false;section="vouchers";}if(loading){if(targeted)needsRender=true;return loading.then(()=>{if(!root.hidden&&needsRender&&loaded){render();needsRender=false;}});}if(loaded){if(targeted||needsRender){render();needsRender=false;}return Promise.resolve();}return load();},hide(){for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;},reset(){++generation;loaded=false;loading=null;needsRender=false;selectedCustomerId="";customerMode=false;recordMode=false;financeMode=false;customerReady=false;financeReady=false;financeEditReady=false;financeStatus="all";financeParty="";financePeriod="all";financeFrom=today().slice(0,7)+"-01";financeTo=today();for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;form.hidden=true;loadError.hidden=true;body.hidden=true;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent="";}};
+ return {root,show(target){
+  root.hidden=false;root.classList.toggle("ba-integrated",!!target&&typeof target==="object");
+  const targeted=typeof target==="string"&&target;
+  if(targeted){selectedCustomerId=target;customerMode=true;recordMode=false;financeMode=false;section="vouchers";}
+  else if(target&&typeof target==="object"){
+    const sections={home:"dashboard",accounts:"vouchers",journal:"journal",ledgers:"financials",masters:"ledgers",reports:"financials",controls:"register",exports:"exports"};
+    if(!Object.hasOwn(sections,target.section))return Promise.reject(Error("Unknown accounting workspace section."));
+    section=sections[target.section];selectedCustomerId="";customerMode=false;recordMode=false;financeMode=false;
+    if(target.section==="ledgers")report="ledger";else if(target.section==="reports")report="trial";
+    needsRender=true;
+  }
+  if(loading){if(targeted)needsRender=true;return loading.then(()=>{if(!root.hidden&&needsRender&&loaded){render();needsRender=false;}});}
+  if(loaded){if(targeted||needsRender){render();needsRender=false;}return Promise.resolve();}return load();
+},hide(){for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;},reset(){++generation;loaded=false;loading=null;needsRender=false;selectedCustomerId="";customerMode=false;recordMode=false;financeMode=false;customerReady=false;financeReady=false;financeEditReady=false;financeStatus="all";financeParty="";financePeriod="all";financeFrom=today().slice(0,7)+"-01";financeTo=today();for(const dialog of [...accountDialogs])if(dialog.open)dialog.close();root.hidden=true;form.hidden=true;loadError.hidden=true;body.hidden=true;erpReady=false;actionsReady=false;rows=[];displayChart.clear();rowIndex.clear();body.replaceChildren();notice.textContent="";}};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports={ledgerMovements,ledgerReportChoices,matchReportChoices,searchableReportSelect,financePending,summarize,tasks,chartOf,journalOf,financials,masterOf,masterPath,xlsxBytes,proofAction,validProofFile,GROUPS,STANDARD};
 else window.NdcBusinessAccounts={create};
