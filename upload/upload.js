@@ -429,7 +429,6 @@
   function refreshSalesTabs(){
     const r=window.NdcDealerSales?.roles(apkProfile)||{};
     for(const [tab,mode] of salesTabs)tab.hidden=!apkProfile||(["settings","dashboard"].includes(mode)&&!r.manager);
-    if($("saleDraftPrepare"))$("saleDraftPrepare").hidden=true;
     if($("saleDraftPreview"))$("saleDraftPreview").hidden=!r.sales;
     syncRequiredSaleDocuments();
   }
@@ -1629,7 +1628,6 @@
         $("dialogEyebrow").textContent = "NEW CUSTOMER";
         $("dialogTitle").textContent = "Create customer";
         $("customerFormSubmit").textContent = window.NdcDealerSales?.roles(apkProfile).sales ? "Create customer & sale docket" : "Create customer";
-        $("saleDraftPrepare").hidden=true;
         $("saleDraftPreview").hidden=!window.NdcDealerSales?.roles(apkProfile).sales;
         dealerSales?.syncDraftDetails();
         syncRequiredSaleDocuments();
@@ -1663,8 +1661,7 @@
     const cursor = Math.min(field.value.length, digitsBefore + Math.floor(Math.max(0, digitsBefore - 1) / 4));
     field.setSelectionRange(cursor, cursor);
   });
-  const draftButton=document.createElement("button");draftButton.type="button";draftButton.id="saleDraftPrepare";draftButton.className="secondary";draftButton.textContent="Generate sale docket draft";draftButton.hidden=true;$("customerFormSubmit").before(draftButton);
-  const previewButton=document.createElement("button");previewButton.type="button";previewButton.id="saleDraftPreview";previewButton.className="secondary";previewButton.textContent="Preview sale docket draft";previewButton.hidden=true;draftButton.before(previewButton);
+  const previewButton=document.createElement("button");previewButton.type="button";previewButton.id="saleDraftPreview";previewButton.className="secondary";previewButton.textContent="Preview sale docket draft";previewButton.hidden=true;$("customerFormSubmit").before(previewButton);
   function ensureDealerSales(){
     if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,validatePreview:()=>assertCustomerFields(false),onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();}});
     return dealerSales;
@@ -1708,13 +1705,12 @@
     catch(e){status($("createStatus"),e.message,"error");return;}
     // Reserve popup only after the form passes validation; validate again after async draft loading.
     const popup=window.open("","_blank","width=820,height=900");if(!popup){status($("createStatus"),"Allow popups for docket preview.","error");return;}
-    previewButton.disabled=true;draftButton.disabled=true;
-    try{popup.document.body.textContent="Checking required details…";const sales=await configureSaleDraft();sales.previewDraft(popup);draftButton.textContent="Generate sale docket draft";}
+    previewButton.disabled=true;
+    try{popup.document.body.textContent="Checking required details…";const sales=await configureSaleDraft();sales.previewDraft(popup);}
     catch(e){popup.close();status($("createStatus"),e.message,"error");}
-    finally{previewButton.disabled=false;draftButton.disabled=false;}
+    finally{previewButton.disabled=false;}
   };
-  // One submit action creates the customer and its draft. Keep the legacy button inert and hidden.
-  draftButton.remove();
+  // One submit action creates the customer and its draft.
   let pendingSaleCreation=null,customerCreationRequestId=crypto.randomUUID(),customerSubmitInProgress=false;
   const saleDocumentInputs=[{id:"saleAddressProofFile",category:"address-proof",label:"Address proof"},{id:"salePanCardFile",category:"pan-card",label:"PAN card"}];
   function saleCreationRequired(){return !editingCustomerId&&$("customerPurpose").value!=="document-upload"&&!!window.NdcDealerSales?.roles(apkProfile).sales;}
@@ -2860,7 +2856,7 @@
         $("dialogEyebrow").textContent = "EDIT CUSTOMER";
         $("dialogTitle").textContent = "Edit customer";
         $("customerFormSubmit").textContent = "Save changes";
-        $("saleDraftPrepare").hidden=true;$("saleDraftPreview").hidden=true;dealerSales?.syncDraftDetails();syncRequiredSaleDocuments();
+        $("saleDraftPreview").hidden=true;dealerSales?.syncDraftDetails();syncRequiredSaleDocuments();
         status($("createStatus"), "");
         return session;
       });
