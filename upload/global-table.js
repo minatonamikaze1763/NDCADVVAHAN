@@ -53,7 +53,7 @@
    const filename=title.trim().replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,80)||"ndc-table";
    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),link=el("a");link.href=url;link.download=filename+"-"+new Date().toISOString().slice(0,10)+".csv";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   });exportButton.classList.add("ndc-table-export");toolbar.append(exportButton);
-  const prev=button("Previous",()=>{page--;apply();}),next=button("Next",()=>{page++;apply();});footer.append(count,prev,next);
+  const prev=button("Previous",()=>{page--;apply();}),next=button("Next",()=>{page++;apply();});const pageLabel=el("span","ndc-table-page-label");pageLabel.setAttribute("aria-live","polite");footer.append(count,prev,pageLabel,next);
   // Keep controls outside horizontal scrolling when the table has its own wrapper.
   const isolated=wrap.children.length===1&&wrap!==document.body&&wrap!==document.documentElement;
   if(isolated){wrap.before(toolbar);wrap.after(footer);}else{t.before(toolbar);t.after(footer);}
@@ -81,7 +81,7 @@
    matched.forEach((r,i)=>{const c=existingSerial<0?r.querySelector("[data-ndc-serial]"):cell(r,existingSerial);if(c&&!c.querySelector("input,button")&&c.textContent!==String(rowOffset()+i+1))c.textContent=String(rowOffset()+i+1);});
    {const ordered=[...matched,...all.filter(r=>!matched.includes(r))];if(ordered.some((r,i)=>r!==all[i]))for(const r of ordered)body.append(r);}
    headers.forEach((h,i)=>{if(i===sort)h.setAttribute("aria-sort",dir===1?"ascending":"descending");else h.removeAttribute("aria-sort");});for(const [i,b] of filterButtons)b.classList.toggle("active",filters.has(i));
-   count.textContent=(matched.length?start+1:0)+"–"+Math.min(start+n,matched.length)+" of "+matched.length+" records";prev.disabled=page===1;next.disabled=page===max;
+   count.textContent=(matched.length?start+1:0)+"–"+Math.min(start+n,matched.length)+" of "+matched.length+" records";const pageText="Showing page "+page+" / "+max;if(pageLabel.textContent!==pageText)pageLabel.textContent=pageText;prev.disabled=page===1;next.disabled=page===max;
   }
   for(const control of [search,size,from,to,dateCol])control.addEventListener(control===search?"input":"change",()=>{page=1;apply();});apply();
  }
