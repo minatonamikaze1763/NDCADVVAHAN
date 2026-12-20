@@ -85,3 +85,43 @@ body:has(#ndcBusinessAccounts:not([hidden])) #appView :is(.intro,.workspace-star
 /* Keep the general entry submit action distinct from the input grid. */
 #ndcBusinessAccounts .ba-simple-entry > .ba-save-entry{grid-column:1/-1;justify-self:end;align-self:center;width:auto;min-width:min(100%,160px);max-width:100%;min-height:44px;padding:10px 20px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;font:700 13px/1.2 "DM Sans",system-ui,sans-serif;letter-spacing:0;color:#17130a!important;text-shadow:none!important}
 @media(max-width:680px){#ndcBusinessAccounts .ba-simple-entry > .ba-save-entry{justify-self:stretch;width:100%;min-width:0}}
+
+
+/* Native VaultSphere accounting within NDC Cloud: shared typography and dark/gold tokens. */
+body.ndc-accountant-workspace #appView :is(.workspace-use-section,.workspace-start-card,.workspace-dashboard,.search-card,.intro,#customerView,#ndcMainIdNotice),
+body.ndc-accountant-workspace :is(#newCustomer,#bulkUpload,#customerDialog){display:none!important}
+#ndcBusinessAccounts{max-width:none;width:100%;font-family:"DM Sans",system-ui,sans-serif;color:var(--text);padding:4px 0 64px}
+#ndcBusinessAccounts .ba-heading{display:grid;gap:4px;margin:0 0 18px}
+#ndcBusinessAccounts .ba-eyebrow{font:750 .69rem/1.3 "Space Grotesk",sans-serif;letter-spacing:.12em;color:var(--gold2)}
+#ndcBusinessAccounts .ba-heading h2{font:750 clamp(24px,3vw,34px)/1.15 "Space Grotesk",sans-serif;letter-spacing:-.035em;margin:0;color:var(--text)}
+#ndcBusinessAccounts .ba-heading p{font-size:.86rem;line-height:1.5;margin:0;color:var(--muted)}
+#ndcBusinessAccounts h3{font:700 1rem/1.35 "Space Grotesk",sans-serif;letter-spacing:-.015em;margin:18px 0 12px}
+#ndcBusinessAccounts .ba-toolbar{gap:9px;align-items:center;margin:12px 0 16px}
+#ndcBusinessAccounts .ba-toolbar :is(button,input,select),#ndcBusinessAccounts :is(.ba-form input,.ba-form select,.ba-report-filters input,.ba-report-filters select){font-family:"DM Sans",system-ui,sans-serif}
+#ndcBusinessAccounts .ba-toolbar button{min-height:39px;padding:9px 13px;font-size:.83rem;font-weight:650;border-radius:9px;white-space:normal}
+#ndcBusinessAccounts .ba-toolbar button.primary{background:linear-gradient(130deg,var(--gold2),var(--gold));color:#171309;border:0}
+#ndcBusinessAccounts .ba-card{background:var(--panel);border:1px solid var(--line);padding:18px;border-radius:13px;gap:9px}
+#ndcBusinessAccounts .ba-card>span{color:var(--muted);font-size:.8rem;font-weight:600}
+#ndcBusinessAccounts .ba-card strong{color:var(--gold2);font:700 clamp(18px,2vw,26px)/1.25 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+#ndcBusinessAccounts .ba-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+#ndcBusinessAccounts .ba-quick-actions{margin:16px 0 20px}
+#ndcBusinessAccounts .ba-scroll{border-color:var(--line);background:var(--panel);border-radius:12px}
+#ndcBusinessAccounts .ba-scroll table{font:500 .81rem/1.45 "DM Sans",system-ui,sans-serif}
+#ndcBusinessAccounts .ba-scroll th{background:var(--panel2);color:var(--text);font-size:.75rem;font-weight:750}
+#ndcBusinessAccounts .ba-scroll :is(th,td){border-color:var(--line);padding:12px 14px}
+#ndcBusinessAccounts .ba-scroll tbody tr:hover{background:var(--panel2)}
+#ndcBusinessAccounts .ba-form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;gap:14px}
+#ndcBusinessAccounts .ba-form label{font-size:.81rem;font-weight:650;color:var(--text);gap:7px}
+#ndcBusinessAccounts .ba-form :is(input,select,textarea){min-height:42px;border:1px solid var(--line);border-radius:9px;background:#101215;color:var(--text);padding:9px 12px}
+#ndcBusinessAccounts .ba-form :is(input,select,textarea):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#ndcBusinessAccounts .ba-tabs{gap:6px;border:1px solid var(--line);border-radius:12px;padding:5px;background:var(--panel);width:fit-content;max-width:100%}
+#ndcBusinessAccounts .ba-tabs button[aria-current=page]{background:var(--panel2);color:var(--gold2);box-shadow:inset 0 -2px var(--gold);border-color:var(--line)}
+#ndcBusinessAccounts.ba-integrated .ba-tabs button[data-key="dashboard"],
+#ndcBusinessAccounts.ba-integrated .ba-tabs button[data-key="vouchers"],
+#ndcBusinessAccounts.ba-integrated .ba-tabs button[data-key="journal"],
+#ndcBusinessAccounts.ba-integrated .ba-tabs button[data-key="ledgers"],
+#ndcBusinessAccounts.ba-integrated .ba-tabs button[data-key="financials"]{display:none}
+#ndcBusinessAccounts .ba-message{font-size:.81rem;line-height:1.5}
+#ndcBusinessAccounts .ba-master-row,#ndcBusinessAccounts .ba-tree details{border-color:var(--line)}
+@media(max-width:900px){#ndcBusinessAccounts .ba-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#ndcBusinessAccounts{padding:4px 0 80px}#ndcBusinessAccounts .ba-grid{grid-template-columns:1fr}#ndcBusinessAccounts .ba-form{padding:13px}#ndcBusinessAccounts .ba-toolbar button{flex:1 1 130px}#ndcBusinessAccounts .ba-scroll :is(th,td){padding:10px 11px}}
