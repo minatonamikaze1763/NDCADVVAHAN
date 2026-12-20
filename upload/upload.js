@@ -1615,9 +1615,11 @@
         restorePurposeFieldStates();
         editingCustomerId = null;
         editingCustomerPurpose = null;
+        $("customerForm").dataset.editing="";
         customerAccessories?.reset();if(customerAccessories)customerAccessories.root.hidden=true;
         $("customerForm").reset(); if ($("manufacturer")) $("manufacturer").value = configuredManufacturer;
         $("customerPurpose").value = defaultCustomerPurpose;
+        if(window.NdcDealerSales?.roles(apkProfile).sales)ensureDealerSales();
         await loadFinancierOptions();
         if (!token || token !== settingsToken) return;
         syncFinancerField();
@@ -2830,6 +2832,7 @@
         restorePurposeFieldStates();
         editingCustomerId = customer._id;
         editingCustomerPurpose = customer.customerPurpose || "tr-and-documents-upload";
+        $("customerForm").dataset.editing="1";
         customerAccessories?.reset();if(customerAccessories)customerAccessories.root.hidden=true;
         $("customerForm").reset();
         if ($("manufacturer")) $("manufacturer").value = configuredManufacturer;
