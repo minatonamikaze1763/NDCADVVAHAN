@@ -246,3 +246,27 @@ body:has(.sale-workspace:not([hidden])) .workspace-use-section,body:has(.sale-wo
   .sale-themed .sale-settings-content .sale-data-table td:is([data-label="Charges"],[data-label="ID / Name"]){grid-column:1/-1;min-width:0;max-width:none}
   #appView .sale-themed[data-sale-view="settings"] .sale-settings-card{padding:12px;min-height:90px}
 }
+
+
+/* Model price master: each amount has its own descriptive label. */
+.sale-themed .sale-master-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.sale-themed .sale-master-section,.sale-themed .sale-master-identity{min-width:0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.sale-themed .sale-master-section:last-child{grid-column:1/-1}
+.sale-themed .sale-master-section h3,.sale-themed .sale-master-identity h3{margin:0 0 5px}
+.sale-themed .sale-master-section>p{margin:0 0 16px;font-size:.78rem}
+.sale-themed .sale-master-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.sale-themed .sale-master-charge{min-width:0;display:grid;gap:8px;align-content:start}
+.sale-themed .sale-master-amount>span:first-child{color:var(--text)}
+.sale-themed .sale-master-currency{position:relative;display:block;min-width:0}
+.sale-themed .sale-master-currency>span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+#appView .sale-themed .sale-master-currency>input{width:100%;min-width:0;padding-left:30px;text-align:right;font-variant-numeric:tabular-nums}
+.sale-themed .sale-master-charge>label>input{width:100%;min-width:0}
+.sale-themed .sale-master-section:last-child .sale-master-charge{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end}
+.sale-themed .sale-master-section:last-child .sale-master-fields{grid-template-columns:1fr}
+.sale-themed .sale-master-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sale-themed .sale-master-total{display:grid;gap:6px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.sale-themed .sale-master-total span{color:var(--muted);font-size:.8rem;font-weight:600}
+.sale-themed .sale-master-total strong{color:var(--gold2);font:700 clamp(20px,2vw,28px)/1.2 "Space Grotesk","DM Sans",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.sale-themed .sale-master-editor .sale-actions{justify-content:flex-end;padding-top:4px}
+@media(max-width:900px){.sale-themed .sale-master-sections{grid-template-columns:1fr}}
+@media(max-width:480px){.sale-themed .sale-master-fields,.sale-themed .sale-master-totals,.sale-themed .sale-master-section:last-child .sale-master-charge{grid-template-columns:1fr}.sale-themed .sale-master-section{padding:12px}}
