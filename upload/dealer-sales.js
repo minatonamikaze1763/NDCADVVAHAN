@@ -26,8 +26,24 @@
   const input=(type="text",value="")=>{const n=el("input");n.type=type;n.value=value;if(type==="number"){n.min="0";n.step="0.01";}return n;};
   const field=(label,control)=>{const n=el("label",label);n.append(control);return n;};
   const select=items=>{const n=el("select");for(const [v,t] of items)n.add(new Option(t,v));return n;};
-  const button=(name,fn)=>{const n=el("button",name,"secondary");n.type="button";const icon=/print|receipt|preview/i.test(name)?"print":/search|filter|apply/i.test(name)?"search":/edit/i.test(name)?"edit":/new |add |create/i.test(name)?"add":/save|record|close sale/i.test(name)?"check":"";if(icon)n.setAttribute("data-sale-icon",icon);n.onclick=async()=>{n.disabled=true;try{await fn();}catch(e){alert(e.message);}finally{n.disabled=false;}};return n;};
-  const table=(headers,rows)=>{const t=el("table"),head=el("thead"),tr=el("tr");headers.forEach(h=>tr.append(el("th",h)));head.append(tr);t.append(head);const body=el("tbody");for(const row of rows){const r=el("tr");for(const v of row){const cell=el("td");if(v instanceof Node)cell.append(v);else if(["Sold","Pending settlement","Quotation pending","Enquiry","Sale draft created","Disabled","Enabled"].includes(v)){cell.append(el("span",v,"sale-status "+(v==="Sold"||v==="Enabled"?"is-good":v==="Disabled"?"is-bad":"is-pending")));}else cell.textContent=v??"";r.append(cell);}body.append(r);}t.append(body);const wrap=el("div",null,"sale-table");wrap.append(t);return wrap;};
+  const button=(name,fn)=>{const n=el("button",name,["Save quotation","Save enquiry","Receive payment","Close sale"].includes(name)?"primary":"secondary");n.type="button";const icon=/print|receipt|preview/i.test(name)?"print":/search|filter|apply/i.test(name)?"search":/edit/i.test(name)?"edit":/new |add |create/i.test(name)?"add":/save|record|close sale/i.test(name)?"check":"";if(icon)n.setAttribute("data-sale-icon",icon);n.onclick=async()=>{n.disabled=true;try{await fn();}catch(e){alert(e.message);}finally{n.disabled=false;}};return n;};
+  const numericColumns=new Set(["ORP","Discount","Final price","Finance DD","Down payment","Finance charges (info)","Paid","Balance","Value","Ex-showroom","Cash ORP","Finance ORP"]);
+  const table=(headers,rows)=>{
+    const t=el("table",null,"sale-data-table"),head=el("thead"),tr=el("tr");
+    const decorate=(cell,label)=>{cell.dataset.label=label;if(numericColumns.has(label))cell.classList.add("sale-number");if(["Action","Actions"].includes(label))cell.classList.add("sale-action-cell");return cell;};
+    headers.forEach(h=>{const th=decorate(el("th",h),h);th.scope="col";tr.append(th);});head.append(tr);t.append(head);
+    const body=el("tbody");
+    for(const row of rows){
+      const r=el("tr");row.forEach((v,i)=>{
+        const cell=decorate(el("td"),headers[i]);
+        if(v instanceof Node)cell.append(v);
+        else if(["Sold","Pending settlement","Quotation pending","Enquiry","Sale draft created","Disabled","Enabled"].includes(v))cell.append(el("span",v,"sale-status "+(v==="Sold"||v==="Enabled"?"is-good":v==="Disabled"?"is-bad":"is-pending")));
+        else cell.textContent=v??"";
+        r.append(cell);
+      });body.append(r);
+    }
+    t.append(body);const wrap=el("div",null,"sale-table");wrap.append(t);return wrap;
+  };
   function print(record,payment,{popup=null,preview=false,focus=true,canPrint=true}={}){
     if(payment&&!/^REC\d{7,}$/.test(payment.receiptNumber||""))throw Error("Receipt number is not assigned yet. Refresh the sales list and retry.");
     const p=record.pricing||{},c=record.customer||{},d=record.dealer||{},w=popup||window.open("","_blank","width=900,height=920");
@@ -272,17 +288,27 @@
       for(const row of rows){const card=add(doc.body,"article","");add(card,"h3",row.model+" / "+(row.variant||"Standard"));add(card,"p",current?"Current price · Updated "+dateTime(row.updatedAt||row.createdAt):"Effective "+dateTime(row.effectiveFrom)+" — "+(row.effectiveTo?dateTime(row.effectiveTo):"Current")+" · "+(row.updatedBy||""));const t=doc.createElement("table");for(const [name,value] of [...row.charges.map(c=>[c.label,money(c.amount)]),["Cash on-road price",money(totalPrice(row,"Cash"))],["Finance on-road price",money(totalPrice(row))]]){const tr=t.insertRow();tr.insertCell().textContent=name;tr.insertCell().textContent=value;}card.append(t);}
       w.focus();
     }
+    function priceChargeDetails(master){
+      const details=el("details",null,"sale-price-details"),list=el("div",null,"sale-price-charge-list");
+      details.append(el("summary",master.charges.length+" price components"));
+      for(const c of master.charges){
+        const row=el("div"),name=el("span",c.label),amount=el("strong",money(c.amount));
+        if(financeOnlyCharge(c)||mandatoryCharge(c))name.append(el("small",financeOnlyCharge(c)?"Finance only":"Required"));
+        row.append(name,amount);list.append(row);
+      }
+      details.append(list);return details;
+    }
     function currentPriceView(){
-      const search=input("search"),bar=el("div",null,"sale-actions"),host=el("div");
+      const search=input("search"),bar=el("div",null,"sale-actions sale-toolbar"),host=el("div",null,"sale-results");
       search.placeholder="Search model or variant";search.setAttribute("aria-label","Search current price list");
       const results=()=>prices.filter(m=>[m.model,m.variant].some(v=>String(v||"").toLowerCase().includes(search.value.trim().toLowerCase())));
       function render(){
         const rows=results();
-        host.replaceChildren(el("p",rows.length+" current price lists"));
+        const resultBar=el("div",null,"sale-result-count");resultBar.append(el("span",rows.length+" current price lists"));host.replaceChildren(resultBar);
         if(!rows.length){host.append(el("p","No matching current price masters."));return;}
-        host.append(button("Print latest price list",()=>printPrices(results(),dealer,"Current as displayed",{current:true})),table(["Model","Variant","Ex-showroom","Charge breakdown","Cash ORP","Finance ORP","Action"],rows.map(m=>[m.model,m.variant,money(m.charges.find(c=>c.id==="ex-showroom")?.amount),m.charges.map(c=>c.label+": "+money(c.amount)+(financeOnlyCharge(c)?" (finance only)":mandatoryCharge(c)?" (required)":"")).join(" · "),money(totalPrice(m,"Cash")),money(totalPrice(m)),button("Print",()=>printPrices([m],dealer,"Current as displayed",{current:true}))])));
+        const printList=button("Print latest price list",()=>printPrices(results(),dealer,"Current as displayed",{current:true}));resultBar.append(printList);host.append(table(["Model","Variant","Ex-showroom","Charge breakdown","Cash ORP","Finance ORP","Action"],rows.map(m=>[m.model,m.variant,money(m.charges.find(c=>c.id==="ex-showroom")?.amount),priceChargeDetails(m),money(totalPrice(m,"Cash")),money(totalPrice(m)),button("Print",()=>printPrices([m],dealer,"Current as displayed",{current:true}))])));
       }
-      bar.append(search,button("Search",render),button("Refresh",async()=>{await load();render();}));search.oninput=render;root.append(bar,host);render();
+      bar.append(search,button("Search",render),button("Refresh",async()=>{await load();render();}));search.oninput=render;const filters=el("div",null,"sale-filter-panel");filters.append(bar);root.append(filters,host);render();
     }
     async function priceReport(host){
       const {models}=await api("/models");
@@ -337,12 +363,12 @@
     const dateText=value=>value?new Date(value).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"—";
     const statusLabel=value=>({pending:"Pending settlement",sold:"Sold",enquiry:"Enquiry",converted:"Sale draft created"}[value]||value);
     function selectedButton(name,selected,fn){
-      const b=button(name,fn);b.setAttribute("aria-pressed",String(selected));if(selected)b.classList.add("sale-selected");return b;
+      const b=button(name,fn);b.classList.add("sale-filter-tab");b.setAttribute("aria-pressed",String(selected));b.setAttribute("data-no-action-icon","");b.removeAttribute("data-sale-icon");if(selected)b.classList.add("sale-selected");return b;
     }
     function totalsBlock(summary,total){
-      const row=el("div",null,"sale-totals");
+      const row=el("div",null,"sale-totals sale-docket-totals");
       for(const [label,value] of [["Dockets",total],["Total value",money(summary?.net)],["Received",money(summary?.paid)],["Outstanding",money(summary?.balance)]]){
-        const cell=el("div");cell.append(el("span",label),el("strong",value));row.append(cell);
+        const cell=el("div");cell.dataset.metric=label.toLowerCase().replace(/ /g,"-");cell.append(el("span",label),el("strong",value));row.append(cell);
       }
       return row;
     }
@@ -360,7 +386,7 @@
       const rs=roles(profile()),accountsView=mode==="accounts";
       const filter=select(accountsView?[["pending","Pending settlement"],["sold","Completed dockets"]]:[["","All dockets"],["pending","Pending settlement"],["sold","Sold"]]);
       filter.value=accountsView?"pending":"";
-      const search=input("search"),from=input("date"),to=input("date"),host=el("div"),bar=el("div",null,"sale-actions"),sections=el("div",null,"sale-actions"),dateFields=el("div",null,"sale-actions");
+      const search=input("search"),from=input("date"),to=input("date"),host=el("div",null,"sale-results"),bar=el("div",null,"sale-actions sale-toolbar"),sections=el("div",null,"sale-actions sale-section-tabs"),dateFields=el("div",null,"sale-actions sale-date-fields");
       search.placeholder="CX ID, customer, phone or model";search.setAttribute("aria-label","Search dockets");
       let latest=0;
       function renderSections(){
@@ -393,9 +419,9 @@
                   busy=true;submit.disabled=true;close.disabled=true;
                   try{const result=await api("/dockets/"+d._id+"/payments","POST",{amount:raw,mode:method.value,reference:reference.value,requestId:paymentRequestId});dialog.close();await loadRows(p);if(canPrint)print(result.docket,result.payment);}catch(e){msg.textContent=e.message;}finally{busy=false;submit.disabled=false;close.disabled=false;}
                 });
-                submit.disabled=true;
+                submit.classList.replace("secondary","primary");submit.disabled=true;
                 amount.addEventListener("input",()=>{const raw=amount.value.trim(),n=Math.round(Number(raw)*100);const valid=/^\d+(?:\.\d{1,2})?$/.test(raw)&&Number.isSafeInteger(n)&&n>0&&n<=outstanding;submit.disabled=!valid||busy;msg.textContent=valid?"Balance after this payment: "+money(outstanding-n):"Enter the actual amount received.";});
-                dialog.append(el("h3","Receive payment — "+d.customerCode),el("p","Outstanding: "+money(outstanding)),field("Actual amount received (₹)",amount),field("Mode",method),field("Reference / remarks (optional)",reference),msg,submit,close);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();amount.focus();
+                const footer=el("div",null,"sale-dialog-actions");footer.append(close,submit);msg.className="status";dialog.append(el("h3","Receive payment — "+d.customerCode),el("p","Outstanding: "+money(outstanding),"sale-summary"),field("Actual amount received (₹)",amount),field("Mode",method),field("Reference / remarks (optional)",reference),msg,footer);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();amount.focus();
               }));else if(d.paid===d.pricing.net&&Array.isArray(d.payments)&&d.payments.reduce((sum,p)=>sum+p.amount,0)===d.pricing.net)a.append(button("Close sale",async()=>{if(confirm("Confirm fully settled sale?")){try{await api("/dockets/"+d._id+"/close","POST",{});await loadRows(p);}catch(e){alert(e.message);}}}));else a.append(el("span","Payment ledger mismatch — contact support."));
             }
             if(!a.childNodes.length)a.append(el("span","View only"));return a;
@@ -405,17 +431,17 @@
           if(completed&&canPrint)host.append(button("Print report page",()=>printReport(data.dockets,data.summary,data.total,(from.value||"All dates")+" — "+(to.value||"Present"))));
           host.append(table(headers,data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,statusLabel(d.status),dateText(completed?d.closedAt:d.createdAt),money(d.pricing.orp??d.pricing.net),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),money(d.pricing.net-d.paid),completed?d.closedBy:d.createdBy,actions(d)])));
           if(!data.dockets.length)host.append(el("p","No matching dockets."));
-          const pager=el("div",null,"sale-actions"),prev=button("Previous",()=>loadRows(p-1)),next=button("Next",()=>loadRows(p+1));prev.disabled=p===0;next.disabled=(p+1)*50>=data.total;pager.append(prev,el("span","Page "+(p+1)+" · "+data.total+" records"),next);host.append(pager);
+          const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>loadRows(p-1)),next=button("Next",()=>loadRows(p+1));prev.disabled=p===0;next.disabled=(p+1)*50>=data.total;pager.append(prev,el("span","Page "+(p+1)+" · "+data.total+" records"),next);host.append(pager);
         }catch(e){if(seq===sequence&&requestId===latest)host.replaceChildren(el("p",e.message),button("Retry",()=>loadRows(p,recover)));}
       }
-      if(!accountsView&&rs.sales)bar.append(button("New sale draft",onNewCustomer));
       bar.append(search,button("Search",()=>loadRows(0)));
+      if(!accountsView&&rs.sales){const create=button("New sale draft",onNewCustomer);create.classList.replace("secondary","primary");bar.append(create);}
       if(!accountsView&&(rs.sales||rs.manager))bar.append(button("Recover saved drafts",()=>loadRows(0,true)));
       dateFields.append(field("From date",from),field("To date",to),button("Apply dates",()=>loadRows(0)),button("Clear dates",()=>{from.value=to.value="";return loadRows(0);}));
-      root.append(sections,bar,dateFields,host);renderSections();await loadRows();
+      const filters=el("div",null,"sale-filter-panel");filters.append(bar,dateFields);root.append(sections,filters,host);renderSections();await loadRows();
     }
     async function quotesView(seq){
-      const rs=roles(profile()),editor=el("div"),toolbar=el("div",null,"sale-actions"),search=input("search"),sections=el("div",null,"sale-actions"),host=el("div");let filter="",latest=0;
+      const rs=roles(profile()),editor=el("div",null,"sale-inline-editor"),toolbar=el("div",null,"sale-actions sale-toolbar"),search=input("search"),sections=el("div",null,"sale-actions sale-section-tabs"),host=el("div",null,"sale-results");let filter="",latest=0;
       search.placeholder="Customer, phone or model";search.setAttribute("aria-label","Search enquiries and quotations");
       const closeEditor=()=>editor.replaceChildren();
       function quoteEditor(enquiry=null){
@@ -443,19 +469,18 @@
             return [dateText(q.createdAt),q.customer.customerName,q.customer.mobileNumber,[q.pricing?.model||q.interest?.model,q.pricing?.variant||q.interest?.variant].filter(Boolean).join(" / ")||"—",q.interest?.notes||"—",label,q.customerCode||"—",q.pricing?money(q.pricing.net):"—",a];
           })));
           if(!data.quotations.length)host.append(el("p","No matching enquiries or quotations."));
-          const pager=el("div",null,"sale-actions"),prev=button("Previous",()=>list(page-1)),next=button("Next",()=>list(page+1));prev.disabled=page===0;next.disabled=(page+1)*50>=data.total;pager.append(prev,el("span","Page "+(page+1)+" · "+data.total+" records"),next);host.append(pager);
+          const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>list(page-1)),next=button("Next",()=>list(page+1));prev.disabled=page===0;next.disabled=(page+1)*50>=data.total;pager.append(prev,el("span","Page "+(page+1)+" · "+data.total+" records"),next);host.append(pager);
         }catch(e){if(seq===sequence&&ticket===latest)host.replaceChildren(el("p",e.message),button("Retry",()=>list(page)));}
       }
-      if(rs.sales)toolbar.append(button("New enquiry",enquiryEditor),button("New quotation",()=>quoteEditor()));
-      toolbar.append(search,button("Search",()=>list()));root.append(sections,toolbar,editor,host);renderSections();await list();
+      toolbar.append(search,button("Search",()=>list()));if(rs.sales){const quote=button("New quotation",()=>quoteEditor());quote.classList.replace("secondary","primary");toolbar.append(button("New enquiry",enquiryEditor),quote);}const filters=el("div",null,"sale-filter-panel");filters.append(toolbar);root.append(sections,filters,editor,host);renderSections();await list();
     }
     async function show(mode){
-      const seq=++sequence,rs=roles(profile());active=mode;root.hidden=false;root.replaceChildren(el("p","Loading…"));
+      const seq=++sequence,rs=roles(profile());active=mode;root.classList.toggle("sale-themed",["sales","accounts","quotations","pricelist"].includes(mode));root.dataset.saleView=mode;root.hidden=false;root.replaceChildren(el("p","Loading…"));
       try{
         if(!rs.read||(["settings","dashboard"].includes(mode)&&!rs.manager))throw Error("Your dealership role does not permit this workspace.");
         if(mode==="settings"||mode==="pricelist"||(mode==="quotations"&&rs.sales))await load();
         if(seq!==sequence)return;
-        root.replaceChildren(el("h2",({settings:"Dealership settings",pricelist:"Current price list",dashboard:"Management dashboard",accounts:"Accounts",quotations:"Quotations & enquiries",sales:"Sales"})[mode]||"Sales"));
+        const title=({settings:"Dealership settings",pricelist:"Current price list",dashboard:"Management dashboard",accounts:"Accounts",quotations:"Quotations & enquiries",sales:"Sales"})[mode]||"Sales";if(root.classList.contains("sale-themed")){const heading=el("header",null,"sale-view-heading");heading.append(el("h1",title));root.replaceChildren(heading);}else root.replaceChildren(el("h2",title));
         if(mode==="settings")await settingsView(seq);else if(mode==="pricelist")currentPriceView();else if(mode==="dashboard")await dashboardView(seq);else if(mode==="quotations")await quotesView(seq);else await docketList(mode,seq);
       }catch(e){if(seq===sequence)root.replaceChildren(el("p",e.message),button("Retry",()=>show(mode)));}
     }
