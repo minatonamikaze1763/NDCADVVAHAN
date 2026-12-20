@@ -429,8 +429,9 @@
   function refreshSalesTabs(){
     const r=window.NdcDealerSales?.roles(apkProfile)||{};
     for(const [tab,mode] of salesTabs)tab.hidden=!apkProfile||(["settings","dashboard"].includes(mode)&&!r.manager);
-    if($("saleDraftPrepare"))$("saleDraftPrepare").hidden=!r.sales;
+    if($("saleDraftPrepare"))$("saleDraftPrepare").hidden=true;
     if($("saleDraftPreview"))$("saleDraftPreview").hidden=!r.sales;
+    syncRequiredSaleDocuments();
   }
   async function showDealerSales(mode){
     const sequence=++navSequence;
@@ -1321,6 +1322,8 @@
     syncFinancerField();
     syncAddressFields();
     syncDistrictOptions($("districtCode").value, $("talukaCode").value);
+    syncRequiredSaleDocuments();
+    dealerSales?.syncDraftDetails();
   }
   $("stateName").addEventListener("change", () => syncDistrictOptions());
   $("districtCode").addEventListener("change", () => syncMandalOptions());
@@ -1430,7 +1433,7 @@
   function schedulePriceAutofill(){
     clearTimeout(masterPriceTimer);
     if(!strictSaleContext()||!$("customerDialog").open)return;
-    if(dealerSales?.hasDraft()&&($("customerPurpose").value==="document-upload"||!dealerSales.matchesDraftVehicle())){dealerSales.clearDraft();$("saleDraftPrepare").textContent="Generate sale docket draft";}
+    if(dealerSales?.hasDraft()&&($("customerPurpose").value==="document-upload"||!dealerSales.matchesDraftVehicle()))dealerSales.clearDraft();
     if(dealerSales?.hasDraft())return;
     if(masterPriceSignature&&masterPriceSignature!==modelSignature())releaseMasterPricing(true);
     if($("customerPurpose").value==="document-upload"){releaseMasterPricing(true);return;}
@@ -1623,9 +1626,11 @@
         syncCustomerPurpose();
         $("dialogEyebrow").textContent = "NEW CUSTOMER";
         $("dialogTitle").textContent = "Create customer";
-        $("customerFormSubmit").textContent = "Create customer";
-        $("saleDraftPrepare").hidden=!window.NdcDealerSales?.roles(apkProfile).sales;
-        $("saleDraftPreview").hidden=$("saleDraftPrepare").hidden;
+        $("customerFormSubmit").textContent = window.NdcDealerSales?.roles(apkProfile).sales ? "Create customer & sale docket" : "Create customer";
+        $("saleDraftPrepare").hidden=true;
+        $("saleDraftPreview").hidden=!window.NdcDealerSales?.roles(apkProfile).sales;
+        dealerSales?.syncDraftDetails();
+        syncRequiredSaleDocuments();
         status($("createStatus"), "");
         await syncNdcSmartScanCustomer();
         $("customerDialog").showModal();
@@ -1706,19 +1711,91 @@
     catch(e){popup.close();status($("createStatus"),e.message,"error");}
     finally{previewButton.disabled=false;draftButton.disabled=false;}
   };
-  draftButton.onclick=async()=>{
-    if(editingCustomerId||!window.NdcDealerSales?.roles(apkProfile).sales)return;
-    draftButton.disabled=true;previewButton.disabled=true;
-    try{const alreadyConfigured=ensureDealerSales().hasDraft();await configureSaleDraft();if(alreadyConfigured)$("customerForm").requestSubmit();else draftButton.textContent="Save sale docket draft";}
-    catch(e){status($("createStatus"),e.message,"error");}
-    finally{draftButton.disabled=false;previewButton.disabled=false;}
-  };
-  $("customerForm").addEventListener("reset",()=>{draftButton.textContent="Generate sale docket draft";});
+  // One submit action creates the customer and its draft. Keep the legacy button inert and hidden.
+  draftButton.remove();
+  let pendingSaleCreation=null;
+  const saleDocumentInputs=[{id:"saleAddressProofFile",category:"address-proof",label:"Address proof"},{id:"salePanCardFile",category:"pan-card",label:"PAN card"}];
+  const saleCreationRequired=()=>!editingCustomerId&&$("customerPurpose").value!=="document-upload"&&!!window.NdcDealerSales?.roles(apkProfile).sales;
+  function syncRequiredSaleDocuments(){
+    const active=saleCreationRequired(),host=$("saleRequiredAttachments");
+    if(!host)return;
+    host.hidden=!active;
+    for(const item of saleDocumentInputs){
+      const control=$(item.id);if(!control)continue;
+      const scanned=item.category==="address-proof"?customerSmartScan?.hasAddressProof?.():customerSmartScan?.hasPan?.();
+      control.required=active&&!scanned;
+      control.disabled=!active;
+    }
+  }
+  $("ndcSmartScanCustomerHost")?.addEventListener("ndc-smart-scan-files-changed",syncRequiredSaleDocuments);
+  for(const item of saleDocumentInputs)$(item.id)?.addEventListener("change",syncRequiredSaleDocuments);
+  async function prepareSaleAttachments(){
+    syncRequiredSaleDocuments();
+    if(!saleCreationRequired())return [];
+    const missing=saleDocumentInputs.find(item=>!$(item.id)?.files?.[0]&&!(item.category==="address-proof"?customerSmartScan?.hasAddressProof?.():customerSmartScan?.hasPan?.()));
+    if(missing)throw Error("Attach required "+missing.label+" in the form or Smart Scan before creating the sale.");
+    const attachments=[];
+    for(const item of saleDocumentInputs){
+      const file=$(item.id)?.files?.[0];if(!file)continue;
+      const prepared=await prepareUploadFile(file,item.category);
+      if(prepared.size>400000)throw Error(item.label+" exceeds the 400 KB prepared-document limit.");
+      attachments.push({...item,file,prepared,uploaded:false});
+    }
+    return attachments;
+  }
+  async function uploadSaleAttachments(pending){
+    const errors=[];
+    for(const item of pending.attachments){
+      if(item.uploaded)continue;
+      try{
+        await request("/api/upload-portal/customers/"+encodeURIComponent(pending.customer._id)+"/documents/"+item.category,{method:"PUT",headers:{"Content-Type":"application/octet-stream","X-NDC-Original-Type":item.file.type||"application/pdf","X-NDC-Upload-Type":item.prepared.type||item.file.type,"X-NDC-Original-Filename":item.file.name,"X-NDC-Original-Size":String(item.file.size),"X-NDC-Original-Last-Modified":String(item.file.lastModified||Date.now())},body:item.prepared});
+        item.uploaded=true;
+      }catch(error){errors.push(item.label+": "+error.message);}
+    }
+    if(customerSmartScan?.hasFiles()){
+      const outcome=customerSmartScan.pendingCustomerId
+        ?await customerSmartScan.retryAttachments()
+        :await customerSmartScan.afterCreate(pending.customer._id,{request,prepareUploadFile});
+      if(!outcome.success)errors.push(...outcome.failed.map(item=>item.name+": "+item.error));
+    }
+    if(errors.length)throw Error("Customer and docket saved, but these attachments need retry: "+errors.join("; ")+". Use the same button to retry; do not create another customer.");
+  }
+  async function completeNewSale(pending){
+    await uploadSaleAttachments(pending);
+    customerSmartScan?.clear();
+    pendingSaleCreation=null;
+    $("customerFormSubmit").textContent="Create customer & sale docket";
+    $("customerDialog").close();
+    dealerSales?.clearDraft();
+    await showDealerSales("sales");
+    if(pending.customer.saleDraftRecoveryRequired)await workspaceDialog("Customer saved. Select Recover saved drafts in Sales to finish creating the docket.",{title:"Saved customer draft"});
+  }
+  $("customerForm").addEventListener("reset",()=>{
+    if(!pendingSaleCreation){for(const item of saleDocumentInputs){const control=$(item.id);if(control)control.value="";}}
+    syncRequiredSaleDocuments();
+  });
   $("customerForm").addEventListener("submit", async event => {
     event.preventDefault();
     const id = editingCustomerId;
     let saleDraft=null;
-    try{await validateCustomerAction();if(!id&&dealerSales?.hasDraft())saleDraft=dealerSales.getDraft();}
+    let saleAttachments=[];
+    try{
+      if(!id&&pendingSaleCreation){
+        const button=$("customerFormSubmit");button.disabled=true;
+        status($("createStatus"),"Retrying pending document attachments…");
+        try{await withLoadingBarrier("Retrying attachments…","Customer already exists; no new customer will be created.",()=>completeNewSale(pendingSaleCreation));}
+        catch(e){status($("createStatus"),e.message,"error");}
+        finally{button.disabled=false;}
+        return;
+      }
+      await validateCustomerAction();
+      if(!id&&saleCreationRequired()){
+        saleAttachments=await prepareSaleAttachments();
+        const sales=ensureDealerSales();if(!sales.hasDraft())await sales.prepareDraft({selected:[...selectedMasterCharges]});
+        saleDraft=sales.getDraft();
+        await validateCustomerAction();
+      }else if(!id&&dealerSales?.hasDraft())saleDraft=dealerSales.getDraft();
+    }
     catch(e){status($("createStatus"),e.message,"error");return;}
     const chassisNumber=$("chassisNumber").value.trim();
     const button = $("customerFormSubmit");
@@ -1726,7 +1803,7 @@
     status($("createStatus"), id ? "Saving customer…" : "Creating customer…");
     const createCustomer = async () => {
     try {
-      if (!id && customerSmartScan?.pendingCustomerId) { const pendingId = customerSmartScan.pendingCustomerId; if (!customerSmartScan.attachmentsComplete) { const retry = await customerSmartScan.retryAttachments(); if (!retry.success) { status($("createStatus"), "Customer exists. Retry the pending document attachments above; do not submit again.", "error"); return; } } customerSmartScan.clear(); $("customerDialog").close(); await openCustomer(pendingId); await searchCustomers($("search").value); return; }
+      if (!id && customerSmartScan?.pendingCustomerId) { pendingSaleCreation={customer:{_id:customerSmartScan.pendingCustomerId},attachments:[]};await completeNewSale(pendingSaleCreation);return; }
       const customerPurpose = $("customerPurpose").value || "tr-and-documents-upload";
       const customerData = { branchId:branchSelect.value, chassisNumber: id ? $("chassisNumber").value : chassisNumber, customerName: $("customerName").value, registrationNumber: $("registrationNumber")?.value.trim().toUpperCase() || "" };
       if (!id) customerData.customerPurpose = customerPurpose;
@@ -1744,8 +1821,13 @@
       const body = JSON.stringify(customerData);
       const data = pendingAccessoryCustomer?{customer:pendingAccessoryCustomer.customer}:await request(id ? `/api/upload-portal/customers/${id}` : "/api/upload-portal/customers", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body });
       if(!id&&customerAccessories&&!saleDraft){try{if(pendingAccessoryCustomer)await customerAccessories.retry();else if(accessorySelection)await customerAccessories.save(data.customer,accessorySelection);customerAccessories.clearPending();}catch(error){status($("createStatus"),"Customer saved, accessories not confirmed: "+error.message+". Retry the same sale, or continue and check View / Add Accessories before adding again.","error");customerAccessories.allowSkip(()=>$("customerForm").requestSubmit());return;}}
-      if (!id && customerSmartScan?.hasFiles()) { const attached = await customerSmartScan.afterCreate(data.customer._id, { request, prepareUploadFile }); if (!attached.success) { status($("createStatus"), "Customer was created, but attachments failed. Retry them above; do not submit again.", "error"); return; } customerSmartScan.clear(); }
-      $("customerDialog").close();if(saleDraft){dealerSales.clearDraft();await showDealerSales("sales");if(data.customer.saleDraftRecoveryRequired)await workspaceDialog("Customer saved. Select Recover saved drafts in Sales to finish creating the docket.",{title:"Saved customer draft"});return;}if(id)await openCustomer(id);else await openCustomer(data.customer._id);await searchCustomers($("search").value);
+      if(!id&&saleDraft){
+        pendingSaleCreation={customer:data.customer,attachments:saleAttachments};
+        await completeNewSale(pendingSaleCreation);
+        return;
+      }
+      if (!id && customerSmartScan?.hasFiles()) { const attached = await customerSmartScan.afterCreate(data.customer._id, { request, prepareUploadFile }); if (!attached.success) { status($("createStatus"), "Customer saved, but attachments failed. Retry above without creating another customer.", "error"); return; } customerSmartScan.clear(); }
+      $("customerDialog").close();if(id)await openCustomer(id);else await openCustomer(data.customer._id);await searchCustomers($("search").value);
     } catch (error) { status($("createStatus"), error.message, "error"); }
     finally { button.disabled = false; }
     };
@@ -2770,7 +2852,7 @@
         $("dialogEyebrow").textContent = "EDIT CUSTOMER";
         $("dialogTitle").textContent = "Edit customer";
         $("customerFormSubmit").textContent = "Save changes";
-        $("saleDraftPrepare").hidden=true;$("saleDraftPreview").hidden=true;
+        $("saleDraftPrepare").hidden=true;$("saleDraftPreview").hidden=true;dealerSales?.syncDraftDetails();syncRequiredSaleDocuments();
         status($("createStatus"), "");
         return session;
       });
