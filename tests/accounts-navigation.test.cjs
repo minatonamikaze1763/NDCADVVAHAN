@@ -4,10 +4,18 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const read=part=>fs.readFileSync(path.join(__dirname,"../upload",part),"utf8");
-test("desktop and mobile VAHAN Cloud navigation no longer contains embedded Accounts",()=>{
- const js=read("upload.js"),html=read("index.html");
- assert.doesNotMatch(js,/desktopAccountsTab|apkAccountsTab|showBusinessAccounts|businessAccounts|canManageAccounts/);
- assert.doesNotMatch(html,/business-accounts\.(?:js|css)/);
+test("VAHAN Cloud embeds accounting modules with dedicated finance-role navigation",()=>{
+ const js=read("upload.js"),html=read("index.html"),accounts=read("business-accounts.js");
+ assert.match(html,/business-accounts\\.css/);
+ assert.match(html,/business-accounts\\.js/);
+ assert.match(js,/function showAccounting\\(section/);
+ assert.match(js,/const canAccessAccounting=/);
+ assert.match(js,/const accountantOnly=/);
+ for(const tab of ["journal","ledgers","accountMasters","accountReports"])assert.match(js,new RegExp(tab));
+ assert.match(accounts,/section==="dashboard"/);
+ assert.match(accounts,/section==="journal"/);
+ assert.match(accounts,/section==="ledgers"/);
+ assert.match(accounts,/section==="financials"/);
  assert.match(js,/desktopReportsTab/);
  assert.match(js,/apkReportsTab/);
 });
