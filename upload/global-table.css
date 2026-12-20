@@ -12,3 +12,13 @@
 
 /* Neutral secondary controls, matching Cloud Workspace surfaces. */
 #irPreviewSearch[hidden],[data-ndc-retired-pager][hidden],.ndc-table-footer[hidden],#irPreviewInfo:empty{display:none!important}.ndc-table-filter-panel{background:var(--card,#191d21);border-color:var(--border,#343a40);color:var(--text,#f1f3f5);box-sizing:border-box}.ndc-table-filter-panel .ndc-table-button,.ndc-table-filter-panel>.ndc-table-button:last-child{background:var(--surface,#252a30);color:var(--text,#f1f3f5);border:1px solid var(--border,#343a40)}.ndc-table-filter-panel .ndc-table-button:hover{background:#30363d}.ndc-table-filter-panel input[type=search]:focus{outline:1px solid #87919b;box-shadow:none;border-color:#87919b}.ndc-table-option input{accent-color:#87919b}.ndc-table-filter.active,.ndc-table-filter:hover{color:#c6d0da!important}.ndc-table-page-size:focus-visible{outline-color:#87919b}.ndc-table-page-size{background-image:none!important;appearance:auto!important;padding-right:12px!important}
+
+/* Keep all shared toolbar labels inline, independent of module form styles. */
+.ndc-table-toolbar{align-items:center!important;gap:12px;min-width:0}
+.ndc-table-toolbar label.ndc-table-field{display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;flex:0 0 auto;gap:8px!important;margin:0!important;padding:0!important;white-space:nowrap;font-size:.85rem;font-weight:500;line-height:1.4}
+.ndc-table-toolbar label.ndc-table-field[hidden]{display:none!important}
+.ndc-table-toolbar label.ndc-table-field>input,.ndc-table-toolbar label.ndc-table-field>select,.ndc-table-toolbar>.ndc-table-search,.ndc-table-toolbar>.ndc-table-button{box-sizing:border-box!important;height:40px!important;min-height:40px!important;margin:0!important;font-family:inherit;line-height:normal}
+.ndc-table-toolbar label.ndc-table-field>input[type=date]{width:145px;max-width:100%;padding:0 10px!important}
+.ndc-table-toolbar label.ndc-table-field>select{width:auto;max-width:100%;padding:0 10px!important}
+.ndc-table-toolbar>.ndc-table-search{flex:1 1 220px;min-width:0}
+@media(max-width:600px){.ndc-table-toolbar>.ndc-table-search{flex-basis:100%}.ndc-table-toolbar label.ndc-table-field{max-width:100%;flex-wrap:wrap}.ndc-table-toolbar>.ndc-table-button{flex:0 1 auto}}
