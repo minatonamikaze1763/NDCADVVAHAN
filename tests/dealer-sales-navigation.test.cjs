@@ -18,12 +18,12 @@ class Node {
 }
 const flatten=node=>[node,...node.childNodes.flatMap(flatten)];
 const buttons=node=>flatten(node).filter(x=>x.tagName==="button");
-function ui(profession){
+function ui(profession,validatePreview=()=>{}){
   const nodes={appView:new Node("section"),customerForm:new Node("form"),saleDraftPrepare:new Node("button"),customerDialog:new Node("dialog")},requests=[];
   nodes.customerDialog.open=true;
   for(const name of ["vehicleModel","variant","paymentMode","financerName","customerName","chassisNumber","engineNumber","exShowroomPrice","onRoadPrice","roadTax","insuranceAmount","registrationCharges","invoiceAmount","downPayment","financedAmount"])nodes[name]=new Node("input");
   Object.assign(nodes.vehicleModel,{value:"Jupiter"});nodes.variant.value="ZX";nodes.paymentMode.value="Cash";nodes.customerName.value="Test Customer";
-  const master={_id:"a",model:"Jupiter",variant:"ZX",charges:[{id:"ex-showroom",label:"Ex-showroom",amount:8000000},{id:"custom-1",label:"Dealer add-on",amount:100000}]};
+  const master={_id:"a",model:"Jupiter",variant:"ZX",charges:[{id:"ex-showroom",label:"Ex-showroom",amount:8000000},{id:"custom-1",label:"Dealer add-on",amount:100000},{id:"hp",label:"HP",amount:50000}]};
   const docket=status=>({_id:"d1",customerCode:"CX001",customer:{customerName:"Test"},pricing:{model:"Jupiter",net:10000},paid:status==="sold"?10000:0,status,createdAt:"2026-12-20",closedAt:"2026-12-20",payments:[]});
   const document={getElementById:id=>nodes[id],createElement:tag=>new Node(tag)};
   const sandbox={document,window:{},Node,Option:class extends Node{constructor(t,v){super("option");this.value=v;this.textContent=t;}},URLSearchParams,Date,Event:class{},CustomEvent:class{},clearTimeout,setTimeout,alert:()=>{},confirm:()=>false};vm.createContext(sandbox);vm.runInContext(read("dealer-sales.js"),sandbox);
@@ -37,7 +37,7 @@ function ui(profession){
     if(url.includes("/quotations?"))return {quotations:[{_id:"q",customer:{customerName:"Enquiry",mobileNumber:"9876543210"},status:"enquiry",interest:{model:"Jupiter"},createdAt:"2026-12-20"}],total:1};
     throw Error("Unexpected request "+url);
   };
-  const module=sandbox.window.NdcDealerSales,workspace=module.create({request,profile,onNewCustomer:async()=>{}});
+  const module=sandbox.window.NdcDealerSales,workspace=module.create({request,profile,validatePreview,onNewCustomer:async()=>{}});
   return {workspace,requests,module,root:workspace.root,nodes};
 }
 test("six dedicated navigation tabs, price settings restricted",()=>{
@@ -83,9 +83,9 @@ test("customer form auto-fills from exact master, removes separate amount entry 
   assert.match(invoice,/data-vp-amount type="number" readonly/);
   const start=source.indexOf("  const masterPriceKeys="),end=source.indexOf("  function schedulePriceAutofill()",start);
   const nodes={};const node=id=>nodes[id]??=new Node("input");node("customerDialog").open=true;
-  node("vehicleModel").value="Jupiter";node("variant").value="ZX";node("customerPurpose").value="tr-and-documents-upload";
+  node("vehicleModel").value="Jupiter";node("variant").value="ZX";node("customerPurpose").value="tr-and-documents-upload";node("paymentMode").value="Cash";
   const fields={exShowroomPrice:"80000.00",invoiceAmount:"80000.00",onRoadPrice:"99000.00",insuranceAmount:"6000.00",roadTax:"12000.00",registrationCharges:"0.00"};
-  let url,found=true;const master={model:"Jupiter",variant:"ZX",charges:[{id:"ex-showroom",label:"Ex-showroom",amount:8000000},{id:"insurance",label:"Insurance",amount:600000},{id:"life-tax",label:"Life tax",amount:1200000},{id:"custom",label:"Custom charge",amount:100000}]};
+  let url,found=true;const master={model:"Jupiter",variant:"ZX",charges:[{id:"ex-showroom",label:"Ex-showroom",amount:8000000},{id:"insurance",label:"Insurance",amount:600000},{id:"life-tax",label:"Life tax",amount:1200000},{id:"custom",label:"Custom charge",amount:100000},{id:"hp",label:"HP",amount:50000}]};
   const ctx={ window:{NdcDealerSales:ui("TR Operator").module},$:node,document:{createElement:t=>new Node(t)},token:"session",editingCustomerId:null,editingCustomerPurpose:null,dealerSales:null,URLSearchParams,Event:class{},clearTimeout(){},validateOrp(){},updateVehicleTaxPreview(){},request:async u=>{url=u;return found?{fields,master}:{fields:null,master:null};}};
   vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);await vm.runInContext("autofillCustomerPrice()",ctx);
   assert.match(url,/price-match\?model=Jupiter&variant=ZX/);
@@ -97,6 +97,12 @@ test("customer form auto-fills from exact master, removes separate amount entry 
   const insurance=labels[0].childNodes[0];insurance.checked=false;insurance.onchange();
   assert.equal(node("insuranceAmount").value,"0.00");assert.equal(node("onRoadPrice").value,"93000.00");
   await vm.runInContext("autofillCustomerPrice()",ctx);assert.equal(node("onRoadPrice").value,"93000.00");
+  assert(flatten(node("customerMasterCharges")).some(n=>n.textContent==="Final on-road price (ORP)"));
+  assert(flatten(node("customerMasterCharges")).some(n=>n.textContent==="Excluded — finance only"));
+  node("paymentMode").value="Finance";vm.runInContext("refreshModePricing()",ctx);
+  assert.equal(node("onRoadPrice").value,"93500.00");
+  node("paymentMode").value="Cash";vm.runInContext("refreshModePricing()",ctx);
+  assert.equal(node("onRoadPrice").value,"93000.00");
   node("variant").value="Unmatched";found=false;await vm.runInContext("autofillCustomerPrice()",ctx);
   assert.equal(node("exShowroomPrice").value,"");assert.equal(node("exShowroomPrice").readOnly,true);
   assert.match(node("customerPriceMasterStatus").textContent,/creation is blocked/);
@@ -125,4 +131,28 @@ test("draft receives optional selections and preserves mandatory amounts",async(
   const h=ui("Sales Executive");await h.workspace.prepareDraft({selected:[]});
   assert.equal(h.nodes.onRoadPrice.value,"80000.00");assert.deepEqual(Array.from(h.workspace.getDraft().selected),["ex-showroom"]);
   h.workspace.setDraftSelection(["custom-1"]);assert.equal(h.nodes.onRoadPrice.value,"81000.00");assert.deepEqual(Array.from(h.workspace.getDraft().selected),["ex-showroom","custom-1"]);
+});
+
+test("draft follows finance selection and excludes HP on cash even when selected",async()=>{
+  const h=ui("Sales Executive");await h.workspace.prepareDraft({selected:["hp"]});
+  assert.equal(h.nodes.onRoadPrice.value,"80000.00");
+  h.nodes.paymentMode.value="Finance";h.nodes.financerName.value="Bank";h.workspace.setDraftSelection([],"Finance");
+  assert.equal(h.nodes.onRoadPrice.value,"80500.00");assert(h.workspace.getDraft().selected.includes("hp"));
+  h.nodes.paymentMode.value="Cash";h.workspace.setDraftSelection(["hp"],"Cash");
+  assert.equal(h.nodes.onRoadPrice.value,"80000.00");assert(!h.workspace.getDraft().selected.includes("hp"));
+});
+test("customer action validation blocks missing details and finance without a lender",async()=>{
+  const source=read("upload.js");const a=source.indexOf("  function assertCustomerFields("),b=source.indexOf("  async function configureSaleDraft(",a);
+  const nodes={};const node=id=>nodes[id]??={value:"valid",focus(){}};
+  node("customerPurpose").value="tr-and-documents-upload";node("chassisNumber").value="MD123456789012345";node("paymentMode").value="Cash";
+  node("customerForm").reportValidity=()=>true;node("customerForm").checkValidity=()=>true;node("customerForm").querySelectorAll=()=>[];
+  const ctx={$:node,strictSaleContext:()=>true,matchedPriceMaster:{},masterPriceSignature:"m",modelSignature:()=>"m",requiredSaleFields:["vehicleModel","exShowroomPrice","onRoadPrice"],validateExShowroomPrice:()=>true,validateOrp:()=>true,editingCustomerId:null,customerSmartScan:null,dealerSales:{hasDraft:()=>true,getDraft(){}},status(){}};
+  vm.createContext(ctx);vm.runInContext(source.slice(a,b),ctx);
+  await vm.runInContext("validateCustomerAction()",ctx);
+  node("vehicleModel").value="";await assert.rejects(vm.runInContext("validateCustomerAction()",ctx),/Complete all required/);
+  node("vehicleModel").value="Jupiter";node("paymentMode").value="Finance";node("financerName").value="";
+  await assert.rejects(vm.runInContext("validateCustomerAction()",ctx),/Choose a financer/);
+  node("financerName").value="Bank";node("customerForm").checkValidity=()=>false;
+  assert.throws(()=>vm.runInContext("assertCustomerFields(false)",ctx),/correct invalid values/);
+  assert.match(source,/await validateCustomerAction\(\);\s*if\(!sales.hasDraft\(\)\)/);
 });
