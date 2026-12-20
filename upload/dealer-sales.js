@@ -269,7 +269,7 @@
       function update(){total.textContent="Total on-road price: "+money(fields.reduce((n,f)=>n+Math.round((Number(f.value.value)||0)*100),0));}
       const createRow=(id,label,amount=0,builtIn=false)=>{const name=input("text",label),value=input("number",amount/100);name.readOnly=builtIn;const row=el("div",null,"sale-charge");row.append(field("Charge",name),field("Amount (₹)",value));const entry={id,name,value};if(!builtIn)row.append(button("Remove",()=>{row.remove();fields.splice(fields.indexOf(entry),1);update();}));fields.push(entry);value.oninput=update;rows.append(row);};
       function reset(m){model.value=m?.model||"";variant.value=m?.variant||"";rows.replaceChildren();fields.length=0;for(const [id,label] of labels)createRow(id,label,m?.charges?.find(x=>x.id===id)?.amount||0,true);for(const c of m?.charges||[])if(!labels.some(x=>x[0]===c.id))createRow(c.id,c.label,c.amount);update();}
-      const form=el("div");form.hidden=true;
+      const form=el("div",null,"sale-settings-price-form");form.hidden=true;
       function choose(m){picker.value=pair(m);names.hidden=true;form.hidden=false;reset(prices.find(x=>pair(x)===pair(m))||m);}
       picker.onchange=()=>{if(!picker.value){form.hidden=true;return;}form.hidden=false;if(picker.value==="__new"){names.hidden=false;reset();}else{const [m,v]=JSON.parse(picker.value);choose({model:m,variant:v});}};
       const actions=el("div",null,"sale-actions");actions.append(button("Add custom charge",()=>{createRow("custom-"+crypto.randomUUID().slice(0,12),"",0);update();}),button("Save price master",async()=>{if(!model.value.trim())throw Error("Enter the model name.");await api("/prices","POST",{model:model.value,variant:variant.value,charges:fields.map(x=>({id:x.id,label:x.name.value,amount:x.value.value}))});await load();await show("settings");}));
@@ -312,7 +312,7 @@
     }
     async function priceReport(host){
       const {models}=await api("/models");
-      const from=input("date"),to=input("date"),model=select([["","All models"],...[...new Set(models.map(m=>m.model))].map(m=>[m,m])]),variant=select([["","All variants"]]),result=el("div"),bar=el("div",null,"sale-actions");
+      const from=input("date"),to=input("date"),model=select([["","All models"],...[...new Set(models.map(m=>m.model))].map(m=>[m,m])]),variant=select([["","All variants"]]),result=el("div",null,"sale-results"),bar=el("div",null,"sale-filter-panel sale-settings-filters");
       model.onchange=()=>{variant.replaceChildren(new Option("All variants",""));for(const v of [...new Set(models.filter(m=>!model.value||m.model===model.value).map(m=>m.variant).filter(Boolean))])variant.add(new Option(v,v));};
       model.onchange();
       let ticket=0;
@@ -320,8 +320,8 @@
       bar.append(field("From date",from),field("To date",to),field("Model",model),field("Variant",variant),button("Apply filters",search));host.append(bar,result);await search();
     }
     function preferences(host){
-      const grid=el("div",null,"sale-editor"),bank=el("textarea"),terms=el("textarea"),phone=input("text",dealer.phone||"");bank.value=dealer.bankDetails||"";terms.value=dealer.terms||"";
-      grid.append(field("Bank details",bank),field("Quotation terms and conditions",terms),field("Dealer phone",phone),button("Save settings",async()=>{await api("/settings","PUT",{bankDetails:bank.value,terms:terms.value,phone:phone.value});await load();alert("Settings saved.");}));host.append(grid);
+      const grid=el("div",null,"sale-editor sale-preferences-editor"),bank=el("textarea"),terms=el("textarea"),phone=input("text",dealer.phone||"");bank.value=dealer.bankDetails||"";terms.value=dealer.terms||"";
+      grid.append(el("h3","Dealer preferences"),field("Bank details",bank),field("Quotation terms and conditions",terms),field("Dealer phone",phone),button("Save settings",async()=>{await api("/settings","PUT",{bankDetails:bank.value,terms:terms.value,phone:phone.value});await load();alert("Settings saved.");}));host.append(grid);
     }
     const permissionLabels={createCustomers:"Create customers",editCustomers:"Edit customers",uploadDocuments:"Upload documents",deleteDocuments:"Delete documents",exportExcel:"Export Excel",printDocuments:"Print documents",grnManagement:"Manage GRN",cancelSale:"Cancel sales",deleteVehicles:"Delete vehicles",accountsManagement:"Manage accounts",accessoriesManagement:"Manage accessories"};
     async function employees(host){
@@ -332,7 +332,7 @@
       function form(e){
         editor.replaceChildren();const box=el("div",null,"sale-editor"),grid=el("div",null,"sale-form-grid"),user=input("text",e?.username||""),name=input("text",e?.name||""),mobile=input("tel",e?.mobileNumber||""),emp=input("text",e?.employeeId||""),email=input("email",e?.email||""),reporting=input("text",e?.reportingManager||""),join=input("date",e?.joiningDate||""),expiry=input("date",e?.accountExpiresAt||""),password=input("password"),prof=select([["","Select profession"],...[...new Set([...options,...(e?[e.profession]:[])])].map(p=>[p,p])]),branch=select([["","Unassigned"],...branches.map(b=>[b.name,b.name])]),photo=input("file"),disabled=input("checkbox"),checks=el("div",null,"sale-checks"),permissions={};
         password.setAttribute("autocomplete","new-password");user.readOnly=!!e;prof.value=e?.profession||"";branch.value=e?.branch||"";photo.accept="image/jpeg";disabled.checked=!!e?.disabled;
-        for(const [k,label] of Object.entries(permissionLabels)){const c=input("checkbox");c.checked=e?!!e.permissions?.[k]:["createCustomers","editCustomers","uploadDocuments","printDocuments"].includes(k);permissions[k]=c;checks.append(field(label,c));}
+        for(const [k,label] of Object.entries(permissionLabels)){const c=input("checkbox");c.checked=e?!!e.permissions?.[k]:["createCustomers","editCustomers","uploadDocuments","printDocuments"].includes(k);permissions[k]=c;const check=field(label,c);check.classList.add("sale-check");checks.append(check);}
         grid.append(field("User ID",user),field("Employee name",name),field("Mobile number",mobile),field("Profession",prof),field("Branch",branch),field("Employee code",emp),field("Email",email),field("Reporting manager",reporting),field("Joining date",join),field("Account expiry",expiry),field(e?"New password (optional)":"Password (12+ characters)",password),field(e?"Replace photo (optional JPEG)":"Profile photo (JPEG, max 110 KB)",photo));
         if(e)grid.append(field("Disable account",disabled));
         box.append(el("h3",e?"Edit employee — "+e.username:"Create employee ID"),grid,el("h3","Workspace permissions"),checks,button(e?"Save employee":"Create employee",async()=>{
@@ -349,7 +349,7 @@
       const sections=[["Price masters","Models, variants and charges",priceView],["User management","Create and manage employee IDs",employees],["Price list reports","History, reconciliation and PDF",priceReport],["Dealer preferences","Bank details and quotation terms",preferences]];
       let current=0,selection=0;
       async function open(i){current=i;const ticket=++selection;render();host.replaceChildren(el("p","Loading…"));const content=el("div");try{await sections[i][2](content);if(ticket===selection&&seq===sequence)host.replaceChildren(content);}catch(e){if(ticket===selection&&seq===sequence)host.replaceChildren(el("p",e.message),button("Retry",()=>open(i)));}}
-      function render(){nav.replaceChildren(...sections.map(([title,description],i)=>{const b=button(title,()=>open(i));b.className="sale-settings-card";b.setAttribute("aria-pressed",String(i===current));b.append(el("small",description));return b;}));}
+      function render(){nav.replaceChildren(...sections.map(([title,description],i)=>{const b=button(title,()=>open(i));b.className="sale-settings-card";b.setAttribute("data-sale-icon",["box","users","report","settings"][i]);b.setAttribute("data-no-action-icon","");b.setAttribute("aria-pressed",String(i===current));b.append(el("small",description));return b;}));}
       root.append(nav,host);await open(0);
     }
     const dateTime=value=>value?new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"}):"—";
@@ -475,7 +475,7 @@
       toolbar.append(search,button("Search",()=>list()));if(rs.sales){const quote=button("New quotation",()=>quoteEditor());quote.classList.replace("secondary","primary");toolbar.append(button("New enquiry",enquiryEditor),quote);}const filters=el("div",null,"sale-filter-panel");filters.append(toolbar);root.append(sections,filters,editor,host);renderSections();await list();
     }
     async function show(mode){
-      const seq=++sequence,rs=roles(profile());active=mode;root.classList.toggle("sale-themed",["sales","accounts","quotations","pricelist"].includes(mode));root.dataset.saleView=mode;root.hidden=false;root.replaceChildren(el("p","Loading…"));
+      const seq=++sequence,rs=roles(profile());active=mode;root.classList.toggle("sale-themed",["sales","accounts","quotations","pricelist","settings"].includes(mode));root.dataset.saleView=mode;root.hidden=false;root.replaceChildren(el("p","Loading…"));
       try{
         if(!rs.read||(["settings","dashboard"].includes(mode)&&!rs.manager))throw Error("Your dealership role does not permit this workspace.");
         if(mode==="settings"||mode==="pricelist"||(mode==="quotations"&&rs.sales))await load();
