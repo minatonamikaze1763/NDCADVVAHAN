@@ -1582,7 +1582,7 @@
           </details>
           <form autocomplete="off" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0">
             <label>Employee name<input name="name" maxlength="80" placeholder="Employee full name" required></label>
-            <label>Unique user ID<input name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,31}" autocapitalize="off" spellcheck="false" placeholder="sales_exec01" required></label>
+            <label>Unique user ID<input name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.\\-]{2,31}" autocapitalize="off" spellcheck="false" placeholder="sales_exec01" required></label>
             <label>Password<input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" placeholder="Minimum 12 characters" required></label>
             <label>Mobile number<input name="mobileNumber" type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit mobile number" required></label>
             <label>Profession<select name="profession" required><option value="">Select profession</option><option>TR Operator</option><option>Sales Executive</option></select></label>
