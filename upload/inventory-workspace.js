@@ -80,6 +80,8 @@
       const customerHeader=Array.from(table.querySelectorAll("thead th")).find(th=>th.textContent.trim()==="Sold by");
       if(customerHeader){const mobileHeader=node("th","Customer mobile");customerHeader.after(mobileHeader);}
     }
+    const actionsHeader=Array.from(table.querySelectorAll("thead th")).find(th=>th.textContent.trim()==="Actions");
+    if(actionsHeader)actionsHeader.before(node("th","Invoice Amount (₹)"));
     preview.append(table);
     preview.insertAdjacentHTML("beforeend",'<p id="irPreviewInfo" class="muted" role="status"></p><div class="inv-pager" hidden data-ndc-retired-pager><button id="irPrev" class="secondary" type="button">Previous</button><span id="irPage">Page 1</span><button id="irNext" class="secondary" type="button">Next</button></div>');
     root.append(preview);
@@ -427,6 +429,7 @@
           const values = [String((currentPage-1)*data.limit+index+1),v.chassisNumber,v.engineNumber,fields.vehicleModel,fields.variant,fields.vehicleColor,v.customer?.registrationNumber,branch,branchName(v.originalBranchId),branchName(v.stockBranchId),v.status==="sold"?branchName(v.saleBranchId||v.branchId):"—",date(v.createdAt),v.status==="sold"?date(v.soldAt):"",v.status==="sold"?"Sold":"Available",v.ageDays ?? "",v.status==="sold"?(v.customer?.customerCode||"Not available yet"):"",v.customer?.name,v.status==="sold"?(v.soldBy||"—"):""];
           values.forEach((text,i)=>{const cell=node("td",text??"",i===13?(v.status==="sold"?"inv-sold":"inv-available"):i===0?"inv-serial":"");cell.dataset.label=labels[i];if(!String(text??"").trim())cell.classList.add("inv-empty-field");tr.append(cell);});
           if(tbody.id==="irRows"&&reportFiltersEnabled()){const mobile=node("td",v.customer?.mobileNumber||"—");mobile.dataset.label="Customer mobile";if(!v.customer?.mobileNumber)mobile.classList.add("inv-empty-field");tr.append(mobile);}
+          if(tbody.id==="irRows"){const raw=fields.invoiceAmount;const amount=raw==null||String(raw).trim()===""?NaN:Number(String(raw).replace(/[₹,\s]/g,""));const invoice=node("td",v.status==="sold"&&Number.isFinite(amount)&&amount>=0?amount.toLocaleString("en-IN",{style:"currency",currency:"INR"}):"—");invoice.dataset.label="Invoice Amount (₹)";tr.append(invoice);}
           const docs=node("td",null,"inv-document-cell");docs.dataset.label="Actions";
           if(v.status==="sold"&&v.customer?.id){
             const actions=node("div",null,"inv-document-actions");
