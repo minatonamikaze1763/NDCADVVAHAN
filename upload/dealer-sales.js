@@ -382,7 +382,7 @@
           host.replaceChildren();
           if(kind==="customers"){
             host.append(el("h3","Customers master · Read only"),table(["Customer ID","Customer name","Mobile"],data.customers.map(c=>[c.customerCode,c.customer?.customerName||"—",c.customer?.mobileNumber||"—"])));
-            const pager=el("div",null,"sale-actions"),prev=button("Previous",()=>open(kind,page-1)),next=button("Next",()=>open(kind,page+1));prev.disabled=page===0;next.disabled=(page+1)*50>=data.total;pager.append(prev,el("span",data.total+" customers"),next);host.append(pager);return;
+            const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>open(kind,page-1)),next=button("Next",()=>open(kind,page+1));prev.disabled=page===0;next.disabled=(page+1)*50>=data.total;pager.append(prev,el("span",data.total+" customers"),next);host.append(pager);return;
           }
           if(kind==="vehicle"){
             const {models}=await api("/models");if(n!==ticket||seq!==sequence)return;
