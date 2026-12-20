@@ -115,7 +115,7 @@
     const header=add(content,"header",null,"docket-header"),identity=add(header,"div"),meta=add(header,"div");
     add(identity,"h1",d.name||"Dealership","dealer-name");add(identity,"div",[d.address,d.phone].filter(Boolean).join("\n"),"dealer-meta");
     add(meta,"div",payment?"Payment receipt":!record.customerId?"Quotation":preview?"Preview only":record.status==="sold"?"Final sale docket":"Sale draft","document-kind");
-    add(meta,"div",payment?.receiptNumber||record.customerCode||record._id||"Not assigned","document-number");
+    add(meta,"div",payment?.receiptNumber||(record.customerId?record.customerCode:record.quotationNumber)||"Not assigned","document-number");
     add(meta,"div",new Date(payment?.receivedAt||record.createdAt||Date.now()).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}),"document-date");
     add(content,"h2",payment?"PAYMENT RECEIPT":record.customerId?(record.status==="sold"?"CUSTOMER SALE DOCKET":"SALE DOCKET — DRAFT"):"CUSTOMER QUOTATION","docket-title");
     add(content,"div",payment?"Payment confirmation":preview?"Draft values · Customer ID assigned after saving":record.status==="sold"?"Finalized customer sale record":"Pending settlement","docket-meta");
@@ -459,14 +459,14 @@
       async function list(page=0){
         const ticket=++latest;host.replaceChildren(el("p","Loading enquiries and quotations…"));
         try{const data=await api("/quotations?"+new URLSearchParams({status:filter,page,q:search.value}));if(seq!==sequence||ticket!==latest)return;
-          host.replaceChildren(table(["Date","Customer","Phone","Model","Enquiry notes","Status","CX ID","Value","Actions"],data.quotations.map(q=>{
+          host.replaceChildren(table(["Quotation No.","Date","Customer","Phone","Model","Enquiry notes","Status","CX ID","Value","Actions"],data.quotations.map(q=>{
             const a=el("div",null,"sale-actions");
             if(q.pricing&&profile()?.permissions?.printDocuments!==false)a.append(button("Preview / print quotation",()=>print(q)));
             if(rs.sales&&q.status==="enquiry")a.append(button("Generate quotation",()=>quoteEditor(q)));
             if(rs.sales&&q.status==="pending"&&q.pricing)a.append(button("Convert to sale draft",async()=>{await onNewCustomer();quoteForDraft=q;$("customerName").value=q.customer.customerName;$("mobileNumber").value=q.customer.mobileNumber;$("vehicleModel").value=q.pricing.model;$("variant").value=q.pricing.variant;await prepareDraft();}));
             if(!a.childNodes.length)a.append(el("span","View only"));
             const label=q.status==="pending"?"Quotation pending":statusLabel(q.status);
-            return [dateText(q.createdAt),q.customer.customerName,q.customer.mobileNumber,[q.pricing?.model||q.interest?.model,q.pricing?.variant||q.interest?.variant].filter(Boolean).join(" / ")||"—",q.interest?.notes||"—",label,q.customerCode||"—",q.pricing?money(q.pricing.net):"—",a];
+            return [q.pricing?(q.quotationNumber||"Pending assignment"):"—",dateText(q.createdAt),q.customer.customerName,q.customer.mobileNumber,[q.pricing?.model||q.interest?.model,q.pricing?.variant||q.interest?.variant].filter(Boolean).join(" / ")||"—",q.interest?.notes||"—",label,q.customerCode||"—",q.pricing?money(q.pricing.net):"—",a];
           })));
           if(!data.quotations.length)host.append(el("p","No matching enquiries or quotations."));
           const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>list(page-1)),next=button("Next",()=>list(page+1));prev.disabled=page===0;next.disabled=(page+1)*50>=data.total;pager.append(prev,el("span","Page "+(page+1)+" · "+data.total+" records"),next);host.append(pager);
