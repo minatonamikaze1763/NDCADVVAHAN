@@ -1,0 +1,63 @@
+"use strict";
+(() => {
+ const states=new WeakMap(), collator=new Intl.Collator("en-IN",{numeric:true,sensitivity:"base"});
+ const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
+ const button=(txt,fn)=>{const b=el("button","ndc-table-button",txt);b.type="button";b.onclick=fn;return b;};
+ const value=c=>c?.dataset.sortValue??c?.textContent.trim()??"";
+ const serial=/^(?:s\.?\s*no\.?|sr\.?\s*no\.?|#|row no\.?|serial(?: no\.?)?)$/i;
+ const action=/^(?:actions?|options?|manage)$/i;
+ const dateHeader=/date|created|updated|received on|sold on/i;
+ function date(v){const m=v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:\s|$)/);if(m){const d=new Date(+m[3],+m[2]-1,+m[1]);return d.getFullYear()===+m[3]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[1]?d.getTime():NaN;}return /\d{4}/.test(v)?Date.parse(v):NaN;}
+ function compare(a,b,isDate){if(isDate){const x=date(a),y=date(b);if(Number.isFinite(x)&&Number.isFinite(y))return x-y;}const numeric=v=>/^-?[₹$]?\s*[\d,]+(?:\.\d+)?%?$/.test(v)?Number(v.replace(/[₹$,\s%]/g,"")):NaN;const x=numeric(a),y=numeric(b);return Number.isFinite(x)&&Number.isFinite(y)?x-y:collator.compare(a,b);}
+ let popup=null;
+ function close(){if(popup){popup.anchor.setAttribute("aria-expanded","false");popup.panel.remove();popup=null;}}
+ document.addEventListener("pointerdown",e=>{if(popup&&!popup.panel.contains(e.target)&&!popup.anchor.contains(e.target))close();},true);
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&popup){const a=popup.anchor;close();a.focus();e.stopPropagation();}},true);
+ window.addEventListener("resize",close);window.addEventListener("scroll",e=>{if(popup&&!popup.panel.contains(e.target))close();},true);
+ function attach(t){
+  if(states.has(t)||t.closest("[data-ndc-table-exclude]")||!t.tHead||t.tHead.rows.length!==1||t.tBodies.length!==1)return;
+  const head=t.tHead.rows[0],body=t.tBodies[0],headers=[...head.cells];if(!headers.length||headers.some(c=>c.colSpan!==1||c.rowSpan!==1))return;
+  const names=headers.map(value),existingSerial=names.findIndex(n=>serial.test(n)),dateCols=names.map((n,i)=>dateHeader.test(n)?i:-1).filter(i=>i>=0);
+  const wrap=t.parentElement;if(!wrap)return;
+  const toolbar=el("div","ndc-table-toolbar"),footer=el("div","ndc-table-footer"),search=el("input","ndc-table-search");search.type="search";search.placeholder="Search table…";search.setAttribute("aria-label","Search all table columns");
+  const size=el("select");size.setAttribute("aria-label","Rows per page");for(const n of ["10","25","50","All"])size.add(new Option(n,n));const count=el("span","ndc-table-count");let page=1,sort=-1,dir=1;const filters=new Map();
+  const from=el("input"),to=el("input"),dateCol=el("select");from.type=to.type="date";from.setAttribute("aria-label","From date");to.setAttribute("aria-label","To date");dateCol.setAttribute("aria-label","Date column");for(const i of dateCols)dateCol.add(new Option(names[i],String(i)));
+  const label=(txt,node)=>{const l=el("label","ndc-table-field",txt);l.append(node);return l;};
+  toolbar.append(search,label("Rows",size));if(dateCols.length)toolbar.append(label("Date field",dateCol),label("From",from),label("To",to));
+  const reset=button("Reset filters",()=>{search.value=from.value=to.value="";filters.clear();sort=-1;page=1;apply();});toolbar.append(reset);
+  const prev=button("Previous",()=>{page--;apply();}),next=button("Next",()=>{page++;apply();});footer.append(count,prev,next);
+  // Keep controls outside horizontal scrolling when the table has its own wrapper.
+  const isolated=wrap.children.length===1&&wrap!==document.body&&wrap!==document.documentElement;
+  if(isolated){wrap.before(toolbar);wrap.after(footer);}else{t.before(toolbar);t.after(footer);}
+  t.classList.add("ndc-global-table");const state={toolbar,footer,body,head,apply};states.set(t,state);
+  const originalHidden=new WeakMap();const rows=()=>[...body.rows].filter(r=>{const cells=[...r.cells].filter(c=>!c.hasAttribute("data-ndc-serial"));return cells.length===headers.length&&cells.every(c=>c.colSpan===1&&c.rowSpan===1);});
+  const cell=(r,i)=>[...r.cells].filter(c=>!c.hasAttribute("data-ndc-serial"))[i];
+  if(existingSerial<0){const th=el("th","ndc-table-serial","#");th.dataset.ndcSerial="";head.prepend(th);}
+  const filterButtons=[];
+  function openFilter(i,anchor){
+   close();const panel=el("div","ndc-table-filter-panel");panel.setAttribute("role","group");panel.setAttribute("aria-label","Filter "+names[i]);const options=[...new Set(rows().map(r=>value(cell(r,i))))].sort(collator.compare);const chosen=new Set(filters.get(i)||options);const list=el("div","ndc-table-filter-list"),q=el("input");q.type="search";q.placeholder="Find values";q.setAttribute("aria-label","Find filter values");panel.append(el("strong","",names[i]),q);
+   function render(){list.replaceChildren();for(const v of options.filter(v=>v.toLowerCase().includes(q.value.toLowerCase()))){const l=el("label","ndc-table-option"),c=el("input");c.type="checkbox";c.checked=chosen.has(v);c.onchange=()=>c.checked?chosen.add(v):chosen.delete(v);l.append(c,document.createTextNode(v||"(Blank)"));list.append(l);}}
+   q.oninput=render;panel.append(button("Select all",()=>{options.forEach(v=>chosen.add(v));render();}),button("Clear",()=>{chosen.clear();render();}),list,button("Apply",()=>{if(chosen.size===options.length)filters.delete(i);else filters.set(i,chosen);page=1;close();apply();}));render();
+   (anchor.closest("dialog[open]")||document.body).append(panel);popup={panel,anchor};anchor.setAttribute("aria-expanded","true");const rect=anchor.getBoundingClientRect();panel.style.left=Math.max(8,Math.min(rect.left,innerWidth-panel.offsetWidth-8))+"px";panel.style.top=Math.max(8,Math.min(rect.bottom+5,innerHeight-panel.offsetHeight-8))+"px";q.focus();
+  }
+  headers.forEach((h,i)=>{if(i===existingSerial||action.test(names[i])||!names[i]||h.querySelector("input,button,select"))return;const sortButton=button(names[i],()=>{dir=sort===i?-dir:1;sort=i;page=1;apply();});sortButton.classList.add("ndc-table-sort");const filter=button("⌄",()=>openFilter(i,filter));filter.classList.add("ndc-table-filter");filter.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>';filter.title="Filter "+names[i];filter.setAttribute("aria-label",filter.title);filter.setAttribute("aria-expanded","false");h.replaceChildren(sortButton,filter);filterButtons.push([i,filter]);});
+  function apply(){
+   if(!t.isConnected)return;const all=rows();for(const r of all){if(!originalHidden.has(r))originalHidden.set(r,r.hidden);if(existingSerial<0&&!r.querySelector("[data-ndc-serial]")){const c=el("td","ndc-table-serial");c.dataset.ndcSerial="";r.prepend(c);}}
+   const query=search.value.trim().toLowerCase(),lo=from.value?new Date(from.value+"T00:00:00").getTime():-Infinity,hi=to.value?new Date(to.value+"T23:59:59.999").getTime():Infinity;
+   let matched=all.filter(r=>!originalHidden.get(r)&&(!query||r.textContent.toLowerCase().includes(query))&&[...filters].every(([i,set])=>set.has(value(cell(r,i))))&&(!(from.value||to.value)||(()=>{const d=date(value(cell(r,+dateCol.value)));return d>=lo&&d<=hi;})()));
+   if(sort>=0)matched.sort((a,b)=>dir*compare(value(cell(a,sort)),value(cell(b,sort)),dateCols.includes(sort)));
+   const n=size.value==="All"?Math.max(1,matched.length):+size.value,max=Math.max(1,Math.ceil(matched.length/n));page=Math.max(1,Math.min(page,max));const start=(page-1)*n,visible=new Set(matched.slice(start,start+n));
+   for(const r of all){const hidden=!visible.has(r);if(r.hidden!==hidden)r.hidden=hidden;}
+   matched.forEach((r,i)=>{const c=existingSerial<0?r.querySelector("[data-ndc-serial]"):cell(r,existingSerial);if(c&&!c.querySelector("input,button")&&c.textContent!==String(i+1))c.textContent=String(i+1);});
+   if(sort>=0){const ordered=[...matched,...all.filter(r=>!matched.includes(r))];if(ordered.some((r,i)=>r!==all[i]))for(const r of ordered)body.append(r);}
+   headers.forEach((h,i)=>{if(i===sort)h.setAttribute("aria-sort",dir===1?"ascending":"descending");else h.removeAttribute("aria-sort");});for(const [i,b] of filterButtons)b.classList.toggle("active",filters.has(i));
+   count.textContent=(matched.length?start+1:0)+"–"+Math.min(start+n,matched.length)+" of "+matched.length+" loaded rows";prev.disabled=page===1;next.disabled=page===max;
+  }
+  for(const control of [search,size,from,to,dateCol])control.addEventListener(control===search?"input":"change",()=>{page=1;apply();});apply();
+ }
+ let queued=false;const tracked=new Set();
+ function scan(){queued=false;for(const t of tracked){const s=states.get(t);if(!t.isConnected||s.body!==t.tBodies[0]||s.head!==t.tHead?.rows[0]){s.toolbar.remove();s.footer.remove();states.delete(t);tracked.delete(t);}}for(const t of document.querySelectorAll("table")){if(!states.has(t)){attach(t);if(states.has(t))tracked.add(t);}else states.get(t).apply();}}
+ function schedule(){if(!queued){queued=true;requestAnimationFrame(scan);}}
+ new MutationObserver(records=>{if(records.some(r=>{const n=r.target.nodeType===1?r.target:r.target.parentElement;return n?.closest("tbody")||[...r.addedNodes,...r.removedNodes].some(x=>x.nodeType===1&&(x.matches("table,tbody,thead")||x.querySelector("table")));}))schedule();}).observe(document.body,{childList:true,subtree:true,characterData:true});
+ window.NdcTable={refresh:schedule,enhance:attach};schedule();
+})();
