@@ -77,3 +77,15 @@ body:has(.sale-workspace:not([hidden])) .workspace-use-section,body:has(.sale-wo
 #customerMasterCharges .sale-check{display:inline-flex;align-items:center;gap:9px;cursor:pointer;color:inherit;font-size:inherit;font-weight:inherit}
 #customerMasterCharges .sale-check input{appearance:auto;width:18px;height:18px;min-width:18px;min-height:0;margin:0;accent-color:#d4af37;padding:0}
 .sale-checks[hidden]{display:none!important}
+
+/* Docket creation inputs stay in the original customer form. */
+.sale-docket-details{border:1px solid #b89a4e66;border-radius:12px;padding:16px;margin:10px 0;background:#d4af3708;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sale-docket-details[hidden],#saleRequiredAttachments[hidden]{display:none!important}
+.sale-docket-details h3{grid-column:1/-1;margin:0 0 4px;color:#dfbb63;font-size:15px}
+.sale-docket-details label{display:grid;gap:7px;min-width:0}
+.sale-required-document-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#saleRequiredAttachments{border:1px solid #b89a4e66;padding:16px;border-radius:12px;background:#d4af3708}
+#saleRequiredAttachments h3{font-size:15px;color:#dfbb63;margin:0 0 8px}
+.sale-attachment-hint{font-size:12px;line-height:1.5;color:#c4c1b8}
+.sale-required-document-grid input[type=file]{max-width:100%;width:100%;min-width:0}
+@media(max-width:650px){.sale-docket-details,.sale-required-document-grid{grid-template-columns:1fr}}
