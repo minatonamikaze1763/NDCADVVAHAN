@@ -186,7 +186,7 @@
     w.onbeforeprint=fitDocket;
     if(focus)w.focus();
   }
-  function create({request,profile,onNewCustomer,validatePreview=()=>{}}){
+  function create({request,profile,onNewCustomer,onEditCustomer,validatePreview=()=>{}}){
     const api=(path,method="GET",body)=>request(base+path,{method,cache:"no-store",...(body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
     const root=el("section",null,"sale-workspace");root.hidden=true;$("appView").append(root);
     let prices=[],dealer={},active="",quoteForDraft=null,sequence=0;
@@ -556,6 +556,10 @@
                 const balanceLabel=el("p","","sale-summary");
                 const footer=el("div",null,"sale-dialog-actions");footer.append(close,submit);msg.className="status";dialog.append(el("h3","Receive payment — "+d.customerCode),balanceLabel,field("Actual amount received (₹)",amount),field("Mode",method),field("Receiving account",receiving),field("Reference / remarks (optional)",reference),msg,footer);method.onchange=()=>{outstanding=method.value==="Finance DD"?financeDue:customerDue;balanceLabel.textContent=(method.value==="Finance DD"?"Financier disbursement pending: ":"Customer down payment outstanding: ")+money(outstanding);amount.max=(outstanding/100).toFixed(2);amount.value="";amount.dispatchEvent(new Event("input"));refreshReceiving();};method.onchange();document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();amount.focus();
               }));else if(d.paid===d.pricing.net&&Array.isArray(d.payments)&&d.payments.reduce((sum,p)=>sum+p.amount,0)===d.pricing.net)a.append(button("Close sale",async()=>{if(confirm("Confirm fully settled sale?")){try{await api("/dockets/"+d._id+"/close","POST",{});await loadRows(p);}catch(e){alert(e.message);}}}));else a.append(el("span","Payment ledger mismatch — contact support."));
+            }
+            if(!accountsView&&rs.sales&&d.status==="pending"){
+              if(profile()?.permissions?.editCustomers!==false&&onEditCustomer)a.append(button("Edit customer details",async()=>{await onEditCustomer(d.customerId);}));
+              if(d.paid===0&&Array.isArray(d.payments)&&!d.payments.length)a.append(button("Delete sale docket",async()=>{if(!confirm("Cancel this unsettled docket? The customer record is retained."))return;try{await api("/dockets/"+d._id,"DELETE");await loadRows(p);}catch(e){alert(e.message);}}));
             }
             if(!a.childNodes.length)a.append(el("span","View only"));return a;
           };
