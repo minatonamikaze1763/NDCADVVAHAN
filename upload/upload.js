@@ -1715,7 +1715,7 @@
   };
   // One submit action creates the customer and its draft. Keep the legacy button inert and hidden.
   draftButton.remove();
-  let pendingSaleCreation=null,customerCreationRequestId=crypto.randomUUID();
+  let pendingSaleCreation=null,customerCreationRequestId=crypto.randomUUID(),customerSubmitInProgress=false;
   const saleDocumentInputs=[{id:"saleAddressProofFile",category:"address-proof",label:"Address proof"},{id:"salePanCardFile",category:"pan-card",label:"PAN card"}];
   const saleCreationRequired=()=>!editingCustomerId&&$("customerPurpose").value!=="document-upload"&&!!window.NdcDealerSales?.roles(apkProfile).sales;
   function syncRequiredSaleDocuments(){
@@ -1779,6 +1779,8 @@
   });
   $("customerForm").addEventListener("submit", async event => {
     event.preventDefault();
+    if(customerSubmitInProgress)return;
+    customerSubmitInProgress=true;
     const id = editingCustomerId;
     let saleDraft=null;
     let saleAttachments=[];
@@ -1788,7 +1790,7 @@
         status($("createStatus"),"Retrying pending document attachments…");
         try{await withLoadingBarrier("Retrying attachments…","Customer already exists; no new customer will be created.",()=>completeNewSale(pendingSaleCreation));}
         catch(e){status($("createStatus"),e.message,"error");}
-        finally{button.disabled=false;}
+        finally{button.disabled=false;customerSubmitInProgress=false;}
         return;
       }
       await validateCustomerAction();
@@ -1799,7 +1801,7 @@
         await validateCustomerAction();
       }else if(!id&&dealerSales?.hasDraft())saleDraft=dealerSales.getDraft();
     }
-    catch(e){status($("createStatus"),e.message,"error");return;}
+    catch(e){status($("createStatus"),e.message,"error");customerSubmitInProgress=false;return;}
     const chassisNumber=$("chassisNumber").value.trim();
     const button = $("customerFormSubmit");
     button.disabled = true;
@@ -1835,8 +1837,9 @@
     } catch (error) { status($("createStatus"), error.message, "error"); }
     finally { button.disabled = false; }
     };
-    if (id) await createCustomer();
-    else await withLoadingBarrier("Creating customer...", "Please wait while your customer record is being created.", createCustomer);
+    try{if (id) await createCustomer();
+    else await withLoadingBarrier("Creating customer...", "Please wait while your customer record is being created.", createCustomer);}
+    finally{customerSubmitInProgress=false;}
   });
   const defaultRecordDate = localDateInputValue();
   $("customerFromDate").value = defaultRecordDate;
