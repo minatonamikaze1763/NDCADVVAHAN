@@ -262,20 +262,20 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
         <input id="customerName" maxlength="120" required autocomplete="name" placeholder="Enter customer name">
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Father name</span><span class="optional">Optional</span></span>
-        <input id="careOfName" maxlength="70" autocomplete="off" placeholder="Enter father / care of name">
+        <span class="customer-field-heading"><span>Father name</span><span class="required">Required</span></span>
+        <input id="careOfName" maxlength="70" autocomplete="off" placeholder="Enter father / care of name" required>
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Date of birth</span><span class="optional">Optional</span></span>
-        <input id="dateOfBirth" type="date">
+        <span class="customer-field-heading"><span>Date of birth</span><span class="required">Required</span></span>
+        <input id="dateOfBirth" type="date" required>
       </label>
       <label class="customer-field">
         <span class="customer-field-heading"><span>Birth year</span><span class="optional">Optional</span></span>
         <input id="birthYear" inputmode="numeric" maxlength="4" pattern="(?:19|20)[0-9]{2}" placeholder="YYYY">
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Gender</span><span class="optional">Optional</span></span>
-        <select id="gender"><option value="">Select gender</option><option>Male</option><option>Female</option><option>Other</option><option>Transgender</option></select>
+        <span class="customer-field-heading"><span>Gender</span><span class="required">Required</span></span>
+        <select id="gender" required><option value="">Select gender</option><option>Male</option><option>Female</option><option>Other</option><option>Transgender</option></select>
       </label>
       <label class="customer-field">
         <span class="customer-field-heading"><span>Relationship type</span><span class="optional">Optional</span></span>
@@ -347,8 +347,8 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
         <select id="talukaCode" required disabled><option value="">Select district first</option></select>
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Cash or finance</span><span class="optional">Optional</span></span>
-        <select id="paymentMode">
+        <span class="customer-field-heading"><span>Cash or finance</span><span class="required">Required</span></span>
+        <select id="paymentMode" required>
           <option value="">Select payment mode</option>
           <option value="Cash">CASH</option>
           <option value="Finance">FINANCE</option>
@@ -781,32 +781,32 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
         <input id="saleDate" type="date">
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Vehicle model</span><span class="optional">Optional</span></span>
-        <input id="vehicleModel" maxlength="60" placeholder="Vehicle model">
+        <span class="customer-field-heading"><span>Vehicle model</span><span class="required">Required</span></span>
+        <input id="vehicleModel" maxlength="60" placeholder="Vehicle model" required>
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Variant</span><span class="optional">Optional</span></span>
-        <input id="variant" maxlength="50" placeholder="Vehicle variant">
+        <span class="customer-field-heading"><span>Variant</span><span class="required">Required</span></span>
+        <input id="variant" maxlength="50" placeholder="Vehicle variant" required>
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Manufacturer</span><span class="optional">Configured by admin</span></span>
-        <input id="manufacturer" maxlength="40" readonly placeholder="Configured by dealership administrator">
+        <span class="customer-field-heading"><span>Manufacturer</span><span class="required">Required</span></span>
+        <input id="manufacturer" maxlength="40" readonly placeholder="Configured by dealership administrator" required>
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Vehicle colour</span><span class="optional">Optional</span></span>
-        <input id="vehicleColor" maxlength="25" placeholder="Vehicle colour">
+        <span class="customer-field-heading"><span>Vehicle colour</span><span class="required">Required</span></span>
+        <input id="vehicleColor" maxlength="25" placeholder="Vehicle colour" required>
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Manufacturing month / year</span><span class="optional">Optional</span></span>
-        <input id="manufacturingMonthYear" maxlength="20" placeholder="e.g. Mar 2026">
+        <span class="customer-field-heading"><span>Manufacturing month / year</span><span class="required">Required</span></span>
+        <input id="manufacturingMonthYear" maxlength="20" placeholder="e.g. Mar 2026" required>
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>HSN code</span><span class="optional">Optional</span></span>
-        <input id="hsnCode" maxlength="8" inputmode="numeric" pattern="[0-9]{4,8}" placeholder="4–8 digit vehicle HSN" autocomplete="off">
+        <span class="customer-field-heading"><span>HSN code</span><span class="required">Required</span></span>
+        <input id="hsnCode" maxlength="8" inputmode="numeric" pattern="[0-9]{4,8}" placeholder="4–8 digit vehicle HSN" autocomplete="off" required>
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Fuel type</span><span class="optional">Optional</span></span>
-        <select id="fuelType">
+        <span class="customer-field-heading"><span>Fuel type</span><span class="required">Required</span></span>
+        <select id="fuelType" required>
           <option value="">Select fuel type</option>
           <option value="petrol">Petrol</option>
           <option value="ethanol">Ethanol</option>
@@ -820,27 +820,28 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
       </label>
       <input id="purchaseAmount" type="hidden">
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Ex-showroom price</span><span class="optional">Optional</span></span>
-        <input id="exShowroomPrice" type="number" min="0" step="0.01">
+        <span class="customer-field-heading"><span>Ex-showroom price</span><span class="required">Required</span></span>
+        <input id="exShowroomPrice" type="number" min="0" step="0.01" required readonly>
         <small id="customerPriceMasterStatus" aria-live="polite"></small>
       </label>
       <input id="invoiceAmount" type="hidden">
       <label class="customer-field">
-        <span class="customer-field-heading"><span>On-road price (ORP)</span><span>Required</span></span>
-        <input id="onRoadPrice" required type="number" min="0.01" step="0.01" placeholder="Total on-road price in ₹">
+        <span class="customer-field-heading"><span>On-road price (ORP)</span><span class="required">Required</span></span>
+        <input id="onRoadPrice" required type="number" min="0.01" step="0.01" placeholder="Total on-road price in ₹" readonly>
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Insurance amount</span><span class="optional">Optional</span></span>
-        <input id="insuranceAmount" type="number" min="0" step="0.01">
+        <span class="customer-field-heading"><span>Insurance amount</span><span class="required">Required</span></span>
+        <input id="insuranceAmount" type="number" min="0" step="0.01" required readonly>
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Road tax</span><span class="optional">Optional</span></span>
-        <input id="roadTax" type="number" min="0" step="0.01">
+        <span class="customer-field-heading"><span>Road tax</span><span class="required">Required</span></span>
+        <input id="roadTax" type="number" min="0" step="0.01" required readonly>
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Registration charges</span><span class="optional">Optional</span></span>
-        <input id="registrationCharges" type="number" min="0" step="0.01">
+        <span class="customer-field-heading"><span>Registration charges</span><span class="required">Required</span></span>
+        <input id="registrationCharges" type="number" min="0" step="0.01" required readonly>
       </label>
+      <div id="customerMasterCharges" class="customer-field full" aria-live="polite"></div>
       <label class="customer-field">
         <span class="customer-field-heading"><span>Down payment (₹)</span><span class="optional">Optional</span></span>
         <input id="downPayment" data-finance-field type="number" min="0" max="999999999999.99" step="0.01">
@@ -922,8 +923,8 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
   <script src="vehicle-report-ui.js?v=20261220-price-master-hotfix" defer></script>
   <script src="accessories-workspace.js?v=20261212-sale-gate" defer></script>
   <script src="inventory-workspace.js?v=20261212-sale-gate" defer></script>
-  <script src="dealer-sales.js?v=20261220-price-master-hotfix" defer></script>
-  <script src="upload.js?v=20261220-price-master-hotfix" defer></script>
+  <script src="dealer-sales.js?v=20261220-docket-preview" defer></script>
+  <script src="upload.js?v=20261220-docket-preview" defer></script>
   <script src="button-icons.js?v=20261212" defer></script>
 </body>
 </html>

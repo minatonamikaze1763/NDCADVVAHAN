@@ -11,13 +11,16 @@
   const select=items=>{const n=el("select");for(const [v,t] of items)n.add(new Option(t,v));return n;};
   const button=(name,fn)=>{const n=el("button",name,"secondary");n.type="button";const icon=/print|receipt|preview/i.test(name)?"print":/search|filter|apply/i.test(name)?"search":/edit/i.test(name)?"edit":/new |add |create/i.test(name)?"add":/save|record|close sale/i.test(name)?"check":"";if(icon)n.setAttribute("data-sale-icon",icon);n.onclick=async()=>{n.disabled=true;try{await fn();}catch(e){alert(e.message);}finally{n.disabled=false;}};return n;};
   const table=(headers,rows)=>{const t=el("table"),head=el("thead"),tr=el("tr");headers.forEach(h=>tr.append(el("th",h)));head.append(tr);t.append(head);const body=el("tbody");for(const row of rows){const r=el("tr");for(const v of row){const cell=el("td");if(v instanceof Node)cell.append(v);else if(["Sold","Pending settlement","Quotation pending","Enquiry","Sale draft created","Disabled","Enabled"].includes(v)){cell.append(el("span",v,"sale-status "+(v==="Sold"||v==="Enabled"?"is-good":v==="Disabled"?"is-bad":"is-pending")));}else cell.textContent=v??"";r.append(cell);}body.append(r);}t.append(body);const wrap=el("div",null,"sale-table");wrap.append(t);return wrap;};
-  function print(record,payment){
-    const p=record.pricing,c=record.customer,d=record.dealer||{},w=window.open("","_blank","width=820,height=900");
+  function print(record,payment,{popup=null,preview=false,focus=true,canPrint=true}={}){
+    const p=record.pricing,c=record.customer,d=record.dealer||{},w=popup||window.open("","_blank","width=820,height=900");
     if(!w)throw Error("Allow popups for print preview.");
-    const doc=w.document;doc.title=payment?"Payment receipt":record.customerId?"Customer sale docket":"Quotation";
-    const style=doc.createElement("style");style.textContent="@page{size:A4;margin:12mm}body{font:11px Arial;color:#111;margin:20px}h1,h2,p{text-align:center;margin:4px}table{border-collapse:collapse;width:100%;margin:5px 0;font-size:10px}th,td{border:1px solid #222;padding:4px;text-align:left;vertical-align:top}td:nth-child(odd){font-weight:600;width:19%}td:nth-child(even){width:31%}h3{margin:12px 0 4px;border-bottom:1px solid}button{padding:8px}@media print{button{display:none}body{margin:0}tr{break-inside:avoid}}";doc.head.append(style);
-    const append=(tag,text)=>{const n=doc.createElement(tag);n.textContent=text;doc.body.append(n);};
-    const grid=(pairs,compact=false)=>{const t=doc.createElement("table");for(let i=0;i<pairs.length;i+=compact?2:1){const r=t.insertRow();for(let j=i;j<Math.min(pairs.length,i+(compact?2:1));j++){const [label,value]=pairs[j];r.insertCell().textContent=label;r.insertCell().textContent=value??"";}if(compact&&r.cells.length===2)r.cells[1].colSpan=3;}doc.body.append(t);};
+    const doc=w.document;doc.title=preview?"PREVIEW ONLY — Customer sale docket":payment?"Payment receipt":record.customerId?"Customer sale docket":"Quotation";
+    doc.body.replaceChildren();doc.getElementById("ndcDocketPrintStyle")?.remove();
+    const style=doc.createElement("style");style.id="ndcDocketPrintStyle";style.textContent="@page{size:A4;margin:12mm}body{font:11px Arial;color:#111;margin:20px}h1,h2,p{text-align:center;margin:4px}table{border-collapse:collapse;width:100%;margin:5px 0;font-size:10px}th,td{border:1px solid #222;padding:4px;text-align:left;vertical-align:top}td:nth-child(odd){font-weight:600;width:19%}td:nth-child(even){width:31%}h3{margin:12px 0 4px;border-bottom:1px solid}button{padding:8px}@media print{button{display:none}body{margin:0}tr{break-inside:avoid}}.docket-watermark{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(-35deg);font:bold 66px Arial;letter-spacing:3px;color:rgba(120,120,120,.18);z-index:0;pointer-events:none;white-space:nowrap;print-color-adjust:exact;-webkit-print-color-adjust:exact}.docket-content{position:relative;z-index:1}";doc.head.append(style);
+    if(preview){const mark=doc.createElement("div");mark.className="docket-watermark";mark.textContent="PREVIEW ONLY";doc.body.append(mark);}
+    const content=doc.createElement("main");content.className="docket-content";doc.body.append(content);
+    const append=(tag,text)=>{const n=doc.createElement(tag);n.textContent=text;content.append(n);};
+    const grid=(pairs,compact=false)=>{const t=doc.createElement("table");for(let i=0;i<pairs.length;i+=compact?2:1){const r=t.insertRow();for(let j=i;j<Math.min(pairs.length,i+(compact?2:1));j++){const [label,value]=pairs[j];r.insertCell().textContent=label;r.insertCell().textContent=value??"";}if(compact&&r.cells.length===2)r.cells[1].colSpan=3;}content.append(t);};
     append("h1",d.name||"Dealership");append("p",d.address||"");append("p",d.phone||"");
     append("h2",payment?"PAYMENT RECEIPT":record.customerId?(record.status==="sold"?"CUSTOMER SALE DOCKET":"DRAFT COPY — ORDER EXECUTIVE REPORT"):"QUOTATION");
     append("p",new Date(payment?.receivedAt||record.createdAt).toLocaleDateString("en-IN")+" | "+(record.customerCode||record._id));
@@ -25,30 +28,33 @@
     if(payment){grid([["Receipt no.",payment.id],["Amount received",money(payment.amount)],["Mode",payment.mode],["Reference",payment.reference],["Received by",payment.receivedBy]]);append("p","Accountant / customer signature ____________________");}
     else{
       grid([["Father / Husband / Representative",c.careOfName],["Permanent address",c.address||[c.houseNumber,c.villageTown,c.landmark,c.talukaName,c.districtName||c.districtCode,c.stateName,c.pincode].filter(Boolean).join(", ")],["Date of birth / Sex",[c.dateOfBirth,c.gender].filter(Boolean).join(" / ")],["Nominee / relation / age",[record.nominee,record.nomineeRelation,record.nomineeAge].filter(Boolean).join(" / ")],["To be registered at",record.registerAt],["Aadhaar",c.aadhaarLast4?"XXXXXXXX"+c.aadhaarLast4:""],["Email",c.email],["Invoice no.",c.invoiceNumber],["Cash / Finance",p.mode+(p.financier?" / "+p.financier:"")]],true);
-      append("h3","PAYMENT DETAILS");grid([...p.charges.map(x=>[x.label,money(x.amount)]),["ORP",money(p.orp)],["Discount",money(p.discount)],["Net total",money(p.net)],["Finance DD / loan",money(p.dd)],["Down payment",money(p.downPayment)],["Advance declared (subject to receipt)",money(p.advance)],["DP after declared advance",money(p.balanceDownPayment)],["Actually received",money(record.paid)],["Outstanding",money(p.net-(record.paid||0))]],true);
+      append("h3","PAYMENT DETAILS");grid([...(p.masterCharges||p.charges).map(x=>[x.label,p.charges.some(c=>c.id===x.id)?money(x.amount):"Not selected (master "+money(x.amount)+")"]),["ORP",money(p.orp)],["Discount",money(p.discount)],["Net total",money(p.net)],["Finance DD / loan",money(p.dd)],["Down payment",money(p.downPayment)],["Advance declared (subject to receipt)",money(p.advance)],["DP after declared advance",money(p.balanceDownPayment)],["Actually received",money(record.paid)],["Outstanding",money(p.net-(record.paid||0))]],true);
       if(record.payments?.length){append("h3","Cash / bank receipts");grid(record.payments.map(x=>[x.mode+" · "+x.id,money(x.amount)]));}
       if(d.bankDetails){append("h3","Dealer bank details");append("p",d.bankDetails);}if(d.terms){append("h3","Terms and conditions");append("p",d.terms);}
       append("p","I confirm the above particulars are correct to the best of my knowledge. Customer signature: __________________");
       grid([["Prepared by (DSE)","__________________"],["Verified by (Manager)","__________________"],["Approved by (GM)","__________________"]]);
     }
-    const b=doc.createElement("button");b.textContent="Print / Save as PDF";b.onclick=()=>w.print();doc.body.prepend(b);w.focus();
+    if(canPrint){const b=doc.createElement("button");b.textContent=preview?"Print watermarked preview":"Print / Save as PDF";b.onclick=()=>w.print();content.prepend(b);}if(focus)w.focus();
   }
   function create({request,profile,onNewCustomer}){
     const api=(path,method="GET",body)=>request(base+path,{method,cache:"no-store",...(body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
     const root=el("section",null,"sale-workspace");root.hidden=true;$("appView").append(root);
     let prices=[],dealer={},active="",quoteForDraft=null,sequence=0;
     const load=async()=>{const data=await api("/prices");prices=data.prices;dealer=data.dealer;};
-    function listPicker(host,{master=null,initialMode="Cash",financier="",quotation=null,onChange=()=>{}}={}){
+    function listPicker(host,{master=null,initialMode="Cash",financier="",quotation=null,lockModel=false,onChange=()=>{}}={}){
       const model=select([["","Choose model / variant"],...prices.map(m=>[m._id,m.model+(m.variant?" / "+m.variant:"")])]);
       const checks=el("div",null,"sale-checks"),mode=select([["Cash","Cash"],["Finance","Finance"]]),dd=input("number"),discount=input("number"),advance=input("number"),fin=input("text",financier),summary=el("p",null,"sale-summary");
-      mode.value=initialMode||"Cash";if(master)model.value=master._id;if(quotation){mode.value=quotation.pricing.mode;dd.value=quotation.pricing.dd/100;discount.value=quotation.pricing.discount/100;advance.value=quotation.pricing.advance/100;fin.value=quotation.pricing.financier;}
+      mode.value=initialMode||"Cash";if(master)model.value=master._id;if(lockModel)model.disabled=true;if(quotation){mode.value=quotation.pricing.mode;dd.value=quotation.pricing.dd/100;discount.value=quotation.pricing.discount/100;advance.value=quotation.pricing.advance/100;fin.value=quotation.pricing.financier;}
       let selected=[];
       const current=()=>prices.find(x=>x._id===model.value);
       function read(){
         const m=current();if(!m)throw Error("Select model pricing.");
-        const payload={masterId:m._id,selected:selected.filter(x=>x.control.checked).map(x=>x.id),mode:mode.value,dd:mode.value==="Finance"?dd.value:"0",discount:discount.value,advance:advance.value,financier:fin.value};
+        const payload={masterId:m._id,selected:selected.filter(x=>x.control.checked).map(x=>x.id),mode:mode.value,...(lockModel&&m.updatedAt?{masterRevision:m.updatedAt}:{}),dd:mode.value==="Finance"?dd.value:"0",discount:discount.value,advance:advance.value,financier:fin.value};
         const orp=m.charges.filter(c=>c.id==="ex-showroom"||payload.selected.includes(c.id)).reduce((s,c)=>s+c.amount,0),net=orp-Math.round(Number(discount.value||0)*100),down=net-Math.round(Number(payload.dd||0)*100);
-        return {payload,master:m,orp,net,down,advance:Math.round(Number(advance.value||0)*100)};
+        const advancePaise=Math.round(Number(advance.value||0)*100);
+        for(const value of [payload.dd,payload.discount,payload.advance])if(value!==""&&!/^\d{1,9}(?:\.\d{1,2})?$/.test(String(value)))throw Error("Enter valid non-negative amounts (up to two decimals).");
+        if(net<=0||down<0||advancePaise>down)throw Error("Discount, finance DD and advance exceed the applicable total.");
+        return {payload,master:m,orp,net,down,advance:advancePaise};
       }
       function update(){dd.disabled=mode.value==="Cash";fin.disabled=dd.disabled;try{const r=read();summary.textContent="ORP "+money(r.orp)+" · Net "+money(r.net)+" · Down payment "+money(r.down)+" · DP after advance "+money(r.down-r.advance);onChange(r);}catch(e){summary.textContent=e.message;}}
       function render(){checks.replaceChildren();selected=[];for(const c of current()?.charges||[]){const control=input("checkbox");control.checked=!quotation||quotation.pricing.charges.some(x=>x.id===c.id)||c.id==="ex-showroom";control.disabled=c.id==="ex-showroom";selected.push({id:c.id,control});const label=field(c.label+" — "+money(c.amount),control);label.className="sale-check";checks.append(label);control.onchange=update;}update();}
@@ -56,24 +62,52 @@
       model.onchange=render;host.append(field("Model / variant",model),checks,field("Payment type",mode),field("Finance DD amount (₹)",dd),field("Financier",fin),field("Discount (₹)",discount),field("Advance paid (optional, ₹)",advance),summary);render();return {read,update};
     }
     const draftHost=el("div",null,"sale-editor");draftHost.hidden=true;$("customerForm").append(draftHost);
-    let draftPicker=null,nominee,relation,age,registerAt;
-    function clearDraft(){draftHost.hidden=true;draftHost.replaceChildren();draftPicker=null;quoteForDraft=null;}
+    let draftPicker=null,nominee,relation,age,registerAt,previewPopup=null,previewTimer=null,draftMaster=null;
+    const normalized=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
+    function matchesDraftVehicle(){return !!draftMaster&&normalized($("vehicleModel").value)===normalized(draftMaster.model)&&normalized($("variant").value)===normalized(draftMaster.variant);}
+    function clearDraft(){clearTimeout(previewTimer);if(previewPopup&&!previewPopup.closed)previewPopup.close();previewPopup=null;draftHost.hidden=true;draftHost.replaceChildren();draftPicker=null;draftMaster=null;quoteForDraft=null;}
     $("customerForm").addEventListener("reset",clearDraft);
     async function prepareDraft(){
       if(!roles(profile()).sales)throw Error("Only sales executives can create drafts.");
-      await load();const model=$("vehicleModel").value.trim().toLowerCase(),variant=$("variant").value.trim().toLowerCase();
-      const matched=prices.find(m=>m.model.trim().toLowerCase().replace(/\s+/g," ")===model.replace(/\s+/g," ")&&m.variant.trim().toLowerCase().replace(/\s+/g," ")===variant.replace(/\s+/g," "));
+      const model=$("vehicleModel").value.trim(),variant=$("variant").value.trim();
+      if(!model||!variant)throw Error("Fill the vehicle model and variant before preparing a draft.");
+      const [match]=await Promise.all([api("/price-match?"+new URLSearchParams({model,variant})),load()]);
+      if(!$("customerDialog").open||normalized($("vehicleModel").value)!==normalized(model)||normalized($("variant").value)!==normalized(variant))throw Error("Vehicle details changed. Retry.");
+      const matched=match.master;if(!matched)throw Error("No matching saved price master. Contact GM/MD.");
+      prices=[...prices.filter(m=>m._id!==matched._id),matched];draftMaster=matched;
       const quote=quoteForDraft;draftHost.hidden=false;draftHost.replaceChildren(el("h3","Sale docket pricing"));
       function fill(r){
         const amount=k=>((r.master.charges.find(c=>c.id===k&&(k==="ex-showroom"||r.payload.selected.includes(k)))?.amount||0)/100).toFixed(2);
-        for(const [id,v] of Object.entries({vehicleModel:r.master.model,variant:r.master.variant,exShowroomPrice:amount("ex-showroom"),invoiceAmount:amount("ex-showroom"),onRoadPrice:(r.orp/100).toFixed(2),roadTax:amount("life-tax"),insuranceAmount:amount("insurance"),registrationCharges:amount("rta"),downPayment:(r.down/100).toFixed(2),financedAmount:r.payload.dd,paymentMode:r.payload.mode})){const n=$(id);if(n){n.value=v;n.dispatchEvent(new Event("change",{bubbles:true}));n.dispatchEvent(new Event("input",{bubbles:true}));}}
+        for(const [id,v] of Object.entries({exShowroomPrice:amount("ex-showroom"),invoiceAmount:amount("ex-showroom"),onRoadPrice:(r.orp/100).toFixed(2),roadTax:amount("life-tax"),insuranceAmount:amount("insurance"),registrationCharges:amount("rta"),downPayment:(r.down/100).toFixed(2),financedAmount:r.payload.dd,paymentMode:r.payload.mode})){const n=$(id);if(n){n.value=v;n.dispatchEvent(new Event("change",{bubbles:true}));n.dispatchEvent(new Event("input",{bubbles:true}));}}
+        $("customerForm").dispatchEvent(new CustomEvent("ndc-sale-pricing",{detail:{master:r.master,selected:r.payload.selected}}));
+        schedulePreview();
       }
-      draftPicker=listPicker(draftHost,{master:matched||prices.find(x=>x._id===quote?.pricing.masterId),initialMode:$("paymentMode").value,quotation:quote,onChange:fill});
+      draftPicker=listPicker(draftHost,{master:matched,initialMode:$("paymentMode").value,financier:$("financerName").value,quotation:quote,lockModel:true,onChange:fill});
       nominee=input();relation=input();age=input("number");age.step="1";registerAt=input();
       draftHost.append(field("Nominee name",nominee),field("Relationship",relation),field("Nominee age",age),field("To be registered at",registerAt),button("Remove draft pricing",()=>{clearDraft();$("saleDraftPrepare").textContent="Generate sale docket draft";$("vehicleModel").dispatchEvent(new Event("change",{bubbles:true}));}));
       draftHost.scrollIntoView({block:"center"});
     }
-    function getDraft(){if(!draftPicker)throw Error("Load and confirm sale docket pricing first.");const r=draftPicker.read();return {...r.payload,financier:$("financerName").value||r.payload.financier,nominee:nominee.value,nomineeRelation:relation.value,nomineeAge:age.value,registerAt:registerAt.value,quotationId:quoteForDraft?._id||""};}
+    function getDraft(){if(!draftPicker||!matchesDraftVehicle())throw Error("Load and confirm matching sale docket pricing first.");const r=draftPicker.read();return {...r.payload,financier:$("financerName").value||r.payload.financier,nominee:nominee.value,nomineeRelation:relation.value,nomineeAge:age.value,registerAt:registerAt.value,quotationId:quoteForDraft?._id||""};}
+    function previewDraft(popup){
+      if(!draftPicker||!matchesDraftVehicle())throw Error("Load matching sale pricing first.");
+      if(previewPopup&&previewPopup!==popup&&!previewPopup.closed)previewPopup.close();
+      previewPopup=popup;renderPreview(true);
+    }
+    function renderPreview(focus=false){
+      if(!previewPopup||previewPopup.closed||!draftPicker)return;
+      try{
+        const r=draftPicker.read(),draft=getDraft(),master=r.master,chosen=master.charges.filter(c=>c.id==="ex-showroom"||r.payload.selected.includes(c.id));
+        const customer=Object.fromEntries(["customerName","mobileNumber","careOfName","email","dateOfBirth","gender","houseNumber","villageTown","landmark","districtCode","stateName","pincode","chassisNumber","engineNumber","vehicleColor","invoiceNumber"].map(k=>[k,$(k)?.value||""]));
+        customer.districtName=$("districtCode")?.selectedOptions?.[0]?.textContent||"";customer.talukaName=$("talukaCode")?.selectedOptions?.[0]?.textContent||"";
+        const aadhaar=String($("aadhaarNumber")?.value||"").replace(/\D/g,"");customer.aadhaarLast4=aadhaar.length===12?aadhaar.slice(-4):"";
+        const pricing={model:master.model,variant:master.variant,charges:chosen,masterCharges:master.charges,orp:r.orp,net:r.net,discount:r.orp-r.net,mode:draft.mode,financier:draft.financier,dd:r.net-r.down,downPayment:r.down,advance:r.advance,balanceDownPayment:r.down-r.advance};
+        print({customerId:"preview",customerCode:"Not assigned",status:"sold",createdAt:new Date(),createdBy:profile()?.username||profile()?.name||"",customer,pricing,dealer,nominee:draft.nominee,nomineeRelation:draft.nomineeRelation,nomineeAge:draft.nomineeAge,registerAt:draft.registerAt,paid:0,payments:[]},null,{popup:previewPopup,preview:true,focus,canPrint:profile()?.permissions?.printDocuments!==false});
+      }catch(e){if(previewPopup&&!previewPopup.closed)previewPopup.document.body.textContent="PREVIEW ONLY — "+e.message;}
+    }
+    function schedulePreview(){if(!previewPopup||previewPopup.closed)return;clearTimeout(previewTimer);previewTimer=setTimeout(()=>renderPreview(),150);}
+    $("customerForm").addEventListener("input",schedulePreview);
+    $("customerForm").addEventListener("change",schedulePreview);
+    $("customerDialog")?.addEventListener("close",clearDraft);
     const panelApi=(path,method="GET",body)=>request("/api/cloud/management/"+path,{method,cache:"no-store",...(body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
     const totalPrice=m=>m.charges.reduce((n,c)=>n+c.amount,0);
     async function priceView(host){
@@ -215,7 +249,7 @@
           const pager=el("div",null,"sale-actions"),prev=button("Previous",()=>loadRows(p-1)),next=button("Next",()=>loadRows(p+1));prev.disabled=p===0;next.disabled=(p+1)*50>=data.total;pager.append(prev,el("span","Page "+(p+1)+" · "+data.total+" records"),next);host.append(pager);
         }catch(e){if(seq===sequence&&requestId===latest)host.replaceChildren(el("p",e.message),button("Retry",()=>loadRows(p,recover)));}
       }
-      if(!accountsView&&rs.sales)bar.append(button("New sale draft",async()=>{await onNewCustomer();await prepareDraft();$("saleDraftPrepare").textContent="Save sale docket draft";}));
+      if(!accountsView&&rs.sales)bar.append(button("New sale draft",async()=>{await onNewCustomer();$("saleDraftPrepare").textContent="Generate sale docket draft";}));
       bar.append(search,button("Search",()=>loadRows(0)));
       if(!accountsView&&(rs.sales||rs.manager))bar.append(button("Recover saved drafts",()=>loadRows(0,true)));
       dateFields.append(field("From date",from),field("To date",to),button("Apply dates",()=>loadRows(0)),button("Clear dates",()=>{from.value=to.value="";return loadRows(0);}));
@@ -266,7 +300,7 @@
         if(mode==="settings")await settingsView(seq);else if(mode==="dashboard")await dashboardView(seq);else if(mode==="quotations")await quotesView(seq);else await docketList(mode,seq);
       }catch(e){if(seq===sequence)root.replaceChildren(el("p",e.message),button("Retry",()=>show(mode)));}
     }
-    return {root,show,hide(){++sequence;root.hidden=true;},dispose(){++sequence;clearDraft();$("customerForm").removeEventListener("reset",clearDraft);draftHost.remove();root.remove();},prepareDraft,getDraft,clearDraft,hasDraft:()=>!!draftPicker,roles:()=>roles(profile())};
+    return {root,show,hide(){++sequence;root.hidden=true;},dispose(){++sequence;clearDraft();$("customerForm").removeEventListener("reset",clearDraft);$("customerForm").removeEventListener("input",schedulePreview);$("customerForm").removeEventListener("change",schedulePreview);$("customerDialog")?.removeEventListener("close",clearDraft);draftHost.remove();root.remove();},prepareDraft,getDraft,clearDraft,previewDraft,matchesDraftVehicle,hasDraft:()=>!!draftPicker,roles:()=>roles(profile())};
   }
   window.NdcDealerSales={create,roles};
 })();

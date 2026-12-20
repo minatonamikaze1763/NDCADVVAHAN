@@ -11,16 +11,25 @@ class Node {
   removeEventListener(){}
   scrollIntoView(){}
   remove(){}
+  prepend(node){this.childNodes.unshift(node);}
+  insertRow(){const row=new Node("tr");row.cells=row.childNodes;this.append(row);return row;}
+  insertCell(){const cell=new Node("td");this.append(cell);return cell;}
+  dispatchEvent(){}
 }
 const flatten=node=>[node,...node.childNodes.flatMap(flatten)];
 const buttons=node=>flatten(node).filter(x=>x.tagName==="button");
 function ui(profession){
-  const nodes={appView:new Node("section"),customerForm:new Node("form"),saleDraftPrepare:new Node("button")},requests=[];
+  const nodes={appView:new Node("section"),customerForm:new Node("form"),saleDraftPrepare:new Node("button"),customerDialog:new Node("dialog")},requests=[];
+  nodes.customerDialog.open=true;
+  for(const name of ["vehicleModel","variant","paymentMode","financerName","customerName","chassisNumber","engineNumber","exShowroomPrice","onRoadPrice","roadTax","insuranceAmount","registrationCharges","invoiceAmount","downPayment","financedAmount"])nodes[name]=new Node("input");
+  Object.assign(nodes.vehicleModel,{value:"Jupiter"});nodes.variant.value="ZX";nodes.paymentMode.value="Cash";nodes.customerName.value="Test Customer";
+  const master={_id:"a",model:"Jupiter",variant:"ZX",charges:[{id:"ex-showroom",label:"Ex-showroom",amount:8000000},{id:"custom-1",label:"Dealer add-on",amount:100000}]};
   const docket=status=>({_id:"d1",customerCode:"CX001",customer:{customerName:"Test"},pricing:{model:"Jupiter",net:10000},paid:status==="sold"?10000:0,status,createdAt:"2026-12-20",closedAt:"2026-12-20",payments:[]});
   const document={getElementById:id=>nodes[id],createElement:tag=>new Node(tag)};
-  const sandbox={document,window:{},Node,Option:class extends Node{constructor(t,v){super("option");this.value=v;this.textContent=t;}},URLSearchParams,Date,alert:()=>{},confirm:()=>false};vm.createContext(sandbox);vm.runInContext(read("dealer-sales.js"),sandbox);
+  const sandbox={document,window:{},Node,Option:class extends Node{constructor(t,v){super("option");this.value=v;this.textContent=t;}},URLSearchParams,Date,Event:class{},CustomEvent:class{},clearTimeout,setTimeout,alert:()=>{},confirm:()=>false};vm.createContext(sandbox);vm.runInContext(read("dealer-sales.js"),sandbox);
   const profile=()=>({profession,permissions:{}}),request=async(url,opts)=>{
-    requests.push([url,opts]);if(url.endsWith("/prices"))return {prices:[],dealer:{}};
+    requests.push([url,opts]);if(url.endsWith("/prices"))return {prices:[master],dealer:{name:"Dealer A"}};
+    if(url.includes("/price-match?"))return {master};
     if(url.endsWith("/models"))return {models:[{model:"Jupiter",variant:"ZX"}]};
     if(url.includes("/dashboard?"))return {employees:[],totals:{sold:1,revenue:10000,pending:0,quotes:1,converted:1,activeEmployees:1,employees:1}};
     const q=new URL(url,"https://example.test").searchParams;
@@ -29,7 +38,7 @@ function ui(profession){
     throw Error("Unexpected request "+url);
   };
   const module=sandbox.window.NdcDealerSales,workspace=module.create({request,profile,onNewCustomer:async()=>{}});
-  return {workspace,requests,module,root:workspace.root};
+  return {workspace,requests,module,root:workspace.root,nodes};
 }
 test("five dedicated navigation tabs, price settings restricted",()=>{
   const source=read("upload.js");
@@ -73,13 +82,30 @@ test("customer form auto-fills from exact master, removes separate amount entry 
   assert.match(invoice,/Number\(customer.exShowroomPrice\)>0/);
   assert.match(invoice,/data-vp-amount type="number" readonly/);
   const start=source.indexOf("  const masterPriceKeys="),end=source.indexOf("  function schedulePriceAutofill()",start);
-  const nodes={};const node=id=>nodes[id]??=( {value:"",open:true,dispatchEvent(){},textContent:""} );
+  const nodes={};const node=id=>nodes[id]??=new Node("input");node("customerDialog").open=true;
   node("vehicleModel").value="Jupiter";node("variant").value="ZX";node("customerPurpose").value="tr-and-documents-upload";
   const fields={exShowroomPrice:"80000.00",invoiceAmount:"80000.00",onRoadPrice:"99000.00",insuranceAmount:"6000.00",roadTax:"12000.00",registrationCharges:"0.00"};
-  let url;const ctx={ $:node, token:"session",editingCustomerId:null,dealerSales:null,URLSearchParams,Event:class{},clearTimeout(){},validateOrp(){},updateVehicleTaxPreview(){},request:async u=>{url=u;return {fields};}};
+  let url,found=true;const master={model:"Jupiter",variant:"ZX",charges:[{id:"ex-showroom",label:"Ex-showroom",amount:8000000},{id:"custom",label:"Custom charge",amount:100000}]};
+  const ctx={ $:node,document:{createElement:t=>new Node(t)},token:"session",editingCustomerId:null,editingCustomerPurpose:null,dealerSales:null,URLSearchParams,Event:class{},clearTimeout(){},validateOrp(){},updateVehicleTaxPreview(){},request:async u=>{url=u;return found?{fields,master}:{fields:null,master:null};}};
   vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);await vm.runInContext("autofillCustomerPrice()",ctx);
   assert.match(url,/price-match\?model=Jupiter&variant=ZX/);
   for(const key of ["exShowroomPrice","onRoadPrice","insuranceAmount","roadTax","registrationCharges"]){assert.equal(node(key).value,fields[key]);assert.equal(node(key).readOnly,true);}
   assert.equal(node("invoiceAmount").value,fields.exShowroomPrice);
+  assert(flatten(node("customerMasterCharges")).some(n=>n.textContent==="Custom charge"));
+  node("variant").value="Unmatched";found=false;await vm.runInContext("autofillCustomerPrice()",ctx);
+  assert.equal(node("exShowroomPrice").value,"");assert.equal(node("exShowroomPrice").readOnly,true);
+  assert.match(node("customerPriceMasterStatus").textContent,/creation is blocked/);
   assert.match(source,/stockLookupFeedback.textContent = "Vehicle found. Stock details filled.";\s*clearTimeout\(masterPriceTimer\);\s*await autofillCustomerPrice\(\)/);
+});
+
+test("unsaved sale preview uses the same final docket format, custom charges and watermark without a write",async()=>{
+  const h=ui("Sales Executive");await h.workspace.prepareDraft();
+  const document={title:"",body:new Node("body"),head:new Node("head"),createElement:t=>new Node(t),getElementById:()=>null};
+  const popup={document,closed:false,focus(){},close(){this.closed=true;}};
+  h.workspace.previewDraft(popup);
+  const texts=flatten(document.body).map(n=>n.textContent);
+  assert(texts.includes("PREVIEW ONLY"));assert(texts.includes("CUSTOMER SALE DOCKET"));assert(texts.includes("Dealer add-on"));assert(texts.includes("Not assigned"));
+  assert(h.requests.every(([,opts])=>opts.method==="GET"));
+  assert.match(document.head.childNodes[0].textContent,/docket-watermark.*z-index:0/);
+  h.workspace.clearDraft();assert(popup.closed);
 });
