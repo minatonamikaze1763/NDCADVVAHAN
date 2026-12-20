@@ -1,0 +1,24 @@
+name: Dealer Master UI
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'upload/dealer-sales.js'
+      - 'upload/dealer-sales.css'
+      - 'tests/master-lifecycle.test.cjs'
+      - '.github/workflows/master-ui.yml'
+  pull_request:
+    paths:
+      - 'upload/dealer-sales.js'
+      - 'tests/master-lifecycle.test.cjs'
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check upload/dealer-sales.js
+      - run: node --test tests/master-lifecycle.test.cjs
