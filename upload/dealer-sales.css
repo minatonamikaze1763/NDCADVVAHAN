@@ -73,3 +73,7 @@ body:has(.sale-workspace:not([hidden])) .workspace-use-section,body:has(.sale-wo
 @media(max-width:600px){.sale-charge-grid,.sale-form-grid{grid-template-columns:1fr}.sale-settings-card{padding:12px;min-height:80px}}
 
 .sale-activity-notice{font-size:12px;opacity:.75;margin:12px 0 0}
+
+#customerMasterCharges .sale-check{display:inline-flex;align-items:center;gap:9px;cursor:pointer;color:inherit;font-size:inherit;font-weight:inherit}
+#customerMasterCharges .sale-check input{appearance:auto;width:18px;height:18px;min-width:18px;min-height:0;margin:0;accent-color:#d4af37;padding:0}
+.sale-checks[hidden]{display:none!important}

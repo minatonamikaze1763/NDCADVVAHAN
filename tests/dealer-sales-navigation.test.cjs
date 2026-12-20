@@ -40,9 +40,9 @@ function ui(profession){
   const module=sandbox.window.NdcDealerSales,workspace=module.create({request,profile,onNewCustomer:async()=>{}});
   return {workspace,requests,module,root:workspace.root,nodes};
 }
-test("five dedicated navigation tabs, price settings restricted",()=>{
+test("six dedicated navigation tabs, price settings restricted",()=>{
   const source=read("upload.js");
-  assert.match(source,/\[\["sales","Sales"\],\["accounts","Accounts"\],\["quotations","Quotations"\],\["settings","Settings"\],\["dashboard","Dashboard"\]\]/);
+  assert.match(source,/\[\["sales","Sales"\],\["accounts","Accounts"\],\["quotations","Quotations"\],\["pricelist","Price List"\],\["settings","Settings"\],\["dashboard","Dashboard"\]\]/);
   assert.match(source,/\["settings","dashboard"\]\.includes\(mode\)&&!r\.manager/);
   const {module}=ui("TR Operator");assert(module.roles({profession:"TR Operator"}).read);assert(!module.roles({profession:"Accountant"}).manager);assert(module.roles({profession:"MD"}).manager);
 });
@@ -85,13 +85,18 @@ test("customer form auto-fills from exact master, removes separate amount entry 
   const nodes={};const node=id=>nodes[id]??=new Node("input");node("customerDialog").open=true;
   node("vehicleModel").value="Jupiter";node("variant").value="ZX";node("customerPurpose").value="tr-and-documents-upload";
   const fields={exShowroomPrice:"80000.00",invoiceAmount:"80000.00",onRoadPrice:"99000.00",insuranceAmount:"6000.00",roadTax:"12000.00",registrationCharges:"0.00"};
-  let url,found=true;const master={model:"Jupiter",variant:"ZX",charges:[{id:"ex-showroom",label:"Ex-showroom",amount:8000000},{id:"custom",label:"Custom charge",amount:100000}]};
-  const ctx={ $:node,document:{createElement:t=>new Node(t)},token:"session",editingCustomerId:null,editingCustomerPurpose:null,dealerSales:null,URLSearchParams,Event:class{},clearTimeout(){},validateOrp(){},updateVehicleTaxPreview(){},request:async u=>{url=u;return found?{fields,master}:{fields:null,master:null};}};
+  let url,found=true;const master={model:"Jupiter",variant:"ZX",charges:[{id:"ex-showroom",label:"Ex-showroom",amount:8000000},{id:"insurance",label:"Insurance",amount:600000},{id:"life-tax",label:"Life tax",amount:1200000},{id:"custom",label:"Custom charge",amount:100000}]};
+  const ctx={ window:{NdcDealerSales:ui("TR Operator").module},$:node,document:{createElement:t=>new Node(t)},token:"session",editingCustomerId:null,editingCustomerPurpose:null,dealerSales:null,URLSearchParams,Event:class{},clearTimeout(){},validateOrp(){},updateVehicleTaxPreview(){},request:async u=>{url=u;return found?{fields,master}:{fields:null,master:null};}};
   vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);await vm.runInContext("autofillCustomerPrice()",ctx);
   assert.match(url,/price-match\?model=Jupiter&variant=ZX/);
   for(const key of ["exShowroomPrice","onRoadPrice","insuranceAmount","roadTax","registrationCharges"]){assert.equal(node(key).value,fields[key]);assert.equal(node(key).readOnly,true);}
   assert.equal(node("invoiceAmount").value,fields.exShowroomPrice);
   assert(flatten(node("customerMasterCharges")).some(n=>n.textContent==="Custom charge"));
+  const labels=flatten(node("customerMasterCharges")).filter(n=>n.tagName==="label");
+  assert.deepEqual(labels.map(n=>n.childNodes[1].textContent),["Insurance","Custom charge"]);
+  const insurance=labels[0].childNodes[0];insurance.checked=false;insurance.onchange();
+  assert.equal(node("insuranceAmount").value,"0.00");assert.equal(node("onRoadPrice").value,"93000.00");
+  await vm.runInContext("autofillCustomerPrice()",ctx);assert.equal(node("onRoadPrice").value,"93000.00");
   node("variant").value="Unmatched";found=false;await vm.runInContext("autofillCustomerPrice()",ctx);
   assert.equal(node("exShowroomPrice").value,"");assert.equal(node("exShowroomPrice").readOnly,true);
   assert.match(node("customerPriceMasterStatus").textContent,/creation is blocked/);
@@ -108,4 +113,16 @@ test("unsaved sale preview uses the same final docket format, custom charges and
   assert(h.requests.every(([,opts])=>opts.method==="GET"));
   assert.match(document.head.childNodes[0].textContent,/docket-watermark.*z-index:0/);
   h.workspace.clearDraft();assert(popup.closed);
+});
+
+test("staff price list is current-only, with no edit or history actions",async()=>{
+  const h=ui("TR Operator");await h.workspace.show("pricelist");
+  assert.deepEqual(h.requests.map(([url])=>url),["/api/upload-portal/sales/prices"]);
+  const names=buttons(h.root).map(b=>b.textContent);
+  assert(names.includes("Print latest price list"));assert(names.includes("Print"));assert(!names.includes("Edit"));assert(!names.includes("Price list reports"));
+});
+test("draft receives optional selections and preserves mandatory amounts",async()=>{
+  const h=ui("Sales Executive");await h.workspace.prepareDraft({selected:[]});
+  assert.equal(h.nodes.onRoadPrice.value,"80000.00");assert.deepEqual(Array.from(h.workspace.getDraft().selected),["ex-showroom"]);
+  h.workspace.setDraftSelection(["custom-1"]);assert.equal(h.nodes.onRoadPrice.value,"81000.00");assert.deepEqual(Array.from(h.workspace.getDraft().selected),["ex-showroom","custom-1"]);
 });
