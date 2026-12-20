@@ -432,7 +432,7 @@
   const accountingRoles=new Set(["accountant","accounts manager","general manager","gm","managing director","md"]);
   const accountantOnly=p=>!!p?.isSubUser&&["accountant","accounts manager"].includes(accountRole(p));
   const canAccessAccounting=p=>!!p&&(!p.isSubUser||accountingRoles.has(accountRole(p)));
-  const accountingModes={accounts:"accounts",journal:"journal",ledgers:"ledgers",accountMasters:"masters",accountReports:"reports"};
+  const accountingModes={accounts:"accounts",accounting:"accounting",accountMasters:"masters",accountTransfers:"transfer",accountReports:"reports"};
   const salesTabs=[];
   // Count only interaction minutes, not elapsed time since sign-in; do not collect input content.
   let activityMinute=-1,activityAccount="";
@@ -459,7 +459,7 @@
     if(!await ensureActiveSession()||sequence!==navSequence)return;
     if(["settings","dashboard","masters"].includes(mode)&&!window.NdcDealerSales?.roles(apkProfile).manager)return;
     if(!window.NdcDealerSales){await workspaceDialog("Sales workspace could not load. Refresh the page and try again.",{title:"Workspace unavailable"});return;}
-    businessAccounts?.hide();inventoryWorkspace?.hide();apkInit();apkSelect(mode);desktopNav(mode);
+    document.getElementById("ndcNativeAccountingFrame")?.setAttribute("hidden","");businessAccounts?.hide();inventoryWorkspace?.hide();apkInit();apkSelect(mode);desktopNav(mode);
     $("settingsView").hidden=true;setCustomerSearchCardVisible(false);$("appView").querySelector(".intro").hidden=true;
     $("appView").querySelector(".workspace-start-card").hidden=true;$("customerView").hidden=true;
     if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,validatePreview:()=>assertCustomerFields(false),onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();}});
@@ -470,19 +470,30 @@
     if(accountantOnly(apkProfile))accountantLandingRequested=true;
     const sequence=++navSequence;
     if(!await ensureActiveSession()||sequence!==navSequence)return;
-    if(!window.NdcBusinessAccounts?.create){void workspaceDialog("Accounting workspace is unavailable. Reload the page.",{title:"Accounting"});return;}
+    const routes={home:"index.html",accounts:"Routes/accounts.html",accounting:"Routes/accounting.html",masters:"Routes/masters.html",transfer:"Routes/transfer.html",reports:"Routes/reports.html"};
+    if(!Object.hasOwn(routes,section)){void workspaceDialog("Unknown accounting section.",{title:"Accounting"});return;}
     dealerSales?.hide();inventoryWorkspace?.hide();apkInit();apkSelect(section==="home"?"home":section==="reports"?"reports":section);desktopNav(section==="home"?"home":Object.keys(accountingModes).find(key=>accountingModes[key]===section)||section);
     $("settingsView").hidden=true;setCustomerSearchCardVisible(false);
     $("appView").querySelector(".intro").hidden=true;
     $("appView").querySelector(".workspace-start-card").hidden=true;
     $("customerView").hidden=true;
-    if(!businessAccounts)businessAccounts=window.NdcBusinessAccounts.create({request,downloadBlob});
-    try{await businessAccounts.show({section});if(sequence===navSequence)window.scrollTo(0,0);}
-    catch(error){if(sequence===navSequence)void workspaceDialog(error.message||"Unable to load accounting.",{title:"Accounting"});}
+    const old=document.getElementById("ndcNativeAccountingFrame");
+    if(old)old.hidden=false;
+    const frame=old||document.createElement("iframe");
+    frame.id="ndcNativeAccountingFrame";
+    frame.title="VAHAN Cloud native accounting";
+    frame.referrerPolicy="same-origin";
+    frame.setAttribute("sandbox","allow-scripts allow-same-origin allow-forms allow-modals allow-downloads");
+    frame.style.cssText="display:block;width:100%;height:max(760px,calc(100vh - 120px));border:0;border-radius:12px;background:#111315";
+    const path="vaultsphere/"+routes[section];
+    if(!old){document.getElementById("appView").append(frame);}
+    if(frame.getAttribute("src")!==path)frame.setAttribute("src",path);
+    if(sequence===navSequence)window.scrollTo(0,0);
   }
-  for(const [mode,label] of [["sales","Sales"],["accounts","Accounts"],["quotations","Quotations"],["pricelist","Price List"],["journal","Journal"],["ledgers","Ledgers"],["accountMasters","Ledger Masters"],["accountReports","Accounts Reports"],["masters","Masters"],["settings","Settings"],["dashboard","Dashboard"]]){
+  for(const [mode,label] of [["sales","Sales"],["accounts","Accounts"],["quotations","Quotations"],["pricelist","Price List"],["accounting","Accounting"],["accountMasters","Account Masters"],["accountTransfers","Transfers"],["accountReports","Account Reports"],["masters","Masters"],["settings","Settings"],["dashboard","Dashboard"]]){
     const b=document.createElement("button");b.type="button";b.className="quiet sale-nav-tab";b.dataset.saleNav=mode;b.id="ndcWorkspaceTab-"+mode;b.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+({sales:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',accounts:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 9v6m-3-3h6"/>',quotations:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h6M9 16h6"/>',pricelist:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',journal:'<path d="M3 4h18v16H3zM7 9h10M7 13h10M7 17h5"/>',ledgers:'<path d="M4 3h15v18H4zM8 7h7M8 12h7M8 17h5"/>',accountMasters:'<path d="M3 7h18v13H3zM3 7l3-4h6l3 4M8 12h8M8 16h8"/>',accountReports:'<path d="M4 20V4M4 20h17M9 16v-5m5 5V7m5 9V3"/>',masters:'<path d="M3 7h18v13H3zM3 7l3-4h6l3 4M8 12h8M8 16h8"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M19 5l-3 3M8 16l-3 3"/>',dashboard:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'})[mode]+'</svg> '+label;b.hidden=true;b.onclick=()=>void (Object.hasOwn(accountingModes,mode)?showAccounting(accountingModes[mode]):showDealerSales(mode));$("settingsToggle").before(b);salesTabs.push([b,mode]);
   }
+  window.addEventListener("message",event=>{if(event.origin!==window.location.origin||event.source!==document.getElementById("ndcNativeAccountingFrame")?.contentWindow)return;if(event.data?.type==="ndc-vault-logout")document.getElementById("logout")?.click();});
   const settingsPriceButton=document.createElement("button");settingsPriceButton.type="button";settingsPriceButton.className="secondary";settingsPriceButton.textContent="Price list master";settingsPriceButton.hidden=true;settingsPriceButton.onclick=()=>void showDealerSales("settings");$("settingsView").querySelector(".settings-heading").after(settingsPriceButton);salesTabs.push([settingsPriceButton,"settings"]);
   const canManageAccessories = user => !!user && (!user.isSubUser || user.permissions?.accessoriesManagement === true);
   if (!apkShell) {
@@ -841,7 +852,7 @@
   }
   async function showInventory(mode="inventory") {
     const sequence = ++navSequence;
-    dealerSales?.hide();businessAccounts?.hide();
+    dealerSales?.hide();businessAccounts?.hide();document.getElementById("ndcNativeAccountingFrame")?.setAttribute("hidden","");
     $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
     const tab = $(mode==="reports"?"apkReportsTab":"apkInventoryTab");
     if (apkShell) tab?.setAttribute("aria-busy","true");
@@ -871,7 +882,7 @@
   }
   function apkShowAccount(){
     ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
-    dealerSales?.hide();businessAccounts?.hide(); inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
+    dealerSales?.hide();businessAccounts?.hide();document.getElementById("ndcNativeAccountingFrame")?.setAttribute("hidden",""); inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
     
     $("settingsView").hidden=true;
     setCustomerSearchCardVisible(false);
@@ -888,7 +899,7 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy"); if ($("desktopHomeTab")) $("desktopHomeTab").hidden = true; desktopNav(""); dealerSales?.dispose();dealerSales=null;accountantLandingRequested=false;businessAccounts?.reset();businessAccounts?.root.remove();businessAccounts=null;inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopReportsTab")) $("desktopReportsTab").hidden=true; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showLogin() { document.getElementById("ndcNativeAccountingFrame")?.remove(); ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy"); if ($("desktopHomeTab")) $("desktopHomeTab").hidden = true; desktopNav(""); dealerSales?.dispose();dealerSales=null;accountantLandingRequested=false;businessAccounts?.reset();businessAccounts?.root.remove();businessAccounts=null;inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopReportsTab")) $("desktopReportsTab").hidden=true; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
   function showApp() { if ($("desktopHomeTab")) $("desktopHomeTab").hidden = false; desktopNav(apkTab); if ($("desktopReportsTab")) $("desktopReportsTab").hidden=false; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = false; apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate();
     if(accountantOnly(apkProfile)){
       if(!accountantLandingRequested){
