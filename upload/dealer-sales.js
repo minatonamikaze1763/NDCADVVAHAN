@@ -34,14 +34,62 @@
     const doc=w.document;doc.title=preview?"PREVIEW ONLY — Sale docket":payment?"Payment receipt":record.customerId?"Customer sale docket":"Quotation";
     doc.body.replaceChildren();doc.getElementById("ndcDocketPrintStyle")?.remove();
     const style=doc.createElement("style");style.id="ndcDocketPrintStyle";
-    style.textContent="@page{size:A4;margin:13mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#252525;background:#e9e9eb;margin:0;padding:24px;font-size:11px;line-height:1.45}.docket-content{position:relative;z-index:1;background:#fff;max-width:820px;min-height:1060px;margin:0 auto;padding:30px 34px;box-shadow:0 8px 35px #0002}.docket-header{display:flex;justify-content:space-between;align-items:start;gap:20px;border-bottom:3px solid #c6a451;padding-bottom:18px}.dealer-name{font-size:23px;letter-spacing:.02em;font-weight:800;margin:0 0 5px}.dealer-meta{color:#626262;white-space:pre-wrap}.document-kind{text-transform:uppercase;letter-spacing:1.2px;font-weight:800;color:#8d6e28;font-size:12px;text-align:right}.document-number{font-size:14px;font-weight:800;text-align:right;margin-top:7px}.document-date{text-align:right;color:#777}.docket-title{font-size:17px;font-weight:800;letter-spacing:.03em;margin:24px 0 8px}.docket-meta{color:#777;margin-bottom:16px}.docket-section{margin-top:18px;break-inside:avoid}.docket-section h3{margin:0 0 11px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:#96732a;border-bottom:1px solid #e8dfcc;padding-bottom:8px}.docket-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px}.docket-field{min-width:0}.docket-label{display:block;color:#777;font-size:10px;text-transform:uppercase;letter-spacing:.45px;margin-bottom:2px}.docket-value{font-size:12px;font-weight:600;overflow-wrap:anywhere;white-space:pre-wrap}.docket-line{display:flex;justify-content:space-between;align-items:baseline;gap:14px;border-bottom:1px solid #ececec;padding:6px 0}.docket-line strong{font-variant-numeric:tabular-nums;text-align:right}.docket-total{margin-top:12px;padding:15px;background:#f8f3e7;border-left:4px solid #bb9440;display:flex;justify-content:space-between;gap:15px;align-items:center;font-size:14px;font-weight:800}.docket-badges{display:flex;gap:8px;flex-wrap:wrap;margin:11px 0}.docket-badge{background:#f4eee0;color:#77571a;padding:5px 10px;border-radius:20px;font-weight:700}.docket-note{font-size:10px;color:#666;white-space:pre-wrap}.docket-signatures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:42px;text-align:center}.docket-signatures div{border-top:1px solid #666;padding-top:7px;font-size:10px}.docket-print-action{display:block;margin:0 auto 15px;padding:10px 20px;font-weight:700;border:0;border-radius:7px;background:#b89445;color:#151515;cursor:pointer}.docket-watermark{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(-35deg);font:bold 66px Arial;letter-spacing:3px;color:rgba(120,120,120,.16);z-index:2;pointer-events:none;white-space:nowrap;print-color-adjust:exact;-webkit-print-color-adjust:exact}@media print{body{background:#fff;padding:0}.docket-content{box-shadow:none;max-width:none;min-height:0;padding:0}.docket-print-action{display:none!important}.docket-section,.docket-signatures{break-inside:avoid}}";
+    style.textContent=`
+      @page { size: A4 portrait; margin: 9mm; }
+      * { box-sizing: border-box; }
+      body { font-family: Arial, Helvetica, sans-serif; color: #252525; background: #e9e9eb; margin: 0; padding: 16px; font-size: 11px; line-height: 1.3; }
+      .docket-content { position: relative; z-index: 1; background: #fff; width: 190mm; max-width: 100%; margin: 0 auto; padding: 4mm; box-shadow: 0 5px 24px #0002; }
+      .docket-header { display: flex; justify-content: space-between; align-items: start; gap: 12px; border-bottom: 2px solid #b58e36; padding-bottom: 7px; }
+      .dealer-name { font-size: 20px; line-height: 1.15; font-weight: 800; margin: 0 0 3px; overflow-wrap: anywhere; }
+      .dealer-meta, .docket-note { color: #505050; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 10px; }
+      .document-kind { text-transform: uppercase; letter-spacing: .6px; font-weight: 800; color: #87651d; font-size: 11px; text-align: right; }
+      .document-number { font-size: 11px; font-weight: 800; text-align: right; margin-top: 3px; overflow-wrap: anywhere; }
+      .document-date { text-align: right; color: #555; font-size: 10px; }
+      .docket-header > div { min-width: 0; }
+      .docket-title { font-size: 15px; line-height: 1.2; font-weight: 800; margin: 9px 0 3px; }
+      .docket-meta { color: #555; margin-bottom: 3px; font-size: 10px; }
+      .docket-section { margin-top: 8px; }
+      .docket-section h3 { margin: 0 0 4px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .65px; color: #82621c; border-bottom: 1px solid #baa87c; padding-bottom: 3px; break-after: avoid; }
+      .docket-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px 10px; }
+      .docket-field { min-width: 0; }
+      .docket-field-wide { grid-column: 1 / -1; }
+      .docket-label { display: block; color: #595959; font-size: 9px; text-transform: uppercase; letter-spacing: .2px; }
+      .docket-value { font-size: 11px; font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
+      .docket-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5px; }
+      .docket-table th, .docket-table td { text-align: left; padding: 3px 6px; border: 1px solid #d8d3c7; vertical-align: top; overflow-wrap: anywhere; }
+      .docket-table th { font-size: 9.5px; background: #f5f1e6; font-weight: 700; color: #594319; }
+      .docket-price-table th:nth-child(odd) { width: 31%; }
+      .docket-price-table th:nth-child(even) { width: 19%; }
+      .docket-table .docket-amount { text-align: right; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .docket-receipt-table th:first-child { width: 17%; }
+      .docket-receipt-table th:nth-child(2) { width: 61%; }
+      .docket-receipt-table th:last-child { width: 22%; }
+      .docket-total { margin-top: 5px; padding: 5px 8px; background: #f5f1e6; border: 1px solid #c1ab74; border-left: 3px solid #b58e36; display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 13px; font-weight: 800; }
+      .docket-badges { display: flex; gap: 6px; flex-wrap: wrap; margin: 3px 0; }
+      .docket-badge { border: 1px solid #c1ab74; color: #77571a; padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 9px; }
+      .docket-note { margin: 4px 0 0; }
+      .docket-signatures { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-top: 24px; text-align: center; }
+      .docket-signatures div { border-top: 1px solid #666; padding-top: 3px; font-size: 10px; }
+      .docket-print-action { display: block; margin: 0 auto 9px; padding: 7px 16px; font-weight: 700; border: 0; border-radius: 6px; background: #b89445; color: #151515; cursor: pointer; }
+      .docket-watermark { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; transform: rotate(-35deg); font: bold 62px Arial; letter-spacing: 3px; color: rgba(120,120,120,.16); z-index: 2; pointer-events: none; white-space: nowrap; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      @media print {
+        body { background: #fff; padding: 0; }
+        .docket-content { width: 190mm; max-width: none; box-shadow: none; zoom: var(--docket-print-scale,1); }
+        .docket-print-action { display: none !important; }
+        .docket-header, .docket-total, .docket-signatures, .docket-table tr { break-inside: avoid; }
+      }
+    `;
     doc.head.append(style);
     if(preview){const mark=doc.createElement("div");mark.className="docket-watermark";mark.textContent="PREVIEW ONLY";doc.body.append(mark);}
     const content=doc.createElement("main");content.className="docket-content";doc.body.append(content);
     const add=(parent,tag,value,cls)=>{const node=doc.createElement(tag);if(value!=null)node.textContent=String(value);if(cls)node.className=cls;parent.append(node);return node;};
     const section=(title)=>{const block=add(content,"section",null,"docket-section");add(block,"h3",title);return block;};
-    const fields=(block,pairs)=>{const grid=add(block,"div",null,"docket-fields");for(const [label,value] of pairs){if(value===null||value===undefined||String(value).trim()==="")continue;const cell=add(grid,"div",null,"docket-field");add(cell,"span",label,"docket-label");add(cell,"div",value,"docket-value");}return grid;};
-    const line=(block,label,value)=>{const row=add(block,"div",null,"docket-line");add(row,"span",label);add(row,"strong",value);};
+    const fields=(block,pairs)=>{const grid=add(block,"div",null,"docket-fields");for(const [label,value] of pairs){if(value===null||value===undefined||String(value).trim()==="")continue;const cell=add(grid,"div",null,label==="Address"?"docket-field docket-field-wide":"docket-field");add(cell,"span",label,"docket-label");add(cell,"div",value,"docket-value");}return grid;};
+    function printTable(block,headers,rows,kind,amountColumns){
+      const table=add(block,"table",null,"docket-table "+kind),head=add(table,"thead"),heading=add(head,"tr"),body=add(table,"tbody");
+      headers.forEach((label,index)=>add(heading,"th",label,amountColumns.includes(index)?"docket-amount":null));
+      for(const values of rows){const row=add(body,"tr");values.forEach((value,index)=>add(row,"td",value,amountColumns.includes(index)?"docket-amount":null));}
+    }
     const header=add(content,"header",null,"docket-header"),identity=add(header,"div"),meta=add(header,"div");
     add(identity,"h1",d.name||"Dealership","dealer-name");add(identity,"div",[d.address,d.phone].filter(Boolean).join("\n"),"dealer-meta");
     add(meta,"div",payment?"Payment receipt":!record.customerId?"Quotation":preview?"Preview only":record.status==="sold"?"Final sale docket":"Sale draft","document-kind");
@@ -53,38 +101,45 @@
     add(badges,"span",p.mode==="Finance"?"Finance sale":"Cash sale","docket-badge");
     if(record.status==="sold"&&!preview)add(badges,"span","Sold / settled","docket-badge");
     fields(section("Customer information"),[["Customer",c.customerName],["Mobile",c.mobileNumber],["Customer ID",record.customerCode],["Sales executive",record.createdBy],["Care of",c.careOfName],["Address",c.address||[c.houseNumber,c.villageTown,c.landmark,c.talukaName,c.districtName||c.districtCode,c.stateName,c.pincode].filter(Boolean).join(", ")],["Email",c.email],["Date of birth / gender",[c.dateOfBirth,c.gender].filter(Boolean).join(" / ")]]);
-    fields(section("Vehicle details"),[["Model / variant",[p.model,p.variant].filter(Boolean).join(" / ")],["Colour",c.vehicleColor],["Chassis number",c.chassisNumber],["Engine number",c.engineNumber],["Invoice number",c.invoiceNumber],["Registration office",record.registerAt]]);
+    fields(section(payment?"Vehicle details":"Vehicle & registration details"),[["Model / variant",[p.model,p.variant].filter(Boolean).join(" / ")],["Colour",c.vehicleColor],["Chassis number",c.chassisNumber],["Engine number",c.engineNumber],["Invoice number",c.invoiceNumber],["Registration office",record.registerAt],...(!payment?[["Nominee",[record.nominee,record.nomineeRelation,record.nomineeAge].filter(Boolean).join(" / ")],["Aadhaar",c.aadhaarLast4?"XXXX XXXX "+c.aadhaarLast4:""]]:[])]);
     if(payment){
       const block=section("Receipt details");fields(block,[["Receipt number",payment.id],["Received on",new Date(payment.receivedAt||Date.now()).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})],["Mode",payment.mode],["Reference",payment.reference],["Received by",payment.receivedBy]]);
       add(block,"div",null,"docket-total");const total=block.lastElementChild;add(total,"span","Amount received");add(total,"strong",money(payment.amount));
       add(content,"p","Accountant / customer signature __________________________","docket-note");
     }else{
-      fields(section("Registration particulars"),[["Nominee",[record.nominee,record.nomineeRelation,record.nomineeAge].filter(Boolean).join(" / ")],["Aadhaar",c.aadhaarLast4?"XXXX XXXX "+c.aadhaarLast4:""]]);
-      const charges=section("Price breakdown");
-      for(const item of p.charges||[])line(charges,item.label,money(item.amount));
-      if(p.discount>0)line(charges,"Discount","− "+money(p.discount));
+      const charges=section("Price breakdown"),items=(p.charges||[]).map(item=>[item.label,money(item.amount)]);
+      if(p.discount>0)items.push(["Discount","− "+money(p.discount)]);
+      const priceRows=[];
+      for(let i=0;i<items.length;i+=2)priceRows.push([...items[i],...(items[i+1]||["",""])]);
+      printTable(charges,["Charge","Amount","Charge","Amount"],priceRows,"docket-price-table",[1,3]);
       const total=add(charges,"div",null,"docket-total");add(total,"span","Final sale price");add(total,"strong",money(p.net));
       if(p.mode==="Finance"){
         const finance=section("Finance settlement");
         fields(finance,[["Financier",p.financier],["Finance DD / loan",money(p.dd)],["Down payment",money(p.downPayment)],["Finance charges (information only)",p.financeCharges?money(p.financeCharges):null],["Declared advance",p.advance?money(p.advance):null],["Balance down payment after advance",money(p.balanceDownPayment)]]);
-      }else if(p.advance>0){
-        const advance=section("Cash advance");line(advance,"Declared advance (subject to receipt)",money(p.advance));
       }
-      const settlement=section("Payment status"),received=record.paid||0,outstanding=Math.max(0,(p.net||0)-received);
+      const settlement=section("Payment status"),received=record.paid||0,outstanding=Math.max(0,(p.net||0)-received),settlementFields=[];
+      if(p.mode!=="Finance"&&p.advance>0)settlementFields.push(["Declared advance (subject to receipt)",money(p.advance)]);
       // Declared advances are planning amounts until Accounts records a receipt.
       // Once receipts exist, use the actual ledger only so the advance is never deducted twice.
       if(record.customerId&&(preview||record.status==="pending")&&received===0&&p.advance>0){
-        line(settlement,"Expected outstanding after declared advance",money(Math.max(0,outstanding-p.advance)));
+        settlementFields.push(["Expected outstanding after declared advance",money(Math.max(0,outstanding-p.advance))]);
       }
-      line(settlement,"Actually received",money(received));
-      line(settlement,record.customerId&&p.advance>0?"Accounts outstanding (receipts only)":"Outstanding",money(outstanding));
-      if(record.payments?.length){const receipts=section("Recorded receipts");for(const entry of record.payments)line(receipts,(entry.mode||"Payment")+" · "+(entry.id||""),money(entry.amount));}
+      settlementFields.push(["Actually received",money(received)],[record.customerId&&p.advance>0?"Accounts outstanding (receipts only)":"Outstanding",money(outstanding)]);
+      fields(settlement,settlementFields);
+      if(record.payments?.length)printTable(section("Recorded receipts"),["Mode","Receipt ID","Amount"],record.payments.map(entry=>[entry.mode||"Payment",entry.id||"",money(entry.amount)]),"docket-receipt-table",[2]);
       if(d.bankDetails)add(section("Dealer bank details"),"p",d.bankDetails,"docket-note");
       if(d.terms)add(section("Terms and conditions"),"p",d.terms,"docket-note");
       add(content,"p","I confirm that the above customer and vehicle particulars are correct.","docket-note");
       const sign=add(content,"div",null,"docket-signatures");for(const item of ["Customer signature","Prepared by (DSE)","Authorized dealership signatory"])add(sign,"div",item);
     }
     if(canPrint){const b=add(content,"button",preview?"Print watermarked preview":"Print / Save as PDF","docket-print-action");b.type="button";b.onclick=()=>w.print();content.prepend(b);}
+    // Measure the A4 sheet just before printing; never hide or truncate record data.
+    // Cap shrinkage to keep long exceptional dockets legible rather than force clipping.
+    w.onbeforeprint=()=>{
+      content.style.setProperty("--docket-print-scale","1");
+      const height=content.getBoundingClientRect().height,maxHeight=275*96/25.4;
+      if(height>maxHeight)content.style.setProperty("--docket-print-scale",String(Math.max(.8,Math.floor(maxHeight/height*100)/100)));
+    };
     if(focus)w.focus();
   }
   function create({request,profile,onNewCustomer,validatePreview=()=>{}}){
