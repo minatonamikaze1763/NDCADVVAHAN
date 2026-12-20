@@ -13,7 +13,7 @@
     return {net,down,discount:discountPaise,dd:ddPaise,financeCharges:chargesPaise,advance:advancePaise};
   }
   const role=p=>String(p?.profession||"").trim().toLowerCase();
-  const roles=p=>({read:!!p,manager:["md","managing director","general manager","gm"].includes(role(p)),sales:role(p)==="sales executive"&&p.permissions?.createCustomers!==false,accounts:["accountant","accounts manager"].includes(role(p))});
+  const roles=p=>({read:!!p,manager:!p?.isSubUser||["md","managing director","general manager","gm"].includes(role(p)),sales:role(p)==="sales executive"&&p.permissions?.createCustomers!==false,accounts:["accountant","accounts manager"].includes(role(p))});
   function syncDraftFields(profile){
     const form=$("customerForm");
     const visible=roles(profile).sales&&$("customerPurpose")?.value!=="document-upload"&&!form?.dataset?.editing;
