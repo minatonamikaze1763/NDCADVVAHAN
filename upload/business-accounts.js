@@ -664,6 +664,23 @@ function create({request,downloadBlob}){
      for(const [label,destination] of [["Record entry","vouchers"],["New journal voucher","journal"],["View ledgers","financials"],["Manage masters","ledgers"],["View reports","financials"]]){
        const b=el("button",label,"secondary");b.type="button";b.onclick=()=>{section=destination;report=destination==="financials"?"trial":report;render();if(label==="New journal voucher")open("voucher",{voucherType:"journal"});};quick.append(b);
      }
+     const reconcile=el("button","Reconcile existing VAHAN sale receipts","secondary");
+     reconcile.type="button";reconcile.onclick=async()=>{
+       if(busy)return;busy=true;reconcile.disabled=true;let page=0,synced=0,already=0,failed=0,remaining=false;
+       try{
+         for(let batch=0;batch<25;batch++){
+           const response=await request("/api/upload-portal/sales/accounting-reconcile",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({page})});
+           synced+=response.synced||0;already+=response.already||0;failed+=response.failed||0;
+           notice.textContent="Reconciling historical receipts… "+(synced+already)+" checked, "+failed+" requiring review.";
+           if(response.nextPage===null){remaining=false;break;}
+           remaining=true;page=response.nextPage;
+         }
+         notice.textContent="Historical receipts: "+synced+" newly linked, "+already+" already linked, "+failed+" requiring review."+(remaining?" Additional older pages remain; repeat after review.":"");
+         loaded=false;await load();
+       }catch(error){notice.textContent="Reconciliation stopped: "+error.message+" · Existing transactions are unchanged.";}
+       finally{busy=false;reconcile.disabled=false;}
+     };
+     quick.append(reconcile);
      body.append(quick);
      heading("Recent accounting transactions");
      const recent=[...books.journal].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,15);
