@@ -38,38 +38,43 @@
       @page { size: A4 portrait; margin: 9mm; }
       * { box-sizing: border-box; }
       body { font-family: Arial, Helvetica, sans-serif; color: #252525; background: #e9e9eb; margin: 0; padding: 16px; font-size: 11px; line-height: 1.3; }
-      .docket-content { position: relative; z-index: 1; background: #fff; width: 190mm; max-width: 100%; margin: 0 auto; padding: 4mm; box-shadow: 0 5px 24px #0002; }
-      .docket-header { display: flex; justify-content: space-between; align-items: start; gap: 12px; border-bottom: 2px solid #b58e36; padding-bottom: 7px; }
-      .dealer-name { font-size: 20px; line-height: 1.15; font-weight: 800; margin: 0 0 3px; overflow-wrap: anywhere; }
-      .dealer-meta, .docket-note { color: #505050; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 10px; }
-      .document-kind { text-transform: uppercase; letter-spacing: .6px; font-weight: 800; color: #87651d; font-size: 11px; text-align: right; }
-      .document-number { font-size: 11px; font-weight: 800; text-align: right; margin-top: 3px; overflow-wrap: anywhere; }
-      .document-date { text-align: right; color: #555; font-size: 10px; }
+      .docket-content { --docket-density: 1; position: relative; z-index: 1; background: #fff; width: 190mm; max-width: 100%; margin: 0 auto; padding: calc(4mm + 1mm * var(--docket-density)); font-size: calc(11px + 1px * var(--docket-density)); line-height: calc(1.3 + .08 * var(--docket-density)); box-shadow: 0 5px 24px #0002; }
+      .docket-content.docket-measuring { width: 190mm; max-width: none; }
+      .docket-measuring .docket-print-action { display: none !important; }
+      .docket-header { display: flex; justify-content: space-between; align-items: start; gap: 20px; border-bottom: 2px solid #b58e36; padding-bottom: calc(7px + 5px * var(--docket-density)); }
+      .dealer-name { font-size: calc(20px + 2px * var(--docket-density)); line-height: 1.15; font-weight: 800; margin: 0 0 4px; overflow-wrap: anywhere; }
+      .dealer-meta, .docket-note { color: #505050; white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(10px + 1px * var(--docket-density)); }
+      .document-kind { text-transform: uppercase; letter-spacing: .6px; font-weight: 800; color: #87651d; font-size: calc(11px + 1px * var(--docket-density)); text-align: right; }
+      .document-number { font-size: calc(11px + .5px * var(--docket-density)); font-weight: 800; text-align: right; margin-top: 3px; overflow-wrap: anywhere; }
+      .document-date { text-align: right; color: #555; font-size: calc(10px + 1px * var(--docket-density)); }
       .docket-header > div { min-width: 0; }
-      .docket-title { font-size: 15px; line-height: 1.2; font-weight: 800; margin: 9px 0 3px; }
-      .docket-meta { color: #555; margin-bottom: 3px; font-size: 10px; }
-      .docket-section { margin-top: 8px; }
-      .docket-section h3 { margin: 0 0 4px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .65px; color: #82621c; border-bottom: 1px solid #baa87c; padding-bottom: 3px; break-after: avoid; }
-      .docket-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px 10px; }
+      .docket-header > div:first-child { flex: 1 1 65%; }
+      .docket-header > div:last-child { flex: 0 1 32%; }
+      .docket-title { font-size: calc(15px + 2px * var(--docket-density)); line-height: 1.2; font-weight: 800; margin: calc(9px + 5px * var(--docket-density)) 0 4px; }
+      .docket-meta { color: #555; margin-bottom: calc(3px + 2px * var(--docket-density)); font-size: calc(10px + 1px * var(--docket-density)); }
+      .docket-section { margin-top: calc(8px + 6px * var(--docket-density)); }
+      .docket-section h3 { margin: 0 0 calc(4px + 3px * var(--docket-density)); font-size: calc(10px + 1px * var(--docket-density)); font-weight: 800; text-transform: uppercase; letter-spacing: .65px; color: #82621c; border-bottom: 1px solid #baa87c; padding-bottom: calc(3px + 2px * var(--docket-density)); break-after: avoid; }
+      .docket-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: calc(3px + 4px * var(--docket-density)) calc(10px + 5px * var(--docket-density)); }
       .docket-field { min-width: 0; }
       .docket-field-wide { grid-column: 1 / -1; }
-      .docket-label { display: block; color: #595959; font-size: 9px; text-transform: uppercase; letter-spacing: .2px; }
-      .docket-value { font-size: 11px; font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
-      .docket-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5px; }
-      .docket-table th, .docket-table td { text-align: left; padding: 3px 6px; border: 1px solid #d8d3c7; vertical-align: top; overflow-wrap: anywhere; }
-      .docket-table th { font-size: 9.5px; background: #f5f1e6; font-weight: 700; color: #594319; }
+      .docket-label { display: block; color: #595959; font-size: calc(9px + 1px * var(--docket-density)); text-transform: uppercase; letter-spacing: .2px; margin-bottom: calc(1px * var(--docket-density)); }
+      .docket-value { font-size: calc(11px + 1px * var(--docket-density)); font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
+      .docket-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: calc(10.5px + 1px * var(--docket-density)); }
+      .docket-table th, .docket-table td { text-align: left; padding: calc(3px + 2px * var(--docket-density)) calc(6px + 2px * var(--docket-density)); border: 1px solid #d8d3c7; vertical-align: top; overflow-wrap: anywhere; }
+      .docket-table th { font-size: calc(9.5px + 1px * var(--docket-density)); background: #f5f1e6; font-weight: 700; color: #594319; }
       .docket-price-table th:nth-child(odd) { width: 31%; }
       .docket-price-table th:nth-child(even) { width: 19%; }
       .docket-table .docket-amount { text-align: right; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
       .docket-receipt-table th:first-child { width: 17%; }
       .docket-receipt-table th:nth-child(2) { width: 61%; }
       .docket-receipt-table th:last-child { width: 22%; }
-      .docket-total { margin-top: 5px; padding: 5px 8px; background: #f5f1e6; border: 1px solid #c1ab74; border-left: 3px solid #b58e36; display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 13px; font-weight: 800; }
-      .docket-badges { display: flex; gap: 6px; flex-wrap: wrap; margin: 3px 0; }
-      .docket-badge { border: 1px solid #c1ab74; color: #77571a; padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 9px; }
-      .docket-note { margin: 4px 0 0; }
-      .docket-signatures { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-top: 24px; text-align: center; }
-      .docket-signatures div { border-top: 1px solid #666; padding-top: 3px; font-size: 10px; }
+      .docket-total { margin-top: calc(5px + 3px * var(--docket-density)); padding: calc(5px + 4px * var(--docket-density)) 10px; background: #f5f1e6; border: 1px solid #c1ab74; border-left: 3px solid #b58e36; display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: calc(13px + 2px * var(--docket-density)); font-weight: 800; }
+      .docket-badges { display: flex; gap: 6px; flex-wrap: wrap; margin: calc(3px + 2px * var(--docket-density)) 0; }
+      .docket-badge { border: 1px solid #c1ab74; color: #77571a; padding: calc(1px + 1px * var(--docket-density)) 7px; border-radius: 4px; font-weight: 700; font-size: calc(9px + .5px * var(--docket-density)); }
+      .docket-note { margin: calc(4px + 3px * var(--docket-density)) 0 0; }
+      .docket-signatures { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin-top: calc(24px + 14px * var(--docket-density)); text-align: center; }
+      .docket-signatures div { border-top: 1px solid #666; padding-top: calc(3px + 2px * var(--docket-density)); font-size: calc(10px + 1px * var(--docket-density)); }
+      .docket-receipt-signature { grid-template-columns: minmax(0,1fr); width: 48%; margin-left: auto; }
       .docket-print-action { display: block; margin: 0 auto 9px; padding: 7px 16px; font-weight: 700; border: 0; border-radius: 6px; background: #b89445; color: #151515; cursor: pointer; }
       .docket-watermark { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; transform: rotate(-35deg); font: bold 62px Arial; letter-spacing: 3px; color: rgba(120,120,120,.16); z-index: 2; pointer-events: none; white-space: nowrap; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
       @media print {
@@ -105,7 +110,7 @@
     if(payment){
       const block=section("Receipt details");fields(block,[["Receipt number",payment.id],["Received on",new Date(payment.receivedAt||Date.now()).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})],["Mode",payment.mode],["Reference",payment.reference],["Received by",payment.receivedBy]]);
       add(block,"div",null,"docket-total");const total=block.lastElementChild;add(total,"span","Amount received");add(total,"strong",money(payment.amount));
-      add(content,"p","Accountant / customer signature __________________________","docket-note");
+      const sign=add(content,"div",null,"docket-signatures docket-receipt-signature");add(sign,"div","Accountant / customer signature");
     }else{
       const charges=section("Price breakdown"),items=(p.charges||[]).map(item=>[item.label,money(item.amount)]);
       if(p.discount>0)items.push(["Discount","− "+money(p.discount)]);
@@ -133,13 +138,34 @@
       const sign=add(content,"div",null,"docket-signatures");for(const item of ["Customer signature","Prepared by (DSE)","Authorized dealership signatory"])add(sign,"div",item);
     }
     if(canPrint){const b=add(content,"button",preview?"Print watermarked preview":"Print / Save as PDF","docket-print-action");b.type="button";b.onclick=()=>w.print();content.prepend(b);}
-    // Measure the A4 sheet just before printing; never hide or truncate record data.
-    // Cap shrinkage to keep long exceptional dockets legible rather than force clipping.
-    w.onbeforeprint=()=>{
+    // Fit at the actual A4 content width, excluding the screen-only print button.
+    // Use the roomiest layout that fits before reducing scale; exceptional long records
+    // can continue to another page rather than clipping or becoming unreadably small.
+    function fitDocket(){
+      const maxHeight=273*96/25.4,maxDensity=payment?1.8:1.5;
       content.style.setProperty("--docket-print-scale","1");
-      const height=content.getBoundingClientRect().height,maxHeight=275*96/25.4;
-      if(height>maxHeight)content.style.setProperty("--docket-print-scale",String(Math.max(.8,Math.floor(maxHeight/height*100)/100)));
-    };
+      content.classList.add("docket-measuring");
+      const measure=density=>{
+        content.style.setProperty("--docket-density",String(density));
+        return content.getBoundingClientRect().height;
+      };
+      try{
+        if(measure(maxDensity)<=maxHeight)return;
+        const compactHeight=measure(0);
+        if(compactHeight>maxHeight){
+          content.style.setProperty("--docket-print-scale",String(Math.max(.8,Math.floor(maxHeight/compactHeight*100)/100)));
+          return;
+        }
+        let low=0,high=maxDensity;
+        for(let i=0;i<8;i++){
+          const mid=(low+high)/2;
+          if(measure(mid)<=maxHeight)low=mid;else high=mid;
+        }
+        measure(low);
+      }finally{content.classList.remove("docket-measuring");}
+    }
+    fitDocket();
+    w.onbeforeprint=fitDocket;
     if(focus)w.focus();
   }
   function create({request,profile,onNewCustomer,validatePreview=()=>{}}){
