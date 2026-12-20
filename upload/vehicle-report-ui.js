@@ -115,12 +115,27 @@
     challan.addEventListener("click", () => openPrint("challan"));
 
     async function openPrint(type, downloadOnly = false) {
+      // A TR operator may have synchronized the address while this customer panel was open.
+      // Refresh before validating or displaying the invoice/challan; never issue from stale UI data.
+      try {
+        const id=String(customer._id);
+        const latest=await request("/api/upload-portal/customers/"+encodeURIComponent(id),{cache:"no-store"});
+        if(!latest?.customer || String(latest.customer._id)!==id)throw new Error("Customer record unavailable.");
+        customer=latest.customer;
+      } catch(error) {
+        if(downloadType)throw error;
+        if(typeof window.ndcWorkspaceDialog==="function")await window.ndcWorkspaceDialog(error.message||"Unable to refresh customer details.",{title:"Document unavailable"});
+        else window.alert(error.message||"Unable to refresh customer details.");
+        return;
+      }
       const dialog = makeDialog();
       const q = suffix => dialog.querySelector("[data-vp-" + suffix + "]");
       const isInvoice = type === "invoice";
       q("title").textContent = isInvoice ? "Vehicle Tax Invoice" : "Vehicle Delivery Challan";
       q("customer").textContent = customer.customerName || "Unknown customer";
       q("vehicle").textContent = [customer.vehicleModel, customer.vehicleColor, customer.chassisNumber].filter(Boolean).join(" · ");
+      const address=[customer.houseNumber,customer.villageTown,customer.landmark,customer.districtName,customer.stateName,customer.pincode].filter(Boolean).join(", ");
+      if(address)addText(q("vehicle").parentElement,address);
       if (isInvoice) q("amount").value = Number(customer.invoiceAmount)>0 ? customer.invoiceAmount : "";
       else {
         q("amount").parentElement.remove();
