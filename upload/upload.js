@@ -1808,7 +1808,7 @@
     status($("createStatus"), id ? "Saving customer…" : "Creating customer…");
     const createCustomer = async () => {
     try {
-      if (!id && customerSmartScan?.pendingCustomerId) { pendingSaleCreation={customer:{_id:customerSmartScan.pendingCustomerId},attachments:[]};await completeNewSale(pendingSaleCreation);return; }
+      if (!id && customerSmartScan?.pendingCustomerId) { const savedId=customerSmartScan.pendingCustomerId;const outcome=await customerSmartScan.retryAttachments();if(!outcome.success){status($("createStatus"),"Saved customer documents still need retry: "+outcome.failed.map(x=>x.name+": "+x.error).join("; "),"error");return;}customerSmartScan.clear();$("customerDialog").close();await openCustomer(savedId);await searchCustomers($("search").value);return; }
       const customerPurpose = $("customerPurpose").value || "tr-and-documents-upload";
       const customerData = { branchId:branchSelect.value, chassisNumber: id ? $("chassisNumber").value : chassisNumber, customerName: $("customerName").value, registrationNumber: $("registrationNumber")?.value.trim().toUpperCase() || "" };
       if (!id){customerData.customerPurpose = customerPurpose;customerData.clientRequestId=customerCreationRequestId;}
