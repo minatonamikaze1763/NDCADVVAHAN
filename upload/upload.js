@@ -1357,7 +1357,7 @@
     const strict=strictSaleContext();
     for(const key of requiredSaleFields){const control=$(key);control.required=strict;const badge=control.closest(".customer-field")?.querySelector(".customer-field-heading>span:last-child");if(badge){badge.textContent=strict?"Required":"Optional";badge.className=strict?"required":"optional";}}
     for(const key of masterPriceKeys)$(key).readOnly=strict||lockedSavedPricing;
-    $("saleDiscount").readOnly=!strict;$("saleFinanceCharges").readOnly=!strict&&!pendingDocketEdit;$("downPayment").readOnly=true;if(lockedSavedPricing&&!pendingDocketEdit)$("financedAmount").readOnly=true;else $("financedAmount").readOnly=false;
+    $("saleDiscount").readOnly=!strict&&!pendingDocketEdit;$("saleFinanceCharges").readOnly=!strict&&!pendingDocketEdit;$("downPayment").readOnly=true;if(lockedSavedPricing&&!pendingDocketEdit)$("financedAmount").readOnly=true;else $("financedAmount").readOnly=false;
     $("onRoadPrice").required = true; validateOrp();
     syncFinancerField();
     refreshCustomerAmounts();
@@ -1711,6 +1711,7 @@
       if($("paymentMode").value==="Finance"&&!$("financerName").value.trim())invalid("Choose a financer for finance sales.","financerName");
       try{calculateCustomerAmounts();}catch(e){invalid(e.message,"saleDiscount");}
     }
+    if(pendingDocketEdit){try{calculateCustomerAmounts();}catch(e){invalid(e.message,"saleDiscount");}}
     if($("paymentMode").value==="Finance"&&($("financedAmount").required||$("saleFinanceCharges").required)){if(!(Number($("financedAmount").value)>0))invalid("Enter a positive finance DD.","financedAmount");if(!$("saleFinanceCharges").value.trim())invalid("Enter finance charges (zero allowed).","saleFinanceCharges");try{calculateCustomerAmounts();}catch(e){invalid(e.message,"financedAmount");}}
     if(!validateExShowroomPrice())invalid("Enter a valid Ex-showroom price greater than zero.","exShowroomPrice");
     if(!validateOrp())invalid("Enter on-road price (ORP) greater than zero.","onRoadPrice");
@@ -1802,6 +1803,7 @@
       const customerData = { branchId:branchSelect.value, chassisNumber: id ? $("chassisNumber").value : chassisNumber, customerName: $("customerName").value, registrationNumber: $("registrationNumber")?.value.trim().toUpperCase() || "" };
       if (!id){customerData.customerPurpose = customerPurpose;customerData.clientRequestId=customerCreationRequestId;}
       else if (editingCustomerPurpose === "document-upload" && customerPurpose === "tr-and-documents-upload") customerData.customerPurpose = customerPurpose;
+      if(pendingDocketEdit)customerData.saleDiscount=$("saleDiscount").value;
       if(pendingDocketEdit&&$("paymentMode").value==="Finance")customerData.saleFinanceCharges=$("saleFinanceCharges").value;
       if(saleDraft)customerData.saleDraft=saleDraft;
       else if(strictSaleContext()&&customerPurpose!=="document-upload"&&matchedPriceMaster)customerData.priceSelection={masterId:matchedPriceMaster._id,...(matchedPriceMaster.updatedAt?{masterRevision:matchedPriceMaster.updatedAt}:{}),selected:[...selectedMasterCharges],...customerAmountInput()};
