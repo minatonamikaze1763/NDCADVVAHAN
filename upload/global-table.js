@@ -19,8 +19,10 @@
   const head=t.tHead.rows[0],body=t.tBodies[0],headers=[...head.cells];if(!headers.length||headers.some(c=>c.colSpan!==1||c.rowSpan!==1))return;
   const names=headers.map(value),existingSerial=names.findIndex(n=>serial.test(n)),dateCols=names.map((n,i)=>dateHeader.test(n)?i:-1).filter(i=>i>=0);
   const wrap=t.parentElement;if(!wrap)return;
+  // Existing server pagination remains authoritative; do not hide another subset by default.
+  const remote=!!(wrap.parentElement?.querySelector(".inv-pager")||wrap.querySelector(".inv-pager"));
   const toolbar=el("div","ndc-table-toolbar"),footer=el("div","ndc-table-footer"),search=el("input","ndc-table-search");search.type="search";search.placeholder="Search table…";search.setAttribute("aria-label","Search all table columns");
-  const size=el("select");size.setAttribute("aria-label","Rows per page");for(const n of ["10","25","50","All"])size.add(new Option(n,n));const count=el("span","ndc-table-count");let page=1,sort=-1,dir=1;const filters=new Map();
+  const size=el("select");size.setAttribute("aria-label","Rows per page");for(const n of ["10","25","50","All"])size.add(new Option(n,n));if(remote)size.value="All";const count=el("span","ndc-table-count");let page=1,sort=-1,dir=1;const filters=new Map();
   const from=el("input"),to=el("input"),dateCol=el("select");from.type=to.type="date";from.setAttribute("aria-label","From date");to.setAttribute("aria-label","To date");dateCol.setAttribute("aria-label","Date column");for(const i of dateCols)dateCol.add(new Option(names[i],String(i)));
   const label=(txt,node)=>{const l=el("label","ndc-table-field",txt);l.append(node);return l;};
   toolbar.append(search,label("Rows",size));if(dateCols.length)toolbar.append(label("Date field",dateCol),label("From",from),label("To",to));
@@ -32,7 +34,7 @@
   t.classList.add("ndc-global-table");const state={toolbar,footer,body,head,apply};states.set(t,state);
   const originalHidden=new WeakMap();const rows=()=>[...body.rows].filter(r=>{const cells=[...r.cells].filter(c=>!c.hasAttribute("data-ndc-serial"));return cells.length===headers.length&&cells.every(c=>c.colSpan===1&&c.rowSpan===1);});
   const cell=(r,i)=>[...r.cells].filter(c=>!c.hasAttribute("data-ndc-serial"))[i];
-  if(existingSerial<0){const th=el("th","ndc-table-serial","#");th.dataset.ndcSerial="";head.prepend(th);}
+  if(existingSerial<0&&!t.tFoot){const th=el("th","ndc-table-serial","#");th.dataset.ndcSerial="";head.prepend(th);}
   const filterButtons=[];
   function openFilter(i,anchor){
    close();const panel=el("div","ndc-table-filter-panel");panel.setAttribute("role","group");panel.setAttribute("aria-label","Filter "+names[i]);const options=[...new Set(rows().map(r=>value(cell(r,i))))].sort(collator.compare);const chosen=new Set(filters.get(i)||options);const list=el("div","ndc-table-filter-list"),q=el("input");q.type="search";q.placeholder="Find values";q.setAttribute("aria-label","Find filter values");panel.append(el("strong","",names[i]),q);
@@ -42,13 +44,13 @@
   }
   headers.forEach((h,i)=>{if(i===existingSerial||action.test(names[i])||!names[i]||h.querySelector("input,button,select"))return;const sortButton=button(names[i],()=>{dir=sort===i?-dir:1;sort=i;page=1;apply();});sortButton.classList.add("ndc-table-sort");const filter=button("⌄",()=>openFilter(i,filter));filter.classList.add("ndc-table-filter");filter.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>';filter.title="Filter "+names[i];filter.setAttribute("aria-label",filter.title);filter.setAttribute("aria-expanded","false");h.replaceChildren(sortButton,filter);filterButtons.push([i,filter]);});
   function apply(){
-   if(!t.isConnected)return;const all=rows();for(const r of all){if(!originalHidden.has(r))originalHidden.set(r,r.hidden);if(existingSerial<0&&!r.querySelector("[data-ndc-serial]")){const c=el("td","ndc-table-serial");c.dataset.ndcSerial="";r.prepend(c);}}
+   if(!t.isConnected)return;const all=rows();for(const r of all){if(!originalHidden.has(r))originalHidden.set(r,r.hidden);if(existingSerial<0&&!t.tFoot&&!r.querySelector("[data-ndc-serial]")){const c=el("td","ndc-table-serial");c.dataset.ndcSerial="";r.prepend(c);}}
    const query=search.value.trim().toLowerCase(),lo=from.value?new Date(from.value+"T00:00:00").getTime():-Infinity,hi=to.value?new Date(to.value+"T23:59:59.999").getTime():Infinity;
    let matched=all.filter(r=>!originalHidden.get(r)&&(!query||r.textContent.toLowerCase().includes(query))&&[...filters].every(([i,set])=>set.has(value(cell(r,i))))&&(!(from.value||to.value)||(()=>{const d=date(value(cell(r,+dateCol.value)));return d>=lo&&d<=hi;})()));
    if(sort>=0)matched.sort((a,b)=>dir*compare(value(cell(a,sort)),value(cell(b,sort)),dateCols.includes(sort)));
    const n=size.value==="All"?Math.max(1,matched.length):+size.value,max=Math.max(1,Math.ceil(matched.length/n));page=Math.max(1,Math.min(page,max));const start=(page-1)*n,visible=new Set(matched.slice(start,start+n));
    for(const r of all){const hidden=!visible.has(r);if(r.hidden!==hidden)r.hidden=hidden;}
-   matched.forEach((r,i)=>{const c=existingSerial<0?r.querySelector("[data-ndc-serial]"):cell(r,existingSerial);if(c&&!c.querySelector("input,button")&&c.textContent!==String(i+1))c.textContent=String(i+1);});
+   matched.forEach((r,i)=>{const c=existingSerial<0?r.querySelector("[data-ndc-serial]"):cell(r,existingSerial);if(c&&(!remote||existingSerial<0)&&!c.querySelector("input,button")&&c.textContent!==String(i+1))c.textContent=String(i+1);});
    if(sort>=0){const ordered=[...matched,...all.filter(r=>!matched.includes(r))];if(ordered.some((r,i)=>r!==all[i]))for(const r of ordered)body.append(r);}
    headers.forEach((h,i)=>{if(i===sort)h.setAttribute("aria-sort",dir===1?"ascending":"descending");else h.removeAttribute("aria-sort");});for(const [i,b] of filterButtons)b.classList.toggle("active",filters.has(i));
    count.textContent=(matched.length?start+1:0)+"–"+Math.min(start+n,matched.length)+" of "+matched.length+" loaded rows";prev.disabled=page===1;next.disabled=page===max;
