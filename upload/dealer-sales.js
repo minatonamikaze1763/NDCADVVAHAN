@@ -315,12 +315,29 @@
     }
     async function priceReport(host){
       const {models}=await api("/models");
-      const from=input("date"),to=input("date"),model=select([["","All models"],...[...new Set(models.map(m=>m.model))].map(m=>[m,m])]),variant=select([["","All variants"]]),result=el("div",null,"sale-results"),bar=el("div",null,"sale-filter-panel sale-settings-filters");
+      const from=input("date"),to=input("date"),model=select([["","All models"],...[...new Set(models.map(m=>m.model))].map(m=>[m,m])]),variant=select([["","All variants"]]),result=el("div",null,"sale-results sale-history-results"),bar=el("div",null,"sale-filter-panel sale-history-filters");
       model.onchange=()=>{variant.replaceChildren(new Option("All variants",""));for(const v of [...new Set(models.filter(m=>!model.value||m.model===model.value).map(m=>m.variant).filter(Boolean))])variant.add(new Option(v,v));};
       model.onchange();
       let ticket=0;
-      async function search(){const n=++ticket;result.replaceChildren(el("p","Loading price revisions…"));try{const data=await api("/price-report?"+new URLSearchParams({from:from.value,to:to.value,model:model.value,variant:variant.value}));if(n!==ticket)return;const period=(from.value||"All dates")+" — "+(to.value||"Present");result.replaceChildren(el("p",data.rows.length+" price revisions effective in the selected period"));if(data.rows.length){if(profile()?.permissions?.printDocuments!==false)result.append(button("Preview / print price list",()=>printPrices(data.rows,data.dealer,period)));result.append(table(["Model","Variant","Effective from","Effective until","Charges","Cash ORP","Finance ORP","Revised by"],data.rows.map(r=>[r.model,r.variant,dateTime(r.effectiveFrom),r.effectiveTo?dateTime(r.effectiveTo):"Current",r.charges.map(c=>c.label+": "+money(c.amount)).join(" · "),money(totalPrice(r,"Cash")),money(totalPrice(r)),r.updatedBy||"—"])));}else result.append(el("p","No price revisions match."));}catch(e){if(n===ticket)result.replaceChildren(el("p",e.message));}}
-      bar.append(field("From date",from),field("To date",to),field("Model",model),field("Variant",variant),button("Apply filters",search));host.append(bar,result);await search();
+      async function search(){
+        if(from.value&&to.value&&from.value>to.value)throw Error("From date must be on or before To date.");
+        const n=++ticket,params=new URLSearchParams({from:from.value,to:to.value,model:model.value,variant:variant.value}),period=(from.value||"All dates")+" — "+(to.value||"Present");
+        result.replaceChildren(el("p","Loading price revisions…"));
+        try{
+          const data=await api("/price-report?"+params);if(n!==ticket)return;
+          const summary=el("div",null,"sale-history-summary"),heading=el("div"),actions=el("div",null,"sale-actions");
+          heading.append(el("h3","Price revision history"),el("p",data.rows.length+" price revisions · "+period));
+          if(data.rows.length&&profile()?.permissions?.printDocuments!==false)actions.append(button("Preview / print price list",()=>printPrices(data.rows,data.dealer,period)));
+          summary.append(heading,actions);result.replaceChildren(summary);
+          if(!data.rows.length){result.append(el("p","No price revisions match the selected filters.","sale-history-empty"));return;}
+          result.append(table(["Model","Variant","Effective from","Effective until","Cash ORP","Finance ORP","Charge breakdown","Revised by"],data.rows.map(r=>[r.model,r.variant,dateTime(r.effectiveFrom),r.effectiveTo?dateTime(r.effectiveTo):el("span","Current","sale-status is-good"),money(totalPrice(r,"Cash")),money(totalPrice(r)),priceChargeDetails(r),r.updatedBy||"—"])));
+        }catch(e){if(n===ticket)result.replaceChildren(el("p",e.message),button("Retry",search));}
+      }
+      const apply=button("Apply filters",search);apply.classList.replace("secondary","primary");
+      const reset=button("Reset",async()=>{from.value=to.value=model.value="";model.onchange();await search();});
+      const controls=el("div",null,"sale-history-filter-actions");controls.append(apply,reset);
+      bar.append(field("From date",from),field("To date",to),field("Model",model),field("Variant",variant),controls);
+      host.append(bar,result);await search();
     }
     function preferences(host){
       const grid=el("div",null,"sale-editor sale-preferences-editor"),bank=el("textarea"),terms=el("textarea"),phone=input("text",dealer.phone||"");bank.value=dealer.bankDetails||"";terms.value=dealer.terms||"";
