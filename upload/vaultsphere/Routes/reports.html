@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Reports | VaultSphere</title>
+  <meta name="description" content="Explore ledger transactions, income, expenses and financial reports in VaultSphere." />
+  <meta name="author" content="Next Dimension Customs" />
+  <meta name="theme-color" content="#080808" />
+  <meta name="robots" content="noindex, follow" />
+  <link rel="canonical" href="https://vaultsphere.nextdimensioncustoms.in/Routes/reports.html" />
+  <meta property="og:site_name" content="VaultSphere" />
+  <meta property="og:title" content="Reports | VaultSphere" />
+  <meta property="og:description" content="Explore ledger transactions, income, expenses and financial reports in VaultSphere." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://vaultsphere.nextdimensioncustoms.in/Routes/reports.html" />
+  <meta property="og:image" content="https://vaultsphere.nextdimensioncustoms.in/logo.png" />
+  <meta property="og:image:alt" content="VaultSphere logo" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Reports | VaultSphere" />
+  <meta name="twitter:description" content="Explore ledger transactions, income, expenses and financial reports in VaultSphere." />
+  <meta name="twitter:image" content="https://vaultsphere.nextdimensioncustoms.in/logo.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="../logo.png?v=20261207-vaultsphere" />
+  <link rel="apple-touch-icon" href="../logo.png?v=20261207-vaultsphere" />
+  <script src="../scripts/cloud.js?v=20261216-report-recovery3" defer></script>
+
+  <link rel="stylesheet" href="../styles/style.css?v=20261216-recovery2" />
+  <link rel="stylesheet" href="../styles/reports.css?v=20261207-preview" />
+  <!-- Font Awesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script src="../scripts/ledger-view.js?v=20261216-projected-bank-ledgers"></script>
+  <script src="../scripts/account-masters.js?v=20261216-recovery2"></script>
+  <script src="../scripts/report-preview.js?v=20261216-recovery2"></script>
+  <script src="../scripts/dialogs.js?v=20261207-receipt2"></script>
+  <script src="../vendor/qrcode-generator.js?v=20261207-receipt2"></script>
+  <script src="../vendor/receipt-fonts.js?v=20261207-receipt2"></script>
+  <script src="../scripts/transaction-receipt.js?v=20261208-compact-a4"></script>
+<style>
+#ledgerPeriodForm{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:start;padding:0;border:0;box-shadow:none;background:transparent}
+#ledgerPeriodForm .ledger-period-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+#ledgerPeriodForm .ledger-period-field>label{margin:0}
+#ledgerPeriodForm .ledger-period-field>select,#ledgerPeriodForm .ledger-period-field>input{width:100%;min-width:0;box-sizing:border-box;margin:0}
+#ledgerPeriodForm .ledger-period-submit{grid-column:1/-1;display:flex;justify-content:flex-start}
+#ledgerPeriodForm .ledger-period-submit>button{margin:0}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-selection{grid-column:span 3}
+@media(max-width:1000px){#ledgerPeriodForm{grid-template-columns:repeat(2,minmax(0,1fr))}#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-selection{grid-column:span 1}}
+@media(max-width:600px){#ledgerPeriodForm{grid-template-columns:minmax(0,1fr)}#ledgerPeriodForm .ledger-period-submit>button{width:100%}}
+</style>
+
+<style>
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(1){grid-column:1;grid-row:1}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(3){grid-column:2;grid-row:1}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(4){grid-column:3;grid-row:1}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-submit{grid-column:4;grid-row:1;align-self:end}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-submit>button{width:100%;min-height:42px}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-selection{grid-column:1/-1;grid-row:2}
+#ledgerPeriodForm .vault-checkbox-group{margin:0;position:relative;border-color:var(--border-color,#555)}
+#ledgerPeriodForm .vault-checkbox-options{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+#ledgerPeriodForm .vault-checkbox-options label{min-width:0;align-items:center;margin:0}
+@media(max-width:1000px){
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(1){grid-column:1;grid-row:1}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(3){grid-column:2;grid-row:1}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(4){grid-column:1;grid-row:2}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-submit{grid-column:2;grid-row:2}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-selection{grid-row:3}
+}
+@media(max-width:600px){
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(1),
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(3),
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(4),
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-submit,
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-selection{grid-column:1;grid-row:auto}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-submit{order:5}
+}
+</style>
+<style>
+#ledgerPeriodResults .ledger-audit {margin-top:24px;min-width:0}
+.ledger-audit .audit-card {padding:16px;border:1px solid var(--border-color,#555);border-radius:12px;margin:12px 0 20px;min-width:0}
+.ledger-audit .audit-line {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0}
+.ledger-audit .audit-line span:first-child {overflow-wrap:anywhere;min-width:0}
+.ledger-audit .audit-track {display:flex;height:12px;border-radius:8px;overflow:hidden;background:rgba(128,128,128,.22);margin:10px 0}
+.ledger-audit .audit-track span {display:block;height:100%}
+.ledger-audit .audit-note {font-size:.88rem;opacity:.8;margin:8px 0}
+.ledger-audit .audit-ok {color:#22a06b;font-weight:600}
+.ledger-audit .audit-warn {color:#d97706;font-weight:600}
+.ledger-audit .audit-total {border-top:1px solid var(--border-color,#555);padding-top:12px;margin-top:16px}
+.ledger-audit .audit-dot {display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+</style>
+<style>
+#ledgerPeriodResults .ledger-audit .audit-summary{padding:22px;border:1px solid var(--line-strong,#514735);border-radius:14px}
+#ledgerPeriodResults .ledger-audit .ledger-summary-header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 18px;padding:0;position:static;top:auto;border:0;background:transparent;z-index:auto}
+#ledgerPeriodResults .ledger-audit .audit-title{display:flex;align-items:center;gap:12px;min-width:0;margin:0;padding:0;text-align:left;justify-content:flex-start}
+#ledgerPeriodResults .ledger-audit .audit-title h2{margin:0;padding:0;text-align:left;font-size:1.2rem}
+#ledgerPeriodResults .ledger-audit .audit-eyebrow{display:block;color:var(--gold2,#d8b66e);font-size:.68rem;font-weight:700;letter-spacing:.12em;margin-bottom:4px}
+#ledgerPeriodResults .ledger-audit .audit-symbol{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:10px;background:var(--panel3,#2c261b);color:var(--gold2,#d8b66e);border:1px solid var(--line,#4c4130);font-size:1.2rem}
+#ledgerPeriodResults .ledger-audit .audit-badge{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:8px;border:1px solid currentColor;font-size:.8rem;font-weight:700}
+#ledgerPeriodResults .ledger-audit .audit-badge.audit-ok{background:rgba(45,170,100,.11)}
+#ledgerPeriodResults .ledger-audit .audit-badge.audit-warn{background:rgba(220,140,40,.12)}
+#ledgerPeriodResults .ledger-audit .audit-context{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+#ledgerPeriodResults .ledger-audit .audit-context span{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;background:var(--panel2,#181818);border:1px solid var(--line,#363636);border-radius:7px;color:var(--muted,#aaa69c);font-size:.82rem;overflow-wrap:anywhere}
+#ledgerPeriodResults .ledger-audit .audit-context i{color:var(--gold2,#d8b66e)}
+#ledgerPeriodResults .ledger-audit .audit-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#ledgerPeriodResults .ledger-audit .audit-metric{position:relative;min-width:0;padding:16px;background:var(--panel2,#181818);border:1px solid var(--line,#363636);border-radius:10px}
+#ledgerPeriodResults .ledger-audit .audit-metric .audit-symbol{width:34px;height:34px;font-size:.95rem;margin-bottom:12px}
+#ledgerPeriodResults .ledger-audit .audit-metric strong{display:block;font-size:clamp(1.08rem,2.2vw,1.65rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin-top:6px;line-height:1.2}
+#ledgerPeriodResults .ledger-audit .audit-metric-label{display:block;color:var(--gold2,#d8b66e);font-size:.78rem;line-height:1.4}
+#ledgerPeriodResults .ledger-audit .audit-footer{display:flex;align-items:flex-start;gap:8px;margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line,#363636);color:var(--muted,#aaa69c);font-size:.78rem;line-height:1.5}
+@media(max-width:1050px){#ledgerPeriodResults .ledger-audit .audit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){#ledgerPeriodResults .ledger-audit .audit-summary{padding:14px}#ledgerPeriodResults .ledger-audit .audit-metrics{gap:8px}#ledgerPeriodResults .ledger-audit .audit-metric{padding:10px}#ledgerPeriodResults .ledger-audit .audit-metric strong{font-size:1.05rem}}
+
+#ledgerPeriodResults .ledger-audit .audit-summary{background:var(--panel);margin:12px 0 20px}
+</style>
+<link rel="stylesheet" href="../styles/insights.css?v=20261208-shared">
+</head>
+<body data-vault-layout="report">
+<header class="vault-shell">
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <div class="vault-shell-inner">
+    <a class="vault-brand" href="../index.html" aria-label="VaultSphere home">
+      <span class="vault-brand-mark" aria-hidden="true"><img src="../logo.png?v=0a9af5732321" alt="" width="38" height="38"></span>
+      <span class="vault-brand-copy"><strong>VaultSphere</strong><small>NEXT DIMENSION CUSTOMS</small></span>
+    </a>
+    <div class="vault-shell-actions">
+      <span class="vault-cloud-label">NDC Cloud</span>
+      <button type="button" class="sign-out" onclick="VaultCloud.logout()"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sign out</button>
+      <button type="button" id="hamburger" class="hamburger" aria-label="Open navigation" aria-expanded="false" aria-controls="vaultNavigation"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+    </div>
+    <nav id="vaultNavigation" class="vault-navigation" aria-label="Main navigation">
+      <ul class="nav-links" id="navLinks"><li><a href="../index.html"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Home</span></a></li><li><a href="accounts.html"><i class="fa-solid fa-address-book" aria-hidden="true"></i><span>Accounts</span></a></li><li><a href="masters.html"><i class="fa-solid fa-sitemap" aria-hidden="true"></i><span>Masters</span></a></li><li><a href="transfer.html"><i class="fa-solid fa-right-left" aria-hidden="true"></i><span>Transfers</span></a></li><li><a href="reports.html" class="active" aria-current="page"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Reports</span></a></li><li><a href="settings.html"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>Settings</span></a></li><li><a href="docs.html"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Help</span></a></li></ul>
+    </nav>
+  </div>
+</header>
+<main class="vault-main report-page" id="workspace" tabindex="-1">
+<section class="report-filter finance-reports-section" aria-labelledby="financeReportsHeading">
+  <h2 id="financeReportsHeading">Finance & customer reports</h2>
+  <p>Track VAHAN customer receivables, closed finance payments, and customer-wise short/excess differences. Each report supports date filters, account search, sorting, pagination and CSV export.</p>
+  <nav class="finance-report-links" aria-label="Finance reports">
+    <a class="report-btn" href="accounting.html?module=finance-pending"><i class="fa-solid fa-clock" aria-hidden="true"></i> Finance pending report</a>
+    <a class="report-btn" href="accounting.html?module=finance-closed"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Finance payments closed report</a>
+    <a class="report-btn" href="accounting.html?module=customer-differences"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Customer-wise short &amp; excess</a>
+  </nav>
+</section>
+
+
+  
+  
+
+  <!-- Main Report Section -->
+  <div class="report-main">
+    <header class="page-header"><div><p class="page-eyebrow">REPORTING</p><h1>Combined ledger report</h1><p>Review the combined closing balances for selected ledgers.</p></div></header>
+
+    <!-- Ledger Filter -->
+    <section class="report-filter">
+      <h3><i class="fa-solid fa-filter"></i> Ledger Filter</h3>
+      <div class="report-filter-options">
+        <label>
+          <input type="radio" name="ledgerMode" value="all" checked>
+          All
+        </label>
+        <label>
+          <input type="radio" name="ledgerMode" value="custom">
+          Custom
+        </label>
+        <label>
+          <input type="radio" name="ledgerMode" value="exclude">
+          Exclude Some
+        </label>
+      </div>
+
+      <!-- Dropdowns -->
+      <div class="report-filter-dropdowns">
+        <select id="includeLedgers" class="report-dropdown" multiple style="display:none;">
+          <!-- Populated by JS -->
+        </select>
+
+        <select id="excludeLedgers" class="report-dropdown" multiple style="display:none;">
+          <!-- Populated by JS -->
+        </select>
+      </div>
+
+      <button class="report-btn primary" id="generateReport">
+        <i class="fa-solid fa-table"></i> Generate Report
+      </button>
+    </section>
+  </div>
+
+    <!-- Report Table -->
+    <section class="report-table-section"><div class="section-header"><h2>Report results</h2></div><div class="table-scroll">
+      <table class="report-table" id="reportTable">
+        <thead>
+          <tr>
+            <th>Sl.No</th>
+            <th>Ledger Name</th>
+            <th>Total Balance</th>
+            <th data-export-ignore>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- JS will populate rows -->
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="2"><strong>Final Balance</strong></td>
+            <td id="finalBalance">0</td><td></td>
+          </tr>
+        </tfoot>
+      </table></div>
+
+    </section>
+    <section class="report-filter">
+      <h3><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Transaction search</h3>
+      <p>Find transactions across all ledgers by transaction number or description.</p>
+      <form id="transactionLookup" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;padding:0;border:0;box-shadow:none">
+        <div style="flex:1 1 220px;min-width:0">
+          <label for="transactionQuery">Transaction number or description</label>
+          <input type="search" id="transactionQuery" placeholder="e.g. TRAN0000002 or Opening Balance" required>
+        </div>
+        <button type="submit" class="report-btn primary"><span class="btn-text"><i class="fa-solid fa-search" aria-hidden="true"></i> Search transactions</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button>
+      </form>
+      <p id="transactionSearchStatus" role="status" aria-live="polite"></p>
+      <div id="transactionSearchResults" hidden>
+        <div class="table-scroll"><table class="report-table" id="transactionSearchTable">
+          <thead><tr><th>Sl.No</th><th>Transaction ID</th><th>Ledger</th><th>Date</th><th>Account</th><th>Branch</th><th>Type</th><th>Amount</th><th>Description</th><th data-export-ignore>Actions</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+    </section>
+       
+
+  
+    <section class="report-filter">
+      <h3>Ledger transactions report</h3>
+      <form id="ledgerPeriodForm">
+        <div class="ledger-period-field"><label for="ledgerPeriodMode">Report type</label>
+        <select id="ledgerPeriodMode"><option value="single">Single ledger</option><option value="multi">Multi ledger</option></select></div>
+        <div class="ledger-period-field ledger-period-selection"><label for="ledgerPeriodSelection">Select ledger(s)</label>
+        <select id="ledgerPeriodSelection" required></select></div>
+        <div class="ledger-period-field"><label for="ledgerPeriodStart">From date</label><input type="date" id="ledgerPeriodStart" required></div>
+        <div class="ledger-period-field"><label for="ledgerPeriodEnd">To date</label><input type="date" id="ledgerPeriodEnd" required></div>
+        <div class="ledger-period-submit"><button class="report-btn primary" type="submit"><span class="btn-text">Generate Report</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button></div>
+      </form>
+      <p id="ledgerPeriodStatus" role="status"></p>
+      <div id="ledgerPeriodResults"></div>
+    </section>
+<script>
+document.addEventListener("vault-ready", () => {
+  const byId = id => document.getElementById(id);
+  const form = byId("ledgerPeriodForm"), mode = byId("ledgerPeriodMode"), selection = byId("ledgerPeriodSelection");
+  const start = byId("ledgerPeriodStart"), end = byId("ledgerPeriodEnd"), status = byId("ledgerPeriodStatus"), results = byId("ledgerPeriodResults");
+  const today = new Date();
+  const localDate = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
+  start.value = end.value = localDate(today);
+  const names = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
+  names.forEach(name => selection.add(new Option(name,name)));
+  mode.addEventListener("change", () => {
+    selection.multiple = mode.value === "multi";
+    selection.size = selection.multiple ? Math.min(6,Math.max(2,names.length)) : 1;
+    if (!selection.multiple && selection.selectedIndex < 0 && names.length) selection.selectedIndex = 0;
+  });
+  const money = n => n.toFixed(2);
+  let periodCharts = [];
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const selected = Array.from(selection.selectedOptions, option => option.value);
+    if (!selected.length || start.value > end.value) {
+      status.textContent = "Select ledger(s) and a valid date range."; return;
+    }
+    periodCharts.forEach(chart=>chart.destroy()); periodCharts=[];
+    results.replaceChildren();
+    const analysisRows=[];
+    const totals = {opening:0,debit:0,credit:0,closing:0};
+    const audited = [], expenseAccounts = new Map();
+    selected.forEach((name,index) => {
+      const entries = VaultLedgerView.forLedger(name,VaultCloud.storage);
+      const ordered = entries.slice().sort((a,b) => new Date(a.date)-new Date(b.date));
+      const day = tx => String(tx.date || "").slice(0,10);
+      const amount = tx => Number(tx.amount) || 0;
+      const change = tx => tx.type === "income" ? amount(tx) : tx.type === "expense" ? -amount(tx) : 0;
+      const opening = ordered.filter(tx => day(tx) && day(tx)<start.value).reduce((sum,tx)=>sum+change(tx),0);
+      const rows = ordered.filter(tx => day(tx)>=start.value && day(tx)<=end.value);
+      rows.forEach(tx=>{const amt=Number(tx.amount);if(tx.amount!=null&&String(tx.amount).trim()!==""&&Number.isFinite(amt)&&amt>=0&&["income","expense"].includes(tx.type))analysisRows.push({...tx,date:day(tx),amount:amt,ledgerName:name});});
+      let balance = opening, debit = 0, credit = 0;
+      const relevant = ordered.filter(tx => day(tx) && day(tx)<=end.value);
+      const invalid = relevant.filter(tx => tx.amount == null || String(tx.amount).trim()==="" || !Number.isFinite(Number(tx.amount)) || Number(tx.amount)<0 || !["income","expense"].includes(tx.type)).length;
+      rows.forEach(tx => {
+        if (tx.type !== "expense" || tx.transactionType === "linked-transaction" || tx.transferredFrom || tx.transferredTo || !Number.isFinite(Number(tx.amount)) || Number(tx.amount)<=0) return;
+        const account = String(tx.account || "Uncategorized");
+        expenseAccounts.set(account,(expenseAccounts.get(account)||0)+Number(tx.amount));
+      });
+      const section = document.createElement("section"); section.className = "report-table-section";
+      const title = document.createElement("h2"); title.textContent = name;
+      const summary = document.createElement("div"); summary.className = "vault-report-summary";
+      title.classList.add("vault-ledger-heading");
+      const wrapper = document.createElement("div"); wrapper.className = "table-scroll";
+      const table = document.createElement("table"); table.className = "report-table"; table.id = "ledger-period-"+(index+1);
+      table.innerHTML = '<thead><tr><th>Sl.No</th><th>Transaction ID</th><th>Date</th><th>Account</th><th>Branch</th><th>Description</th><th>Type</th><th>Debit</th><th>Credit</th><th>Closing Balance</th><th>UPI transaction ID</th><th>Bank UTR</th><th>Custom reference</th><th data-export-ignore>Actions</th></tr></thead><tbody></tbody>';
+      wrapper.append(table); section.append(title,summary,wrapper); results.append(section);
+      const preview = VaultPreview.mount(table);
+      table.tBodies[0].replaceChildren();
+      const openingRow = table.tBodies[0].insertRow();
+      openingRow.dataset.previewPinned = "true";
+      openingRow.insertCell().setAttribute("data-preview-number", "");
+      ["—", start.value, "Balance Diff", "", "Opening Balance", "—", "—", "—", money(opening), "", "", ""].forEach(value => { openingRow.insertCell().textContent = value; });
+      VaultPreview.actionCell(openingRow, []);
+      rows.forEach(tx => {
+        const isDebit = tx.type === "expense", isCredit = tx.type === "income";
+        if (isDebit) debit += amount(tx);
+        if (isCredit) credit += amount(tx);
+        balance += change(tx);
+        const row = table.tBodies[0].insertRow();
+        row.insertCell().setAttribute("data-preview-number","");
+        const desc = String(tx.desc || "") + (tx.transactionType === "linked-transaction" ? (tx.transferredFrom === name ? " · to Ledger: "+tx.transferredTo : " · from Ledger: "+tx.transferredFrom) : "");
+        const values = [VaultCloud.transactionId(tx)||"Pending",tx.date,tx.account,VaultMasters.branchLabel(tx.branch),desc,isDebit?"Debit":isCredit?"Credit":tx.type,isDebit?"-"+money(amount(tx)):"-",isCredit?"+"+money(amount(tx)):"-",money(balance),tx.upiId ?? "",tx.utr ?? "",tx.customReference ?? ""];
+        values.forEach((value,i) => {const cell = row.insertCell(); cell.textContent = String(value ?? ""); if(i===6 && isDebit) cell.className="expense-label"; if(i===7 && isCredit) cell.className="income-label";});
+        VaultPreview.actionCell(row, VaultPreview.transactionActions(name,tx));
+      });
+      const recalculated = relevant.reduce((sum,tx)=>sum+Math.round(change(tx)*100),0);
+      const mismatch = Math.round(balance*100)!==recalculated || Math.round((opening+credit-debit)*100)!==Math.round(balance*100);
+      audited.push({name,opening,closing:balance,errors:invalid+Number(mismatch)});
+      totals.opening += opening; totals.debit += debit; totals.credit += credit; totals.closing += balance;
+      const period = document.createElement("p"); period.className = "vault-report-period";
+      period.textContent = "Report period: " + start.value + " — " + end.value;
+      const metrics = document.createElement("dl"); metrics.className = "vault-stat-grid";
+      const currency = new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"});
+      [["Opening balance",opening,"neutral"],["Debit",debit,"debit"],["Credit",credit,"credit"],["Closing balance",balance,"closing"]].forEach(([label,amount,tone])=>{
+        const item=document.createElement("div"); item.className="vault-stat vault-stat-"+tone;
+        const term=document.createElement("dt"); term.textContent=label;
+        const value=document.createElement("dd"); value.textContent=currency.format(amount);
+        item.append(term,value); metrics.append(item);
+      });
+      summary.append(period,metrics);
+      preview.capture();
+    });
+    if (mode.value === "multi") {
+      const combined = document.createElement("section"); combined.className = "report-table-section";
+      const heading = document.createElement("h2"); heading.className = "vault-ledger-heading"; heading.textContent = "All ledgers summary";
+      const period = document.createElement("p"); period.className = "vault-report-period";
+      period.textContent = selected.length + " selected ledger(s) · " + start.value + " — " + end.value;
+      const metrics = document.createElement("dl"); metrics.className = "vault-stat-grid";
+      const currency = new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"});
+      [["Total opening balance",totals.opening,"neutral"],["Total debit",totals.debit,"debit"],["Total credit",totals.credit,"credit"],["Total closing balance",totals.closing,"closing"]].forEach(([label,amount,tone])=>{
+        const item=document.createElement("div"); item.className="vault-stat vault-stat-"+tone;
+        const term=document.createElement("dt"); term.textContent=label;
+        const value=document.createElement("dd"); value.textContent=currency.format(amount);
+        item.append(term,value); metrics.append(item);
+      });
+      combined.append(heading,period,metrics); results.prepend(combined);
+    }
+    // Consolidated analysis uses complete filtered data, not the current preview page.
+    const audit = document.createElement("section"); audit.className="ledger-audit";
+    const currency = new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"});
+    const fmt = n => currency.format(n);
+    const el = (tag,cls,value) => {const node=document.createElement(tag); if(cls)node.className=cls; if(value!==undefined)node.textContent=value; return node;};
+    const heading = title => el("h2","vault-ledger-heading",title);
+    const card = () => el("div","audit-card");
+    const line = (label,value,cls="") => {const node=el("div","audit-line "+cls);node.append(el("span","",label),el("strong","",value));return node;};
+    const note = value => el("p","audit-note",value);
+    const totalExpenses = Array.from(expenseAccounts.values()).reduce((a,b)=>a+b,0);
+    const errors = audited.reduce((sum,l)=>sum+l.errors,0);
+    const summary=el("section","card audit-card audit-summary");
+    const icon=(name,cls="")=>{const i=el("i","fa-solid "+name+" "+cls);i.setAttribute("aria-hidden","true");return i;};
+    const symbol=name=>{const n=el("div","audit-symbol");n.append(icon(name));return n;};
+    const header=el("div","ledger-summary-header"),title=el("div","audit-title"),copy=el("div");
+    copy.append(el("span","audit-eyebrow","LEDGER INSIGHTS"),el("h2","","Ledger arithmetic audit"));
+    title.append(symbol("fa-clipboard-check"),copy);
+    const badge=el("span","audit-badge "+(errors?"audit-warn":"audit-ok"));
+    badge.append(icon(errors?"fa-triangle-exclamation":"fa-circle-check"),el("span","",errors?"Review required":"Checks passed"));header.append(title,badge);
+    const context=el("div","audit-context"),ledgerChip=el("span"),dateChip=el("span");
+    ledgerChip.append(icon("fa-book"),document.createTextNode(audited.length===1?audited[0].name:audited.length+" selected ledgers"));dateChip.append(icon("fa-calendar-days"),document.createTextNode(start.value+" — "+end.value));context.append(ledgerChip,dateChip);
+    const metrics=el("div","audit-metrics");
+    [["Total closing balance",fmt(totals.closing),"fa-wallet"],["Total expenses recorded",fmt(totalExpenses),"fa-arrow-trend-down"],["Ledgers audited",String(audited.length),"fa-layer-group"],["Calculation / data errors",String(errors),"fa-shield-halved"]].forEach(([label,value,metricIcon])=>{const item=el("div","audit-metric");item.append(symbol(metricIcon),el("span","audit-metric-label",label),el("strong",label.includes("errors")?(errors?"audit-warn":"audit-ok"):"",value));metrics.append(item);});
+    const footer=el("p","audit-footer");footer.append(icon("fa-circle-info"),document.createTextNode("Selected ledgers and date range. Internal arithmetic checks only; not bank reconciliation."));
+    summary.append(header,context,metrics,footer);audit.append(summary);
+    audit.append(heading("1. Ledger balance verification"));
+    const verification=card(), wrap=el("div","table-scroll"), table=el("table","report-table");
+    table.id="ledger-audit-verification";
+    const head=table.createTHead().insertRow();
+    ["Ledger","Opening","Closing","Status"].forEach(label=>head.append(el("th","",label)));
+    const body=table.createTBody();
+    audited.forEach(l=>{const row=body.insertRow();[l.name,fmt(l.opening),fmt(l.closing),l.errors?"Review ("+l.errors+")":"Verified"].forEach((value,i)=>row.append(el("td",i===3?(l.errors?"audit-warn":"audit-ok"):"",value)));});
+    const foot=table.createTFoot().insertRow();
+    ["Total",fmt(totals.opening),fmt(totals.closing),errors?"Review":"Verified"].forEach(value=>foot.append(el("td","",value)));
+    wrap.append(table);verification.append(wrap,note("Opening is the balance before the selected start date; closing includes transactions through the end date."));audit.append(verification);
+    audit.append(heading("2. Closing balance distribution"));
+    const distribution=card();
+    distribution.append(note("Net recorded closing balance"),el("h3","",fmt(totals.closing)));
+    const positive=audited.filter(l=>l.closing>0).sort((a,b)=>b.closing-a.closing);
+    const positiveTotal=positive.reduce((sum,l)=>sum+l.closing,0);
+    const palette=["#16a34a","#3b82f6","#f59e0b","#8b5cf6","#0891b2","#64748b"];
+    if(positiveTotal>0){
+      const track=el("div","audit-track");track.setAttribute("aria-hidden","true");
+      positive.forEach((l,i)=>{const segment=el("span");segment.style.width=(l.closing/positiveTotal*100)+"%";segment.style.backgroundColor=palette[i%palette.length];track.append(segment);});
+      distribution.append(track);
+      positive.forEach((l,i)=>{const row=line(l.name,fmt(l.closing)+" · "+(l.closing/positiveTotal*100).toFixed(2)+"%");const dot=el("i","audit-dot");dot.style.backgroundColor=palette[i%palette.length];row.firstChild.prepend(dot);distribution.append(row);});
+    }else distribution.append(note("No positive closing balances in this selection."));
+    audited.filter(l=>l.closing<=0).forEach(l=>distribution.append(line(l.name,fmt(l.closing))));
+    distribution.append(line("Total positive balances",fmt(positiveTotal),"audit-total"),note("Percentages use positive balances only. Ledger names are shown as recorded; personal/business ownership and available cash are not inferred."));
+    audit.append(distribution);
+    audit.append(heading("3. Expense analysis"));
+    const expenses=card();
+    Array.from(expenseAccounts).sort((a,b)=>b[1]-a[1]).forEach(([account,amount])=>{
+      const pct=totalExpenses?amount/totalExpenses*100:0;
+      const track=el("div","audit-track"),bar=el("span");bar.style.width=pct+"%";bar.style.backgroundColor="#64748b";track.append(bar);
+      expenses.append(line(account,fmt(amount)),track,note(pct.toFixed(1)+"% of recorded expenses"));
+    });
+    if(!expenseAccounts.size)expenses.append(note("No recorded expenses in this period."));
+    expenses.append(line("Total expenses",fmt(totalExpenses),"audit-total"),note("Linked ledger transfers are excluded. Based on recorded expense types, not verified accounting classifications."));
+    audit.append(expenses);results.append(audit);
+    // This table is part of the on-screen analysis; transaction bulk exports remain unchanged.
+    const auditExport=el("button","report-btn","Export balance verification (CSV)");
+    auditExport.type="button";
+    auditExport.addEventListener("click",()=>{
+      const csvCell=value=>'"'+(/^[\s]*[=+@-]/.test(value)?"'"+value:value).replace(/"/g,'""')+'"';
+      const csv=Array.from(table.rows,row=>Array.from(row.cells,cell=>csvCell(cell.textContent)).join(",")).join("\r\n");
+      const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download="ledger-balance-verification.csv";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    });
+    verification.append(auditExport);
+    // Home analytics, scoped to all selected ledger transactions before pagination.
+    const analytics=el("div","period-analytics");
+    const section=(title,description)=>{const n=el("section","report-table-section");n.append(heading(title),el("p","analytics-note",description));analytics.append(n);return n;};
+    const tile=(title)=>{const n=el("div","analytics-tile");n.append(el("h3","",title));return n;};
+    const metric=(label,value,detail)=>{const n=el("div","analytics-row");n.append(el("span","analytics-label",label),el("strong","analytics-value",value));if(detail)n.append(el("p","analytics-detail",detail));return n;};
+    const grid=()=>el("div","analytics-grid");
+    const sorted=analysisRows.slice().sort((a,b)=>a.date.localeCompare(b.date));
+    const credits=sorted.filter(t=>t.type==="income"),debits=sorted.filter(t=>t.type==="expense");
+    const sum=rows=>rows.reduce((a,t)=>a+t.amount,0);
+    const creditTotal=sum(credits),debitTotal=sum(debits);
+    const groups=length=>{const map=new Map();sorted.forEach(t=>{const key=t.date.slice(0,length);const v=map.get(key)||{income:0,expense:0};v[t.type]+=t.amount;map.set(key,v);});return map;};
+    const daily=groups(10),monthly=groups(7),yearly=groups(4);
+    const scope=selected.length+" selected ledger(s) · "+start.value+" — "+end.value;
+    const basic=section("Basic reports",scope+" · Averages per recorded day, month or year, matching Home.");
+    const basicGrid=grid();
+    [["Daily average",daily],["Monthly average",monthly],["Yearly average",yearly]].forEach(([title,map])=>{const c=tile(title);c.append(metric("Income / credits",fmt(map.size?creditTotal/map.size:0)),metric("Expense / debits",fmt(map.size?debitTotal/map.size:0)));basicGrid.append(c);});
+    const extrema=tile("Highest and lowest");
+    const extremes=(rows,high)=>rows.reduce((v,t)=>v===null?t.amount:high?Math.max(v,t.amount):Math.min(v,t.amount),null);
+    [["Highest income",credits,true],["Lowest income",credits,false],["Highest expense",debits,true],["Lowest expense",debits,false]].forEach(([label,rows,high])=>{const v=extremes(rows,high);extrema.append(metric(label,v===null?"—":fmt(v)));});basicGrid.append(extrema);basic.append(basicGrid);
+    const advanced=section("Advanced reports","Top transactions, frequently used accounts and repeated transaction patterns.");
+    const advancedGrid=grid();
+    const txDetails=t=>[t.account||"Uncategorized",t.desc||"",t.ledgerName,t.date].filter(Boolean).join(" · ");
+    [["Top 5 incomes",credits],["Top 5 expenses",debits]].forEach(([title,rows])=>{const c=tile(title);rows.slice().sort((a,b)=>b.amount-a.amount).slice(0,5).forEach(t=>{c.append(metric(t.account||"Uncategorized",fmt(t.amount)),el("p","analytics-detail",txDetails(t)));});if(!rows.length)c.append(note("No transactions found"));advancedGrid.append(c);});
+    const accounts=new Map(),patterns=new Map();
+    sorted.forEach(t=>{const account=String(t.account||"Uncategorized");accounts.set(account,(accounts.get(account)||0)+1);const key=JSON.stringify([account,t.amount,t.type]);const p=patterns.get(key)||{account,amount:t.amount,type:t.type,count:0};p.count++;patterns.set(key,p);});
+    const frequent=tile("Frequent transactions"),recurring=tile("Recurring transactions");
+    const frequentRows=[...accounts].filter(x=>x[1]>1).sort((a,b)=>b[1]-a[1]);
+    const repeated=[...patterns.values()].filter(x=>x.count>1).sort((a,b)=>b.count-a.count);
+    frequentRows.forEach(([account,count])=>frequent.append(metric(account,count+" transactions")));
+    repeated.forEach(p=>recurring.append(metric(p.account+" · "+(p.type==="income"?"Credit":"Debit")+" · "+fmt(p.amount),p.count+" times")));
+    if(!frequentRows.length)frequent.append(note("No repeated accounts found"));if(!repeated.length)recurring.append(note("No repeated transaction patterns found"));
+    advancedGrid.append(frequent,recurring);advanced.append(advancedGrid);
+    const visuals=section("Visual insights","Recorded credits and debits follow the Home report model; these include capital and transfers, not just operating income or expenses.");
+    const charts=grid();
+    function chartTile(title,wide=false){const c=tile(title),wrap=el("div","analytics-chart"+(wide?" analytics-chart-wide":"")),canvas=el("canvas");canvas.setAttribute("role","img");canvas.setAttribute("aria-label",title);wrap.append(canvas);c.append(wrap);return {c,canvas,wrap};}
+    const pie=chartTile("Income vs expense"),bar=chartTile("Monthly totals");charts.append(pie.c,bar.c);visuals.append(charts);
+    const trend=section("Balance trend","Combined closing balance by transaction date, starting with the selected ledgers’ opening balances.");
+    const lineChart=chartTile("Balance over time",true);trend.append(lineChart.c);
+    const labels=[start.value],balances=[totals.opening];let running=totals.opening;
+    daily.forEach((v,date)=>{running+=v.income-v.expense;labels.push(date);balances.push(Math.round(running*100)/100);});
+    if(labels[labels.length-1]!==end.value){labels.push(end.value);balances.push(totals.closing);}
+    const special=section("Special insights","Highest transactions, recorded days without debits, and debit-to-credit ratio.");
+    const specialGrid=grid();
+    [["Highest income",credits],["Highest expense",debits]].forEach(([title,rows])=>{const c=tile(title),t=rows.reduce((best,x)=>!best||x.amount>best.amount?x:best,null);c.append(el("div","analytics-value",t?fmt(t.amount):"—"));if(t)c.append(el("p","analytics-detail",txDetails(t)));specialGrid.append(c);});
+    const zero=tile("Zero spent days"),zeroDates=[...daily].filter(([date,v])=>v.expense===0).map(([date])=>date);
+    zero.append(el("div","analytics-value",String(zeroDates.length)),el("p","analytics-detail",zeroDates.length?zeroDates.join(" · "):"No recorded transaction days without debits."));zero.lastChild.classList.add("analytics-dates");
+    const ratio=tile("Income ratio");ratio.append(el("div","analytics-value",creditTotal?(debitTotal/creditTotal*100).toFixed(1)+"%":"—"),note("Debits ÷ credits × 100"));specialGrid.append(zero,ratio);special.append(specialGrid);
+    results.append(analytics);
+    if(typeof Chart==="function"){
+      const opts={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:"#aaa69c"}}}};
+      const axes={x:{ticks:{color:"#aaa69c"},grid:{color:"#302d28"}},y:{ticks:{color:"#aaa69c"},grid:{color:"#302d28"},beginAtZero:true}};
+      try{
+        if(creditTotal||debitTotal)periodCharts.push(new Chart(pie.canvas,{type:"pie",data:{labels:["Income / credits","Expense / debits"],datasets:[{data:[creditTotal,debitTotal],backgroundColor:["#62c58a","#ff8177"]}]},options:opts}));else pie.wrap.replaceChildren(note("No nonzero transactions in this period."));
+        if(monthly.size)periodCharts.push(new Chart(bar.canvas,{type:"bar",data:{labels:[...monthly.keys()],datasets:[{label:"Income / credits",data:[...monthly.values()].map(v=>v.income),backgroundColor:"#62c58a"},{label:"Expense / debits",data:[...monthly.values()].map(v=>v.expense),backgroundColor:"#ff8177"}]},options:{...opts,scales:axes}}));else bar.wrap.replaceChildren(note("No transactions in this period."));
+        periodCharts.push(new Chart(lineChart.canvas,{type:"line",data:{labels,datasets:[{label:"Combined balance",data:balances,borderColor:"#83b7e9",backgroundColor:"#83b7e9",fill:false,tension:0}]},options:{...opts,scales:{...axes,y:{...axes.y,beginAtZero:false}}}}));
+      }catch(error){console.error("Report chart rendering",error);visuals.append(note("Some charts could not be displayed."));}
+    }else{[pie,bar,lineChart].forEach(c=>c.wrap.replaceChildren(note("Chart library unavailable.")));}
+    status.textContent = selected.length+" ledger report(s) generated.";
+  });
+});
+</script>
+
+</main>
+<script src="../scripts/navigation.js?v=20261207-checkboxes" defer></script>
+  <script src="../scripts/reports.js?v=20261216-recovery2"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+(function(){
+ const results=document.getElementById("ledgerPeriodResults");
+ const actions=document.createElement("div");actions.className="ledger-bulk-actions";actions.hidden=true;
+ results.before(actions);
+ const safeName=(name)=>name.replace(/[\\/:*?"<>|\[\]]/g,"_").trim()||"Ledger";
+ const cellValue=cell=>cell.textContent.trim();
+ const csvCell=value=>'"'+(/^[\s]*[=+@-]/.test(value)&&!/^[-+]?\d+(\.\d+)?$/.test(value)?"'"+value:value).replace(/"/g,'""')+'"';
+ const data=()=>Array.from(results.querySelectorAll("table[id^=ledger-period-]")).map((table,index)=>{
+   const cells=row=>Array.from(row.cells).filter(c=>!c.classList.contains("actions")&&!c.hasAttribute("data-export-ignore")).map(cellValue);
+   return {name:safeName(table.closest("section").querySelector("h2").textContent),index:index+1,rows:[cells(table.tHead.rows[0]),...(VaultPreview.exportRows(table)||[]).map(cells),...(VaultPreview.footerRows(table)||[]).map(cells)]};
+ });
+ function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ async function run(kind){
+   try{
+     if(!await VaultCloud.flush())throw Error("Cloud sync failed. Try again.");
+     const reports=data();if(!reports.length)return;
+     if(kind==="excel"){
+       if(!window.XLSX)throw Error("Excel export library unavailable.");
+       const book=XLSX.utils.book_new();
+       reports.forEach(r=>{const prefix=r.index+"-";const sheet=XLSX.utils.aoa_to_sheet(r.rows);XLSX.utils.book_append_sheet(book,sheet,prefix+r.name.slice(0,31-prefix.length));});
+       XLSX.writeFile(book,"ledger-transactions.xlsx");
+     }else{
+       if(!window.JSZip)throw Error("ZIP export library unavailable.");
+       const zip=new JSZip();
+       reports.forEach(r=>zip.file(r.index+"-"+r.name+".csv","\uFEFF"+r.rows.map(row=>row.map(csvCell).join(",")).join("\r\n")));
+       download(await zip.generateAsync({type:"blob"}),"ledger-transactions.zip");
+     }
+   }catch(error){VaultDialog.notice({title:"Export unavailable",message:error.message});}
+ }
+ for(const [kind,label,icon] of [["excel","Export all (Excel)","fa-file-excel"],["zip","Export all CSVs (ZIP)","fa-file-zipper"]]){
+   const b=document.createElement("button");b.type="button";b.className="report-btn";b.innerHTML='<i class="fa-solid '+icon+'" aria-hidden="true"></i> '+label;
+   b.addEventListener("click",async()=>{b.disabled=true;try{await run(kind);}finally{b.disabled=false;}});actions.append(b);
+ }
+ const refresh=()=>{actions.hidden=!results.querySelector("table[id^=ledger-period-]");actions.style.display=actions.hidden?"none":"flex";};
+ new MutationObserver(refresh).observe(results,{childList:true});refresh();
+})();
+</script>
+</body>
+</html>
