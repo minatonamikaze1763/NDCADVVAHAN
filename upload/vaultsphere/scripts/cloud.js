@@ -2,6 +2,7 @@
 /* VaultSphere: authenticated, server-authoritative storage. Only the authentication session is persisted; financial data remains in memory. */
 (function () {
   const API = "https://server.nextdimensioncustoms.in/api/upload-portal/native-accounting";
+  // Native Cloud session is shared with the parent workspace. No VaultSphere login or session persistence.
   const AUTH_KEY = "ndc_vault_session";
   const LEGACY_KEYS = ["ledgers", "currentLedgerKey", "vaultSettings", "lastSelectedAccount"];
   const PERSIST_KEY = AUTH_KEY + "_24h";
@@ -378,19 +379,20 @@
   }
   async function initialize(){
     document.documentElement.classList.remove("vault-loading");
-    const blocked=Array.from(document.body.children).filter(el=>!["SCRIPT","STYLE","LINK"].includes(el.tagName));
-    blocked.forEach(el=>el.inert=true);
+    const blocked=[];
     try{
       const key="ndcCloudWorkspaceToken";
       const t=localStorage.getItem(key)||sessionStorage.getItem(key);
       if(!t)throw Error("Sign in through VAHAN Cloud Workspace first.");
       activeSession={token:t,expiresAt:Number.MAX_SAFE_INTEGER};
       access=await api("/me");
-      view(await api("/state"));
+      const data=await api("/state");
+      view(data);
+      access=access||{isOwner:false,permissions:{}};
       blocked.forEach(el=>el.inert=false);
       banner("Connected to dealership accounting");
       document.dispatchEvent(new Event("vault-ready"));
-    }catch(e){banner(e.message,true);}
+    }catch(e){banner(e.message,true);document.dispatchEvent(new CustomEvent("vault-error",{detail:{message:e.message}}));}
   }
   let logoutInProgress = false;
   async function logout() {
@@ -406,11 +408,8 @@
       });
       if (!confirmed || !await flush()) return;
       banner("Signing out…");
-      try { await api("/logout", "POST"); }
-      catch (error) { banner("Sign-out failed: " + error.message, true); return; }
-      clearSession();
-      sessionStorage.removeItem("vault-report-target");
-      location.reload();
+      // The dealership Cloud Workspace owns its session and handles logout.
+      window.parent.postMessage({type:"ndc-vault-logout"} ,window.location.origin);
     } finally { logoutInProgress = false; }
   }
   const auditLabels={ledger:"Ledger",id:"Record ID",createdAt:"Created at",updatedAt:"Updated at",date:"Transaction date",account:"Account",type:"Type",transactionName:"Transaction name",transactionType:"Transaction type",transferredFrom:"Transferred from",transferredTo:"Transferred to",amount:"Amount",desc:"Description",transactionId:"Transaction ID",entryByUser:"Created by",upiId:"UPI transaction ID",utr:"Bank UTR",customReference:"Custom reference",tags:"Tags",attachments:"Attachments",lines:"Journal lines"};
