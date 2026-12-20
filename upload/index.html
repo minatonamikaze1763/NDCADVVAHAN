@@ -818,18 +818,13 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
         <span class="customer-field-heading"><span>Hypothecation status</span><span class="optional">Optional</span></span>
         <input id="hypothecationStatus" maxlength="25" placeholder="Hypothecation status">
       </label>
-      <label class="customer-field">
-        <span class="customer-field-heading"><span>Purchase amount</span><span class="optional">Optional</span></span>
-        <input id="purchaseAmount" type="number" min="0" step="0.01">
-      </label>
+      <input id="purchaseAmount" type="hidden">
       <label class="customer-field">
         <span class="customer-field-heading"><span>Ex-showroom price</span><span class="optional">Optional</span></span>
         <input id="exShowroomPrice" type="number" min="0" step="0.01">
+        <small id="customerPriceMasterStatus" aria-live="polite"></small>
       </label>
-      <label class="customer-field">
-        <span class="customer-field-heading"><span>Invoice amount</span><span id="invoiceAmountRequirement" class="optional">Optional</span></span>
-        <input id="invoiceAmount" type="number" min="0" step="0.01">
-      </label>
+      <input id="invoiceAmount" type="hidden">
       <label class="customer-field">
         <span class="customer-field-heading"><span>On-road price (ORP)</span><span>Required</span></span>
         <input id="onRoadPrice" required type="number" min="0.01" step="0.01" placeholder="Total on-road price in ₹">
@@ -924,11 +919,11 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
   <script src="/upload/vendor/pdf.min.js?v=3.11.174-20261202a"></script>
   <script src="/upload/vendor/jspdf.umd.min.js?v=2.5.1"></script>
   <script src="telangana-district-mandals.js?v=mandal-values-20261203"></script>
-  <script src="vehicle-report-ui.js?v=20261204-vehicle-doc-final" defer></script>
+  <script src="vehicle-report-ui.js?v=20261220-price-master-hotfix" defer></script>
   <script src="accessories-workspace.js?v=20261212-sale-gate" defer></script>
   <script src="inventory-workspace.js?v=20261212-sale-gate" defer></script>
-  <script src="dealer-sales.js?v=20261220-management" defer></script>
-  <script src="upload.js?v=20261220-workspace-tabs" defer></script>
+  <script src="dealer-sales.js?v=20261220-price-master-hotfix" defer></script>
+  <script src="upload.js?v=20261220-price-master-hotfix" defer></script>
   <script src="button-icons.js?v=20261212" defer></script>
 </body>
 </html>

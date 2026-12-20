@@ -1289,10 +1289,8 @@
     const documentOnly = $("customerPurpose").value === "document-upload";
     if(customerAccessories){const show=canManageAccessories(apkProfile)&&!editingCustomerId&&!documentOnly;if(!show&&!customerAccessories.pending)customerAccessories.reset();customerAccessories.root.hidden=!show&&!customerAccessories.pending;}
     const exShowroomPrice = $("exShowroomPrice");
-    const invoiceAmount = $("invoiceAmount");
     $("onRoadPrice").setCustomValidity("");
     exShowroomPrice.setCustomValidity("");
-    invoiceAmount.setCustomValidity("");
     const keepVisible = new Set(["customerName", "chassisNumber", "customerPurpose", "registrationNumber"]);
     const fields = [...$("customerForm").querySelectorAll(".customer-field")];
     const canUpgradePurpose = Boolean(editingCustomerId) && editingCustomerPurpose === "document-upload";
@@ -1315,7 +1313,6 @@
     $("customerPurpose").closest(".customer-field").hidden = Boolean(editingCustomerId) && !canUpgradePurpose;
     restorePurposeFieldStates();
     exShowroomPrice.required = false;
-    validateInvoiceAmount();
     $("onRoadPrice").required = true; validateOrp();
     syncFinancerField();
     syncAddressFields();
@@ -1337,9 +1334,53 @@
   function updateVehicleTaxPreview(){
     const rate={petrol:18,ethanol:18,electric:5}[fuelTypeInput?.value];
     const preview=$("vehicleGstPreview");
-    if(preview)preview.textContent=rate===undefined?"GST rate: select fuel type":"Configured vehicle GST rate: "+rate+"%";
+    const total=Number($("exShowroomPrice")?.value);
+    if(preview){const taxable=Math.round(total/(1+rate/100)*100)/100;const fmt=n=>n.toLocaleString("en-IN",{style:"currency",currency:"INR"});preview.textContent=rate===undefined?"GST rate: select fuel type":"Configured vehicle GST rate: "+rate+"%"+(total>0?" · Taxable "+fmt(taxable)+" · GST "+fmt(Math.round((total-taxable)*100)/100):"");}
   }
   fuelTypeInput?.addEventListener("change",updateVehicleTaxPreview);
+  $("exShowroomPrice").addEventListener("input",()=>{ $("invoiceAmount").value=$("exShowroomPrice").value;updateVehicleTaxPreview();});
+  // The GRN lookup and manual model/variant entry both use the same exact master match.
+  const masterPriceKeys=["exShowroomPrice","onRoadPrice","insuranceAmount","roadTax","registrationCharges"];
+  let masterPriceTimer,masterPriceSequence=0,masterPriceSignature="",masterPricePending=null,masterPriceFields=null;
+  const modelSignature=()=>JSON.stringify([$("vehicleModel").value.trim().toLowerCase().replace(/\s+/g," "),$("variant").value.trim().toLowerCase().replace(/\s+/g," ")]);
+  function releaseMasterPricing(clear=false){
+    for(const key of masterPriceKeys){const field=$(key);if(clear&&masterPriceFields&&field.value===String(masterPriceFields[key]))field.value="";field.readOnly=false;}
+    masterPriceFields=null;masterPriceSignature="";
+    if(clear){$("invoiceAmount").value=$("exShowroomPrice").value;validateOrp();updateVehicleTaxPreview();}
+  }
+  function resetMasterPricing(){clearTimeout(masterPriceTimer);masterPriceSequence++;masterPricePending=null;releaseMasterPricing(false);$("customerPriceMasterStatus").textContent="";}
+  async function autofillCustomerPrice(){
+    if(editingCustomerId||!$("customerDialog").open||$("customerPurpose").value==="document-upload"||dealerSales?.hasDraft())return;
+    const signature=modelSignature(),model=$("vehicleModel").value.trim(),variant=$("variant").value.trim(),feedback=$("customerPriceMasterStatus");
+    if(!model){releaseMasterPricing(true);feedback.textContent="";return;}
+    if(signature===masterPriceSignature&&masterPriceFields&&masterPriceKeys.every(key=>$(key).value===String(masterPriceFields[key])))return;
+    if(masterPricePending?.signature===signature)return masterPricePending.promise;
+    const seq=++masterPriceSequence,session=token;
+    releaseMasterPricing(true);feedback.textContent="Loading price master…";
+    const promise=(async()=>{
+      try{
+        const data=await request("/api/upload-portal/sales/price-match?"+new URLSearchParams({model,variant}),{cache:"no-store"});
+        if(seq!==masterPriceSequence||session!==token||signature!==modelSignature()||!$("customerDialog").open||editingCustomerId||dealerSales?.hasDraft()||$("customerPurpose").value==="document-upload")return;
+        if(!data.fields){feedback.textContent="No price master matches this model and variant. Enter prices manually or ask GM/MD to configure it.";return;}
+        masterPriceSignature=signature;masterPriceFields=data.fields;
+        for(const key of masterPriceKeys){const field=$(key);field.value=data.fields[key];field.readOnly=true;field.dispatchEvent(new Event("input",{bubbles:true}));}
+        $("invoiceAmount").value=data.fields.exShowroomPrice;feedback.textContent="Prices auto-filled from saved master.";
+        validateOrp();updateVehicleTaxPreview();
+      }catch(e){if(seq===masterPriceSequence&&session===token)feedback.textContent="Price master unavailable. Change the model or variant to retry.";}
+      finally{if(masterPricePending?.signature===signature&&seq===masterPriceSequence)masterPricePending=null;}
+    })();
+    masterPricePending={signature,promise};return promise;
+  }
+  function schedulePriceAutofill(){
+    clearTimeout(masterPriceTimer);
+    if(editingCustomerId||!$("customerDialog").open||dealerSales?.hasDraft())return;
+    if(masterPriceSignature&&masterPriceSignature!==modelSignature())releaseMasterPricing(true);
+    masterPriceTimer=setTimeout(()=>void autofillCustomerPrice(),250);
+  }
+  for(const id of ["vehicleModel","variant"])for(const event of ["input","change"])$(id).addEventListener(event,schedulePriceAutofill);
+  $("customerPurpose").addEventListener("change",schedulePriceAutofill);
+  $("customerForm").addEventListener("reset",resetMasterPricing);
+  $("customerDialog").addEventListener("close",resetMasterPricing);
   updateVehicleTaxPreview();
   const stockChassis = $("chassisNumber");
   let stockLookupPending = false;
@@ -1365,6 +1406,7 @@
         vehicle=selectedVehicle;
       }
       if (!vehicle || stockChassis.value.trim().toUpperCase() !== last5 || !$("customerDialog").open) return;
+      clearTimeout(masterPriceTimer);masterPriceSequence++;masterPricePending=null;releaseMasterPricing(true);
       if (vehicle.engineNumber) $("engineNumber").value = vehicle.engineNumber;
       const values = vehicle.fields || {};
       // Resolve either stored option codes or human-readable CSV labels.
@@ -1391,7 +1433,7 @@
       if (choose($("addressFillType"), values.addressFillType)) syncAddressFields();
       if (choose($("paymentMode"), values.paymentMode)) syncFinancerField();
       for (const [key, raw] of Object.entries(values)) {
-        if (["stateName","districtCode","talukaCode","talukaName","addressFillType","customerPurpose","paymentMode","invoiceNumber","invoiceDate"].includes(key)) continue;
+        if (["stateName","districtCode","talukaCode","talukaName","addressFillType","customerPurpose","paymentMode","invoiceNumber","invoiceDate","purchaseAmount","invoiceAmount"].includes(key)) continue;
         const control = $(key);
         if (!control || !control.closest("#customerForm") || raw === null || raw === undefined || String(raw).trim() === "") continue;
         const val = key === "aadhaarNumber" ? String(raw).replace(/\D/g,"").replace(/(.{4})(?=.)/g,"$1 ") : String(raw);
@@ -1401,6 +1443,8 @@
       updateVehicleTaxPreview();
       $("chassisNumber").value = vehicle.chassisNumber;
       stockLookupChoices.replaceChildren(); stockLookupFeedback.textContent = "Vehicle found. Stock details filled.";
+      clearTimeout(masterPriceTimer);
+      await autofillCustomerPrice();
     } catch (error) {
       stockLookupFeedback.textContent = error.message || "Inventory lookup unavailable.";
     } finally { stockLookupPending = false; }
@@ -1484,22 +1528,11 @@
     field.setCustomValidity(valid ? "" : "Enter a valid Ex-showroom price greater than zero.");
     return valid;
   }
-  function validateInvoiceAmount() {
-    const field = $("invoiceAmount");
-    const value = field.value.trim();
-    const valid = $("customerPurpose").value === "document-upload" || (value === "" && !field.validity.badInput) || (Number.isFinite(Number(value)) && Number(value) > 0);
-    field.setCustomValidity(valid ? "" : "Enter a valid Invoice amount greater than zero.");
-    return valid;
-  }
   function validateOrp(){const f=$("onRoadPrice");const valid=$("customerPurpose").value==="document-upload"||Number(f.value)>0;f.setCustomValidity(valid?"":"Enter on-road price greater than zero.");return valid;}
   $("onRoadPrice").addEventListener("input",validateOrp);
   $("exShowroomPrice").addEventListener("input", validateExShowroomPrice);
   $("exShowroomPrice").addEventListener("invalid", () => {
     if ($("customerPurpose").value !== "document-upload") status($("createStatus"), "Enter a valid Ex-showroom price greater than zero.", "error");
-  });
-  $("invoiceAmount").addEventListener("input", validateInvoiceAmount);
-  $("invoiceAmount").addEventListener("invalid", () => {
-    if ($("customerPurpose").value !== "document-upload") status($("createStatus"), "Enter a valid Invoice amount greater than zero.", "error");
   });
   $("newCustomer").addEventListener("click", async () => {
     const button = $("newCustomer");
@@ -1575,6 +1608,7 @@
   $("customerForm").addEventListener("submit", async event => {
     event.preventDefault();
     const id = editingCustomerId;
+    if(!id&&!dealerSales?.hasDraft()&&$("customerPurpose").value!=="document-upload"){clearTimeout(masterPriceTimer);await autofillCustomerPrice();}
     let saleDraft=null;
     if(!id&&dealerSales?.hasDraft()){try{saleDraft=dealerSales.getDraft();}catch(e){status($("createStatus"),e.message,"error");return;}}
     if (!validateExShowroomPrice()) {
@@ -1583,11 +1617,6 @@
       return;
     }
     if (!validateOrp()) { status($("createStatus"),"Enter on-road price (ORP) greater than zero.","error"); $("onRoadPrice").focus(); return; }
-    if (!validateInvoiceAmount()) {
-      status($("createStatus"), "Enter a valid Invoice amount greater than zero.", "error");
-      $("invoiceAmount").focus();
-      return;
-    }
     if (!id && customerSmartScan?.hasFiles() && !customerSmartScan.isReviewComplete()) {
       status($("createStatus"), "Review the extracted details and select Review & Autofill before saving.", "error");
       $("ndcSmartScanCustomerHost").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1610,7 +1639,7 @@
       if (!id) customerData.customerPurpose = customerPurpose;
       else if (editingCustomerPurpose === "document-upload" && customerPurpose === "tr-and-documents-upload") customerData.customerPurpose = customerPurpose;
       if(saleDraft)customerData.saleDraft=saleDraft;
-      if (customerPurpose !== "document-upload") Object.assign(customerData, { careOfName: $("careOfName").value.trim().toUpperCase(), dateOfBirth: $("dateOfBirth").value, birthYear: $("birthYear").value, gender: $("gender").value, relationshipType: $("relationshipType").value, stateName: $("stateName").value, ownershipType: $("ownershipType").value, specialNumberSelection: $("specialNumberSelection").value, engineNumber: $("engineNumber").value, ownerCategory: $("ownerCategory").value, mobileNumber: $("mobileNumber").value, alternateMobileNumber: $("alternateMobileNumber").value, email: $("email").value.trim(), panNumber: $("panNumber").value.trim().toUpperCase(), aadhaarNumber: $("aadhaarNumber").value.replace(/[^0-9]/g, ""), addressFillType: $("addressFillType").value, houseNumber: $("houseNumber").value, villageTown: $("villageTown").value, landmark: $("landmark").value, districtCode: $("districtCode").value, talukaCode: $("talukaCode").value, talukaName: $("talukaCode").selectedOptions[0]?.textContent.trim() || "", pincode: $("pincode").value, paymentMode: $("paymentMode").value, financerName: $("financerName").value, insuranceType: $("insuranceType").value, insuranceCompany: $("insuranceCompany").value, insurancePolicyNumber: $("insurancePolicyNumber").value, insuranceStartDate: $("insuranceStartDate").value, applicationNumber: $("applicationNumber").value, invoiceNumber: $("invoiceNumber").value, invoiceDate: $("invoiceDate").value, saleDate: $("saleDate").value, vehicleModel: $("vehicleModel").value, variant: $("variant").value, manufacturer: $("manufacturer").value, vehicleColor: $("vehicleColor").value, manufacturingMonthYear: $("manufacturingMonthYear").value, hsnCode: $("hsnCode").value.trim(), fuelType: $("fuelType").value, purchaseAmount: $("purchaseAmount").value, exShowroomPrice: $("exShowroomPrice").value, invoiceAmount: $("invoiceAmount").value, onRoadPrice: $("onRoadPrice").value, insuranceAmount: $("insuranceAmount").value, roadTax: $("roadTax").value, registrationCharges: $("registrationCharges").value });
+      if (customerPurpose !== "document-upload") Object.assign(customerData, { careOfName: $("careOfName").value.trim().toUpperCase(), dateOfBirth: $("dateOfBirth").value, birthYear: $("birthYear").value, gender: $("gender").value, relationshipType: $("relationshipType").value, stateName: $("stateName").value, ownershipType: $("ownershipType").value, specialNumberSelection: $("specialNumberSelection").value, engineNumber: $("engineNumber").value, ownerCategory: $("ownerCategory").value, mobileNumber: $("mobileNumber").value, alternateMobileNumber: $("alternateMobileNumber").value, email: $("email").value.trim(), panNumber: $("panNumber").value.trim().toUpperCase(), aadhaarNumber: $("aadhaarNumber").value.replace(/[^0-9]/g, ""), addressFillType: $("addressFillType").value, houseNumber: $("houseNumber").value, villageTown: $("villageTown").value, landmark: $("landmark").value, districtCode: $("districtCode").value, talukaCode: $("talukaCode").value, talukaName: $("talukaCode").selectedOptions[0]?.textContent.trim() || "", pincode: $("pincode").value, paymentMode: $("paymentMode").value, financerName: $("financerName").value, insuranceType: $("insuranceType").value, insuranceCompany: $("insuranceCompany").value, insurancePolicyNumber: $("insurancePolicyNumber").value, insuranceStartDate: $("insuranceStartDate").value, applicationNumber: $("applicationNumber").value, invoiceNumber: $("invoiceNumber").value, invoiceDate: $("invoiceDate").value, saleDate: $("saleDate").value, vehicleModel: $("vehicleModel").value, variant: $("variant").value, manufacturer: $("manufacturer").value, vehicleColor: $("vehicleColor").value, manufacturingMonthYear: $("manufacturingMonthYear").value, hsnCode: $("hsnCode").value.trim(), fuelType: $("fuelType").value, exShowroomPrice: $("exShowroomPrice").value, onRoadPrice: $("onRoadPrice").value, insuranceAmount: $("insuranceAmount").value, roadTax: $("roadTax").value, registrationCharges: $("registrationCharges").value });
       if (customerPurpose !== "document-upload") {
         for (const field of financeOnlyFields) {
           if (!field.disabled) customerData[field.id] = field.id === "hypothecationStatus" ? field.value : field.value.trim();
@@ -1709,7 +1738,7 @@
     const complete=categories.every(([id])=>!!customer.documents?.[id]);
     if(!complete)return "Documents incomplete";
     if(customer.customerPurpose==="document-upload")return "Documents ready for VAHAN";
-    const fields=["customerName","chassisNumber","engineNumber","ownerCategory","mobileNumber","panNumber","specialNumberSelection","addressFillType","paymentMode","exShowroomPrice","invoiceAmount"];
+    const fields=["customerName","chassisNumber","engineNumber","ownerCategory","mobileNumber","panNumber","specialNumberSelection","addressFillType","paymentMode","exShowroomPrice"];
     const present=key=>String(customer[key]??"").trim()!=="";
     const address=String(customer.addressFillType)==="1"||["houseNumber","villageTown","districtCode","talukaCode","pincode"].every(present);
     return fields.every(present)&&address&&(customer.paymentMode!=="Finance"||present("financerName"))?"VAHAN checklist complete":"TR details need review";

@@ -62,7 +62,7 @@
     async function prepareDraft(){
       if(!roles(profile()).sales)throw Error("Only sales executives can create drafts.");
       await load();const model=$("vehicleModel").value.trim().toLowerCase(),variant=$("variant").value.trim().toLowerCase();
-      const matched=prices.find(m=>m.model.toLowerCase()===model&&m.variant.toLowerCase()===variant);
+      const matched=prices.find(m=>m.model.trim().toLowerCase().replace(/\s+/g," ")===model.replace(/\s+/g," ")&&m.variant.trim().toLowerCase().replace(/\s+/g," ")===variant.replace(/\s+/g," "));
       const quote=quoteForDraft;draftHost.hidden=false;draftHost.replaceChildren(el("h3","Sale docket pricing"));
       function fill(r){
         const amount=k=>((r.master.charges.find(c=>c.id===k&&(k==="ex-showroom"||r.payload.selected.includes(k)))?.amount||0)/100).toFixed(2);
@@ -70,7 +70,7 @@
       }
       draftPicker=listPicker(draftHost,{master:matched||prices.find(x=>x._id===quote?.pricing.masterId),initialMode:$("paymentMode").value,quotation:quote,onChange:fill});
       nominee=input();relation=input();age=input("number");age.step="1";registerAt=input();
-      draftHost.append(field("Nominee name",nominee),field("Relationship",relation),field("Nominee age",age),field("To be registered at",registerAt),button("Remove draft pricing",()=>{clearDraft();$("saleDraftPrepare").textContent="Generate sale docket draft";}));
+      draftHost.append(field("Nominee name",nominee),field("Relationship",relation),field("Nominee age",age),field("To be registered at",registerAt),button("Remove draft pricing",()=>{clearDraft();$("saleDraftPrepare").textContent="Generate sale docket draft";$("vehicleModel").dispatchEvent(new Event("change",{bubbles:true}));}));
       draftHost.scrollIntoView({block:"center"});
     }
     function getDraft(){if(!draftPicker)throw Error("Load and confirm sale docket pricing first.");const r=draftPicker.read();return {...r.payload,financier:$("financerName").value||r.payload.financier,nominee:nominee.value,nomineeRelation:relation.value,nomineeAge:age.value,registerAt:registerAt.value,quotationId:quoteForDraft?._id||""};}

@@ -73,7 +73,7 @@
     dialog.innerHTML = '<div class="ndc-vehicle-print-shell">' +
       '<header><div><span class="eyebrow">NDC CLOUD · VEHICLE DOCUMENTS</span><h2 data-vp-title>Print document</h2><p>Review the saved customer and dealership details before issuing a document.</p></div><button type="button" class="quiet" data-vp-close aria-label="Close print preview">✕</button></header>' +
       '<div class="ndc-vehicle-print-summary"><div><small>DEALERSHIP / SELLER</small><strong data-vp-seller>Loading seller details…</strong><span data-vp-seller-info></span></div><div><small>CUSTOMER / VEHICLE</small><strong data-vp-customer></strong><span data-vp-vehicle></span></div></div>' +
-      '<div class="ndc-vehicle-print-details"><div><small>Invoice amount (GST-inclusive)</small><input data-vp-amount type="number" min="0.01" max="1000000000" step=".01" aria-label="Invoice amount"></div><div><small>Document number</small><strong data-vp-number>Assigned when issued</strong></div></div>' +
+      '<div class="ndc-vehicle-print-details"><div><small>Saved invoice value (GST-inclusive)</small><input data-vp-amount type="number" readonly aria-label="Saved invoice value"><small data-vp-tax-breakdown></small></div><div><small>Document number</small><strong data-vp-number>Assigned when issued</strong></div></div>' +
       '<div class="ndc-vehicle-print-fields">' +
       '<div class="ndc-vp-saved-field"><small>Vehicle HSN (saved)</small><strong data-vp-hsn>Not provided</strong></div>' +
       '<label>Buyer state code<input data-vp-state type="text" maxlength="2" inputmode="numeric" placeholder="e.g. 36" required></label>' +
@@ -136,7 +136,7 @@
       q("vehicle").textContent = [customer.vehicleModel, customer.vehicleColor, customer.chassisNumber].filter(Boolean).join(" · ");
       const address=[customer.houseNumber,customer.villageTown,customer.landmark,customer.districtName,customer.stateName,customer.pincode].filter(Boolean).join(", ");
       if(address)addText(q("vehicle").parentElement,address);
-      if (isInvoice) q("amount").value = Number(customer.invoiceAmount)>0 ? customer.invoiceAmount : "";
+      if (isInvoice) q("amount").value = Number(customer.exShowroomPrice)>0 ? customer.exShowroomPrice : (Number(customer.invoiceAmount)>0?customer.invoiceAmount:"");
       else {
         q("amount").parentElement.remove();
         q("gst-field").remove();
@@ -163,9 +163,15 @@
       const customerMissing = missingCustomer(customer, isInvoice);
       const renderIssues = () => {
         const issues = issued ? [] : [...sellerMissing, ...customerMissing];
+        if(isInvoice){
+          const total=Number(q("amount").value),rate=issued?.rate??configuredGst(customer.fuelType),cessRate=Number(q("cess").value)||0;
+          const round=n=>Math.round((n+Number.EPSILON)*100)/100,fmt=n=>n.toLocaleString("en-IN",{style:"currency",currency:"INR"});
+          if(total>0&&rate!==undefined){const taxable=issued?.taxable??round(total/(1+(rate+cessRate)/100)),cess=issued?.cess??round(taxable*cessRate/100),gst=round(total-taxable-cess);q("tax-breakdown").textContent="Taxable "+fmt(taxable)+" · GST "+fmt(gst)+(cess?" · Cess "+fmt(cess):"");}
+          else q("tax-breakdown").textContent="";
+        }
         if (!issued && isInvoice && !/^\d{4,8}$/.test(text(customer.hsnCode))) issues.push("Save a valid HSN code in customer vehicle details");
         if (!issued && isInvoice && !/^\d{2}$/.test(q("state").value.trim())) issues.push("Save buyer state in customer details");
-        if (!issued && isInvoice && !(Number(q("amount").value)>0 && Number(q("amount").value)<=1000000000)) issues.push("Enter a valid invoice amount");
+        if (!issued && isInvoice && !(Number(q("amount").value)>0 && Number(q("amount").value)<=1000000000)) issues.push("Save a valid ex-showroom price in customer details");
         if (!issued && isInvoice && q("buyer-gstin").value.trim() && !validGstin(q("buyer-gstin").value)) issues.push("Valid buyer GSTIN");
         if (!issued && isInvoice && configuredGst(customer.fuelType)===undefined) issues.push("Save a valid fuel type in customer vehicle details");
         if (!issued && isInvoice && (!Number.isFinite(Number(q("cess").value)) || Number(q("cess").value) < 0 || Number(q("cess").value) > 100)) issues.push("Valid cess rate");
@@ -202,7 +208,7 @@
           q("hsn").textContent = issued.hsn || text(customer.hsnCode) || "Not provided";
           q("state").value = issued.buyerStateCode || q("state").value;
           if (isInvoice) {
-            q("amount").value = issued.total ?? customer.invoiceAmount ?? "";
+            q("amount").value = issued.total ?? customer.exShowroomPrice ?? customer.invoiceAmount ?? "";
             q("amount").readOnly = true;
             q("rate").textContent = (issued.rate ?? configuredGst(customer.fuelType) ?? "—") + "%";
             q("cess").value = issued.cessRate ?? 0;
@@ -225,7 +231,7 @@
         }
         try {
           const payload = {
-            type, ...(isInvoice?{invoiceAmount:Number(q("amount").value)}:{}), buyerStateCode: q("state").value.trim(),
+            type, buyerStateCode: q("state").value.trim(),
             buyerGstin: q("buyer-gstin").value.trim().toUpperCase(),
             cessRate: isInvoice ? Number(q("cess").value) : 0, reason: q("reason").value.trim(),
             confirmed: q("confirm").checked

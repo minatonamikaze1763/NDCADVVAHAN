@@ -65,3 +65,21 @@ test("GM settings shows dedicated sections and discovered model choices",async()
   for(const name of ["Price masters","User management","Price list reports","Dealer preferences"])assert(buttons(gm.root).some(b=>b.textContent===name));
   assert(flatten(gm.root).some(n=>n.textContent==="Jupiter / ZX"));
 });
+
+test("customer form auto-fills from exact master, removes separate amount entry and preserves invoice price",async()=>{
+  const source=read("upload.js"),html=read("index.html"),invoice=read("vehicle-report-ui.js");
+  assert.match(html,/<input id="purchaseAmount" type="hidden">/);
+  assert.match(html,/<input id="invoiceAmount" type="hidden">/);
+  assert.match(invoice,/Number\(customer.exShowroomPrice\)>0/);
+  assert.match(invoice,/data-vp-amount type="number" readonly/);
+  const start=source.indexOf("  const masterPriceKeys="),end=source.indexOf("  function schedulePriceAutofill()",start);
+  const nodes={};const node=id=>nodes[id]??=( {value:"",open:true,dispatchEvent(){},textContent:""} );
+  node("vehicleModel").value="Jupiter";node("variant").value="ZX";node("customerPurpose").value="tr-and-documents-upload";
+  const fields={exShowroomPrice:"80000.00",invoiceAmount:"80000.00",onRoadPrice:"99000.00",insuranceAmount:"6000.00",roadTax:"12000.00",registrationCharges:"0.00"};
+  let url;const ctx={ $:node, token:"session",editingCustomerId:null,dealerSales:null,URLSearchParams,Event:class{},clearTimeout(){},validateOrp(){},updateVehicleTaxPreview(){},request:async u=>{url=u;return {fields};}};
+  vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);await vm.runInContext("autofillCustomerPrice()",ctx);
+  assert.match(url,/price-match\?model=Jupiter&variant=ZX/);
+  for(const key of ["exShowroomPrice","onRoadPrice","insuranceAmount","roadTax","registrationCharges"]){assert.equal(node(key).value,fields[key]);assert.equal(node(key).readOnly,true);}
+  assert.equal(node("invoiceAmount").value,fields.exShowroomPrice);
+  assert.match(source,/stockLookupFeedback.textContent = "Vehicle found. Stock details filled.";\s*clearTimeout\(masterPriceTimer\);\s*await autofillCustomerPrice\(\)/);
+});
