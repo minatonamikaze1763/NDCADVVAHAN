@@ -6,9 +6,9 @@ const path=require("node:path");
 const read=part=>fs.readFileSync(path.join(__dirname,"../upload",part),"utf8");
 test("VAHAN Cloud embeds accounting modules with dedicated finance-role navigation",()=>{
  const js=read("upload.js"),html=read("index.html"),accounts=read("business-accounts.js");
- assert.match(html,/business-accounts\\.css/);
- assert.match(html,/business-accounts\\.js/);
- assert.match(js,/function showAccounting\\(section/);
+ assert.match(html,/business-accounts\.css/);
+ assert.match(html,/business-accounts\.js/);
+ assert.match(js,/function showAccounting\(section/);
  assert.match(js,/const canAccessAccounting=/);
  assert.match(js,/const accountantOnly=/);
  for(const tab of ["journal","ledgers","accountMasters","accountReports"])assert.match(js,new RegExp(tab));
