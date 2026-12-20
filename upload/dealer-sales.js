@@ -15,20 +15,21 @@
     const p=record.pricing,c=record.customer,d=record.dealer||{},w=window.open("","_blank","width=820,height=900");
     if(!w)throw Error("Allow popups for print preview.");
     const doc=w.document;doc.title=payment?"Payment receipt":record.customerId?"Customer sale docket":"Quotation";
-    const style=doc.createElement("style");style.textContent="@page{size:A4;margin:12mm}body{font:12px Arial;color:#111;margin:20px}h1,h2,p{text-align:center;margin:5px}table{border-collapse:collapse;width:100%;margin:8px 0;font-size:11px}th,td{border:1px solid #222;padding:5px;text-align:left}h3{margin:12px 0 4px;border-bottom:1px solid}button{padding:8px}@media print{button{display:none}body{margin:0}tr{break-inside:avoid}}";doc.head.append(style);
+    const style=doc.createElement("style");style.textContent="@page{size:A4;margin:12mm}body{font:11px Arial;color:#111;margin:20px}h1,h2,p{text-align:center;margin:4px}table{border-collapse:collapse;width:100%;margin:5px 0;font-size:10px}th,td{border:1px solid #222;padding:4px;text-align:left;vertical-align:top}td:nth-child(odd){font-weight:600;width:19%}td:nth-child(even){width:31%}h3{margin:12px 0 4px;border-bottom:1px solid}button{padding:8px}@media print{button{display:none}body{margin:0}tr{break-inside:avoid}}";doc.head.append(style);
     const append=(tag,text)=>{const n=doc.createElement(tag);n.textContent=text;doc.body.append(n);};
-    const grid=(pairs)=>{const t=doc.createElement("table");for(const [label,value] of pairs){const r=t.insertRow();r.insertCell().textContent=label;r.insertCell().textContent=value??"";}doc.body.append(t);};
+    const grid=(pairs,compact=false)=>{const t=doc.createElement("table");for(let i=0;i<pairs.length;i+=compact?2:1){const r=t.insertRow();for(let j=i;j<Math.min(pairs.length,i+(compact?2:1));j++){const [label,value]=pairs[j];r.insertCell().textContent=label;r.insertCell().textContent=value??"";}if(compact&&r.cells.length===2)r.cells[1].colSpan=3;}doc.body.append(t);};
     append("h1",d.name||"Dealership");append("p",d.address||"");append("p",d.phone||"");
     append("h2",payment?"PAYMENT RECEIPT":record.customerId?(record.status==="sold"?"CUSTOMER SALE DOCKET":"DRAFT COPY — ORDER EXECUTIVE REPORT"):"QUOTATION");
     append("p",new Date(payment?.receivedAt||record.createdAt).toLocaleDateString("en-IN")+" | "+(record.customerCode||record._id));
-    grid([["Customer name",c.customerName],["Phone",c.mobileNumber],["Customer ID",record.customerCode||""],["Sales consultant",record.createdBy],["Model / variant",p.model+" / "+(p.variant||"")],["Colour",c.vehicleColor],["Chassis no.",c.chassisNumber],["Engine no.",c.engineNumber]]);
+    grid([["Customer name",c.customerName],["Phone",c.mobileNumber],["Customer ID",record.customerCode||""],["Sales consultant",record.createdBy],["Model / variant",p.model+" / "+(p.variant||"")],["Colour",c.vehicleColor],["Chassis no.",c.chassisNumber],["Engine no.",c.engineNumber]],true);
     if(payment){grid([["Receipt no.",payment.id],["Amount received",money(payment.amount)],["Mode",payment.mode],["Reference",payment.reference],["Received by",payment.receivedBy]]);append("p","Accountant / customer signature ____________________");}
     else{
-      grid([["Father / Husband / Representative",c.careOfName],["Permanent address",c.address||[c.houseNumber,c.villageTown,c.landmark,c.talukaName,c.districtName||c.districtCode,c.stateName,c.pincode].filter(Boolean).join(", ")],["Date of birth / Sex",[c.dateOfBirth,c.gender].filter(Boolean).join(" / ")],["Nominee / relation / age",[record.nominee,record.nomineeRelation,record.nomineeAge].filter(Boolean).join(" / ")],["To be registered at",record.registerAt],["Aadhaar",c.aadhaarLast4?"XXXXXXXX"+c.aadhaarLast4:""],["Email",c.email],["Invoice no.",c.invoiceNumber],["Cash / Finance",p.mode+(p.financier?" / "+p.financier:"")]]);
-      append("h3","PAYMENT DETAILS");grid([...p.charges.map(x=>[x.label,money(x.amount)]),["ORP",money(p.orp)],["Discount",money(p.discount)],["Net total",money(p.net)],["Finance DD / loan",money(p.dd)],["Down payment",money(p.downPayment)],["Advance declared (subject to receipt)",money(p.advance)],["DP after declared advance",money(p.balanceDownPayment)],["Actually received",money(record.paid)],["Outstanding",money(p.net-(record.paid||0))]]);
+      grid([["Father / Husband / Representative",c.careOfName],["Permanent address",c.address||[c.houseNumber,c.villageTown,c.landmark,c.talukaName,c.districtName||c.districtCode,c.stateName,c.pincode].filter(Boolean).join(", ")],["Date of birth / Sex",[c.dateOfBirth,c.gender].filter(Boolean).join(" / ")],["Nominee / relation / age",[record.nominee,record.nomineeRelation,record.nomineeAge].filter(Boolean).join(" / ")],["To be registered at",record.registerAt],["Aadhaar",c.aadhaarLast4?"XXXXXXXX"+c.aadhaarLast4:""],["Email",c.email],["Invoice no.",c.invoiceNumber],["Cash / Finance",p.mode+(p.financier?" / "+p.financier:"")]],true);
+      append("h3","PAYMENT DETAILS");grid([...p.charges.map(x=>[x.label,money(x.amount)]),["ORP",money(p.orp)],["Discount",money(p.discount)],["Net total",money(p.net)],["Finance DD / loan",money(p.dd)],["Down payment",money(p.downPayment)],["Advance declared (subject to receipt)",money(p.advance)],["DP after declared advance",money(p.balanceDownPayment)],["Actually received",money(record.paid)],["Outstanding",money(p.net-(record.paid||0))]],true);
       if(record.payments?.length){append("h3","Cash / bank receipts");grid(record.payments.map(x=>[x.mode+" · "+x.id,money(x.amount)]));}
       if(d.bankDetails){append("h3","Dealer bank details");append("p",d.bankDetails);}if(d.terms){append("h3","Terms and conditions");append("p",d.terms);}
-      append("p","Prepared by (DSE) __________________   Verified by (Manager) __________________   Approved by (GM) __________________");
+      append("p","I confirm the above particulars are correct to the best of my knowledge. Customer signature: __________________");
+      grid([["Prepared by (DSE)","__________________"],["Verified by (Manager)","__________________"],["Approved by (GM)","__________________"]]);
     }
     const b=doc.createElement("button");b.textContent="Print / Save as PDF";b.onclick=()=>w.print();doc.body.prepend(b);w.focus();
   }
@@ -69,7 +70,7 @@
       }
       draftPicker=listPicker(draftHost,{master:matched||prices.find(x=>x._id===quote?.pricing.masterId),initialMode:$("paymentMode").value,quotation:quote,onChange:fill});
       nominee=input();relation=input();age=input("number");age.step="1";registerAt=input();
-      draftHost.append(field("Nominee name",nominee),field("Relationship",relation),field("Nominee age",age),field("To be registered at",registerAt));
+      draftHost.append(field("Nominee name",nominee),field("Relationship",relation),field("Nominee age",age),field("To be registered at",registerAt),button("Remove draft pricing",()=>{clearDraft();$("saleDraftPrepare").textContent="Generate sale docket draft";}));
       draftHost.scrollIntoView({block:"center"});
     }
     function getDraft(){if(!draftPicker)throw Error("Load and confirm sale docket pricing first.");const r=draftPicker.read();return {...r.payload,financier:$("financerName").value||r.payload.financier,nominee:nominee.value,nomineeRelation:relation.value,nomineeAge:age.value,registerAt:registerAt.value,quotationId:quoteForDraft?._id||""};}
@@ -103,7 +104,7 @@
       if(rs.sales||rs.manager){nav.append(button("Sale dockets",()=>show("sales")),button("Quotations",()=>show("quotations")));}if(rs.accounts||rs.manager)nav.append(button("Accounts",()=>show("accounts")));if(rs.manager)nav.append(button("Price list master",()=>show("settings")));root.append(nav);
       if(mode==="settings"&&rs.manager)await priceView();else if(mode==="quotations")await quotesView();else await docketList(mode);
       }catch(e){if(seq===sequence)root.replaceChildren(el("p",e.message),button("Retry",()=>show(mode)));}}
-    return {root,show,hide(){++sequence;root.hidden=true;},prepareDraft,getDraft,clearDraft,hasDraft:()=>!!draftPicker,roles:()=>roles(profile())};
+    return {root,show,hide(){++sequence;root.hidden=true;},dispose(){++sequence;clearDraft();$("customerForm").removeEventListener("reset",clearDraft);draftHost.remove();root.remove();},prepareDraft,getDraft,clearDraft,hasDraft:()=>!!draftPicker,roles:()=>roles(profile())};
   }
   window.NdcDealerSales={create,roles};
 })();

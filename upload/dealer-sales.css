@@ -11,3 +11,5 @@
 .sale-table{overflow:auto;margin:12px 0}.sale-table table{width:100%;border-collapse:collapse;white-space:nowrap}.sale-table th,.sale-table td{border-bottom:1px solid #7775;padding:10px;text-align:left}.sale-table .sale-actions{margin:0}
 .sale-payment{max-width:min(480px,90vw);padding:20px}.sale-payment label{margin:12px 0}.sale-payment button{margin:5px}
 .sale-workspace textarea{min-height:80px;width:100%}.sale-charge label{flex:1;min-width:130px}
+
+@media(max-width:850px){.topbar-actions{max-width:72vw;overflow-x:auto;scrollbar-width:thin}.topbar-actions button{flex:none}.sale-workspace{padding:12px}.sale-charge label{min-width:100px}}
