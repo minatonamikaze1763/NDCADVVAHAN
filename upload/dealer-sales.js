@@ -139,13 +139,14 @@
         const finance=section("Finance settlement");
         fields(finance,[["Financier",p.financier],["Finance DD / loan",money(p.dd)],["Down payment",money(p.downPayment)],["Finance charges (information only)",p.financeCharges?money(p.financeCharges):null],["Declared advance",p.advance?money(p.advance):null],["Balance down payment after advance",money(p.balanceDownPayment)]]);
       }
-      const settlement=section("Payment status"),received=record.paid||0,outstanding=Math.max(0,(p.net||0)-received),settlementFields=[];
+      const settlement=section("Payment status"),received=record.paid||0,financeReceived=(record.payments||[]).filter(x=>x.mode==="Finance DD").reduce((n,x)=>n+x.amount,0),customerDue=Math.max(0,p.net-(p.mode==="Finance"?p.dd||0:0)-(received-financeReceived)),financeDue=Math.max(0,(p.mode==="Finance"?p.dd||0:0)-financeReceived),outstanding=customerDue,settlementFields=[];
       if(p.mode!=="Finance"&&p.advance>0)settlementFields.push(["Declared advance (subject to receipt)",money(p.advance)]);
       // Declared advances are planning amounts until Accounts records a receipt.
       // Once receipts exist, use the actual ledger only so the advance is never deducted twice.
       if(record.customerId&&(preview||record.status==="pending")&&received===0&&p.advance>0){
         settlementFields.push(["Expected outstanding after declared advance",money(Math.max(0,outstanding-p.advance))]);
       }
+      if(p.mode==="Finance")settlementFields.push(["Financier disbursement pending",money(financeDue)]);
       settlementFields.push(["Actually received",money(received)],[record.customerId&&p.advance>0?"Accounts outstanding (receipts only)":"Outstanding",money(outstanding)]);
       fields(settlement,settlementFields);
       if(record.payments?.length)printTable(section("Recorded receipts"),["Mode","Payment reference / remarks","Amount"],record.payments.map(entry=>[entry.mode||"Payment",String(entry.reference||"").trim()||"—",money(entry.amount)]),"docket-receipt-table",[2]);
@@ -199,6 +200,7 @@
       const pricingInputs=()=>lockModel?{discount:$("saleDiscount")?.value||"",dd:$("financedAmount")?.value||"",financeCharges:$("saleFinanceCharges")?.value||""}:{discount:discount.value,dd:dd.value,financeCharges:charges.value};
       function read(){
         const m=current();if(!m)throw Error("Select model pricing.");
+        if(lockModel)mode.value=$("paymentMode").value;
         const values=pricingInputs(),payload={masterId:m._id,selected:m.charges.filter(c=>includedCharge(c,selected.filter(x=>x.control.checked).map(x=>x.id),mode.value)).map(c=>c.id),mode:mode.value,...(lockModel&&m.updatedAt?{masterRevision:m.updatedAt}:{}),dd:mode.value==="Finance"?values.dd:"0",discount:values.discount,financeCharges:mode.value==="Finance"?values.financeCharges:"0",advance:lockModel?($("saleAdvancePaid")?.value||"0"):advance.value,financier:fin.value};
         const orp=m.charges.filter(c=>includedCharge(c,payload.selected,mode.value)).reduce((s,c)=>s+c.amount,0);
         return {payload,master:m,orp,...saleAmounts(orp,mode.value,payload)};
@@ -530,8 +532,10 @@
             if(canPrint){a.append(button(d.status==="sold"?"Print docket":"Preview / print draft",()=>print(d)));for(const receipt of d.payments||[])a.append(button("Receipt "+money(receipt.amount),()=>print(d,receipt)));}
             if(accountsView&&rs.accounts&&d.status==="pending"&&!completed){
               if(d.paid<d.pricing.net)a.append(button("Receive payment",async()=>{
-                const outstanding=d.pricing.net-d.paid;
+                const financeReceived=(d.payments||[]).filter(x=>x.mode==="Finance DD").reduce((n,x)=>n+x.amount,0),financeDue=d.settlement?.finance??Math.max(0,(d.pricing.mode==="Finance"?d.pricing.dd||0:0)-financeReceived),customerDue=d.settlement?.customer??Math.max(0,d.pricing.net-(d.pricing.mode==="Finance"?d.pricing.dd||0:0)-d.paid+financeReceived);
+                let outstanding=customerDue;
                 const dialog=el("dialog",null,"sale-payment"),amount=input("number",""),method=select(["Cash","UPI","Bank Transfer","Cheque","Card","Finance DD","Other"].map(x=>[x,x])),reference=input(),paymentRequestId=crypto.randomUUID(),msg=el("p");
+                if(!customerDue&&financeDue)method.value="Finance DD";
                 const options=(await api("/master-options")).rows.filter(r=>r.kind==="payment"),receiving=select([["","Select receiving account"]]);
                 const refreshReceiving=()=>{receiving.replaceChildren(new Option("Select receiving account",""));for(const r of options.filter(r=>({UPI:"Bank","Bank Transfer":"Bank",Cheque:"Bank",Card:"Credit Card","Finance DD":"Bank",Other:"Custom"}[r.mode]||r.mode)===({UPI:"Bank","Bank Transfer":"Bank",Cheque:"Bank",Card:"Credit Card","Finance DD":"Bank",Other:"Custom"}[method.value]||method.value)))receiving.add(new Option(r.name,r._id));receiving.required=receiving.options.length>1;receiving.parentElement.hidden=!receiving.required;};
                 amount.required=true;amount.min="0.01";amount.max=(outstanding/100).toFixed(2);amount.step="0.01";amount.placeholder="Enter actual amount received";
@@ -549,15 +553,16 @@
                 });
                 submit.classList.replace("secondary","primary");submit.disabled=true;
                 amount.addEventListener("input",()=>{const raw=amount.value.trim(),n=Math.round(Number(raw)*100);const valid=/^\d+(?:\.\d{1,2})?$/.test(raw)&&Number.isSafeInteger(n)&&n>0&&n<=outstanding;submit.disabled=!valid||busy;msg.textContent=valid?"Balance after this payment: "+money(outstanding-n):"Enter the actual amount received.";});
-                const footer=el("div",null,"sale-dialog-actions");footer.append(close,submit);msg.className="status";dialog.append(el("h3","Receive payment — "+d.customerCode),el("p","Outstanding: "+money(outstanding),"sale-summary"),field("Actual amount received (₹)",amount),field("Mode",method),field("Receiving account",receiving),field("Reference / remarks (optional)",reference),msg,footer);method.onchange=refreshReceiving;refreshReceiving();document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();amount.focus();
+                const balanceLabel=el("p","","sale-summary");
+                const footer=el("div",null,"sale-dialog-actions");footer.append(close,submit);msg.className="status";dialog.append(el("h3","Receive payment — "+d.customerCode),balanceLabel,field("Actual amount received (₹)",amount),field("Mode",method),field("Receiving account",receiving),field("Reference / remarks (optional)",reference),msg,footer);method.onchange=()=>{outstanding=method.value==="Finance DD"?financeDue:customerDue;balanceLabel.textContent=(method.value==="Finance DD"?"Financier disbursement pending: ":"Customer down payment outstanding: ")+money(outstanding);amount.max=(outstanding/100).toFixed(2);amount.value="";amount.dispatchEvent(new Event("input"));refreshReceiving();};method.onchange();document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();amount.focus();
               }));else if(d.paid===d.pricing.net&&Array.isArray(d.payments)&&d.payments.reduce((sum,p)=>sum+p.amount,0)===d.pricing.net)a.append(button("Close sale",async()=>{if(confirm("Confirm fully settled sale?")){try{await api("/dockets/"+d._id+"/close","POST",{});await loadRows(p);}catch(e){alert(e.message);}}}));else a.append(el("span","Payment ledger mismatch — contact support."));
             }
             if(!a.childNodes.length)a.append(el("span","View only"));return a;
           };
-          const headers=["Customer ID","Customer","Model","Status",completed?"Completed on":"Created on","ORP","Discount","Final price","Finance DD","Down payment","Finance charges (info)","Paid","Balance",completed?"Closed by":"Sales executive","Actions"];
+          const headers=["Customer ID","Customer","Model","Status",completed?"Completed on":"Created on","ORP","Discount","Final price","Finance DD","Down payment","Finance charges (info)","Paid","Customer balance",completed?"Closed by":"Sales executive","Actions"];
           host.replaceChildren(totalsBlock(data.summary,data.total));
           if(completed&&canPrint)host.append(button("Print report page",()=>printReport(data.dockets,data.summary,data.total,(from.value||"All dates")+" — "+(to.value||"Present"))));
-          host.dataset.ndcDateFilters=dateFields.hidden?"on":"off";host.dataset.ndcRowOffset=String(p*50);host.append(table(headers,data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,statusLabel(d.status),dateText(completed?d.closedAt:d.createdAt),money(d.pricing.orp??d.pricing.net),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),money(d.pricing.net-d.paid),completed?d.closedBy:d.createdBy,actions(d)])));
+          host.dataset.ndcDateFilters=dateFields.hidden?"on":"off";host.dataset.ndcRowOffset=String(p*50);host.append(table(headers,data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,statusLabel(d.status),dateText(completed?d.closedAt:d.createdAt),money(d.pricing.orp??d.pricing.net),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),money(d.settlement?.customer??(d.pricing.net-d.paid)),completed?d.closedBy:d.createdBy,actions(d)])));
           if(!data.dockets.length)host.append(el("p","No matching dockets."));
           const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>loadRows(p-1)),next=button("Next",()=>loadRows(p+1));prev.disabled=p===0;next.disabled=(p+1)*50>=data.total;pager.append(prev,el("span","Page "+(p+1)+" · "+data.total+" records"),next);host.append(pager);
         }catch(e){if(seq===sequence&&requestId===latest)host.replaceChildren(el("p",e.message),button("Retry",()=>loadRows(p,recover)));}
