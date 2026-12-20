@@ -399,7 +399,20 @@
     let limitsLoaded = false;
     let roleCounts = {}, roleLimits = {}, creating = false;
     const canCreate = () => { const profession = form.elements.profession.value;const role=profession==="TR Operator"?"TR Operator":"Sales Executive"; return limitsLoaded && !creating && professions.has(profession) && roleCounts[role] < roleLimits[role]; };
-    const syncCreate = () => { createButton.disabled = !canCreate(); };
+    const createHint=document.createElement("p");
+    createHint.setAttribute("role","status");
+    createHint.setAttribute("aria-live","polite");
+    createHint.style.cssText="margin:8px 0;color:#d4af37;font-size:13px;line-height:1.5";
+    createButton.after(createHint);
+    const syncCreate = () => {
+      const profession=form.elements.profession.value;
+      const role=profession==="TR Operator"?"TR Operator":"Sales Executive";
+      const reason=creating?"Creating employee…":!limitsLoaded?"Employee limits are loading or unavailable. Refresh the dashboard to retry.":!professions.has(profession)?"Select an employee profession above to enable Create employee.":roleCounts[role]>=roleLimits[role]?(role==="TR Operator"?"TR Operator":"Other profession")+" ID limit reached ("+roleCounts[role]+" / "+roleLimits[role]+"). Disable an unused ID or increase your allowance.":"";
+      createButton.disabled=!canCreate();
+      createButton.title=reason;
+      createHint.textContent=reason;
+      createHint.hidden=!reason;
+    };
     form.elements.profession.addEventListener("change", syncCreate);
     let branchOptions = [];
     const branchList=root.querySelector("[data-branch-list]");
@@ -425,10 +438,10 @@
       if(!branchOptions.length){const empty=document.createElement("div");empty.className="ndc-branch-empty";empty.textContent="No branches added yet.";branchList.append(empty);}
     };
     branchCreate.onclick=async()=>{const name=branchName.value.trim();if(!name)return;branchCreate.disabled=true;try{await api("/api/panel/cloud-sub-user-branches",{method:"POST",body:JSON.stringify({name})});branchName.value="";status.textContent="Branch added.";await refresh();}catch(e){status.textContent=e.message;}finally{branchCreate.disabled=false;}};
-    createButton.disabled = true;
+    syncCreate();
     const refresh = async () => {
       limitsLoaded = false;
-      createButton.disabled = true;
+      syncCreate();
       try {
         const [data,branchResponse,activityResponse]=await Promise.all([
           api("/api/panel/cloud-sub-users"),
@@ -518,7 +531,7 @@
         if(!data.employees.length)list.textContent="No employee IDs yet.";
       }catch(error){
         limitsLoaded = false;
-        createButton.disabled = true;
+        syncCreate();
         quota.textContent = "Other profession user limit unavailable.";
         trQuota.textContent = "TR Operator limit unavailable.";
         status.textContent = /\b404\b/.test(error.message) ? "Sales executive API unavailable (404). Please contact support or try again after the server update." : error.message;
