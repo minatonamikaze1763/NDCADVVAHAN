@@ -427,6 +427,7 @@
   let inventoryWorkspace = null;
   let dealerSales=null;
   let businessAccounts=null;
+  let accountantLandingRequested=false;
   const accountRole=p=>String(p?.profession||"").trim().toLowerCase();
   const accountingRoles=new Set(["accountant","accounts manager","general manager","gm","managing director","md"]);
   const accountantOnly=p=>!!p?.isSubUser&&["accountant","accounts manager"].includes(accountRole(p));
@@ -466,6 +467,7 @@
   }
   async function showAccounting(section="home"){
     if(!canAccessAccounting(apkProfile))return;
+    if(accountantOnly(apkProfile))accountantLandingRequested=true;
     const sequence=++navSequence;
     if(!await ensureActiveSession()||sequence!==navSequence)return;
     if(!window.NdcBusinessAccounts?.create){void workspaceDialog("Accounting workspace is unavailable. Reload the page.",{title:"Accounting"});return;}
@@ -886,8 +888,16 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy"); if ($("desktopHomeTab")) $("desktopHomeTab").hidden = true; desktopNav(""); dealerSales?.dispose();dealerSales=null;businessAccounts?.reset();businessAccounts?.root.remove();businessAccounts=null;inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopReportsTab")) $("desktopReportsTab").hidden=true; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
-  function showApp() { if ($("desktopHomeTab")) $("desktopHomeTab").hidden = false; desktopNav(apkTab); if ($("desktopReportsTab")) $("desktopReportsTab").hidden=false; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = false; apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate(); if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else if(apkProfile)void apkRefreshStatistics(); }
+  function showLogin() { ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy"); if ($("desktopHomeTab")) $("desktopHomeTab").hidden = true; desktopNav(""); dealerSales?.dispose();dealerSales=null;accountantLandingRequested=false;businessAccounts?.reset();businessAccounts?.root.remove();businessAccounts=null;inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopReportsTab")) $("desktopReportsTab").hidden=true; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showApp() { if ($("desktopHomeTab")) $("desktopHomeTab").hidden = false; desktopNav(apkTab); if ($("desktopReportsTab")) $("desktopReportsTab").hidden=false; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = false; apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate();
+    if(accountantOnly(apkProfile)){
+      if(!accountantLandingRequested){
+        accountantLandingRequested=true;
+        queueMicrotask(()=>{if(token&&accountantOnly(apkProfile)&&!$("appView").hidden)void showAccounting("home");});
+      }
+    }else if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();
+    else if(apkProfile)void apkRefreshStatistics();
+  }
   let configuredManufacturer = "";
   const branchSelect=document.createElement("select");branchSelect.id="customerBranchId";const branchLabel=document.createElement("label");branchLabel.textContent="Branch";branchLabel.append(branchSelect);branchSelect.add(new Option("HO",""));branchLabel.className="customer-field full";branchLabel.htmlFor="customerBranchId";$("ndcSmartScanCustomerHost").after(branchLabel);
   const customerAccessories=window.NdcAccessories?.customerPicker({request,branchSelect,host:$("customerForm")});
@@ -1047,7 +1057,7 @@
       if (!saveSessionExpiry(data.sessionExpiresAt)) return expireSession();
       showApp();
       setSessionBarrier(false);
-      await Promise.all([
+      if(!accountantOnly(apkProfile))await Promise.all([
         searchCustomers(""),
         loadSettings().catch(error => status($("settingsStatus"), error.message, "error"))
       ]);
@@ -1130,7 +1140,7 @@
         if (!saveSessionExpiry(data.expiresAt)) throw new Error("The server did not return a valid 24-hour session expiry.");
         saveRememberedAccount(username);
         setWelcomeBack(data.user?.username || username); $("password").value = ""; showApp();
-        await Promise.all([
+        if(!accountantOnly(apkProfile))await Promise.all([
           searchCustomers(""),
           loadSettings().catch(error => status($("settingsStatus"), error.message, "error"))
         ]);
