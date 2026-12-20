@@ -290,3 +290,11 @@ body:has(.sale-workspace:not([hidden])) .workspace-use-section,body:has(.sale-wo
 @media(max-width:1100px){#appView .sale-themed .sale-history-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.sale-themed .sale-history-filter-actions{grid-column:1/-1;justify-content:flex-end}}
 @media(max-width:680px){.sale-themed .sale-history-results .sale-data-table td[data-label="Charge breakdown"]{min-width:0;max-width:none}.sale-themed .sale-history-summary{align-items:flex-start}}
 @media(max-width:420px){#appView .sale-themed .sale-history-filters{grid-template-columns:1fr}}
+
+/* Dealership masters use the shared workspace design system. */
+#appView .sale-themed[data-sale-view="masters"] .sale-settings-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0}
+#appView .sale-themed[data-sale-view="masters"] .sale-settings-card{min-width:0;min-height:64px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font:650 .86rem/1.35 "DM Sans",system-ui,sans-serif;box-shadow:none}
+#appView .sale-themed[data-sale-view="masters"] .sale-settings-card[aria-pressed="true"]{color:var(--gold2);border-color:var(--gold);background:var(--panel2);box-shadow:inset 0 -2px var(--gold)}
+.sale-themed[data-sale-view="masters"] .sale-settings-content{display:grid;gap:16px;min-width:0}
+.sale-themed[data-sale-view="masters"] .sale-editor{margin:0;min-width:0;gap:14px}
+@media(max-width:900px){#appView .sale-themed[data-sale-view="masters"] .sale-settings-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
