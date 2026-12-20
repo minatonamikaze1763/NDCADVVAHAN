@@ -70,7 +70,14 @@
       }else if(p.advance>0){
         const advance=section("Cash advance");line(advance,"Declared advance (subject to receipt)",money(p.advance));
       }
-      const settlement=section("Payment status");line(settlement,"Actually received",money(record.paid));line(settlement,"Outstanding",money(Math.max(0,(p.net||0)-(record.paid||0))));
+      const settlement=section("Payment status"),received=record.paid||0,outstanding=Math.max(0,(p.net||0)-received);
+      // Declared advances are planning amounts until Accounts records a receipt.
+      // Once receipts exist, use the actual ledger only so the advance is never deducted twice.
+      if(record.customerId&&(preview||record.status==="pending")&&received===0&&p.advance>0){
+        line(settlement,"Expected outstanding after declared advance",money(Math.max(0,outstanding-p.advance)));
+      }
+      line(settlement,"Actually received",money(received));
+      line(settlement,record.customerId&&p.advance>0?"Accounts outstanding (receipts only)":"Outstanding",money(outstanding));
       if(record.payments?.length){const receipts=section("Recorded receipts");for(const entry of record.payments)line(receipts,(entry.mode||"Payment")+" · "+(entry.id||""),money(entry.amount));}
       if(d.bankDetails)add(section("Dealer bank details"),"p",d.bankDetails,"docket-note");
       if(d.terms)add(section("Terms and conditions"),"p",d.terms,"docket-note");
@@ -98,7 +105,7 @@
         const orp=m.charges.filter(c=>includedCharge(c,payload.selected,mode.value)).reduce((s,c)=>s+c.amount,0);
         return {payload,master:m,orp,...saleAmounts(orp,mode.value,payload)};
       }
-      function update(){dd.disabled=lockModel||mode.value==="Cash";charges.disabled=dd.disabled;fin.disabled=lockModel||dd.disabled;try{const r=read();summary.textContent=r.payload.mode==="Finance"?"ORP "+money(r.orp)+" · Final "+money(r.net)+" · Down payment "+money(r.down)+" · After advance "+money(r.down-r.advance):"Cash ORP "+money(r.orp)+" · Final sale price "+money(r.net)+(r.advance?" · Declared advance "+money(r.advance):"");onChange(r);}catch(e){summary.textContent=e.message;}}
+      function update(){dd.disabled=lockModel||mode.value==="Cash";charges.disabled=dd.disabled;fin.disabled=lockModel||dd.disabled;try{const r=read();summary.textContent=r.payload.mode==="Finance"?"ORP "+money(r.orp)+" · Final "+money(r.net)+" · Down payment "+money(r.down)+" · After advance "+money(r.down-r.advance):"Cash ORP "+money(r.orp)+" · Final sale price "+money(r.net)+(r.advance?" · Declared advance "+money(r.advance)+" · After declared advance "+money(r.net-r.advance):"");onChange(r);}catch(e){summary.textContent=e.message;}}
       function render(){checks.replaceChildren();selected=[];for(const c of current()?.charges||[]){const required=mandatoryCharge(c)||financeOnlyCharge(c),control=input("checkbox");control.checked=required||(initialSelected?initialSelected.includes(c.id):!quotation||quotation.pricing.charges.some(x=>x.id===c.id));control.disabled=required;selected.push({id:c.id,control,required});const label=required?el("div",c.label+" — "+money(c.amount)+(financeOnlyCharge(c)?" (finance only)":" (required)"),"sale-check"):field(c.label+" — "+money(c.amount),control);label.className="sale-check";checks.append(label);control.onchange=update;}update();}
       function setSelection(ids,paymentMode){if(paymentMode)mode.value=paymentMode;for(const x of selected)x.control.checked=x.required||ids.includes(x.id);update();}
       for(const n of [mode,dd,discount,charges,advance,fin])n.oninput=update;
