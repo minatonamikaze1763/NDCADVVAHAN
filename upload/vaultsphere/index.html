@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard | VaultSphere</title>
+  <meta name="description" content="Manage personal and business finances with VaultSphere by Next Dimension Customs. Track income, expenses, multiple ledgers, transfers and financial reports." />
+  <meta name="author" content="Next Dimension Customs" />
+  <meta name="theme-color" content="#080808" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://vaultsphere.nextdimensioncustoms.in/" />
+  <meta property="og:site_name" content="VaultSphere" />
+  <meta property="og:title" content="Dashboard | VaultSphere" />
+  <meta property="og:description" content="Manage personal and business finances with VaultSphere by Next Dimension Customs. Track income, expenses, multiple ledgers, transfers and financial reports." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://vaultsphere.nextdimensioncustoms.in/" />
+  <meta property="og:image" content="https://vaultsphere.nextdimensioncustoms.in/logo.png" />
+  <meta property="og:image:alt" content="VaultSphere logo" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Dashboard | VaultSphere" />
+  <meta name="twitter:description" content="Manage personal and business finances with VaultSphere by Next Dimension Customs. Track income, expenses, multiple ledgers, transfers and financial reports." />
+  <meta name="twitter:image" content="https://vaultsphere.nextdimensioncustoms.in/logo.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="logo.png?v=20261207-vaultsphere" />
+  <link rel="apple-touch-icon" href="logo.png?v=20261207-vaultsphere" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+  
+  
+  
+  
+  
+  <!-- Add in your <head> -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  
+  <!-- Add JSZip and FileSaver -->
+  
+  
+  
+  
+  
+  
+  
+  
+  <link rel="stylesheet" href="styles/style.css?v=20261216-recovery2">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="scripts/cloud.js?v=20261216-report-recovery3" defer></script>
+  <script src="scripts/ledger-view.js?v=20261216-projected-bank-ledgers"></script>
+  <script src="scripts/report-preview.js?v=20261216-recovery2"></script>
+  <script src="scripts/dialogs.js?v=20261207-receipt2"></script>
+  <script src="vendor/qrcode-generator.js?v=20261207-receipt2"></script>
+  <script src="vendor/receipt-fonts.js?v=20261207-receipt2"></script>
+  <script src="scripts/transaction-receipt.js?v=20261208-compact-a4"></script>
+  <script src="scripts/account-masters.js?v=20261216-recovery2"></script>
+  <style>[hidden] { display:none !important; }</style>
+<link rel="stylesheet" href="styles/attachments.css?v=20261208-documents"><style>
+#homeLedgerAudit{margin:22px 0;display:grid;gap:16px;min-width:0}
+#homeLedgerAudit .audit-card{min-width:0;margin:0}
+#homeLedgerAudit .audit-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0}
+#homeLedgerAudit .audit-row span{overflow-wrap:anywhere}
+#homeLedgerAudit .audit-track{display:flex;height:12px;border-radius:8px;overflow:hidden;background:rgba(128,128,128,.22);margin:10px 0}
+#homeLedgerAudit .audit-track span{display:block;height:100%}
+#homeLedgerAudit .audit-note{font-size:.88rem;opacity:.8;margin:8px 0}
+#homeLedgerAudit .audit-ok{color:#62c58a;font-weight:600}
+#homeLedgerAudit .audit-warn{color:#ffb45c;font-weight:600}
+#homeLedgerAudit .audit-total{border-top:1px solid var(--border-color,#555);padding-top:12px;margin-top:16px}
+#homeLedgerAudit .audit-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+#homeLedgerAudit .audit-summary{padding:22px;border:1px solid var(--line-strong,#514735);border-radius:14px}
+#homeLedgerAudit .ledger-summary-header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 18px;padding:0;position:static;top:auto;border:0;background:transparent;z-index:auto}
+#homeLedgerAudit .audit-title{display:flex;align-items:center;gap:12px;min-width:0;margin:0;padding:0;text-align:left;justify-content:flex-start}
+#homeLedgerAudit .audit-title h2{margin:0;padding:0;text-align:left;font-size:1.2rem}
+#homeLedgerAudit .audit-eyebrow{display:block;color:var(--gold2,#d8b66e);font-size:.68rem;font-weight:700;letter-spacing:.12em;margin-bottom:4px}
+#homeLedgerAudit .audit-symbol{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:10px;background:var(--panel3,#2c261b);color:var(--gold2,#d8b66e);border:1px solid var(--line,#4c4130);font-size:1.2rem}
+#homeLedgerAudit .audit-badge{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:8px;border:1px solid currentColor;font-size:.8rem;font-weight:700}
+#homeLedgerAudit .audit-badge.audit-ok{background:rgba(45,170,100,.11)}
+#homeLedgerAudit .audit-badge.audit-warn{background:rgba(220,140,40,.12)}
+#homeLedgerAudit .audit-context{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+#homeLedgerAudit .audit-context span{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;background:var(--panel2,#181818);border:1px solid var(--line,#363636);border-radius:7px;color:var(--muted,#aaa69c);font-size:.82rem;overflow-wrap:anywhere}
+#homeLedgerAudit .audit-context i{color:var(--gold2,#d8b66e)}
+#homeLedgerAudit .audit-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#homeLedgerAudit .audit-metric{position:relative;min-width:0;padding:16px;background:var(--panel2,#181818);border:1px solid var(--line,#363636);border-radius:10px}
+#homeLedgerAudit .audit-metric .audit-symbol{width:34px;height:34px;font-size:.95rem;margin-bottom:12px}
+#homeLedgerAudit .audit-metric strong{display:block;font-size:clamp(1.08rem,2.2vw,1.65rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin-top:6px;line-height:1.2}
+#homeLedgerAudit .audit-metric-label{display:block;color:var(--gold2,#d8b66e);font-size:.78rem;line-height:1.4}
+#homeLedgerAudit .audit-footer{display:flex;align-items:flex-start;gap:8px;margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line,#363636);color:var(--muted,#aaa69c);font-size:.78rem;line-height:1.5}
+@media(max-width:1050px){#homeLedgerAudit .audit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){#homeLedgerAudit .audit-summary{padding:14px}#homeLedgerAudit .audit-metrics{gap:8px}#homeLedgerAudit .audit-metric{padding:10px}#homeLedgerAudit .audit-metric strong{font-size:1.05rem}}
+</style><link rel="stylesheet" href="styles/insights.css?v=20261208-shared">
+</head>
+
+<body data-vault-layout="dashboard">
+<header class="vault-shell">
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <div class="vault-shell-inner">
+    <a class="vault-brand" href="index.html" aria-label="VaultSphere home">
+      <span class="vault-brand-mark" aria-hidden="true"><img src="logo.png?v=0a9af5732321" alt="" width="38" height="38"></span>
+      <span class="vault-brand-copy"><strong>VaultSphere</strong><small>NEXT DIMENSION CUSTOMS</small></span>
+    </a>
+    <div class="vault-shell-actions">
+      <span class="vault-cloud-label">NDC Cloud</span>
+      <button type="button" class="sign-out" onclick="VaultCloud.logout()"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sign out</button>
+      <button type="button" id="hamburger" class="hamburger" aria-label="Open navigation" aria-expanded="false" aria-controls="vaultNavigation"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+    </div>
+    <nav id="vaultNavigation" class="vault-navigation" aria-label="Main navigation">
+      <ul class="nav-links" id="navLinks"><li><a href="index.html" class="active" aria-current="page"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Home</span></a></li><li><a href="Routes/accounts.html"><i class="fa-solid fa-address-book" aria-hidden="true"></i><span>Accounts</span></a></li><li><a href="Routes/masters.html"><i class="fa-solid fa-sitemap" aria-hidden="true"></i><span>Masters</span></a></li><li><a href="Routes/transfer.html"><i class="fa-solid fa-right-left" aria-hidden="true"></i><span>Transfers</span></a></li><li><a href="Routes/reports.html"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Reports</span></a></li><li><a href="Routes/settings.html"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>Settings</span></a></li><li><a href="Routes/docs.html"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Help</span></a></li></ul>
+    </nav>
+  </div>
+</header>
+<main class="vault-main dashboard-page" id="workspace" tabindex="-1">
+<header class="page-header"><div><p class="page-eyebrow">FINANCE WORKSPACE</p><h1>Dashboard</h1></div></header>
+<section id="dashboardProfile" class="dashboard-profile" aria-label="Account profile" hidden>
+  <div class="dashboard-profile-header">
+    <div id="dashboardProfileAvatar" class="dashboard-profile-avatar" aria-hidden="true"><i class="fa-solid fa-user"></i></div>
+    <div class="dashboard-profile-identity">
+      <div id="dashboardProfileType" class="dashboard-profile-type">Account profile</div>
+      <h2 id="dashboardProfileName"></h2>
+      <p id="dashboardProfileSubtitle" class="dashboard-profile-subtitle" hidden></p>
+    </div>
+    <a class="dashboard-profile-edit" href="Routes/settings.html#profileForm"><i class="fa-solid fa-user-pen" aria-hidden="true"></i><span id="dashboardProfileAction">Edit profile</span></a>
+  </div>
+  <dl id="dashboardProfileFields" class="dashboard-profile-fields" hidden></dl>
+</section>
+
+  
+  
+  
+  <button id="scrollTopBtn" class="scroll-top-btn hide" aria-label="Go to transaction form" onclick="focusInput()">
+    <i class="fa-solid fa-plus"></i>
+  </button>
+  <div class="overview-grid"><div class="summary-container">
+    
+    <h2>Balance summary</h2><p class="ledger-selection-hint">Cash/bank movements, including accounting receipts and payments. For business revenue and expenses, use Accounting → Profit & loss.</p>
+    <div id="summarySection" class="summary-grid">
+      <div class="summary-box income-summary"><span>Opening Balance</span><strong class="metric-value">₹ <span id="openingBalance">0.00</span></strong></div>
+      <div class="summary-box income-summary"><span>Total credits / money in</span><strong class="metric-value">₹ <span id="totalIncome">0.00</span></strong></div>
+      <div class="summary-box expense-summary"><span>Total debits / money out</span><strong class="metric-value">₹ <span id="totalExpense">0.00</span></strong></div>
+      <div class="summary-box balance-summary"><span>Final Balance</span><strong class="metric-value">₹ <span id="finalBalance">0.00</span></strong></div>
+    </div></div><div class="wealth-light-section card">
+    <h2>Financial health</h2>
+    <div class="wealth-status"><div id="wealthLight" class="wealth-light"></div><p id="wealthTitle"></p></div>
+    <div class="summary" id="balance">Balance : 0.00</div>
+  </div></div>
+<div class="entry-grid"><div class="entry-section white-card"><h2>Ledger selection</h2>
+    <div class="form-row">
+      <label for="ledgerSelect">Selected ledger</label>
+      <select id="ledgerSelect" disabled><option value="">Select ledger</option></select>
+    </div>
+    <p id="noLedgerMessage" class="ledger-selection-hint" hidden>No ledgers available. Create a ledger in <a href="Routes/masters.html#ledgerManagement">Masters</a> before posting transactions.</p>
+    <p class="ledger-selection-hint"><a href="Routes/masters.html#ledgerManagement">Manage ledgers in Masters <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></p>
+  </div>
+  <form id="entryForm">
+    <h2>Add transaction</h2>
+    <div class="account-container"><label for="txnBranch">Branch</label><select id="txnBranch" style="margin-bottom:12px"><option>HO</option></select><label for="account">Account</label><input style="margin-bottom:10px" id="accountSearch" type="search" autocomplete="off" placeholder="Search master, account, customer ID…" aria-label="Search accounts">
+      <select id="account" required>
+        <option value="Select Account">Select Account</option>
+      </select>
+    </div>
+    <div class="inputs-container">
+      
+      <div><label for="date">Date</label><input type="date" id="date" required /></div>
+      <div><label for="desc">Description</label><input type="text" id="desc" placeholder="Enter description" required /></div>
+      <div><label for="amount">Amount</label><input type="number" id="amount" placeholder="0.00" step="0.1" min="0.1" required /></div>
+      <div><label for="type">Type</label><select id="type">
+        <option value="income">Credit</option>
+        <option value="expense">Debit</option>
+      </select></div>
+    </div>
+    
+    <details class="txn-reference-panel" id="txn-reference-panel"><summary><i class="fa-solid fa-paperclip" aria-hidden="true"></i><span>Transaction references &amp; attachments<small>Optional payment details and supporting documents</small></span></summary><div class="txn-reference-content"><h3>Payment references</h3><div class="txn-reference-grid"><div><label for="txn-upi">UPI transaction ID</label><input id="txn-upi" maxlength="120" placeholder="UPI reference"></div><div><label for="txn-utr">Bank UTR</label><input id="txn-utr" maxlength="120" placeholder="Bank reference"></div><div><label for="txn-ref">Custom reference</label><input id="txn-ref" maxlength="120" placeholder="Internal reference"></div><div><label for="txn-tags">Tags (comma separated)</label><input id="txn-tags" maxlength="500" placeholder="e.g. Hosting, NDC"></div></div><h3>Supporting documents</h3><div class="txn-attachments-grid"><div><input type="file" id="txn-proof" accept="image/png,image/jpeg,image/webp,application/pdf" aria-label="Payment proof"></div><div><input type="file" id="txn-bill" accept="image/png,image/jpeg,image/webp,application/pdf" aria-label="Bill"></div><div><input type="file" id="txn-invoice" accept="image/png,image/jpeg,image/webp,application/pdf" aria-label="Invoice"></div></div><p class="ledger-selection-hint">PNG, JPEG and WebP images are automatically compressed when needed. PDFs must be 120 KB or smaller. Saved attachments are kept unless replaced.</p></div></details><div class="form-actions"><button class="submit" type="submit" disabled><span class="btn-text"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add entry</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button>
+    <button id="clearEntryBtn" type="button" onclick="clearEntry()" class=" delete-btn">Clear Entry</button></div>
+  </form></div>
+  
+  <!-- Wealth Light Section -->
+  
+  
+  
+  <!-- Filter Section -->
+  <div id="filterSection" class="filter-section">
+    <h2>Filter transactions</h2><div class="filter-grid">
+    
+    <div class="filter-row"><label for="searchDesc">Search</label>
+      <input type="text" id="searchDesc" placeholder="Search description or transaction ID" oninput="applyFilters()" />
+    </div>
+    
+    <div class="filter-row"><label for="filterType">Transaction type</label>
+      <select id="filterType" onchange="applyFilters()">
+        <option value="">All Types</option>
+        <option value="income">Income</option>
+        <option value="expense">Expense</option>
+      </select>
+    </div>
+    <div class="filter-row"><label for="filter-accounts">Account</label>
+      <select id="filter-accounts" onchange="applyFilters()">
+        <option value="">All</option>
+      </select>
+    </div>
+    
+    <div class="filter-row"><label>Amount range</label>
+      <input type="number" aria-label="Minimum amount" id="minAmount" placeholder="Min Amount" step="0.01" oninput="applyFilters()" />
+      <input type="number" aria-label="Maximum amount" id="maxAmount" placeholder="Max Amount" step="0.01" oninput="applyFilters()" />
+    </div>
+    
+    <!--     <div class="filter-row date-labels">
+  <label for="startDate">From Date</label>
+  <label for="endDate">To Date</label>
+</div>
+
+<div class="filter-row">
+  <input type="date" id="startDate" onchange="applyFilters()" />
+  <input type="date" id="endDate" onchange="applyFilters()" />
+</div>
+ -->
+    <div class="filter-row">
+      <label for="dateRange"><b>Date Range</b></label>
+      <select id="dateRange" onchange="handleDateRangeChange()" class="filter-input">
+        <option value="custom">Custom</option>
+        <option value="today">Today</option>
+        <option value="yesterday">Yesterday</option>
+        <option value="thisWeek">Current Week</option>
+        <option value="prevWeek">Previous Week</option>
+        <option value="thisMonth" selected>Current Month</option>
+        <option value="prevMonth">Previous Month</option>
+        <option value="thisQuarter">Current Quarter</option>
+        <option value="prevQuarter">Previous Quarter</option>
+        <option value="thisHalfYear">Current Half Year</option>
+        <option value="prevHalfYear">Previous Half Year</option>
+        <option value="thisFY">Current Financial Year</option>
+        <option value="prevFY">Previous Financial Year</option>
+        <option value="thisCY">Current Calendar Year</option>
+        <option value="prevCY">Previous Calendar Year</option>
+        <option value="tillDate">Till Date</option>
+      </select>
+    </div>
+    
+    </div>
+<!-- Wrap custom date fields -->
+    <div id="customDateFields" style="display:none;">
+      <div class="filter-row date-labels">
+        <label for="startDate">From Date</label>
+        <label for="endDate">To Date</label>
+      </div>
+      
+      <div class="filter-row">
+        <input type="date" id="startDate" onchange="applyFilters()" />
+        <input type="date" id="endDate" onchange="applyFilters()" />
+      </div>
+    </div>
+    <div class="filter-row" style="margin-top:12px;">
+      <button onclick="clearFilters()"><i class="fa-solid fa-circle-xmark"></i> Clear Filters</button>
+    </div>
+  </div>
+  <section class="table-panel"><div class="section-header"><div><h2>Transactions</h2><p>Review the entries in your selected ledger.</p></div><div class="changes-container">
+    <button onclick="undoChange()"><i class="fa-solid fa-undo"></i> Undo Last Action</button>
+    <button onclick="redoChange()"><i class="fa-solid fa-redo"></i> Redo Last Action</button>
+    <button type="button" id="exportLedgerTransactions"><i class="fa-solid fa-file-csv"></i> Export transactions (CSV)</button>
+  </div></div>
+  <div class="table-wrapper">
+    <table id="ledgerTransactionTable">
+      <thead>
+        <tr>
+          <th>Sl.No</th>
+          <th class="transaction-id">Transaction ID</th>
+          <th>Date <span class="sort-indicator" data-col="date">⇅</span></th>
+          <th>Account <span class="sort-indicator" data-col="account">⇅</span></th>
+          <th>Branch</th><th>Description <span class="sort-indicator" data-col="description">⇅</span></th>
+          <th>Type <span class="sort-indicator" data-col="type">⇅</span></th>
+          <th>Debit <span class="sort-indicator" data-col="debit">⇅</span></th>
+          <th>Credit <span class="sort-indicator" data-col="credit">⇅</span></th>
+          <th>Closing Balance <span class="sort-indicator" data-col="balance">⇅</span></th>
+          <th>UPI transaction ID</th>
+          <th>Bank UTR</th>
+          <th>Custom reference</th>
+          <th data-export-ignore>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table></div></section>
+<section id="homeLedgerAudit" aria-label="Ledger audit and analysis" hidden></section>
+<!-- Smart Plan Section -->
+  <div id="planSection" class="plan-section card">
+    Smart plan will be shown here when balance < <span id="planLimit" class="highlight">
+      800
+      </span>
+      (you can modify in settings)
+  </div>
+<!-- Budget Plan Section -->
+<div id="budgetPlan" class="card hidden">
+  <h2 class="">Monthly Budget</h2>
+    <div id="budgetSummary" class="summary-grid">
+      <div class="summary-box income-summary"> Expenses:  <span id="budgetExpenses">0.00</span></div>
+      <div class="summary-box expense-summary">Monthly Budget:  <span id="budgetLimit">0.00</span></div>
+      <div class="summary-box balance-summary">Difference:  <span id="budgetRemaining">0.00</span></div>
+    </div>
+  <p id="budgetStatus"></p>
+</div>
+  <div class="period-analytics">
+  <section id="reportsSection" class="report-table-section">
+    <h2>Basic reports</h2><p class="analytics-note">Averages per recorded day, month or year.</p>
+    <div id="reportsOutput" class="analytics-grid"></div>
+  </section>
+  <section id="advancedReports" class="report-table-section">
+    <h2>Advanced reports</h2><p class="analytics-note">Top transactions, frequently used accounts and repeated transaction patterns.</p>
+    <div class="analytics-grid">
+      <div class="analytics-tile"><h3>Top 5 incomes</h3><div id="topIncomesList"></div></div>
+      <div class="analytics-tile"><h3>Top 5 expenses</h3><div id="topExpensesList"></div></div>
+      <div class="analytics-tile"><h3>Frequent transactions</h3><div id="frequentList"></div></div>
+      <div class="analytics-tile"><h3>Recurring transactions</h3><div id="recurringList"></div></div>
+    </div>
+  </section>
+  </div>
+  <!--       <section class="card">
+  <h2><i class="fa-solid fa-clock"></i> Upcoming Expected Transactions</h2>
+  <div class="report-section" id="upcomingSection">
+    <ul id="upcomingList"></ul>
+  </div>
+</section>
+
+     -->
+  <h2>Visual insights</h2>
+  <div id="chartContainer" class="chart-container">
+    
+    <div class="chart-card" id="pieChart-container">
+      <canvas id="pieChart"></canvas>
+      
+    </div>
+    
+    <div class="chart-card" id="barChart-container">
+      <canvas id="barChart"></canvas>
+      
+    </div>
+    
+    <div class="chart-card" id="lineChart-container">
+      <canvas id="lineChart"></canvas>
+      
+    </div>
+    
+  </div>
+  <div class="period-analytics">
+  <section class="report-table-section special-insights">
+    <h2>Special insights</h2><p class="analytics-note">Highest transactions, recorded days without debits, and debit-to-credit ratio.</p>
+    <div class="analytics-grid">
+      <div class="analytics-tile"><h3>Highest income</h3><div id="highestIncome"></div></div>
+      <div class="analytics-tile"><h3>Highest expense</h3><div id="highestExpense"></div></div>
+      <div class="analytics-tile"><h3>Zero spent days</h3><div id="zeroDays"></div></div>
+      <div class="analytics-tile"><h3>Income ratio</h3><div id="incomeRatio"></div></div>
+    </div>
+  </section>
+  </div>
+    <footer><p>VaultSphere · Next Dimension Customs · NDC Cloud</p></footer>
+ 
+</main>
+<script src="scripts/dashboard-profile.js?v=20261207-profile-card"></script>
+<script src="scripts/attachments-compression.js?v=20261208-2"></script>
+<script src="scripts/script.js?v=20261216-recovery2"></script>
+<script>
+(function(){
+  const root=document.getElementById("homeLedgerAudit");
+  const fmt=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"});
+  const money=cents=>fmt.format(cents/100);
+  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+  const note=text=>el("p","audit-note",text);
+  const card=title=>{const n=el("section","card audit-card");n.append(el("h2","",title));return n;};
+  const line=(label,value,cls="")=>{const n=el("div","audit-row "+cls);n.append(el("span","",label),el("strong","",value));return n;};
+  const day=t=>String(t.date||"").slice(0,10);
+  const valid=t=>t.amount!=null&&String(t.amount).trim()!==""&&Number.isFinite(Number(t.amount))&&Number(t.amount)>=0&&["income","expense"].includes(t.type);
+  const delta=t=>valid(t)?Math.round(Number(t.amount)*100)*(t.type==="income"?1:-1):0;
+  function calculate(name,entries,start,end){
+    const relevant=entries.filter(t=>!end||day(t)<=end);
+    const before=relevant.filter(t=>start&&day(t)<start);
+    const period=relevant.filter(t=>!start||day(t)>=start);
+    const opening=before.reduce((a,t)=>a+delta(t),0);
+    const credit=period.filter(t=>t.type==="income").reduce((a,t)=>a+delta(t),0);
+    const debit=-period.filter(t=>t.type==="expense").reduce((a,t)=>a+delta(t),0);
+    const closing=relevant.reduce((a,t)=>a+delta(t),0);
+    const errors=relevant.filter(t=>!valid(t)||!/^\d{4}-\d{2}-\d{2}$/.test(day(t))).length+Number(opening+credit-debit!==closing);
+    return {name,opening,closing,errors,period};
+  }
+  function render(){
+    root.replaceChildren();root.hidden=!currentLedgerKey;
+    if(!currentLedgerKey)return;
+    const start=document.getElementById("startDate").value,end=document.getElementById("endDate").value;
+    if(start&&end&&start>end){root.hidden=true;return;}
+    const active=calculate(currentLedgerKey,ledgerProjection(),start,end);
+    const expenses=new Map();
+    active.period.forEach(t=>{if(!valid(t)||t.type!=="expense"||t.transactionType==="linked-transaction"||t.transferredFrom||t.transferredTo)return;const key=String(t.account||"Uncategorized");expenses.set(key,(expenses.get(key)||0)-delta(t));});
+    const expenseTotal=Array.from(expenses.values()).reduce((a,b)=>a+b,0);
+    const summary=el("section","card audit-card audit-summary");
+    const icon=(name,cls="")=>{const i=el("i","fa-solid "+name+" "+cls);i.setAttribute("aria-hidden","true");return i;};
+    const symbol=name=>{const n=el("div","audit-symbol");n.append(icon(name));return n;};
+    const header=el("div","ledger-summary-header"),title=el("div","audit-title"),copy=el("div");
+    copy.append(el("span","audit-eyebrow","LEDGER INSIGHTS"),el("h2","","Ledger arithmetic audit"));
+    title.append(symbol("fa-clipboard-check"),copy);
+    const badge=el("span","audit-badge "+(active.errors?"audit-warn":"audit-ok"));
+    badge.append(icon(active.errors?"fa-triangle-exclamation":"fa-circle-check"),el("span","",active.errors?"Review required":"Checks passed"));header.append(title,badge);
+    const context=el("div","audit-context"),ledgerChip=el("span"),dateChip=el("span");
+    ledgerChip.append(icon("fa-book"),document.createTextNode(currentLedgerKey));dateChip.append(icon("fa-calendar-days"),document.createTextNode((start||"All dates")+" — "+(end||"Latest recorded date")));context.append(ledgerChip,dateChip);
+    const metrics=el("div","audit-metrics");
+    [["Total closing balance",money(active.closing),"fa-wallet"],["Total expenses recorded",money(expenseTotal),"fa-arrow-trend-down"],["Ledgers audited","1","fa-layer-group"],["Calculation / data errors",String(active.errors),"fa-shield-halved"]].forEach(([label,value,metricIcon])=>{const item=el("div","audit-metric");item.append(symbol(metricIcon),el("span","audit-metric-label",label),el("strong",label.includes("errors")?(active.errors?"audit-warn":"audit-ok"):"",value));metrics.append(item);});
+    const footer=el("p","audit-footer");footer.append(icon("fa-circle-info"),document.createTextNode("Date-range totals, independent of search, account and amount filters. Internal arithmetic checks only; not bank reconciliation."));
+    summary.append(header,context,metrics,footer);root.append(summary);
+    const verify=card("1. Ledger balance verification"),wrap=el("div","table-wrapper"),table=el("table");
+    const head=table.createTHead().insertRow();["Ledger","Opening","Closing","Status"].forEach(x=>head.append(el("th","",x)));
+    const row=table.createTBody().insertRow();[active.name,money(active.opening),money(active.closing),active.errors?"Review":"Verified"].forEach((x,i)=>row.append(el("td",i===3?(active.errors?"audit-warn":"audit-ok"):"",x)));
+    wrap.append(table);verify.append(wrap,note("Opening is the balance before the start date; the closing balance includes all entries through the end date."));
+    const exportButton=el("button","","Export balance verification (CSV)");exportButton.type="button";
+    exportButton.addEventListener("click",()=>{const cell=v=>'"'+(/^[\s]*[=+@-]/.test(v)?"'"+v:v).replace(/"/g,'""')+'"';const csv=Array.from(table.rows,r=>Array.from(r.cells,c=>cell(c.textContent)).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download="ledger-balance-verification.csv";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+    verify.append(exportButton);root.append(verify);
+    const distribution=card("2. Closing balance distribution");
+    const names=[...new Set(JSON.parse(VaultCloud.storage.getItem("ledgers")||"[]"))];
+    const all=names.map(name=>name===currentLedgerKey?active:calculate(name,VaultLedgerView.forLedger(name,VaultCloud.storage),start,end));
+    const net=all.reduce((a,l)=>a+l.closing,0),positive=all.filter(l=>l.closing>0).sort((a,b)=>b.closing-a.closing),total=positive.reduce((a,l)=>a+l.closing,0);
+    distribution.append(note("All ledgers · closing balances at the selected end date"),el("h3","",money(net)));
+    const colors=["#16a34a","#3b82f6","#f59e0b","#8b5cf6","#0891b2","#64748b"];
+    if(total){const track=el("div","audit-track");track.setAttribute("aria-hidden","true");positive.forEach((l,i)=>{const segment=el("span");segment.style.width=(l.closing/total*100)+"%";segment.style.backgroundColor=colors[i%colors.length];track.append(segment);});distribution.append(track);}
+    positive.forEach((l,i)=>{const r=line(l.name,money(l.closing)+" · "+(l.closing/total*100).toFixed(2)+"%");const dot=el("i","audit-dot");dot.style.backgroundColor=colors[i%colors.length];r.firstChild.prepend(dot);distribution.append(r);});
+    all.filter(l=>l.closing<=0).forEach(l=>distribution.append(line(l.name,money(l.closing))));
+    distribution.append(line("Total positive balances",money(total),"audit-total"),note("Percentages use positive balances only; ledger ownership and available cash are not inferred."));root.append(distribution);
+    const analysis=card("3. Expense analysis");analysis.append(note("Selected ledger · selected date range · internal transfers excluded"));
+    Array.from(expenses).sort((a,b)=>b[1]-a[1]).forEach(([account,amount])=>{const pct=expenseTotal?amount/expenseTotal*100:0;const track=el("div","audit-track"),bar=el("span");bar.style.width=pct+"%";bar.style.backgroundColor="#64748b";track.append(bar);analysis.append(line(account,money(amount)),track,note(pct.toFixed(1)+"% of recorded expenses"));});
+    if(!expenses.size)analysis.append(note("No recorded expenses in this period."));
+    analysis.append(line("Total expenses",money(expenseTotal),"audit-total"));root.append(analysis);
+  }
+  // Run after the existing transaction renderer, on every ledger/filter refresh.
+  const original=renderTable;
+  renderTable=function(...args){const result=original.apply(this,args);try{render();}catch(error){root.replaceChildren(note("Ledger analysis unavailable. Please refresh."));root.hidden=false;console.error("Ledger analysis",error);}return result;};
+})();
+</script>
+  <script src="scripts/navigation.js?v=20261207-global-layout" defer></script>
+  <!-- <script src="drive.js"></script> -->
+  
+  <!-- <script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("service-worker.js")
+      .then(() => console.log("Service Worker Registered"));
+  }
+</script> -->
+
+<!-- Example button to enable biometric lock in your settings page -->
+  
+</body>
+
+</html>
