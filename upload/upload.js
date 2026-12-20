@@ -1272,7 +1272,12 @@
       field.closest(".customer-field").hidden = !financing;
       field.disabled = !financing;
     }
-    for(const id of ["financedAmount","saleFinanceCharges"]){const n=$(id);n.required=financing&&(!editingCustomerId||pendingDocketEdit);if(id==="financedAmount")n.min=n.required?"0.01":"0";}
+    for(const id of ["financedAmount","saleFinanceCharges"]){
+      const n=$(id);n.required=financing&&!n.readOnly;
+      if(id==="financedAmount")n.min=n.required?"0.01":"0";
+      const badge=n.closest(".customer-field")?.querySelector(".customer-field-heading>span:last-child");
+      if(badge){badge.textContent=n.required?"Required":n.readOnly?"Saved":"Optional";badge.className=n.required?"required":"optional";}
+    }
   }
   function syncDistrictOptions(selectedCode = "", selectedMandal = "") {
     const selector = $("districtCode");
@@ -1705,7 +1710,7 @@
       if($("paymentMode").value==="Finance"&&!$("financerName").value.trim())invalid("Choose a financer for finance sales.","financerName");
       try{calculateCustomerAmounts();}catch(e){invalid(e.message,"saleDiscount");}
     }
-    if($("paymentMode").value==="Finance"&&(strict||pendingDocketEdit)){if(!(Number($("financedAmount").value)>0))invalid("Enter a positive finance DD.","financedAmount");if(!$("saleFinanceCharges").value.trim())invalid("Enter finance charges (zero allowed).","saleFinanceCharges");}
+    if($("paymentMode").value==="Finance"&&($("financedAmount").required||$("saleFinanceCharges").required)){if(!(Number($("financedAmount").value)>0))invalid("Enter a positive finance DD.","financedAmount");if(!$("saleFinanceCharges").value.trim())invalid("Enter finance charges (zero allowed).","saleFinanceCharges");}
     if(!validateExShowroomPrice())invalid("Enter a valid Ex-showroom price greater than zero.","exShowroomPrice");
     if(!validateOrp())invalid("Enter on-road price (ORP) greater than zero.","onRoadPrice");
     if(!editingCustomerId&&!/^[A-Za-z0-9]{17}$/.test($("chassisNumber").value.trim()))invalid("Enter a 17-character chassis number using letters and numbers only.","chassisNumber");
