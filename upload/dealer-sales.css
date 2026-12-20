@@ -83,8 +83,4 @@ body:has(.sale-workspace:not([hidden])) .workspace-use-section,body:has(.sale-wo
 .sale-docket-details[hidden]{display:none!important}
 .sale-docket-details h3{grid-column:1/-1;margin:0 0 4px;color:#dfbb63;font-size:15px}
 .sale-docket-details label{display:grid;gap:7px;min-width:0}
-.sale-document-field input[type=file]{width:100%;min-width:0;max-width:100%;padding:8px;font:inherit;color:var(--muted)}
-.sale-document-field input[type=file]::file-selector-button{font:inherit;font-weight:600;color:var(--gold2);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 10px;margin-inline-end:9px;cursor:pointer}
-.sale-document-field input[type=file]::file-selector-button:hover{border-color:var(--gold2)}
-.sale-document-state{font-size:.78rem;line-height:1.4;color:var(--ok)}
 @media(max-width:650px){.sale-docket-details{grid-template-columns:1fr}}

@@ -63,7 +63,7 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
 #loginView .login-status:empty{display:none}
 }
 </style>
-  <link rel="stylesheet" href="dealer-sales.css?v=20261220-sale-document-theme">
+  <link rel="stylesheet" href="dealer-sales.css?v=20261220-optional-sale-docs">
 </head>
 <body>
   <section id="ndcMobileAppNotice" aria-labelledby="ndcMobileAppTitle">
@@ -307,29 +307,6 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
         <span class="customer-field-heading"><span>Aadhaar number</span><span class="required">Required</span></span>
         <input id="aadhaarNumber" type="text" inputmode="numeric" pattern="[0-9]{4} [0-9]{4} [0-9]{4}" required autocomplete="off" placeholder="1234 5678 9012">
       </label>
-      <div id="salePanCardField" class="customer-field sale-document-field" hidden>
-        <label for="salePanCardFile" class="customer-field-heading"><span>PAN card document</span><span class="required">Required</span></label>
-        <input id="salePanCardFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" disabled>
-        <small id="salePanCardState" class="sale-document-state" role="status" hidden>Selected in Smart Scan — saved on creation.</small>
-      </div>
-      <div id="saleAddressProofField" class="customer-field sale-document-field" hidden>
-        <label for="saleAddressProofFile" class="customer-field-heading"><span>Address proof document</span><span class="required">Required</span></label>
-        <select id="saleAddressProofType" aria-label="Address proof document type" disabled>
-          <option value="">Select address proof type</option>
-          <option>Aadhaar</option>
-          <option>Bank Passbook</option>
-          <option>Electricity Bill</option>
-          <option>Gas Bill</option>
-          <option>Water Bill</option>
-          <option>Passport</option>
-          <option>Voter ID</option>
-          <option>Ration Card</option>
-          <option>Telephone Bill</option>
-          <option>GST Certificate</option>
-        </select>
-        <input id="saleAddressProofFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" disabled>
-        <small id="saleAddressProofState" class="sale-document-state" role="status" hidden>Selected in Smart Scan — saved on creation.</small>
-      </div>
       <label class="customer-field">
         <span class="customer-field-heading"><span>Address Fill Type</span><span class="required">Required</span></span>
         <select id="addressFillType" required>
@@ -965,7 +942,7 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
   <script src="accessories-workspace.js?v=20261212-sale-gate" defer></script>
   <script src="inventory-workspace.js?v=20261212-sale-gate" defer></script>
   <script src="dealer-sales.js?v=20261220-docket-one-step" defer></script>
-  <script src="upload.js?v=20261220-sale-document-theme" defer></script>
+  <script src="upload.js?v=20261220-optional-sale-docs" defer></script>
   <script src="button-icons.js?v=20261212" defer></script>
 </body>
 </html>
