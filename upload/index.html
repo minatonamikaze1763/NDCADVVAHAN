@@ -843,12 +843,25 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
       </label>
       <div id="customerMasterCharges" class="customer-field full" aria-live="polite"></div>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Down payment (₹)</span><span class="optional">Optional</span></span>
+        <span class="customer-field-heading"><span>Discount (₹)</span><span class="optional">Optional</span></span>
+        <input id="saleDiscount" type="number" min="0" max="999999999.99" step="0.01" value="0" placeholder="0.00">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Final price after discount (₹)</span><span class="required">Calculated</span></span>
+        <input id="saleNetPrice" type="number" readonly aria-live="polite">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Finance DD amount (₹)</span><span class="optional">Optional</span></span>
+        <input id="financedAmount" data-finance-field type="number" min="0" max="999999999.99" step="0.01">
+      </label>
+      <label class="customer-field">
+        <span class="customer-field-heading"><span>Down payment to be paid (₹)</span><span class="optional">Calculated for new sales</span></span>
         <input id="downPayment" data-finance-field type="number" min="0" max="999999999999.99" step="0.01">
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Financed amount (₹)</span><span class="optional">Optional</span></span>
-        <input id="financedAmount" data-finance-field type="number" min="0" max="999999999999.99" step="0.01">
+        <span class="customer-field-heading"><span>Finance charges (₹)</span><span class="optional">Display only</span></span>
+        <input id="saleFinanceCharges" data-finance-field type="number" min="0" max="999999999.99" step="0.01" value="0" placeholder="0.00">
+        <small>For reference only — not added to ORP or down payment.</small>
       </label>
       <label class="customer-field">
         <span class="customer-field-heading"><span>Financier disbursement amount (₹)</span><span class="optional">Optional</span></span>
@@ -923,8 +936,8 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
   <script src="vehicle-report-ui.js?v=20261220-price-master-hotfix" defer></script>
   <script src="accessories-workspace.js?v=20261212-sale-gate" defer></script>
   <script src="inventory-workspace.js?v=20261212-sale-gate" defer></script>
-  <script src="dealer-sales.js?v=20261220-finance-hp" defer></script>
-  <script src="upload.js?v=20261220-finance-hp" defer></script>
+  <script src="dealer-sales.js?v=20261220-sale-discount" defer></script>
+  <script src="upload.js?v=20261220-sale-discount" defer></script>
   <script src="button-icons.js?v=20261212" defer></script>
 </body>
 </html>

@@ -21,7 +21,7 @@ const buttons=node=>flatten(node).filter(x=>x.tagName==="button");
 function ui(profession,validatePreview=()=>{}){
   const nodes={appView:new Node("section"),customerForm:new Node("form"),saleDraftPrepare:new Node("button"),customerDialog:new Node("dialog")},requests=[];
   nodes.customerDialog.open=true;
-  for(const name of ["vehicleModel","variant","paymentMode","financerName","customerName","chassisNumber","engineNumber","exShowroomPrice","onRoadPrice","roadTax","insuranceAmount","registrationCharges","invoiceAmount","downPayment","financedAmount"])nodes[name]=new Node("input");
+  for(const name of ["vehicleModel","variant","paymentMode","financerName","customerName","chassisNumber","engineNumber","exShowroomPrice","onRoadPrice","roadTax","insuranceAmount","registrationCharges","invoiceAmount","downPayment","financedAmount","saleDiscount","saleFinanceCharges","saleNetPrice"])nodes[name]=new Node("input");
   Object.assign(nodes.vehicleModel,{value:"Jupiter"});nodes.variant.value="ZX";nodes.paymentMode.value="Cash";nodes.customerName.value="Test Customer";
   const master={_id:"a",model:"Jupiter",variant:"ZX",charges:[{id:"ex-showroom",label:"Ex-showroom",amount:8000000},{id:"custom-1",label:"Dealer add-on",amount:100000},{id:"hp",label:"HP",amount:50000}]};
   const docket=status=>({_id:"d1",customerCode:"CX001",customer:{customerName:"Test"},pricing:{model:"Jupiter",net:10000},paid:status==="sold"?10000:0,status,createdAt:"2026-12-20",closedAt:"2026-12-20",payments:[]});
@@ -101,8 +101,12 @@ test("customer form auto-fills from exact master, removes separate amount entry 
   assert(flatten(node("customerMasterCharges")).some(n=>n.textContent==="Excluded — finance only"));
   node("paymentMode").value="Finance";vm.runInContext("refreshModePricing()",ctx);
   assert.equal(node("onRoadPrice").value,"93500.00");
+  node("saleDiscount").value="1500";node("financedAmount").value="70000";node("saleFinanceCharges").value="2500";
+  vm.runInContext("refreshCustomerAmounts()",ctx);
+  assert.equal(node("saleNetPrice").value,"92000.00");assert.equal(node("downPayment").value,"22000.00");
   node("paymentMode").value="Cash";vm.runInContext("refreshModePricing()",ctx);
   assert.equal(node("onRoadPrice").value,"93000.00");
+  assert.equal(node("saleNetPrice").value,"91500.00");assert.equal(node("downPayment").value,"");
   node("variant").value="Unmatched";found=false;await vm.runInContext("autofillCustomerPrice()",ctx);
   assert.equal(node("exShowroomPrice").value,"");assert.equal(node("exShowroomPrice").readOnly,true);
   assert.match(node("customerPriceMasterStatus").textContent,/creation is blocked/);
@@ -146,7 +150,7 @@ test("customer action validation blocks missing details and finance without a le
   const nodes={};const node=id=>nodes[id]??={value:"valid",focus(){}};
   node("customerPurpose").value="tr-and-documents-upload";node("chassisNumber").value="MD123456789012345";node("paymentMode").value="Cash";
   node("customerForm").reportValidity=()=>true;node("customerForm").checkValidity=()=>true;node("customerForm").querySelectorAll=()=>[];
-  const ctx={$:node,strictSaleContext:()=>true,matchedPriceMaster:{},masterPriceSignature:"m",modelSignature:()=>"m",requiredSaleFields:["vehicleModel","exShowroomPrice","onRoadPrice"],validateExShowroomPrice:()=>true,validateOrp:()=>true,editingCustomerId:null,customerSmartScan:null,dealerSales:{hasDraft:()=>true,getDraft(){}},status(){}};
+  const ctx={$:node,strictSaleContext:()=>true,matchedPriceMaster:{},masterPriceSignature:"m",modelSignature:()=>"m",requiredSaleFields:["vehicleModel","exShowroomPrice","onRoadPrice"],validateExShowroomPrice:()=>true,validateOrp:()=>true,calculateCustomerAmounts:()=>({}),editingCustomerId:null,customerSmartScan:null,dealerSales:{hasDraft:()=>true,getDraft(){}},status(){}};
   vm.createContext(ctx);vm.runInContext(source.slice(a,b),ctx);
   await vm.runInContext("validateCustomerAction()",ctx);
   node("vehicleModel").value="";await assert.rejects(vm.runInContext("validateCustomerAction()",ctx),/Complete all required/);
@@ -155,4 +159,18 @@ test("customer action validation blocks missing details and finance without a le
   node("financerName").value="Bank";node("customerForm").checkValidity=()=>false;
   assert.throws(()=>vm.runInContext("assertCustomerFields(false)",ctx),/correct invalid values/);
   assert.match(source,/await validateCustomerAction\(\);\s*if\(!sales.hasDraft\(\)\)/);
+});
+
+test("form discount, finance DD and informational charges flow into saved draft and print preview",async()=>{
+  const h=ui("Sales Executive");h.nodes.paymentMode.value="Finance";h.nodes.financerName.value="Bank";
+  h.nodes.saleDiscount.value="1500";h.nodes.financedAmount.value="60000";h.nodes.saleFinanceCharges.value="2800";
+  await h.workspace.prepareDraft({selected:[]});
+  const draft=h.workspace.getDraft();assert.equal(draft.discount,"1500");assert.equal(draft.dd,"60000");assert.equal(draft.financeCharges,"2800");
+  const p=h.module.saleAmounts(8050000,"Finance",draft);assert.equal(p.net,7900000);assert.equal(p.down,1900000);assert.equal(p.financeCharges,280000);
+  const document={title:"",body:new Node("body"),head:new Node("head"),createElement:t=>new Node(t),getElementById:()=>null};
+  const popup={document,closed:false,focus(){},close(){this.closed=true;}};h.workspace.previewDraft(popup);
+  const texts=flatten(document.body).map(n=>n.textContent);assert(texts.includes("Final price after discount"));assert(texts.includes("Finance charges (display only)"));assert(texts.includes("Down payment to be paid"));
+  h.nodes.saleDiscount.value="100000";assert.throws(()=>h.workspace.getDraft(),/exceed/);h.workspace.clearDraft();
+  const cash=h.module.saleAmounts(8000000,"Cash",{discount:"1500",dd:"60000",financeCharges:"2800"});
+  assert.equal(cash.net,7850000);assert.equal(cash.dd,0);assert.equal(cash.financeCharges,0);
 });
