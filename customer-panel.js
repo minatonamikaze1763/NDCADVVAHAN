@@ -540,7 +540,20 @@
          })});
         form.reset();if(photoPreview)photoPreview.hidden=true;status.textContent="Employee created. They can sign in with their unique ID.";
         await refresh();
-      }catch(error){status.textContent=error.message;}finally{creating=false;syncCreate();}
+      }catch(error){
+        status.textContent=error.message;
+        // A database timeout can happen after the insert commits. Verify the ID before anyone retries.
+        if(/temporary database issue|creation was interrupted/i.test(error.message||"")){
+          const username=form.elements.username.value.trim().toLowerCase();
+          try{
+            const existing=await api("/api/panel/cloud-sub-users");
+            if(existing.employees?.some(employee=>employee.username===username)){
+              status.textContent="Employee ID "+username+" is already created. The employee list has been refreshed; do not submit it again.";
+            }else status.textContent="The database was temporarily unavailable and this ID is not in the latest list. Review details and retry once.";
+            await refresh();
+          }catch(refreshError){status.textContent=error.message+" Unable to confirm creation; refresh the employee list before retrying.";}
+        }
+      }finally{creating=false;syncCreate();}
     };
     await refresh();
   }
