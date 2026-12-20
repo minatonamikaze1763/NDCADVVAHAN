@@ -22,11 +22,11 @@ test("all local styles and scripts required by six native pages are present",()=
     assert.match(html,/ndc-native\.css/);
   }
 });
-test("Cloud uses native financial UI rather than old accounts UI",()=>{
+test("Cloud does not mount retired Finance iframe",()=>{
   const app=fs.readFileSync(path.resolve(root,"../upload.js"),"utf8");
   const shell=fs.readFileSync(path.resolve(root,"../index.html"),"utf8");
-  assert.match(app,/ndcNativeAccountingFrame/);
-  assert.match(app,/const accountingModes=\{finance:"home"\}/);
+  assert.doesNotMatch(app,/ndcNativeAccountingFrame/);
+  assert.doesNotMatch(app,/accountingModes|ndcNativeAccountingFrame|apkFinanceTab/);
   assert.ok(!shell.includes('src="business-accounts.js'));
   assert.ok(!shell.includes('href="business-accounts.css'));
   assert.match(app,/canAccessAccounting/);
