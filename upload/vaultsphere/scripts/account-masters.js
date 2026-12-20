@@ -36,7 +36,18 @@
     branches.forEach(b => counts.set(key(b.name), (counts.get(key(b.name)) || 0) + 1));
     return [{value:"HO",label:"HO"},...((getSettings().localBranches?.value||[]).map(b=>({value:b,label:b}))),...branches.filter(b=>key(b.name)!=="ho").map(b => ({ value: "VAHAN:" + b.id, label: b.name + (counts.get(key(b.name)) > 1 ? " · " + b.id.slice(-6).toUpperCase() : "") }))];
   }
-  async function refreshVahan() { return importedGroups(); }
+  async function refreshVahan() {
+    try {
+      const session=localStorage.getItem("ndcCloudWorkspaceToken")||sessionStorage.getItem("ndcCloudWorkspaceToken");
+      if(!session)return importedGroups();
+      const response=await fetch("https://server.nextdimensioncustoms.in/api/upload-portal/native-accounting/cloud-masters",{headers:{Authorization:"Bearer "+session},cache:"no-store"});
+      if(!response.ok)throw Error("Dealership masters unavailable ("+response.status+")");
+      const data=await response.json();
+      vahan={connected:true,customers:data.customers||[],finance:data.finance||[],branches:data.branches||[]};
+      document.dispatchEvent(new CustomEvent("vault-vahan-refreshed"));
+    }catch(error){console.warn("Dealership finance masters could not load:",error.message);}
+    return importedGroups();
+  }
   const accountOptions=new WeakMap();
   function filterOptions(select, query = "") {
     if (!select) return;
@@ -171,7 +182,7 @@
     if (!await VaultCloud.flush()) throw new Error("Account changes could not be synced to NDC Cloud.");
   }
   function removeAccount(groups, master, account) {
-    if (isSystemGenerated(account) || isImportedAccount(account) || isImportedMaster(master)) throw new Error("Linked VAHAN accounts cannot be deleted.");
+    if (isSystemGenerated(account) || isImportedAccount(account) || isImportedMaster(master)) throw new Error("Dealership-linked accounts cannot be deleted.");
     if (!groups.some(group => group.name === master && group.accounts.includes(account))) throw new Error("This account is no longer available.");
     return [...validate(groups.filter(g => !isImportedMaster(g.name)).map(group => group.name === master ? { ...group, accounts: group.accounts.filter(name => name !== account) } : group)), ...importedGroups()];
   }
