@@ -352,12 +352,14 @@
     const pdfjs = window.pdfjsLib;
     const jsPDF = window.jspdf?.jsPDF;
     if (!pdfjs?.getDocument || !jsPDF) throw new Error("PDF preparation libraries could not be loaded. Refresh the page and try again.");
-    const sourcePdf = await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),useWorkerFetch:false,isEvalSupported:false,disableWorker:true}).promise;
+    const loadingTask = pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),useWorkerFetch:false,isEvalSupported:false,disableWorker:true});
+    let sourcePdf;
     const attempts = [
       {scale:1.5,quality:0.7},{scale:1.3,quality:0.6},{scale:1.1,quality:0.5},
       {scale:0.9,quality:0.42},{scale:0.75,quality:0.35}
     ];
     try {
+      sourcePdf = await loadingTask.promise;
       for (const attempt of attempts) {
         const output = new jsPDF({orientation:"portrait",unit:"pt",format:"a4",compress:true,putOnlyUsedFonts:true});
         for (let pageNumber=1;pageNumber<=sourcePdf.numPages;pageNumber++) {
@@ -384,7 +386,17 @@
         const blob=output.output("blob");
         if (blob.size<=targetBytes) return new File([blob],file.name,{type:"application/pdf",lastModified:Date.now()});
       }
-    } finally { await sourcePdf.destroy(); }
+    } finally {
+      // PDF.js builds may expose destruction only on the loading task.
+      // Cleanup must not replace a valid compressed file or the original preparation error.
+      try {
+        if (typeof loadingTask.destroy === "function") await loadingTask.destroy();
+        else if (typeof sourcePdf?.destroy === "function") await sourcePdf.destroy();
+        else if (typeof sourcePdf?.cleanup === "function") await sourcePdf.cleanup();
+      } catch (error) {
+        console.warn("PDF preparation cleanup failed:", error?.message || error);
+      }
+    }
     throw new Error("This PDF could not be prepared below " + Math.ceil(targetBytes / 1024) + " KB. Try a clearer scan with fewer pages.");
   }
   function blobToDataUrl(blob) {
