@@ -1,0 +1,13 @@
+/* Two-column account selectors, compact yet accessible on small screens. */
+.report-filter-dropdowns.account-picker { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.account-picker > div { min-width:0; }
+.account-picker label { margin:0 0 8px; }
+.account-picker .report-dropdown { min-height:148px; width:100%; margin:0; }
+@media(max-width:600px) { .report-filter-dropdowns.account-picker { grid-template-columns:1fr; gap:12px; } .account-picker .report-dropdown { min-height:112px; } }
+
+/* Explicit selected-option contrast, including Chromium's native listbox painting. */
+.account-picker select.report-dropdown[multiple] { color-scheme:dark; background:var(--field); color:var(--text); }
+.account-picker select.report-dropdown[multiple] option { background:var(--field); color:var(--text); }
+.account-picker select.report-dropdown[multiple] option:checked,
+.account-picker select.report-dropdown[multiple]:focus option:checked { background:var(--gold2) linear-gradient(var(--gold2),var(--gold2)); color:#17140a; -webkit-text-fill-color:#17140a; box-shadow:none; font-weight:600; }
+.account-picker select.report-dropdown[multiple]:focus-visible { border-color:var(--gold2); outline:2px solid var(--gold); outline-offset:2px; }
