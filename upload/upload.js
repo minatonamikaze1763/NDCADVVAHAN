@@ -1712,17 +1712,24 @@
   };
   // One submit action creates the customer and its draft.
   let pendingSaleCreation=null,customerCreationRequestId=crypto.randomUUID(),customerSubmitInProgress=false;
-  const saleDocumentInputs=[{id:"saleAddressProofFile",category:"address-proof",label:"Address proof"},{id:"salePanCardFile",category:"pan-card",label:"PAN card"}];
+  const saleDocumentInputs=[{id:"saleAddressProofFile",field:"saleAddressProofField",state:"saleAddressProofState",category:"address-proof",label:"Address proof"},{id:"salePanCardFile",field:"salePanCardField",state:"salePanCardState",category:"pan-card",label:"PAN card"}];
   function saleCreationRequired(){return !editingCustomerId&&$("customerPurpose").value!=="document-upload"&&!!window.NdcDealerSales?.roles(apkProfile).sales;}
   function syncRequiredSaleDocuments(){
-    const active=saleCreationRequired(),host=$("saleRequiredAttachments");
-    if(!host)return;
-    host.hidden=!active;
+    const active=saleCreationRequired();
     for(const item of saleDocumentInputs){
-      const control=$(item.id);if(!control)continue;
-      const scanned=item.category==="address-proof"?customerSmartScan?.hasAddressProof?.():customerSmartScan?.hasPan?.();
+      const control=$(item.id),field=$(item.field),state=$(item.state);if(!control||!field||!state)continue;
+      const scanned=!!(item.category==="address-proof"?customerSmartScan?.hasAddressProof?.():customerSmartScan?.hasPan?.());
+      field.hidden=!active;
       control.required=active&&!scanned;
-      control.disabled=!active;
+      control.disabled=!active||scanned;
+      control.hidden=scanned;
+      state.hidden=!scanned;
+      if(item.category==="address-proof"){
+        const type=$("saleAddressProofType");
+        type.required=active&&!scanned;
+        type.disabled=!active||scanned;
+        type.hidden=scanned;
+      }
     }
   }
   $("ndcSmartScanCustomerHost")?.addEventListener("ndc-smart-scan-files-changed",syncRequiredSaleDocuments);
@@ -1735,9 +1742,11 @@
     const attachments=[];
     for(const item of saleDocumentInputs){
       const file=$(item.id)?.files?.[0],scanned=item.category==="address-proof"?customerSmartScan?.hasAddressProof?.():customerSmartScan?.hasPan?.();if(!file||scanned)continue;
+      const subcategory=item.category==="address-proof"?$("saleAddressProofType").value:"";
+      if(item.category==="address-proof"&&!addressTypes.includes(subcategory))throw Error("Choose a valid Address Proof type.");
       const prepared=await prepareUploadFile(file,item.category);
       if(prepared.size>400000)throw Error(item.label+" exceeds the 400 KB prepared-document limit.");
-      attachments.push({...item,file,prepared,uploaded:false});
+      attachments.push({...item,file,prepared,subcategory,uploaded:false});
     }
     return attachments;
   }
@@ -1746,7 +1755,7 @@
     for(const item of pending.attachments){
       if(item.uploaded)continue;
       try{
-        await request("/api/upload-portal/customers/"+encodeURIComponent(pending.customer._id)+"/documents/"+item.category,{method:"PUT",headers:{"Content-Type":"application/octet-stream","X-NDC-Original-Type":item.file.type||"application/pdf","X-NDC-Upload-Type":item.prepared.type||item.file.type,"X-NDC-Original-Filename":item.file.name,"X-NDC-Original-Size":String(item.file.size),"X-NDC-Original-Last-Modified":String(item.file.lastModified||Date.now())},body:item.prepared});
+        await request("/api/upload-portal/customers/"+encodeURIComponent(pending.customer._id)+"/documents/"+item.category,{method:"PUT",headers:{"Content-Type":"application/octet-stream","X-NDC-Original-Type":item.file.type||"application/pdf","X-NDC-Upload-Type":item.prepared.type||item.file.type,"X-NDC-Original-Filename":item.file.name,"X-NDC-Original-Size":String(item.file.size),"X-NDC-Original-Last-Modified":String(item.file.lastModified||Date.now()),...(item.subcategory?{"X-NDC-Subcategory":item.subcategory}:{})},body:item.prepared});
         item.uploaded=true;
       }catch(error){errors.push(item.label+": "+error.message);}
     }
@@ -1769,7 +1778,7 @@
     if(pending.customer.saleDraftRecoveryRequired)await workspaceDialog("Customer saved. Select Recover saved drafts in Sales to finish creating the docket.",{title:"Saved customer draft"});
   }
   $("customerForm").addEventListener("reset",()=>{
-    if(!pendingSaleCreation){for(const item of saleDocumentInputs){const control=$(item.id);if(control)control.value="";}}
+    if(!pendingSaleCreation){for(const item of saleDocumentInputs){const control=$(item.id);if(control)control.value="";}$("saleAddressProofType").value="";}
     if(!pendingSaleCreation)customerCreationRequestId=crypto.randomUUID();
     syncRequiredSaleDocuments();
   });
