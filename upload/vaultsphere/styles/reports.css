@@ -1,0 +1,37 @@
+/* Reporting surfaces share the NDC workspace palette. */
+.report-main { min-width:0; }
+.report-title { color:var(--text); }
+.report-filter { margin-bottom:16px; }
+.report-filter h3 { color:var(--text); margin:0 0 14px; }
+.report-filter-options,.ledger-options { display:flex; gap:10px; flex-wrap:wrap; margin:0 0 14px; }
+.report-filter-options label,.ledger-options label { display:flex; align-items:center; gap:8px; padding:10px 13px; min-height:42px; margin:0; border:1px solid var(--line-strong); border-radius:8px; background:var(--panel2); cursor:pointer; }
+.report-filter-options label:has(input:checked),.ledger-options label:has(input:checked) { border-color:var(--gold); background:var(--panel3); color:var(--text); }
+.report-filter-dropdowns { display:flex; flex-wrap:wrap; gap:12px; margin:0 0 14px; }
+.report-dropdown { flex:1 1 220px; min-width:0; }
+.report-filter select[multiple] { margin-bottom:10px; }
+.report-btn { min-height:40px; }
+.report-table-section { min-width:0; }
+.report-table { width:100%; table-layout:auto; }
+.report-table th,.report-table td { text-align:left; }
+.report-table td:last-child,.report-table th:last-child { text-align:right; }
+#transactionTable th:last-child,#transactionTable td:last-child { text-align:left; }
+#transactionTable th:nth-child(7),#transactionTable td:nth-child(7) { text-align:right; white-space:nowrap; }
+.report-table tfoot td { background:var(--panel3); border-top:1px solid var(--line-strong); font-weight:700; color:var(--text); }
+.opening-row td,.closing-row td { background:var(--panel2); font-weight:600; }
+.date-range-box { display:none; flex-wrap:wrap; gap:10px; margin-top:12px; }
+.date-range-box input { flex:1 1 160px; }
+#ledgerSelection { display:none; }
+@media(max-width:600px) { .report-filter-options,.ledger-options { flex-wrap:wrap; gap:7px; } .report-filter-options label,.ledger-options label { flex:1 1 135px; padding:9px 11px; } .report-btn.primary { width:100%; } .date-range-box { gap:8px; } }
+
+.report-table.workspace-preview-table th[data-export-ignore],.report-table.workspace-preview-table td.actions { text-align:right; }
+#reportTable.workspace-preview-table td:nth-last-child(2),#reportTable.workspace-preview-table th:nth-last-child(2),
+#ledgerTable.workspace-preview-table td:nth-last-child(2),#ledgerTable.workspace-preview-table th:nth-last-child(2) { text-align:right; }
+
+/* Finance reports use the same filtering/export routes as the accounting workspace. */
+.finance-reports-section{margin:16px 0}
+.finance-reports-section>h2{margin:0 0 8px}
+.finance-reports-section>p{color:var(--muted,#aaa69c);line-height:1.6}
+.finance-report-links{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px}
+.finance-report-links .report-btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;border:1px solid var(--line,#363636);border-radius:9px;color:var(--text,#f1f1f1)}
+.finance-report-links .report-btn:hover,.finance-report-links .report-btn:focus-visible{border-color:var(--accent,#d6aa4d)}
+@media(max-width:680px){.finance-report-links .report-btn{width:100%;box-sizing:border-box;justify-content:center}}
