@@ -38,6 +38,18 @@
   const label=(txt,node)=>{const l=el("label","ndc-table-field",txt);l.append(node);return l;};
   size.classList.add("ndc-table-page-size");const sizeField=label("Rows per page",size);sizeField.classList.add("ndc-table-size-field");toolbar.append(search,sizeField);if(dateCols.length)toolbar.append(label("Date field",dateCol),label("From",from),label("To",to));
   const reset=button("Reset filters",()=>{search.value=from.value=to.value="";filters.clear();sort=-1;page=1;apply();});toolbar.append(reset);
+  let exportRows=[];
+  const csvCell=v=>{let text=String(v??"");if(/^[\s\u0000-\u001f]*[=+@-]/.test(text)&&! /^-?\d+(?:\.\d+)?$/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};
+  const exportButton=button("Export CSV",()=>{
+   apply();
+   const cols=names.map((name,i)=>({name,i})).filter(({name,i})=>name&&!action.test(name)&&!headers[i].hasAttribute("data-no-export")&&!headers[i].hidden);
+   const autoSerial=existingSerial<0&&!t.tFoot;
+   const lines=[[...(autoSerial?["#"]:[]),...cols.map(c=>c.name)],...exportRows.map((row,index)=>[...(autoSerial?[index+1]:[]),...cols.map(c=>{const td=cell(row,c.i);return td?.dataset.exportValue??td?.innerText?.trim()??td?.textContent?.trim()??"";})])];
+   const csv="\uFEFF"+lines.map(row=>row.map(csvCell).join(",")).join("\r\n");
+   const title=t.dataset.exportName||t.caption?.textContent||t.closest("section")?.querySelector("h1,h2,h3")?.textContent||"ndc-table";
+   const filename=title.trim().replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,80)||"ndc-table";
+   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),link=el("a");link.href=url;link.download=filename+"-"+new Date().toISOString().slice(0,10)+".csv";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });exportButton.classList.add("ndc-table-export");toolbar.append(exportButton);
   const prev=button("Previous",()=>{page--;apply();}),next=button("Next",()=>{page++;apply();});footer.append(count,prev,next);
   // Keep controls outside horizontal scrolling when the table has its own wrapper.
   const isolated=wrap.children.length===1&&wrap!==document.body&&wrap!==document.documentElement;
@@ -60,6 +72,7 @@
    const query=search.value.trim().toLowerCase(),lo=from.value?new Date(from.value+"T00:00:00").getTime():-Infinity,hi=to.value?new Date(to.value+"T23:59:59.999").getTime():Infinity;
    let matched=all.filter(r=>!originalHidden.get(r)&&(!query||r.textContent.toLowerCase().includes(query))&&[...filters].every(([i,set])=>set.has(value(cell(r,i))))&&(!(from.value||to.value)||(()=>{const d=date(value(cell(r,+dateCol.value)));return d>=lo&&d<=hi;})()));
    if(sort>=0)matched.sort((a,b)=>dir*compare(value(cell(a,sort)),value(cell(b,sort)),dateCols.includes(sort)));
+   exportRows=matched;exportButton.disabled=!matched.length;exportButton.title=remote?"Export matching rows from the currently loaded page":"Export all matching rows across local pages";exportButton.textContent=remote?"Export loaded CSV":"Export CSV";
    const n=remote||size.value==="All"?Math.max(1,matched.length):+size.value,max=Math.max(1,Math.ceil(matched.length/n));page=Math.max(1,Math.min(page,max));const start=(page-1)*n,visible=new Set(matched.slice(start,start+n));
    for(const r of all){const hidden=!visible.has(r);if(r.hidden!==hidden)r.hidden=hidden;}
    matched.forEach((r,i)=>{const c=existingSerial<0?r.querySelector("[data-ndc-serial]"):cell(r,existingSerial);if(c&&(!remote||existingSerial<0)&&!c.querySelector("input,button")&&c.textContent!==String(i+1))c.textContent=String(i+1);});
