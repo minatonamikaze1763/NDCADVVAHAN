@@ -66,6 +66,19 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
   <link rel="stylesheet" href="dealer-sales.css?v=20261220-workspace-theme">
   <link rel="stylesheet" href="business-accounts.css?v=20261220-vault-embedded">
   <link rel="stylesheet" href="row-action-menu.css?v=20261220">
+<style>
+body:not(.ndc-apk-shell) header.topbar .brand{flex-shrink:0}
+body:not(.ndc-apk-shell) header.topbar nav.topbar-actions{flex:1 1 0;min-width:0;max-width:none;justify-content:flex-end;overflow:visible!important;position:relative;gap:6px}
+.topbar-actions>[data-nav-overflow]{display:none!important}
+.topbar-actions>.ndc-nav-more{flex:none;white-space:nowrap;font:inherit;font-size:13px;padding:9px 12px;border:1px solid #393b3b;border-radius:9px;background:#202123;color:#eee;cursor:pointer}
+.topbar-actions>.ndc-nav-more[hidden],.ndc-nav-dropdown[hidden]{display:none!important}
+.topbar-actions>.ndc-nav-more.is-current{color:var(--gold2,#e6c565);border-color:#76613a}
+.ndc-nav-dropdown{position:absolute;right:0;top:calc(100% + 10px);width:min(260px,calc(100vw - 32px));max-height:65vh;overflow:auto;padding:8px;background:#18191b;border:1px solid #39352b;border-radius:12px;box-shadow:0 12px 32px #0009;z-index:100;display:grid;gap:4px}
+.ndc-nav-dropdown button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;justify-content:flex-start;padding:11px 12px!important;font-size:13px!important}
+.ndc-nav-dropdown button[aria-current=page]{color:var(--gold2,#e6c565)!important;background:#29251b!important}
+.ndc-nav-dropdown button svg{width:16px;height:16px;flex:none}
+@media(max-width:480px){body:not(.ndc-apk-shell) header.topbar .brand-copy small{display:none}}
+</style>
 </head>
 <body>
   <section id="ndcMobileAppNotice" aria-labelledby="ndcMobileAppTitle">
@@ -968,6 +981,49 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
   <script src="upload.js?v=20261220-vault-embedded" defer></script>
   <script src="button-icons.js?v=20261212" defer></script>
   <script src="row-action-menu.js?v=20261220" defer></script>
+<script>
+document.addEventListener("DOMContentLoaded",()=>{
+ const nav=document.querySelector("header.topbar .topbar-actions");
+ if(!nav||document.body.classList.contains("ndc-apk-shell"))return;
+ const more=document.createElement("button"),menu=document.createElement("div");
+ more.type="button";more.className="quiet ndc-nav-more";more.textContent="More ▾";more.hidden=true;more.setAttribute("aria-expanded","false");more.setAttribute("aria-controls","ndcNavDropdown");
+ menu.id="ndcNavDropdown";menu.className="ndc-nav-dropdown";menu.hidden=true;nav.append(more,menu);
+ const close=()=>{menu.hidden=true;more.setAttribute("aria-expanded","false");};
+ more.onclick=()=>{menu.hidden=!menu.hidden;more.setAttribute("aria-expanded",String(!menu.hidden));if(!menu.hidden)menu.querySelector("button")?.focus();};
+ document.addEventListener("pointerdown",e=>{if(!nav.contains(e.target))close();});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!menu.hidden){close();more.focus();}});
+ let queued=false;
+ const schedule=()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;layout();});}};
+ function layout(){
+  if(document.body.classList.contains("ndc-apk-shell")){close();more.hidden=true;for(const b of nav.querySelectorAll("[data-nav-overflow]"))b.removeAttribute("data-nav-overflow");return;}
+  const buttons=Array.from(nav.children).filter(b=>b.tagName==="BUTTON"&&b!==more);
+  for(const b of buttons)b.removeAttribute("data-nav-overflow");
+  const visible=buttons.filter(b=>!b.hidden&&getComputedStyle(b).display!=="none");
+  const gap=parseFloat(getComputedStyle(nav).columnGap)||6;
+  const widths=visible.map(b=>b.getBoundingClientRect().width);
+  const available=nav.clientWidth;
+  let total=widths.reduce((a,b)=>a+b,0)+Math.max(0,visible.length-1)*gap;
+  const overflow=[];
+  more.hidden=total<=available;
+  if(!more.hidden){
+   total+=more.getBoundingClientRect().width+gap;
+   for(let i=visible.length-1;i>=0&&total>available;i--){overflow.unshift(visible[i]);visible[i].setAttribute("data-nav-overflow","");total-=widths[i]+gap;}
+  }
+  const focused=document.activeElement;
+  const focusId=menu.contains(focused)?focused.dataset.originalId:null;
+  menu.replaceChildren(...overflow.map(original=>{
+   const copy=document.createElement("button");copy.type="button";copy.className="quiet";copy.innerHTML=original.innerHTML;copy.dataset.originalId=original.id;copy.disabled=original.disabled;
+   if(original.hasAttribute("aria-current"))copy.setAttribute("aria-current",original.getAttribute("aria-current"));
+   copy.onclick=()=>{close();original.click();more.focus();};return copy;
+  }));
+  more.classList.toggle("is-current",overflow.some(b=>b.getAttribute("aria-current")==="page"));
+  if(!overflow.length){more.hidden=true;close();}else if(focusId&&!menu.hidden){Array.from(menu.children).find(b=>b.dataset.originalId===focusId)?.focus();}
+ }
+ new ResizeObserver(schedule).observe(nav);
+ new MutationObserver(records=>{if(records.some(r=>r.target!==more&&!more.contains(r.target)&&r.target!==menu&&!menu.contains(r.target)))schedule();}).observe(nav,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","aria-current","disabled"]});
+ document.fonts?.ready.then(schedule);schedule();
+});
+</script>
 </body>
 </html>
 
