@@ -298,3 +298,6 @@ body:has(.sale-workspace:not([hidden])) .workspace-use-section,body:has(.sale-wo
 .sale-themed[data-sale-view="masters"] .sale-settings-content{display:grid;gap:16px;min-width:0}
 .sale-themed[data-sale-view="masters"] .sale-editor{margin:0;min-width:0;gap:14px}
 @media(max-width:900px){#appView .sale-themed[data-sale-view="masters"] .sale-settings-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Master lifecycle actions use the existing NDC dark dialogs, not browser prompts. */
+.sale-payment .sale-danger-action{background:var(--panel2,#24272c);color:var(--text,#f1f3f5);border:1px solid #815454}.sale-payment .sale-danger-action:hover{background:#422b2b;border-color:#b96969}.sale-payment .status{min-height:1.4em;color:#efaaaa;font-size:.84rem}.sale-themed[data-sale-view="masters"] .sale-data-table .sale-action-cell .sale-dialog-actions{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
