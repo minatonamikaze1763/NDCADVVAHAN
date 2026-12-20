@@ -74,14 +74,14 @@
     root.append(reports);
     const preview=node("section",null,"inv-panel inv-report-preview");
     preview.hidden=true;
-    preview.innerHTML='<div class="inv-section-title inv-report-preview-heading"><div><h2>Report preview</h2><p class="muted">Matching vehicles for the selected report filters.</p></div><input type="search" id="irPreviewSearch" placeholder="Search any value in report rows" aria-label="Search report preview rows" autocomplete="off"></div>';
+    preview.innerHTML='<div class="inv-section-title inv-report-preview-heading"><div><h2>Report preview</h2><p class="muted">Matching vehicles for the selected report filters.</p></div><input type="search" hidden id="irPreviewSearch" placeholder="Search any value in report rows" aria-label="Search report preview rows" autocomplete="off"></div>';
     const table=root.querySelector("#invRows").closest(".inv-scroll").cloneNode(true);table.querySelector("tbody").id="irRows";
     if(reportFiltersEnabled()){
       const customerHeader=Array.from(table.querySelectorAll("thead th")).find(th=>th.textContent.trim()==="Sold by");
       if(customerHeader){const mobileHeader=node("th","Customer mobile");customerHeader.after(mobileHeader);}
     }
     preview.append(table);
-    preview.insertAdjacentHTML("beforeend",'<p id="irPreviewInfo" class="muted" role="status"></p><div class="inv-pager"><button id="irPrev" class="secondary" type="button">Previous</button><span id="irPage">Page 1</span><button id="irNext" class="secondary" type="button">Next</button></div>');
+    preview.insertAdjacentHTML("beforeend",'<p id="irPreviewInfo" class="muted" role="status"></p><div class="inv-pager" hidden data-ndc-retired-pager><button id="irPrev" class="secondary" type="button">Previous</button><span id="irPage">Page 1</span><button id="irNext" class="secondary" type="button">Next</button></div>');
     root.append(preview);
     $("irPreviewInfo").textContent="Set your filters, then click Generate Report.";
     let reportPage=1,reportLast=1,previewSeq=0,previewFilterSeq=0,reportPreviewCache=null,previewFetching=false,generatedReportParams=null,generatedReportPeriod="all";
@@ -106,15 +106,15 @@
       }
       const query=$("irPreviewSearch").value.trim().toLocaleLowerCase();
       const matches=query?reportPreviewCache.filter(entry=>entry.search.includes(query)):reportPreviewCache;
-      reportLast=Math.max(1,Math.ceil(matches.length/10));reportPage=Math.min(Math.max(1,reportPage),reportLast);
+      reportLast=1;reportPage=1;
       const offset=(reportPage-1)*10;
       tbody.replaceChildren();
-      for(const entry of matches.slice(offset,offset+10)){syncReverseSaleAction(entry.row.querySelector(".inv-document-cell"),entry.vehicle);tbody.append(entry.row);}
+      for(const entry of matches){syncReverseSaleAction(entry.row.querySelector(".inv-document-cell"),entry.vehicle);tbody.append(entry.row);}
       if(!matches.length){
         const row=node("tr"),cell=node("td",query?"No rows match this search.":"No vehicles found for these filters.");
         cell.colSpan=table.querySelectorAll("thead th").length;row.append(cell);tbody.append(row);
       }
-      info.textContent=(matches.length?(offset+1)+"–"+Math.min(offset+10,matches.length)+" of ":"")+matches.length+" matching vehicles"+(query?" · "+reportPreviewCache.length+" generated":"");
+      info.textContent="";
       $("irPage").textContent="Page "+reportPage+" of "+reportLast;
       $("irPrev").disabled=reportPage<=1;$("irNext").disabled=reportPage>=reportLast;
     }
