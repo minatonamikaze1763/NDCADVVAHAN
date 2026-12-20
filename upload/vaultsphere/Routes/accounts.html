@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <script src="../scripts/cloud.js?v=20261216-report-recovery3" defer></script>
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Accounts | VaultSphere</title>
+  <meta name="description" content="Review ledger accounts, categorized transactions and account balances in VaultSphere." />
+  <meta name="author" content="Next Dimension Customs" />
+  <meta name="theme-color" content="#080808" />
+  <meta name="robots" content="noindex, follow" />
+  <link rel="canonical" href="https://vaultsphere.nextdimensioncustoms.in/Routes/accounts.html" />
+  <meta property="og:site_name" content="VaultSphere" />
+  <meta property="og:title" content="Accounts | VaultSphere" />
+  <meta property="og:description" content="Review ledger accounts, categorized transactions and account balances in VaultSphere." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://vaultsphere.nextdimensioncustoms.in/Routes/accounts.html" />
+  <meta property="og:image" content="https://vaultsphere.nextdimensioncustoms.in/logo.png" />
+  <meta property="og:image:alt" content="VaultSphere logo" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Accounts | VaultSphere" />
+  <meta name="twitter:description" content="Review ledger accounts, categorized transactions and account balances in VaultSphere." />
+  <meta name="twitter:image" content="https://vaultsphere.nextdimensioncustoms.in/logo.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="../logo.png?v=20261207-vaultsphere" />
+  <link rel="apple-touch-icon" href="../logo.png?v=20261207-vaultsphere" />
+  <link rel="stylesheet" href="../styles/style.css?v=20261216-recovery2" />
+  <link rel="stylesheet" href="../styles/reports.css?v=20261207-preview" />
+  <link rel="stylesheet" href="../styles/accounts.css?v=20261207-workspace" />
+
+  <!-- Font Awesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <script src="../scripts/ledger-view.js?v=20261216-projected-bank-ledgers"></script>
+  <script src="../scripts/account-masters.js?v=20261216-recovery2"></script>
+  <script src="../scripts/report-preview.js?v=20261216-recovery2"></script>
+  <script src="../scripts/dialogs.js?v=20261207-receipt2"></script>
+  <script src="../vendor/qrcode-generator.js?v=20261207-receipt2"></script>
+  <script src="../vendor/receipt-fonts.js?v=20261207-receipt2"></script>
+  <script src="../scripts/transaction-receipt.js?v=20261208-compact-a4"></script>
+</head>
+
+<body data-vault-layout="report">
+<header class="vault-shell">
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <div class="vault-shell-inner">
+    <a class="vault-brand" href="../index.html" aria-label="VaultSphere home">
+      <span class="vault-brand-mark" aria-hidden="true"><img src="../logo.png?v=0a9af5732321" alt="" width="38" height="38"></span>
+      <span class="vault-brand-copy"><strong>VaultSphere</strong><small>NEXT DIMENSION CUSTOMS</small></span>
+    </a>
+    <div class="vault-shell-actions">
+      <span class="vault-cloud-label">NDC Cloud</span>
+      <button type="button" class="sign-out" onclick="VaultCloud.logout()"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sign out</button>
+      <button type="button" id="hamburger" class="hamburger" aria-label="Open navigation" aria-expanded="false" aria-controls="vaultNavigation"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+    </div>
+    <nav id="vaultNavigation" class="vault-navigation" aria-label="Main navigation">
+      <ul class="nav-links" id="navLinks"><li><a href="../index.html"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Home</span></a></li><li><a href="accounts.html" class="active" aria-current="page"><i class="fa-solid fa-address-book" aria-hidden="true"></i><span>Accounts</span></a></li><li><a href="masters.html"><i class="fa-solid fa-sitemap" aria-hidden="true"></i><span>Masters</span></a></li><li><a href="transfer.html"><i class="fa-solid fa-right-left" aria-hidden="true"></i><span>Transfers</span></a></li><li><a href="reports.html"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Reports</span></a></li><li><a href="settings.html"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>Settings</span></a></li><li><a href="docs.html"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Help</span></a></li></ul>
+    </nav>
+  </div>
+</header>
+<main class="vault-main report-page" id="workspace" tabindex="-1">
+
+  
+  
+  
+  <header class="page-header"><div><p class="page-eyebrow">ACCOUNT REPORTING</p><h1>Accounts overview</h1><p>Review transactions across your accounts and ledgers.</p></div></header>
+  <!-- Filters -->
+  <section class="report-filter">
+    <h3><i class="fa-solid fa-filter"></i> Transaction Filter</h3>
+    
+    <div class="report-filter-dropdowns account-picker"><div>
+        <label for="accountSelect">Select Accounts:</label>
+        <select id="accountSelect" class="report-dropdown" multiple>
+          <!-- JS will populate accounts -->
+        </select>
+        </div><div><label for="ledgerSelect">Select Ledgers:</label>
+        <select id="ledgerSelect" class="report-dropdown" multiple>
+          <!-- JS will populate ledgers -->
+        </select>
+    </div></div>
+    
+    <button class="report-btn primary" id="generateTransactionReport">
+      <i class="fa-solid fa-table"></i> Show Transactions
+    </button>
+  </section>
+  
+  <!-- Transactions Table -->
+  <section class="report-table-section">
+    <div class="section-header"><div><h2>Transactions</h2><p>Results from your selected accounts and ledgers.</p></div><button type="button" id="exportAccountTransactions" class="report-btn"><i class="fa-solid fa-file-csv"></i> Export transactions (CSV)</button></div><div class="table-scroll">
+    <table class="report-table" id="transactionTable">
+      <thead>
+        <tr>
+          <th>Sl.No</th>
+          <th class="transaction-id">Transaction ID</th>
+          <th>Ledger</th>
+          <th>Account</th>
+          <th>Date</th>
+          <th>Branch</th>
+          <th>Type</th>
+          <th>Amount</th>
+          <th>Description</th>
+          <th data-export-ignore>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- Populated by JS -->
+      </tbody>
+    </table></div>
+  </section>
+
+</main>
+<script src="../scripts/accounts.js?v=20261216-unified-ledgers"></script>
+  <script src="../scripts/navigation.js?v=20261207-global-layout" defer></script>
+</body>
+
+</html>
