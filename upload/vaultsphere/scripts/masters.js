@@ -56,7 +56,7 @@
       const protectedGroup = VaultMasters.isImportedMaster(group.name) || VaultMasters.isSystemMaster(group.name) || group.accounts.some(VaultMasters.isSystemGenerated);
       const deleteGroup = button("Delete master", "fa-trash", () => deleteMaster(group), locked() || protectedGroup, "danger-button");
       if (protectedGroup) { const badge = el("span","master-protected"); badge.append(icon("fa-lock"), document.createTextNode(" System protected")); controls.append(badge); } else if (VaultCloud.can("masters")) controls.append(deleteGroup);
-      if(group.name==="Branches"&&VaultCloud.can("masters"))controls.append(button("Add branch","fa-plus",async()=>{const name=window.prompt("Branch name");if(!name)return;try{await VaultMasters.addBranch(name);groups=VaultMasters.read();render();}catch(e){await VaultDialog.notice({title:"Branch unavailable",message:e.message});}},locked()));
+      if(group.name==="Branches"&&VaultCloud.can("masters"))controls.append(button("Add branch","fa-plus",async()=>{const name=await VaultDialog.input({title:"Add branch",message:"Enter the branch name.",confirmLabel:"Add branch",input:{label:"Branch name",maxLength:80}});if(!name)return;try{await VaultMasters.addBranch(name);groups=VaultMasters.read();render();}catch(e){await VaultDialog.notice({title:"Branch unavailable",message:e.message});}},locked()));
       header.append(heading, controls); card.append(header);
       const nodes = el("ul", "master-nodes");
       visible.forEach(account => {
