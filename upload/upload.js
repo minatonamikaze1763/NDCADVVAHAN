@@ -487,6 +487,7 @@
     frame.style.cssText="display:block;width:100%;height:max(760px,calc(100vh - 120px));border:0;border-radius:12px;background:#111315";
     const path="vaultsphere/"+routes[section];
     if(!old){document.getElementById("appView").append(frame);}
+    const deviceInfo=document.querySelector(".workspace-use-section");if(deviceInfo)document.getElementById("appView").append(deviceInfo);
     if(frame.getAttribute("src")!==path)frame.setAttribute("src",path);
     if(sequence===navSequence)window.scrollTo(0,0);
   }
@@ -1164,7 +1165,7 @@
     finally { button.disabled = false; }
   });
   $("settingsView").hidden = true;
-  function workspaceDialog(message,{title="Notice",confirmLabel="OK",cancelLabel="",danger=false}={}){
+  function workspaceDialog(message,{title="Notice",confirmLabel="OK",cancelLabel="",danger=false,input=null}={}){
     return new Promise(resolve=>{
       const dialog=document.createElement("dialog");dialog.className="dialog logout-dialog ndc-workspace-message";dialog.setAttribute("aria-label",title);
       const content=document.createElement("div");content.className="logout-content";
@@ -1172,14 +1173,16 @@
       const heading=document.createElement("h2");heading.textContent=title;
       const copy=document.createElement("p");copy.textContent=String(message);
       const actions=document.createElement("div");actions.className="logout-actions";
-      let accepted=false;
-      const button=(label,cls,yes)=>{const b=document.createElement("button");b.type="button";b.className=cls;b.textContent=label;b.onclick=()=>{accepted=yes;dialog.close();};actions.append(b);return b;};
+      let accepted=input?null:false;
+      const field=input?document.createElement("input"):null;
+      if(field){field.type="text";field.maxLength=input.maxLength||100;field.setAttribute("aria-label",input.label||title);field.placeholder=input.label||title;}
+      const button=(label,cls,yes)=>{const b=document.createElement("button");b.type="button";b.className=cls;b.textContent=label;b.onclick=()=>{if(yes&&field&&!field.value.trim()){field.focus();return;}accepted=field?(yes?field.value.trim():null):yes;dialog.close();};actions.append(b);return b;};
       const cancel=cancelLabel?button(cancelLabel,"secondary",false):null;
       const ok=button(confirmLabel,danger?"danger":"primary",true);
       dialog.addEventListener("cancel",e=>{e.preventDefault();dialog.close();});
       dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
       dialog.addEventListener("close",()=>{dialog.remove();resolve(accepted);},{once:true});
-      content.append(eyebrow,heading,copy,actions);dialog.append(content);document.body.append(dialog);dialog.showModal();(cancel||ok).focus();
+      content.append(eyebrow,heading,copy);if(field)content.append(field);content.append(actions);dialog.append(content);document.body.append(dialog);dialog.showModal();(field||cancel||ok).focus();
     });
   }
   window.ndcWorkspaceDialog=workspaceDialog;
@@ -1259,7 +1262,7 @@
   $("financerField").append(financierStatus,financierRetry,addFinancierButton);
   addFinancierButton.onclick=async()=>{
     if(!apkProfile||apkProfile.isSubUser===true)return;
-    const value=window.prompt("New finance company name (2–100 characters):");
+    const value=await workspaceDialog("Enter a finance company name (2–100 characters).",{title:"Add finance company",confirmLabel:"Add company",cancelLabel:"Cancel",input:{label:"Finance company name",maxLength:100}});
     if(value===null)return;
     const name=value.trim().replace(/\s+/g," ");
     if(name.length<2||name.length>100){financierStatus.textContent="Enter a name between 2 and 100 characters.";return;}
@@ -1267,7 +1270,7 @@
     try{
       const saved=await request("/api/upload-portal/financiers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name})});
       await loadFinancierOptions(saved.name,saved.name);
-      financierStatus.textContent="Finance company added and available to linked VaultSphere workspaces after refresh.";
+      financierStatus.textContent="Finance company added to the Cloud Workspace.";
     }catch(error){financierStatus.textContent=error.message||"Unable to add finance company.";}
     finally{addFinancierButton.disabled=false;}
   };
