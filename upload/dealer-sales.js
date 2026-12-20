@@ -14,6 +14,14 @@
   }
   const role=p=>String(p?.profession||"").trim().toLowerCase();
   const roles=p=>({read:!!p,manager:["md","managing director","general manager","gm"].includes(role(p)),sales:role(p)==="sales executive"&&p.permissions?.createCustomers!==false,accounts:["accountant","accounts manager"].includes(role(p))});
+  function syncDraftFields(profile){
+    const form=$("customerForm");
+    const visible=roles(profile).sales&&$("customerPurpose")?.value!=="document-upload"&&!form?.dataset?.editing;
+    for(const field of form?.querySelectorAll("[data-sale-docket-field]")||[]){
+      field.hidden=!visible;
+      field.querySelector("input").disabled=!visible;
+    }
+  }
   const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(cls)n.className=cls;return n;};
   const input=(type="text",value="")=>{const n=el("input");n.type=type;n.value=value;if(type==="number"){n.min="0";n.step="0.01";}return n;};
   const field=(label,control)=>{const n=el("label",label);n.append(control);return n;};
@@ -97,11 +105,8 @@
       if(lockModel){checks.hidden=true;mode.disabled=true;fin.disabled=true;}model.onchange=render;host.append(field("Model / variant",model),checks,...(!lockModel?[field("Payment type",mode),field("Finance DD amount (₹)",dd),field("Financier",fin),field("Discount (₹)",discount),field("Finance charges (display only, ₹)",charges),field("Advance paid (optional, ₹)",advance)]:[]),summary);if(lockModel)$("saleAdvancePaid")?.addEventListener("input",update);render();return {read,update,setSelection};
     }
     const draftHost=el("div",null,"sale-editor");draftHost.hidden=true;$("customerForm").append(draftHost);
-    const draftDetails=el("section",null,"sale-docket-details customer-field full"),nominee=input(),relation=input(),age=input("number"),registerAt=input();
-    age.step="1";age.min="0";age.max="120";
-    draftDetails.append(el("h3","Sale docket registration details"),field("Nominee name (if applicable)",nominee),field("Nominee relationship",relation),field("Nominee age",age),field("Registration office / RTO",registerAt));
-    $("customerForm").append(draftDetails);
-    function syncDraftDetails(){draftDetails.hidden=!roles(profile()).sales||$("customerPurpose")?.value==="document-upload"||!!$("customerForm")?.dataset?.editing; }
+    const nominee=$("saleNominee"),relation=$("saleNomineeRelation"),age=$("saleNomineeAge"),registerAt=$("saleRegisterAt");
+    function syncDraftDetails(){syncDraftFields(profile());}
     $("customerPurpose").addEventListener("change",syncDraftDetails);syncDraftDetails();
     let draftPicker=null,previewPopup=null,previewTimer=null,draftMaster=null;
     const normalized=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
@@ -365,7 +370,7 @@
         if(mode==="settings")await settingsView(seq);else if(mode==="pricelist")currentPriceView();else if(mode==="dashboard")await dashboardView(seq);else if(mode==="quotations")await quotesView(seq);else await docketList(mode,seq);
       }catch(e){if(seq===sequence)root.replaceChildren(el("p",e.message),button("Retry",()=>show(mode)));}
     }
-    return {root,show,hide(){++sequence;root.hidden=true;},dispose(){++sequence;clearDraft();$("customerForm").removeEventListener("reset",clearDraft);$("customerForm").removeEventListener("input",schedulePreview);$("customerForm").removeEventListener("change",schedulePreview);$("customerDialog")?.removeEventListener("close",clearDraft);draftHost.remove();root.remove();},prepareDraft,getDraft,clearDraft,previewDraft,matchesDraftVehicle,setDraftSelection:(ids,mode)=>draftPicker?.setSelection(ids,mode),refreshDraftAmounts:()=>draftPicker?.update(),hasDraft:()=>!!draftPicker,syncDraftDetails,roles:()=>roles(profile())};
+    return {root,show,hide(){++sequence;root.hidden=true;},dispose(){++sequence;clearDraft();$("customerForm").removeEventListener("reset",clearDraft);$("customerForm").removeEventListener("input",schedulePreview);$("customerForm").removeEventListener("change",schedulePreview);$("customerDialog")?.removeEventListener("close",clearDraft);$("customerPurpose").removeEventListener("change",syncDraftDetails);syncDraftFields(null);draftHost.remove();root.remove();},prepareDraft,getDraft,clearDraft,previewDraft,matchesDraftVehicle,setDraftSelection:(ids,mode)=>draftPicker?.setSelection(ids,mode),refreshDraftAmounts:()=>draftPicker?.update(),hasDraft:()=>!!draftPicker,syncDraftDetails,roles:()=>roles(profile())};
   }
-  window.NdcDealerSales={create,roles,mandatoryCharge,financeOnlyCharge,includedCharge,saleAmounts};
+  window.NdcDealerSales={create,roles,syncDraftFields,mandatoryCharge,financeOnlyCharge,includedCharge,saleAmounts};
 })();

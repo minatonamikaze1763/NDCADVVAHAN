@@ -1309,7 +1309,7 @@
       });
       return;
     }
-    fields.forEach(label => { label.hidden = false; });
+    fields.forEach(label => { if(!label.hasAttribute("data-sale-docket-field")) label.hidden = false; });
     $("customerPurpose").closest(".customer-field").hidden = Boolean(editingCustomerId) && !canUpgradePurpose;
     restorePurposeFieldStates();
     const strict=strictSaleContext();
@@ -1320,18 +1320,12 @@
     syncFinancerField();
     syncAddressFields();
     syncDistrictOptions($("districtCode").value, $("talukaCode").value);
-    dealerSales?.syncDraftDetails();
+    window.NdcDealerSales?.syncDraftFields?.(apkProfile);
   }
   $("stateName").addEventListener("change", () => syncDistrictOptions());
   $("districtCode").addEventListener("change", () => syncMandalOptions());
   $("paymentMode").addEventListener("change", syncFinancerField);
   $("addressFillType").addEventListener("change", syncAddressFields);
-  if (!$("registrationNumber")) {
-    const field = document.createElement("label");
-    field.className = "customer-field";
-    field.innerHTML = '<span class="customer-field-heading"><span>Registration Number</span><span class="optional">Optional</span></span><input id="registrationNumber" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter vehicle registration number">';
-    $("customerForm").append(field);
-  }
   $("customerPurpose").addEventListener("change", syncCustomerPurpose);
   // A five-digit VIN suffix retrieves only stock owned by the active dealership.
   const fuelTypeInput=$("fuelType");
