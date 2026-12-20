@@ -121,7 +121,7 @@ test("unsaved sale preview uses the same final docket format, custom charges and
   const texts=flatten(document.body).map(n=>n.textContent);
   assert(texts.includes("PREVIEW ONLY"));assert(texts.includes("CUSTOMER SALE DOCKET"));assert(texts.includes("Dealer add-on"));assert(texts.includes("Not assigned"));
   assert(h.requests.every(([,opts])=>opts.method==="GET"));
-  assert.match(document.head.childNodes[0].textContent,/docket-watermark.*z-index:0/);
+  assert.match(document.head.childNodes[0].textContent,/docket-watermark.*z-index:2/);
   h.workspace.clearDraft();assert(popup.closed);
 });
 
@@ -169,7 +169,7 @@ test("form discount, finance DD and informational charges flow into saved draft 
   const p=h.module.saleAmounts(8050000,"Finance",draft);assert.equal(p.net,7900000);assert.equal(p.down,1900000);assert.equal(p.financeCharges,280000);
   const document={title:"",body:new Node("body"),head:new Node("head"),createElement:t=>new Node(t),getElementById:()=>null};
   const popup={document,closed:false,focus(){},close(){this.closed=true;}};h.workspace.previewDraft(popup);
-  const texts=flatten(document.body).map(n=>n.textContent);assert(texts.includes("Final price after discount"));assert(texts.includes("Finance charges (display only)"));assert(texts.includes("Down payment to be paid"));
+  const texts=flatten(document.body).map(n=>n.textContent);assert(texts.includes("Final sale price"));assert(texts.includes("Finance charges (information only)"));assert(texts.includes("Down payment"));
   h.nodes.saleDiscount.value="100000";assert.throws(()=>h.workspace.getDraft(),/exceed/);h.workspace.clearDraft();
   const cash=h.module.saleAmounts(8000000,"Cash",{discount:"1500",dd:"60000",financeCharges:"2800"});
   assert.equal(cash.net,7850000);assert.equal(cash.dd,0);assert.equal(cash.financeCharges,0);
