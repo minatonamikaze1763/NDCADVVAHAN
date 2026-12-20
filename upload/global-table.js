@@ -24,6 +24,7 @@
   // Match only a pager belonging to this table, never one after another table.
   function sourcePager(){for(let node=t;node&&node!==document.body;node=node.parentElement){
     for(let sibling=node.nextElementSibling;sibling;sibling=sibling.nextElementSibling){
+      if(sibling.matches("[data-ndc-retired-pager]"))continue;
       if(sibling.matches(pagerSelector))return sibling;
       if(sibling.matches("table")||sibling.querySelector("table"))break;
       if(!sibling.matches(".ndc-table-footer,.ndc-table-toolbar,p,small"))break;
@@ -68,7 +69,7 @@
   }
   headers.forEach((h,i)=>{if(i===existingSerial||action.test(names[i])||!names[i]||h.querySelector("input,button,select"))return;const sortButton=button(names[i],()=>{dir=sort===i?-dir:1;sort=i;page=1;apply();});sortButton.classList.add("ndc-table-sort");const filter=button("⌄",()=>openFilter(i,filter));filter.classList.add("ndc-table-filter");filter.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>';filter.title="Filter "+names[i];filter.setAttribute("aria-label",filter.title);filter.setAttribute("aria-expanded","false");sortButton.setAttribute("data-no-action-icon","");filter.setAttribute("data-no-action-icon","");const heading=el("span","ndc-table-heading");heading.append(sortButton,filter);h.replaceChildren(heading);filterButtons.push([i,filter]);});
   function apply(){
-   if(!t.isConnected)return;const source=sourcePager();remote=!!source;sizeField.hidden=remote;prev.hidden=next.hidden=remote;if(source)source.classList.add("ndc-table-source-pager");const all=rows();for(const r of all){if(!originalHidden.has(r))originalHidden.set(r,r.hidden);if(existingSerial<0&&!t.tFoot&&!r.querySelector("[data-ndc-serial]")){const c=el("td","ndc-table-serial");c.dataset.ndcSerial="";r.prepend(c);}}
+   if(!t.isConnected)return;const source=sourcePager();remote=!!source;sizeField.hidden=remote;footer.hidden=remote;prev.hidden=next.hidden=remote;if(source)source.classList.add("ndc-table-source-pager");const all=t.getAttribute("aria-busy")==="true"?[]:rows().filter(r=>!r.classList.contains("inv-report-skeleton-row"));for(const r of all){if(!originalHidden.has(r))originalHidden.set(r,r.hidden);if(existingSerial<0&&!t.tFoot&&!r.querySelector("[data-ndc-serial]")){const c=el("td","ndc-table-serial");c.dataset.ndcSerial="";r.prepend(c);}}
    const query=search.value.trim().toLowerCase(),lo=from.value?new Date(from.value+"T00:00:00").getTime():-Infinity,hi=to.value?new Date(to.value+"T23:59:59.999").getTime():Infinity;
    let matched=all.filter(r=>!originalHidden.get(r)&&(!query||r.textContent.toLowerCase().includes(query))&&[...filters].every(([i,set])=>set.has(value(cell(r,i))))&&(!(from.value||to.value)||(()=>{const d=date(value(cell(r,+dateCol.value)));return d>=lo&&d<=hi;})()));
    if(sort>=0)matched.sort((a,b)=>dir*compare(value(cell(a,sort)),value(cell(b,sort)),dateCols.includes(sort)));
@@ -78,7 +79,7 @@
    matched.forEach((r,i)=>{const c=existingSerial<0?r.querySelector("[data-ndc-serial]"):cell(r,existingSerial);if(c&&(!remote||existingSerial<0)&&!c.querySelector("input,button")&&c.textContent!==String(i+1))c.textContent=String(i+1);});
    if(sort>=0){const ordered=[...matched,...all.filter(r=>!matched.includes(r))];if(ordered.some((r,i)=>r!==all[i]))for(const r of ordered)body.append(r);}
    headers.forEach((h,i)=>{if(i===sort)h.setAttribute("aria-sort",dir===1?"ascending":"descending");else h.removeAttribute("aria-sort");});for(const [i,b] of filterButtons)b.classList.toggle("active",filters.has(i));
-   count.textContent=(matched.length?start+1:0)+"–"+Math.min(start+n,matched.length)+" of "+matched.length+" loaded rows";prev.disabled=page===1;next.disabled=page===max;
+   count.textContent=(matched.length?start+1:0)+"–"+Math.min(start+n,matched.length)+" of "+matched.length+" records";prev.disabled=page===1;next.disabled=page===max;
   }
   for(const control of [search,size,from,to,dateCol])control.addEventListener(control===search?"input":"change",()=>{page=1;apply();});apply();
  }
