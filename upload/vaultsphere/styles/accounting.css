@@ -1,0 +1,54 @@
+.accounting-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin:1rem 0}.accounting-grid label{display:flex;flex-direction:column;gap:.45rem;min-width:0}.accounting-grid input,.accounting-grid select{width:100%;min-width:0;box-sizing:border-box}.accounting-actions{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin:.75rem 0}.accounting-dialog{width:min(820px,92vw);max-width:92vw;max-height:85vh;overflow:auto}.accounting-dialog .accounting-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.accounting-line{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:.5rem;align-items:end;margin:.5rem 0}.accounting-line label{display:flex;flex-direction:column;gap:.35rem;min-width:0}.accounting-line input,.accounting-line select{width:100%;min-width:0}.accounting-dialog #formError{color:#ef7575;white-space:normal}.accounting-positive{color:#66c98b}.accounting-negative{color:#ef7575}@media(max-width:680px){.accounting-grid,.accounting-dialog .accounting-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.accounting-line{grid-template-columns:1fr 1fr}.accounting-line label:first-child{grid-column:1/-1}}@media(max-width:390px){.accounting-grid,.accounting-dialog .accounting-grid{grid-template-columns:1fr}}
+
+#outstandingCards{margin:1rem 0}#outstandingCards[hidden]{display:none}.audit-table td:nth-child(6),.audit-table td:nth-child(7){white-space:pre-wrap;overflow-wrap:anywhere;min-width:240px;max-width:420px}
+
+/* Accounting filters are grid cells, not flex-row dropdowns. */
+.accounting-page .report-filter .accounting-grid{align-items:start;grid-auto-rows:auto}
+.accounting-page .report-filter .accounting-grid>label{align-self:start;min-height:0;margin:0}
+.accounting-page .report-filter .accounting-grid>label>input,.accounting-page .report-filter .accounting-grid>label>select{flex:0 0 auto;height:44px;min-height:44px;max-height:44px;width:100%;margin:0}
+.accounting-page #module{overflow:hidden;text-overflow:ellipsis}
+.accounting-page .vault-status{position:static;max-width:none;width:max-content;max-width:100%;margin:0 0 14px;box-shadow:none;overflow-wrap:anywhere}
+@media(max-width:680px){.accounting-page .report-filter .accounting-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.accounting-page .report-filter .accounting-grid>label:first-child{grid-column:1/-1}.accounting-page .report-filter .accounting-grid>label>input,.accounting-page .report-filter .accounting-grid>label>select{font-size:16px}}
+
+/* Semantic accounting summaries, independent of table presentation. */
+.accounting-page .accounting-summary{margin:0 0 16px;min-width:0}
+
+
+
+/* Keep upload cards out of the narrow accounting input columns. */
+.accounting-dialog .accounting-documents{grid-column:1/-1;min-width:0;margin-top:.25rem}
+.accounting-dialog .accounting-documents h3{font-size:1rem;margin:0 0 .75rem;color:var(--text)}
+.accounting-dialog .accounting-documents .txn-attachments-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.accounting-dialog .accounting-documents .txn-attachments-grid>div{min-width:0}
+.accounting-dialog .accounting-documents .attachment-info{flex:1;min-width:0}
+.accounting-dialog .accounting-documents .attachment-title,.accounting-dialog .accounting-documents .attachment-status{overflow-wrap:normal;word-break:normal}
+@media(max-width:760px){.accounting-dialog .accounting-documents .txn-attachments-grid{grid-template-columns:minmax(0,1fr)}.accounting-dialog .accounting-documents .attachment-card{padding:12px}.accounting-dialog .accounting-documents .attachment-thumb{width:44px;height:44px}.accounting-dialog .accounting-documents .attachment-actions .attachment-button{flex:1 1 auto}.accounting-dialog{padding:16px;box-sizing:border-box}.accounting-dialog #fields{align-items:start;gap:12px}.accounting-dialog #fields>label{margin:0;min-width:0}}
+
+/* Keep accounting summary cards aligned in complete desktop rows. */
+@media (min-width: 1024px){.accounting-page .accounting-metrics{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}}
+
+/* Separate the informational note from the summary metric grid. */
+.accounting-page .accounting-metrics + .accounting-summary-note{margin-top:16px}
+
+/* Finance close and split-payment flows reuse the dark NDC accounting palette. */
+.finance-hint{color:var(--muted,#aaa69c);line-height:1.6;margin:.3rem 0 1rem}
+.finance-allocations{margin:16px 0;padding:16px;border:1px solid var(--line,#363636);border-radius:12px}
+.finance-allocations h3{margin:0 0 6px;font-size:1rem}
+.finance-allocation{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;gap:12px;margin:12px 0}
+.finance-allocation label{display:flex;flex-direction:column;gap:6px;min-width:0}
+.finance-allocation input,.finance-allocation select{width:100%;min-width:0;box-sizing:border-box}
+.finance-close-toggle{display:flex;align-items:flex-start;gap:10px;margin:16px 0;line-height:1.5}
+.finance-close-toggle input{width:18px;height:18px;accent-color:var(--accent,#d6aa4d);flex:none}
+.finance-closing-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.finance-closing-summary>span{padding:12px;border:1px solid var(--line,#363636);border-radius:10px;background:var(--card,#121212);overflow-wrap:anywhere}
+.finance-reports-section{margin:16px 0}
+.finance-report-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.finance-report-links .report-btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+@media(max-width:680px){.finance-allocation{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.finance-allocation>button{grid-column:1/-1}.finance-closing-summary{grid-template-columns:1fr}}
+
+/* Align allocation actions with the actual input controls. */
+.finance-allocation{align-items:end}
+.finance-allocation label{margin:0}
+.finance-allocation input,.finance-allocation select,.finance-allocation>.finance-remove{height:44px;min-height:44px;margin:0;box-sizing:border-box}
+.finance-allocation>.finance-remove{align-self:end;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:0 14px}
+@media(max-width:680px){.finance-allocation>.finance-remove{grid-column:1/-1;justify-self:end;width:auto}}
