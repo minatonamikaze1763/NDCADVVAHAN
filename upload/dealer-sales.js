@@ -43,7 +43,7 @@
     add(content,"div",payment?"Payment confirmation":preview?"Draft values · Customer ID assigned after saving":record.status==="sold"?"Finalized customer sale record":"Pending settlement","docket-meta");
     const badges=add(content,"div",null,"docket-badges");
     add(badges,"span",p.mode==="Finance"?"Finance sale":"Cash sale","docket-badge");
-    if(record.status==="sold")add(badges,"span","Sold / settled","docket-badge");
+    if(record.status==="sold"&&!preview)add(badges,"span","Sold / settled","docket-badge");
     fields(section("Customer information"),[["Customer",c.customerName],["Mobile",c.mobileNumber],["Customer ID",record.customerCode],["Sales executive",record.createdBy],["Care of",c.careOfName],["Address",c.address||[c.houseNumber,c.villageTown,c.landmark,c.talukaName,c.districtName||c.districtCode,c.stateName,c.pincode].filter(Boolean).join(", ")],["Email",c.email],["Date of birth / gender",[c.dateOfBirth,c.gender].filter(Boolean).join(" / ")]]);
     fields(section("Vehicle details"),[["Model / variant",[p.model,p.variant].filter(Boolean).join(" / ")],["Colour",c.vehicleColor],["Chassis number",c.chassisNumber],["Engine number",c.engineNumber],["Invoice number",c.invoiceNumber],["Registration office",record.registerAt]]);
     if(payment){
@@ -101,7 +101,7 @@
     age.step="1";age.min="0";age.max="120";
     draftDetails.append(el("h3","Sale docket registration details"),field("Nominee name (if applicable)",nominee),field("Nominee relationship",relation),field("Nominee age",age),field("Registration office / RTO",registerAt));
     $("customerForm").append(draftDetails);
-    function syncDraftDetails(){draftDetails.hidden=!roles(profile()).sales||$("customerPurpose").value==="document-upload"||!!$("customerForm")?.dataset?.editing; }
+    function syncDraftDetails(){draftDetails.hidden=!roles(profile()).sales||$("customerPurpose")?.value==="document-upload"||!!$("customerForm")?.dataset?.editing; }
     $("customerPurpose").addEventListener("change",syncDraftDetails);syncDraftDetails();
     let draftPicker=null,previewPopup=null,previewTimer=null,draftMaster=null;
     const normalized=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
