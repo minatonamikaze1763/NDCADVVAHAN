@@ -5,8 +5,8 @@ button.ndc-row-action-trigger{
   width:38px!important;min-width:38px!important;max-width:38px!important;
   height:38px;min-height:38px;padding:0!important;line-height:1;
   font-size:25px!important;font-weight:700;flex:none;
-  border:1px solid var(--border,#47443c);border-radius:8px;
-  background:var(--card,#232328);color:#e4c76f;cursor:pointer;
+  border:1px solid var(--border,#343a40);border-radius:8px;
+  background:var(--card,#232328);color:var(--text,#f1f3f5);cursor:pointer;
 }
 button.ndc-row-action-trigger[hidden]{display:none!important}
 .ndc-row-action-panel{
@@ -14,7 +14,7 @@ button.ndc-row-action-trigger[hidden]{display:none!important}
   min-width:min(200px,calc(100vw - 16px));max-width:calc(100vw - 16px);
   max-height:calc(100vh - 16px);overflow:auto;display:grid;gap:3px;
   padding:6px;background:var(--card,#202125);color:var(--text,#f1efea);
-  border:1px solid var(--border,#514938);border-radius:10px;
+  border:1px solid var(--border,#343a40);border-radius:10px;
   box-shadow:0 8px 24px #0008;font-family:inherit;
 }
 .ndc-row-action-panel button.ndc-row-action-item{
@@ -25,6 +25,6 @@ button.ndc-row-action-trigger[hidden]{display:none!important}
 }
 .ndc-row-action-panel button.ndc-row-action-item:hover:not(:disabled),
 .ndc-row-action-panel button.ndc-row-action-item:focus-visible,
-button.ndc-row-action-trigger:hover{background:#d4af371a;color:#e9ca70}
+button.ndc-row-action-trigger:hover{background:#30363d;color:var(--text,#f1f3f5)}
 .ndc-row-action-panel button.ndc-row-action-item:disabled{opacity:.45;cursor:not-allowed}
-button.ndc-row-action-trigger:focus-visible,.ndc-row-action-panel button:focus-visible{outline:2px solid #d4af37;outline-offset:1px}
+button.ndc-row-action-trigger:focus-visible,.ndc-row-action-panel button:focus-visible{outline:2px solid #87919b;outline-offset:1px}
