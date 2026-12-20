@@ -59,26 +59,21 @@
     });
   }
   function missingCustomer(customer, isInvoice) {
-    const required = [
-      ["customerName", "Customer name"], ["chassisNumber", "Chassis number"],
-      ["engineNumber", "Engine number"], ["vehicleModel", "Vehicle model"],
-      ["vehicleColor", "Vehicle colour"],
-      ["houseNumber", "Buyer address line 1"], ["villageTown", "Buyer town / locality"],
-      ["stateName", "Buyer state"], ["pincode", "Buyer PIN code"]
-    ];
-    if (isInvoice) required.push(["invoiceAmount", "Invoice amount"]);
-    const missing = required.filter(([key]) => !text(customer[key])).map(([, label]) => label);
-    if (isInvoice && text(customer.invoiceAmount) && !(Number(customer.invoiceAmount) > 0)) missing.push("Invoice amount greater than zero");
-    if (text(customer.pincode) && !/^\d{6}$/.test(text(customer.pincode))) missing.push("Valid buyer PIN code");
+    const required = [["customerName","Customer name"],["chassisNumber","Chassis number"]];
+    if (isInvoice) required.push(["invoiceNumber","Saved invoice number"]);
+    const missing=required.filter(([key])=>!text(customer[key])).map(([,label])=>label);
+    if(isInvoice && ![customer.houseNumber,customer.buildingName,customer.villageTown,customer.districtName,customer.districtCode,customer.stateName,customer.pincode,customer.address].some(text))missing.push("Saved buyer address");
     return missing;
   }
+  const savedStateCode = customer => text(customer.buyerStateCode || customer.stateCode) ||
+    ({"telangana":"36","andhra pradesh":"37","karnataka":"29","tamil nadu":"33","maharashtra":"27","kerala":"32","delhi":"07","gujarat":"24","rajasthan":"08","uttar pradesh":"09","madhya pradesh":"23","odisha":"21","west bengal":"19","bihar":"10","punjab":"03","haryana":"06","jharkhand":"20","chhattisgarh":"22","goa":"30"})[text(customer.stateName).toLowerCase()] || "";
   function makeDialog() {
     const dialog = document.createElement("dialog");
     dialog.className = "ndc-vehicle-print-dialog";
     dialog.innerHTML = '<div class="ndc-vehicle-print-shell">' +
       '<header><div><span class="eyebrow">NDC CLOUD · VEHICLE DOCUMENTS</span><h2 data-vp-title>Print document</h2><p>Review the saved customer and dealership details before issuing a document.</p></div><button type="button" class="quiet" data-vp-close aria-label="Close print preview">✕</button></header>' +
       '<div class="ndc-vehicle-print-summary"><div><small>DEALERSHIP / SELLER</small><strong data-vp-seller>Loading seller details…</strong><span data-vp-seller-info></span></div><div><small>CUSTOMER / VEHICLE</small><strong data-vp-customer></strong><span data-vp-vehicle></span></div></div>' +
-      '<div class="ndc-vehicle-print-details"><div><small>Saved invoice amount (GST-inclusive for tax invoices)</small><strong data-vp-amount></strong></div><div><small>Document number</small><strong data-vp-number>Assigned when issued</strong></div></div>' +
+      '<div class="ndc-vehicle-print-details"><div><small>Invoice amount (GST-inclusive)</small><input data-vp-amount type="number" min="0.01" max="1000000000" step=".01" aria-label="Invoice amount"></div><div><small>Document number</small><strong data-vp-number>Assigned when issued</strong></div></div>' +
       '<div class="ndc-vehicle-print-fields">' +
       '<div class="ndc-vp-saved-field"><small>Vehicle HSN (saved)</small><strong data-vp-hsn>Not provided</strong></div>' +
       '<label>Buyer state code<input data-vp-state type="text" maxlength="2" inputmode="numeric" placeholder="e.g. 36" required></label>' +
@@ -126,7 +121,7 @@
       q("title").textContent = isInvoice ? "Vehicle Tax Invoice" : "Vehicle Delivery Challan";
       q("customer").textContent = customer.customerName || "Unknown customer";
       q("vehicle").textContent = [customer.vehicleModel, customer.vehicleColor, customer.chassisNumber].filter(Boolean).join(" · ");
-      if (isInvoice) q("amount").textContent = money(customer.invoiceAmount);
+      if (isInvoice) q("amount").value = Number(customer.invoiceAmount)>0 ? customer.invoiceAmount : "";
       else {
         q("amount").parentElement.remove();
         q("gst-field").remove();
@@ -137,7 +132,12 @@
       q("hsn").textContent=text(customer.hsnCode)||"Not provided";
       if (isInvoice) q("rate").textContent=configuredGst(customer.fuelType)===undefined?"Fuel classification missing":configuredGst(customer.fuelType)+"%";
       q("reason-field").hidden = isInvoice;
-      q("state").value = /^telangana$/i.test(text(customer.stateName)) ? "36" : /^andhra pradesh$/i.test(text(customer.stateName)) ? "37" : "";
+      q("state").value = savedStateCode(customer);
+      q("buyer-gstin").value=text(customer.buyerGstin || customer.gstin);
+      if(isInvoice)q("cess").value = text(customer.cessRate) || "0";
+      for(const key of ["state","buyer-gstin","reason","cess"]){const input=q(key);if(input)input.closest("label").hidden=true;}
+      // Delivery acknowledgements intentionally have no tax, price or additional input fields.
+      if(!isInvoice)dialog.querySelector(".ndc-vehicle-print-fields").style.display="none";
       const dismiss = () => { if (dialog.open) dialog.close(); };
       q("close").onclick = dismiss; q("cancel").onclick = dismiss;
       q("edit").hidden = !onEdit;
@@ -149,11 +149,12 @@
       const renderIssues = () => {
         const issues = issued ? [] : [...sellerMissing, ...customerMissing];
         if (!issued && isInvoice && !/^\d{4,8}$/.test(text(customer.hsnCode))) issues.push("Save a valid HSN code in customer vehicle details");
-        if (!issued && !/^\d{2}$/.test(q("state").value.trim())) issues.push("Buyer state code");
-        if (!issued && q("buyer-gstin").value.trim() && !validGstin(q("buyer-gstin").value)) issues.push("Valid buyer GSTIN");
+        if (!issued && isInvoice && !/^\d{2}$/.test(q("state").value.trim())) issues.push("Save buyer state in customer details");
+        if (!issued && isInvoice && !(Number(q("amount").value)>0 && Number(q("amount").value)<=1000000000)) issues.push("Enter a valid invoice amount");
+        if (!issued && isInvoice && q("buyer-gstin").value.trim() && !validGstin(q("buyer-gstin").value)) issues.push("Valid buyer GSTIN");
         if (!issued && isInvoice && configuredGst(customer.fuelType)===undefined) issues.push("Save a valid fuel type in customer vehicle details");
         if (!issued && isInvoice && (!Number.isFinite(Number(q("cess").value)) || Number(q("cess").value) < 0 || Number(q("cess").value) > 100)) issues.push("Valid cess rate");
-        if (!issued && !isInvoice && !q("reason").value.trim()) issues.push("Delivery purpose");
+
         if (!issued && !q("confirm").checked) issues.push("Verification confirmation");
         if (!issued && isInvoice && text(customer.invoiceNumber) && !/^[A-Za-z0-9/-]{1,16}$/.test(text(customer.invoiceNumber))) issues.push("Invoice number must be at most 16 letters, numbers, / or -");
         print.disabled = !ready || issues.length > 0;
@@ -186,6 +187,8 @@
           q("hsn").textContent = issued.hsn || text(customer.hsnCode) || "Not provided";
           q("state").value = issued.buyerStateCode || q("state").value;
           if (isInvoice) {
+            q("amount").value = issued.total ?? customer.invoiceAmount ?? "";
+            q("amount").readOnly = true;
             q("rate").textContent = (issued.rate ?? configuredGst(customer.fuelType) ?? "—") + "%";
             q("cess").value = issued.cessRate ?? 0;
           }
@@ -207,7 +210,7 @@
         }
         try {
           const payload = {
-            type, buyerStateCode: q("state").value.trim(),
+            type, ...(isInvoice?{invoiceAmount:Number(q("amount").value)}:{}), buyerStateCode: q("state").value.trim(),
             buyerGstin: q("buyer-gstin").value.trim().toUpperCase(),
             cessRate: isInvoice ? Number(q("cess").value) : 0, reason: q("reason").value.trim(),
             confirmed: q("confirm").checked

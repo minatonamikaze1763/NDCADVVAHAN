@@ -13,7 +13,7 @@ class Element {
 }
 function makeContext(allowed=true){
  const calls=[],node=(tag,text,cls)=>new Element(tag,text,cls);
- const context={canReverseSale:allowed,canCreateGrn:false,canDeleteVehicles:false,canManageGrn:()=>false,branches:[],reportFiltersEnabled:()=>false,node,document:{body:node("body")},setInventoryActionIcon(button,type){button.textContent=type;},reverseSale:v=>calls.push(v.id),showHistory(){},window:{},API_BASE:"/api/upload-portal/inventory"};
+ const context={accessories:null,canReverseSale:allowed,canCreateGrn:false,canDeleteVehicles:false,canManageGrn:()=>false,branches:[],reportFiltersEnabled:()=>false,node,document:{body:node("body")},setInventoryActionIcon(button,type){button.textContent=type;},reverseSale:v=>calls.push(v.id),showHistory(){},window:{},API_BASE:"/api/upload-portal/inventory"};
  vm.createContext(context);
  vm.runInContext(slice("    function syncReverseSaleAction(docs,v){","    const branchLabel="),context);
  return {context,node,calls};
@@ -30,12 +30,13 @@ test("Inventory and Reports render permitted linked sale actions in paired order
 test("Sold by column identifies the creator on both stock and report preview tables",()=>{
   for(const name of ["invRows","irRows"]){
     const {context,node}=makeContext(),tbody=node("tbody");tbody.id=name;
-    const sold={...vehicle,soldBy:"sales.operator"};
+    const sold={...vehicle,soldBy:"sales.operator",ageDays:12};
     const available={...vehicle,id:"vehicle-2",status:"available",soldBy:""};
     context.renderRows(tbody,{vehicles:[sold,available],limit:10},1);
     const soldCell=tbody.children[0].children.find(cell=>cell.dataset.label==="Sold by");
     const availableCell=tbody.children[1].children.find(cell=>cell.dataset.label==="Sold by");
     assert.equal(soldCell?.textContent,"sales.operator");
+    assert.equal(tbody.children[0].children.find(cell=>cell.dataset.label==="Age (days)")?.textContent,12);
     assert.equal(availableCell?.textContent,"");
   }
   assert.match(source,/<th>Customer name<\/th><th>Sold by<\/th>/);
