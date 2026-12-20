@@ -364,6 +364,36 @@
       host.append(el("p","Employee IDs share your existing dealership subscription and role allowances."),button("Create employee ID",()=>form()),editor,listing);
       listing.append(table(["ID / Name","Profession","Branch","Status","Last login","Action"],data.employees.map(e=>[e.username+" / "+e.name,e.profession,e.branch||"—",e.disabled?"Disabled":"Enabled",dateTime(e.lastLoginAt),allowed(e)&&e.username!==profile()?.username?button("Edit",()=>form(e)):"Owner / leadership only"])));
     }
+    async function mastersView(seq){
+      const groups=[["payment","Payment receivables"],["finance","Finance masters"],["customers","Customers master"],["vehicle","Vehicle masters"],["branches","Branches master"]];
+      const nav=el("div",null,"sale-settings-nav"),host=el("div",null,"sale-settings-content");root.append(nav,host);
+      let ticket=0;
+      async function open(kind,page=0){
+        const n=++ticket;for(const b of nav.children)b.setAttribute("aria-pressed",String(b.dataset.kind===kind));
+        host.replaceChildren(el("p","Loading masters…"));
+        try{
+          if(kind==="branches"){
+            const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"});if(n!==ticket||seq!==sequence)return;
+            host.replaceChildren(el("h3","Branches master"),table(["Branch","Status"],meta.branches.map(b=>[b.name,"Active"])));
+            const name=input();const form=el("div",null,"sale-editor");form.append(field("Branch name",name),button("Add branch",async()=>{await request("/api/upload-portal/inventory/branches",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name.value})});await open(kind);}));host.prepend(form);return;
+          }
+          const data=await api("/masters?page="+page);if(n!==ticket||seq!==sequence)return;
+          host.replaceChildren();
+          if(kind==="customers"){
+            host.append(el("h3","Customers master · Read only"),table(["Customer ID","Customer name","Mobile"],data.customers.map(c=>[c.customerCode,c.customer?.customerName||"—",c.customer?.mobileNumber||"—"])));
+            const pager=el("div",null,"sale-actions"),prev=button("Previous",()=>open(kind,page-1)),next=button("Next",()=>open(kind,page+1));prev.disabled=page===0;next.disabled=(page+1)*50>=data.total;pager.append(prev,el("span",data.total+" customers"),next);host.append(pager);return;
+          }
+          const kinds=kind==="vehicle"?["model","variant","colour","fuel"]:[kind];
+          const labels={model:"Models",variant:"Variants",colour:"Colours",fuel:"Fuel types",payment:"Payment receivables",finance:"Finance masters"};
+          for(const k of kinds){
+            const section=el("section",null,"sale-editor"),name=input(),mode=select(["Cash","UPI","Bank Transfer","Cheque","Card","Finance DD","Other"].map(x=>[x,x])),grid=el("div",null,"sale-form-grid");
+            grid.append(field("Name",name));if(k==="payment")grid.append(field("Payment mode",mode));
+            section.append(el("h3",labels[k]),grid,button("Add master",async()=>{await api("/masters","POST",{kind:k,name:name.value,mode:mode.value});await open(kind);}),table(["Name",...(k==="payment"?["Mode"]:[]),"Status","Action"],data.rows.filter(r=>r.kind===k).map(r=>[r.name,...(k==="payment"?[r.mode]:[]),r.active?"Active":"Inactive",button(r.active?"Deactivate":"Activate",async()=>{await api("/masters/"+r._id,"PATCH",{active:!r.active});await open(kind);})])));host.append(section);
+          }
+        }catch(e){if(n===ticket&&seq===sequence)host.replaceChildren(el("p",e.message),button("Retry",()=>open(kind,page)));}
+      }
+      for(const [kind,label] of groups){const b=button(label,()=>open(kind));b.className="sale-settings-card";b.dataset.kind=kind;nav.append(b);}await open("payment");
+    }
     async function settingsView(seq){
       const nav=el("div",null,"sale-settings-nav"),host=el("div",null,"sale-settings-content");
       const sections=[["Price masters","Models, variants and charges",priceView],["User management","Create and manage employee IDs",employees],["Price list reports","History, reconciliation and PDF",priceReport],["Dealer preferences","Bank details and quotation terms",preferences]];
@@ -424,9 +454,11 @@
             const a=el("div",null,"sale-actions");
             if(canPrint){a.append(button(d.status==="sold"?"Print docket":"Preview / print draft",()=>print(d)));for(const receipt of d.payments||[])a.append(button("Receipt "+money(receipt.amount),()=>print(d,receipt)));}
             if(accountsView&&rs.accounts&&d.status==="pending"&&!completed){
-              if(d.paid<d.pricing.net)a.append(button("Receive payment",()=>{
+              if(d.paid<d.pricing.net)a.append(button("Receive payment",async()=>{
                 const outstanding=d.pricing.net-d.paid;
                 const dialog=el("dialog",null,"sale-payment"),amount=input("number",""),method=select(["Cash","UPI","Bank Transfer","Cheque","Card","Finance DD","Other"].map(x=>[x,x])),reference=input(),paymentRequestId=crypto.randomUUID(),msg=el("p");
+                const options=(await api("/master-options")).rows.filter(r=>r.kind==="payment"),receiving=select([["","Select receiving account"]]);
+                const refreshReceiving=()=>{receiving.replaceChildren(new Option("Select receiving account",""));for(const r of options.filter(r=>r.mode===method.value))receiving.add(new Option(r.name,r._id));receiving.required=receiving.options.length>1;receiving.parentElement.hidden=!receiving.required;};
                 amount.required=true;amount.min="0.01";amount.max=(outstanding/100).toFixed(2);amount.step="0.01";amount.placeholder="Enter actual amount received";
                 reference.placeholder="Payment reference or remarks (optional)";
                 const close=button("Cancel",()=>dialog.close());
@@ -435,13 +467,14 @@
                   if(busy)return;
                   const raw=amount.value.trim(),paise=Math.round(Number(raw)*100);
                   if(!/^\d+(?:\.\d{1,2})?$/.test(raw)||!Number.isSafeInteger(paise)||paise<=0||paise>outstanding){msg.textContent="Enter the actual received amount, between ₹0.01 and "+money(outstanding);return;}
+                  if(receiving.required&&!receiving.value){msg.textContent="Select a receiving account.";return;}
                   if(!confirm("Record actual receipt of "+money(paise)+"? Remaining balance: "+money(outstanding-paise)))return;
                   busy=true;submit.disabled=true;close.disabled=true;
-                  try{const result=await api("/dockets/"+d._id+"/payments","POST",{amount:raw,mode:method.value,reference:reference.value,requestId:paymentRequestId});dialog.close();await loadRows(p);if(canPrint)print(result.docket,result.payment);}catch(e){msg.textContent=e.message;}finally{busy=false;submit.disabled=false;close.disabled=false;}
+                  try{const result=await api("/dockets/"+d._id+"/payments","POST",{amount:raw,mode:method.value,receivingAccountId:receiving.value,reference:reference.value,requestId:paymentRequestId});dialog.close();await loadRows(p);if(canPrint)print(result.docket,result.payment);}catch(e){msg.textContent=e.message;}finally{busy=false;submit.disabled=false;close.disabled=false;}
                 });
                 submit.classList.replace("secondary","primary");submit.disabled=true;
                 amount.addEventListener("input",()=>{const raw=amount.value.trim(),n=Math.round(Number(raw)*100);const valid=/^\d+(?:\.\d{1,2})?$/.test(raw)&&Number.isSafeInteger(n)&&n>0&&n<=outstanding;submit.disabled=!valid||busy;msg.textContent=valid?"Balance after this payment: "+money(outstanding-n):"Enter the actual amount received.";});
-                const footer=el("div",null,"sale-dialog-actions");footer.append(close,submit);msg.className="status";dialog.append(el("h3","Receive payment — "+d.customerCode),el("p","Outstanding: "+money(outstanding),"sale-summary"),field("Actual amount received (₹)",amount),field("Mode",method),field("Reference / remarks (optional)",reference),msg,footer);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();amount.focus();
+                const footer=el("div",null,"sale-dialog-actions");footer.append(close,submit);msg.className="status";dialog.append(el("h3","Receive payment — "+d.customerCode),el("p","Outstanding: "+money(outstanding),"sale-summary"),field("Actual amount received (₹)",amount),field("Mode",method),field("Receiving account",receiving),field("Reference / remarks (optional)",reference),msg,footer);method.onchange=refreshReceiving;refreshReceiving();document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();amount.focus();
               }));else if(d.paid===d.pricing.net&&Array.isArray(d.payments)&&d.payments.reduce((sum,p)=>sum+p.amount,0)===d.pricing.net)a.append(button("Close sale",async()=>{if(confirm("Confirm fully settled sale?")){try{await api("/dockets/"+d._id+"/close","POST",{});await loadRows(p);}catch(e){alert(e.message);}}}));else a.append(el("span","Payment ledger mismatch — contact support."));
             }
             if(!a.childNodes.length)a.append(el("span","View only"));return a;
@@ -495,13 +528,13 @@
       toolbar.append(search,button("Search",()=>list()));if(rs.sales){const quote=button("New quotation",()=>quoteEditor());quote.classList.replace("secondary","primary");toolbar.append(button("New enquiry",enquiryEditor),quote);}const filters=el("div",null,"sale-filter-panel");filters.append(toolbar);root.append(sections,filters,editor,host);renderSections();await list();
     }
     async function show(mode){
-      const seq=++sequence,rs=roles(profile());active=mode;root.classList.toggle("sale-themed",["sales","accounts","quotations","pricelist","settings"].includes(mode));root.dataset.saleView=mode;root.hidden=false;root.replaceChildren(el("p","Loading…"));
+      const seq=++sequence,rs=roles(profile());active=mode;root.classList.toggle("sale-themed",["sales","accounts","quotations","pricelist","settings","masters"].includes(mode));root.dataset.saleView=mode;root.hidden=false;root.replaceChildren(el("p","Loading…"));
       try{
-        if(!rs.read||(["settings","dashboard"].includes(mode)&&!rs.manager))throw Error("Your dealership role does not permit this workspace.");
+        if(!rs.read||(["settings","dashboard","masters"].includes(mode)&&!rs.manager))throw Error("Your dealership role does not permit this workspace.");
         if(mode==="settings"||mode==="pricelist"||(mode==="quotations"&&rs.sales))await load();
         if(seq!==sequence)return;
-        const title=({settings:"Dealership settings",pricelist:"Current price list",dashboard:"Management dashboard",accounts:"Accounts",quotations:"Quotations & enquiries",sales:"Sales"})[mode]||"Sales";if(root.classList.contains("sale-themed")){const heading=el("header",null,"sale-view-heading");heading.append(el("h1",title));root.replaceChildren(heading);}else root.replaceChildren(el("h2",title));
-        if(mode==="settings")await settingsView(seq);else if(mode==="pricelist")currentPriceView();else if(mode==="dashboard")await dashboardView(seq);else if(mode==="quotations")await quotesView(seq);else await docketList(mode,seq);
+        const title=({masters:"Masters",settings:"Dealership settings",pricelist:"Current price list",dashboard:"Management dashboard",accounts:"Accounts",quotations:"Quotations & enquiries",sales:"Sales"})[mode]||"Sales";if(root.classList.contains("sale-themed")){const heading=el("header",null,"sale-view-heading");heading.append(el("h1",title));root.replaceChildren(heading);}else root.replaceChildren(el("h2",title));
+        if(mode==="masters")await mastersView(seq);else if(mode==="settings")await settingsView(seq);else if(mode==="pricelist")currentPriceView();else if(mode==="dashboard")await dashboardView(seq);else if(mode==="quotations")await quotesView(seq);else await docketList(mode,seq);
       }catch(e){if(seq===sequence)root.replaceChildren(el("p",e.message),button("Retry",()=>show(mode)));}
     }
     return {root,show,hide(){++sequence;root.hidden=true;},dispose(){++sequence;clearDraft();$("customerForm").removeEventListener("reset",clearDraft);$("customerForm").removeEventListener("input",schedulePreview);$("customerForm").removeEventListener("change",schedulePreview);$("customerDialog")?.removeEventListener("close",clearDraft);$("customerPurpose").removeEventListener("change",syncDraftDetails);syncDraftFields(null);draftHost.remove();root.remove();},prepareDraft,getDraft,clearDraft,previewDraft,matchesDraftVehicle,setDraftSelection:(ids,mode)=>draftPicker?.setSelection(ids,mode),refreshDraftAmounts:()=>draftPicker?.update(),hasDraft:()=>!!draftPicker,syncDraftDetails,roles:()=>roles(profile())};
