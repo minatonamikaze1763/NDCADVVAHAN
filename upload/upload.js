@@ -1273,7 +1273,7 @@
       field.disabled = !financing;
     }
     for(const id of ["financedAmount","saleFinanceCharges"]){
-      const n=$(id);n.required=financing&&!n.readOnly;
+      const n=$(id);n.required=financing&&(strictSaleContext()||pendingDocketEdit||!n.readOnly);
       if(id==="financedAmount")n.min=n.required?"0.01":"0";
       const badge=n.closest(".customer-field")?.querySelector(".customer-field-heading>span:last-child");
       if(badge){badge.textContent=n.required?"Required":n.readOnly?"Saved":"Optional";badge.className=n.required?"required":"optional";}
@@ -1357,16 +1357,17 @@
     const strict=strictSaleContext();
     for(const key of requiredSaleFields){const control=$(key);control.required=strict;const badge=control.closest(".customer-field")?.querySelector(".customer-field-heading>span:last-child");if(badge){badge.textContent=strict?"Required":"Optional";badge.className=strict?"required":"optional";}}
     for(const key of masterPriceKeys)$(key).readOnly=strict||lockedSavedPricing;
-    $("saleDiscount").readOnly=!strict;$("saleFinanceCharges").readOnly=!strict&&!pendingDocketEdit;$("downPayment").readOnly=strict||lockedSavedPricing;if(lockedSavedPricing&&!pendingDocketEdit)$("financedAmount").readOnly=true;else $("financedAmount").readOnly=false;
+    $("saleDiscount").readOnly=!strict;$("saleFinanceCharges").readOnly=!strict&&!pendingDocketEdit;$("downPayment").readOnly=true;if(lockedSavedPricing&&!pendingDocketEdit)$("financedAmount").readOnly=true;else $("financedAmount").readOnly=false;
     $("onRoadPrice").required = true; validateOrp();
     syncFinancerField();
+    refreshCustomerAmounts();
     syncAddressFields();
     syncDistrictOptions($("districtCode").value, $("talukaCode").value);
     window.NdcDealerSales?.syncDraftFields?.(apkProfile);
   }
   $("stateName").addEventListener("change", () => syncDistrictOptions());
   $("districtCode").addEventListener("change", () => syncMandalOptions());
-  $("paymentMode").addEventListener("change", syncFinancerField);
+  $("paymentMode").addEventListener("change", ()=>{syncFinancerField();refreshCustomerAmounts(true);});
   $("addressFillType").addEventListener("change", syncAddressFields);
   $("customerPurpose").addEventListener("change", syncCustomerPurpose);
   // A five-digit VIN suffix retrieves only stock owned by the active dealership.
@@ -1395,12 +1396,12 @@
     return window.NdcDealerSales.saleAmounts(Math.round(Number($("onRoadPrice").value)*100),$("paymentMode").value,customerAmountInput());
   }
   function refreshCustomerAmounts(syncDraft=false){
-    if((!strictSaleContext()&&!pendingDocketEdit)||$("customerPurpose").value==="document-upload")return;
+    if((!strictSaleContext()&&!pendingDocketEdit&&lockedSavedPricing)||$("customerPurpose").value==="document-upload")return;
     $("saleNetPrice").value="";$("downPayment").value="";
     if(Number($("onRoadPrice").value)>0){try{const p=calculateCustomerAmounts();$("saleNetPrice").value=(p.net/100).toFixed(2);if($("paymentMode").value==="Finance")$("downPayment").value=(p.down/100).toFixed(2);}catch(e){/* Validation reports the exact error before any save or preview. */}}
     if(syncDraft&&dealerSales?.hasDraft())dealerSales.refreshDraftAmounts();
   }
-  for(const id of ["saleDiscount","financedAmount","saleFinanceCharges"])$(id).addEventListener("input",()=>refreshCustomerAmounts(true));
+  for(const id of ["onRoadPrice","saleDiscount","financedAmount","saleFinanceCharges"])$(id).addEventListener("input",()=>refreshCustomerAmounts(true));
   function renderMasterCharges(master,selected){
     const host=$("customerMasterCharges");if(!host)return;
     host.replaceChildren();if(!master?.charges?.length)return;
@@ -1710,7 +1711,7 @@
       if($("paymentMode").value==="Finance"&&!$("financerName").value.trim())invalid("Choose a financer for finance sales.","financerName");
       try{calculateCustomerAmounts();}catch(e){invalid(e.message,"saleDiscount");}
     }
-    if($("paymentMode").value==="Finance"&&($("financedAmount").required||$("saleFinanceCharges").required)){if(!(Number($("financedAmount").value)>0))invalid("Enter a positive finance DD.","financedAmount");if(!$("saleFinanceCharges").value.trim())invalid("Enter finance charges (zero allowed).","saleFinanceCharges");}
+    if($("paymentMode").value==="Finance"&&($("financedAmount").required||$("saleFinanceCharges").required)){if(!(Number($("financedAmount").value)>0))invalid("Enter a positive finance DD.","financedAmount");if(!$("saleFinanceCharges").value.trim())invalid("Enter finance charges (zero allowed).","saleFinanceCharges");try{calculateCustomerAmounts();}catch(e){invalid(e.message,"financedAmount");}}
     if(!validateExShowroomPrice())invalid("Enter a valid Ex-showroom price greater than zero.","exShowroomPrice");
     if(!validateOrp())invalid("Enter on-road price (ORP) greater than zero.","onRoadPrice");
     if(!editingCustomerId&&!/^[A-Za-z0-9]{17}$/.test($("chassisNumber").value.trim()))invalid("Enter a 17-character chassis number using letters and numbers only.","chassisNumber");
