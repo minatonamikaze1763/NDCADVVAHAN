@@ -1,6 +1,7 @@
 import {parseAadhaar} from "./parsers/aadhaar-parser.js";
 import {parsePan} from "./parsers/pan-parser.js";
 import {parseSaleCard} from "./parsers/salecard-parser.js";
+import {parseSecondary} from "./parsers/secondary-parser.js";
 import {parseAddress} from "./parsers/address-parser.js";
 import {assess} from "./confidence-engine.js";
 
@@ -159,7 +160,7 @@ async function pdfText(file,worker,onProgress,kind){
   }
 }
 function parse(text,kind){
-  const parsers=kind==="aadhaar"?[parseAadhaar,parseAddress]:kind==="pan"?[parsePan]:[parseSaleCard];
+  const parsers=kind==="aadhaar"?[parseAadhaar,parseAddress]:kind==="pan"?[parsePan]:kind==="secondary"?[parseSecondary]:[parseSaleCard];
   return parsers.reduce((all,fn)=>Object.assign(all,fn(text)),{});
 }
 const nativePending=new Map();

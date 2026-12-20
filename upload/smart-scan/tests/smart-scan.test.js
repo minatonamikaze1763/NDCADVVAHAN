@@ -129,3 +129,13 @@ test("full-page bilingual Aadhaar fixture extracts identity, relationship, mobil
   assert.match(address.completeAddress.value,/Near Example School/);
   assert.doesNotMatch(address.completeAddress.value,/Government|UIDAI|Enrolment|Aadhaar|Signature|VID|Mobile|Sample Customer|proof of identity/i);
 });
+
+import {parseSecondary} from "../parsers/secondary-parser.js";
+test("secondary OCR reads labeled identity fields without collecting unrelated ID numbers",()=>{
+  const result=parseSecondary("Voter ID: ABCDE1234F\nName: SAMPLE BUYER\nDate of Birth: 12/01/1990\nAddress: House No: 12-3\nVillage: Nizamabad\nPIN: 503001");
+  assert.equal(result.customerName.value,"SAMPLE BUYER");
+  assert.equal(result.dateOfBirth.value,"1990-01-12");
+  assert.equal(result.pincode.value,"503001");
+  assert.equal(result.panNumber,undefined);
+  assert.equal(result.aadhaarNumber,undefined);
+});
