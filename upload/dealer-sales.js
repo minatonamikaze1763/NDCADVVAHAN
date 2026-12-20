@@ -263,6 +263,7 @@
     async function priceView(host){
       const {models}=await api("/models");
       const listing=el("div"),edit=el("div",null,"sale-editor sale-master-editor"),model=input(),variant=input(),rows=el("div",null,"sale-master-sections"),fields=[],total=el("div",null,"sale-master-totals");
+      let editingMasterId=null;
       const pair=m=>JSON.stringify([m.model,m.variant]);
       const picker=select([["","Choose stock or saved model / variant"],...models.map(m=>[pair(m),m.model+(m.variant?" / "+m.variant:"")]),["__new","＋ Add new model / variant"]]);
       const names=el("div",null,"sale-master-identity");const identity=el("div",null,"sale-form-grid");identity.append(field("Model name",model),field("Variant",variant));names.append(el("h3","Vehicle details"),identity);names.hidden=true;
@@ -271,11 +272,11 @@
       function update(){const charges=fields.map(f=>({id:f.id,label:f.name.value,amount:Math.round((Number(f.value.value)||0)*100)}));total.replaceChildren(...["Cash","Finance"].map(mode=>{const card=el("div",null,"sale-master-total");card.append(el("span",mode+" on-road price"),el("strong",money(charges.filter(c=>includedCharge(c,null,mode)).reduce((n,c)=>n+c.amount,0))));return card;}));}
       function buildGroups(){rows.replaceChildren();groupBodies.clear();for(const [title,description,ids] of groups){const section=el("section",null,"sale-master-section"),body=el("div",null,"sale-master-fields");section.append(el("h3",title),el("p",description),body);rows.append(section);for(const id of ids)groupBodies.set(id,body);if(!ids.length)groupBodies.set("custom",body);}}
       const createRow=(id,label,amount=0,builtIn=false)=>{const name=input("text",label),value=input("number",amount/100);const row=el("div",null,"sale-master-charge");const amountField=el("label",null,"sale-master-amount"),control=el("span",null,"sale-master-currency");control.append(el("span","₹"),value);amountField.append(el("span",builtIn?label:"Amount"),control);if(!builtIn){row.append(field("Charge name",name));name.oninput=update;}row.append(amountField);const entry={id,name,value};if(!builtIn)row.append(button("Remove",()=>{row.remove();fields.splice(fields.indexOf(entry),1);update();}));fields.push(entry);value.oninput=update;(groupBodies.get(id)||groupBodies.get("custom")).append(row);};
-      function reset(m){model.value=m?.model||"";variant.value=m?.variant||"";buildGroups();fields.length=0;for(const [id,label] of labels)createRow(id,label,m?.charges?.find(x=>x.id===id)?.amount||0,true);for(const c of m?.charges||[])if(!labels.some(x=>x[0]===c.id))createRow(c.id,c.label,c.amount);update();}
+      function reset(m){editingMasterId=m?._id||null;model.value=m?.model||"";variant.value=m?.variant||"";buildGroups();fields.length=0;for(const [id,label] of labels)createRow(id,label,m?.charges?.find(x=>x.id===id)?.amount||0,true);for(const c of m?.charges||[])if(!labels.some(x=>x[0]===c.id))createRow(c.id,c.label,c.amount);update();}
       const form=el("div",null,"sale-settings-price-form");form.hidden=true;
-      function choose(m){picker.value=pair(m);names.hidden=true;form.hidden=false;reset(prices.find(x=>pair(x)===pair(m))||m);}
+      function choose(m){picker.value=pair(m);names.hidden=false;form.hidden=false;reset(prices.find(x=>pair(x)===pair(m))||m);}
       picker.onchange=()=>{if(!picker.value){form.hidden=true;return;}form.hidden=false;if(picker.value==="__new"){names.hidden=false;reset();}else{const [m,v]=JSON.parse(picker.value);choose({model:m,variant:v});}};
-      const actions=el("div",null,"sale-actions");actions.append(button("Add custom charge",()=>{createRow("custom-"+crypto.randomUUID().slice(0,12),"",0);update();}),button("Save price master",async()=>{if(!model.value.trim())throw Error("Enter the model name.");await api("/prices","POST",{model:model.value,variant:variant.value,charges:fields.map(x=>({id:x.id,label:x.name.value,amount:x.value.value}))});await load();await show("settings");}));
+      const actions=el("div",null,"sale-actions");actions.append(button("Add custom charge",()=>{createRow("custom-"+crypto.randomUUID().slice(0,12),"",0);update();}),button("Save price master",async()=>{if(!model.value.trim())throw Error("Enter the model name.");await api("/prices","POST",{masterId:editingMasterId,model:model.value,variant:variant.value,charges:fields.map(x=>({id:x.id,label:x.name.value,amount:x.value.value}))});await load();await show("settings");}));
       form.append(names,rows,total,actions);actions.lastElementChild.classList.replace("secondary","primary");
       edit.append(el("h3","Configure pricing"),field("Select model / variant",picker),form);
       listing.append(el("h3","Current price masters"),table(["Model","Variant","Ex-showroom","Cash ORP","Finance ORP","Updated","Action"],prices.map(m=>[m.model,m.variant,money(m.charges.find(c=>c.id==="ex-showroom")?.amount),money(totalPrice(m,"Cash")),money(totalPrice(m)),dateText(m.updatedAt),button("Edit",()=>{choose(m);edit.scrollIntoView({block:"nearest"});})])));
@@ -365,7 +366,7 @@
       listing.append(table(["ID / Name","Profession","Branch","Status","Last login","Action"],data.employees.map(e=>[e.username+" / "+e.name,e.profession,e.branch||"—",e.disabled?"Disabled":"Enabled",dateTime(e.lastLoginAt),allowed(e)&&e.username!==profile()?.username?button("Edit",()=>form(e)):"Owner / leadership only"])));
     }
     async function mastersView(seq){
-      const groups=[["payment","Payment receivables"],["finance","Finance masters"],["customers","Customers master"],["vehicle","Vehicle masters"],["branches","Branches master"]];
+      const groups=[["payment","Payment Receivables Ledgers"],["finance","Finance masters"],["customers","Customers master"],["vehicle","Vehicle masters"],["branches","Branches master"]];
       const nav=el("div",null,"sale-settings-nav"),host=el("div",null,"sale-settings-content");root.append(nav,host);
       let ticket=0;
       async function open(kind,page=0){
@@ -383,13 +384,20 @@
             host.append(el("h3","Customers master · Read only"),table(["Customer ID","Customer name","Mobile"],data.customers.map(c=>[c.customerCode,c.customer?.customerName||"—",c.customer?.mobileNumber||"—"])));
             const pager=el("div",null,"sale-actions"),prev=button("Previous",()=>open(kind,page-1)),next=button("Next",()=>open(kind,page+1));prev.disabled=page===0;next.disabled=(page+1)*50>=data.total;pager.append(prev,el("span",data.total+" customers"),next);host.append(pager);return;
           }
-          const kinds=kind==="vehicle"?["model","variant","colour","fuel"]:[kind];
-          const labels={model:"Models",variant:"Variants",colour:"Colours",fuel:"Fuel types",payment:"Payment receivables",finance:"Finance masters"};
-          for(const k of kinds){
-            const section=el("section",null,"sale-editor"),name=input(),mode=select(["Cash","UPI","Bank Transfer","Cheque","Card","Finance DD","Other"].map(x=>[x,x])),grid=el("div",null,"sale-form-grid");
-            grid.append(field("Name",name));if(k==="payment")grid.append(field("Payment mode",mode));
-            section.append(el("h3",labels[k]),grid,button("Add master",async()=>{await api("/masters","POST",{kind:k,name:name.value,mode:mode.value});await open(kind);}),table(["Name",...(k==="payment"?["Mode"]:[]),"Status","Action"],data.rows.filter(r=>r.kind===k).map(r=>[r.name,...(k==="payment"?[r.mode]:[]),r.active?"Active":"Inactive",button(r.active?"Deactivate":"Activate",async()=>{await api("/masters/"+r._id,"PATCH",{active:!r.active});await open(kind);})])));host.append(section);
+          if(kind==="vehicle"){
+            const {models}=await api("/models");if(n!==ticket||seq!==sequence)return;
+            const section=el("section",null,"sale-editor"),model=input(),variant=input(),grid=el("div",null,"sale-form-grid");
+            grid.append(field("Model name",model),field("Variant name",variant));
+            section.append(el("h3","Vehicle models & variants"),grid,button("Add model / variant",async()=>{await api("/masters","POST",{kind:"vehicle",model:model.value,variant:variant.value});await open(kind);}),table(["Model","Variant"],models.map(r=>[r.model,r.variant||"—"])));
+            host.append(section);return;
           }
+          const section=el("section",null,"sale-editor"),name=input(),mode=select(["Cash","Bank","Credit Card","Custom"].map(x=>[x,x])),custom=input(),grid=el("div",null,"sale-form-grid");
+          grid.append(field(kind==="payment"?"Ledger name":"Financier name",name));
+          const customField=field("Custom mode label",custom);customField.hidden=true;
+          if(kind==="payment"){grid.append(field("Payment mode",mode),customField);mode.onchange=()=>{customField.hidden=mode.value!=="Custom";};}
+          const canonical=m=>({UPI:"Bank","Bank Transfer":"Bank",Cheque:"Bank",Card:"Credit Card","Finance DD":"Bank",Other:"Custom"}[m]||m);
+          section.append(el("h3",kind==="payment"?"Payment Receivables Ledgers":"Finance masters"),grid,button(kind==="payment"?"Add ledger":"Add financier",async()=>{await api("/masters","POST",{kind,name:name.value,mode:mode.value,modeLabel:custom.value});await open(kind);}),table(["Name",...(kind==="payment"?["Mode"]:[]),"Status","Action"],data.rows.filter(r=>r.kind===kind).sort((a,b)=>a.name.localeCompare(b.name)).map(r=>[r.name,...(kind==="payment"?[r.modeLabel||canonical(r.mode)]:[]),r.active?"Active":"Inactive",r.default?"Default financier":button(r.active?"Deactivate":"Activate",async()=>{await api("/masters/"+r._id,"PATCH",{active:!r.active});await open(kind);})])));host.append(section);
+
         }catch(e){if(n===ticket&&seq===sequence)host.replaceChildren(el("p",e.message),button("Retry",()=>open(kind,page)));}
       }
       for(const [kind,label] of groups){const b=button(label,()=>open(kind));b.className="sale-settings-card";b.dataset.kind=kind;nav.append(b);}await open("payment");
@@ -458,7 +466,7 @@
                 const outstanding=d.pricing.net-d.paid;
                 const dialog=el("dialog",null,"sale-payment"),amount=input("number",""),method=select(["Cash","UPI","Bank Transfer","Cheque","Card","Finance DD","Other"].map(x=>[x,x])),reference=input(),paymentRequestId=crypto.randomUUID(),msg=el("p");
                 const options=(await api("/master-options")).rows.filter(r=>r.kind==="payment"),receiving=select([["","Select receiving account"]]);
-                const refreshReceiving=()=>{receiving.replaceChildren(new Option("Select receiving account",""));for(const r of options.filter(r=>r.mode===method.value))receiving.add(new Option(r.name,r._id));receiving.required=receiving.options.length>1;receiving.parentElement.hidden=!receiving.required;};
+                const refreshReceiving=()=>{receiving.replaceChildren(new Option("Select receiving account",""));for(const r of options.filter(r=>({UPI:"Bank","Bank Transfer":"Bank",Cheque:"Bank",Card:"Credit Card","Finance DD":"Bank",Other:"Custom"}[r.mode]||r.mode)===({UPI:"Bank","Bank Transfer":"Bank",Cheque:"Bank",Card:"Credit Card","Finance DD":"Bank",Other:"Custom"}[method.value]||method.value)))receiving.add(new Option(r.name,r._id));receiving.required=receiving.options.length>1;receiving.parentElement.hidden=!receiving.required;};
                 amount.required=true;amount.min="0.01";amount.max=(outstanding/100).toFixed(2);amount.step="0.01";amount.placeholder="Enter actual amount received";
                 reference.placeholder="Payment reference or remarks (optional)";
                 const close=button("Cancel",()=>dialog.close());
