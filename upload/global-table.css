@@ -22,3 +22,5 @@
 .ndc-table-toolbar label.ndc-table-field>select{width:auto;max-width:100%;padding:0 10px!important}
 .ndc-table-toolbar>.ndc-table-search{flex:1 1 220px;min-width:0}
 @media(max-width:600px){.ndc-table-toolbar>.ndc-table-search{flex-basis:100%}.ndc-table-toolbar label.ndc-table-field{max-width:100%;flex-wrap:wrap}.ndc-table-toolbar>.ndc-table-button{flex:0 1 auto}}
+
+.ndc-table-page-label{white-space:nowrap;font-size:.85rem;font-weight:500;font-variant-numeric:tabular-nums;color:var(--muted,#a9adb5);padding:0 4px;line-height:1.4;text-align:center}
