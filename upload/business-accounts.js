@@ -221,6 +221,7 @@ function create({request,downloadBlob}){
  let loaded=false,loading=null,needsRender=false,rows=[],generation=0,month=today().slice(0,7),filter="all",section="vouchers",busy=false,erpReady=false,actionsReady=false,report="trial",ledgerName="Cash",reportFrom="",reportTo="";
  const path="/api/upload-portal/business-accounts";
  let accountBranchOptions=[["HO","HO"]],historyReady=false;
+ let reconciliationPage=0;
  let customerReady=false,customerMode=false,recordMode=false,financeMode=false,selectedCustomerId="",financeReady=false,financeEditReady=false,financeStatus="all",financeParty="",financePeriod="all",financeFrom=today().slice(0,7)+"-01",financeTo=today();
  const title=el("div",null,"ba-heading");title.append(el("div","NEXT DIMENSION CUSTOMS · FINANCE","ba-eyebrow"),el("h2","Accounting workspace"),el("p","VaultSphere accounting logic · Integrated with VAHAN Cloud · INR","muted"));root.append(title);
  const bar=el("div",null,"ba-toolbar"),monthInput=el("input");monthInput.type="month";monthInput.value=month;monthInput.setAttribute("aria-label","Accounting month");
@@ -666,18 +667,22 @@ function create({request,downloadBlob}){
      }
      const reconcile=el("button","Reconcile existing VAHAN sale receipts","secondary");
      reconcile.type="button";reconcile.onclick=async()=>{
-       if(busy)return;busy=true;reconcile.disabled=true;let page=0,synced=0,already=0,failed=0,remaining=false;
+       if(busy)return;busy=true;reconcile.disabled=true;
+       let page=reconciliationPage,synced=0,already=0,failed=0,remaining=false;
+       const failures=[];
        try{
          for(let batch=0;batch<25;batch++){
            const response=await request("/api/upload-portal/sales/accounting-reconcile",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({page})});
            synced+=response.synced||0;already+=response.already||0;failed+=response.failed||0;
+           failures.push(...(response.errors||[]).slice(0,Math.max(0,3-failures.length)));
            notice.textContent="Reconciling historical receipts… "+(synced+already)+" checked, "+failed+" requiring review.";
-           if(response.nextPage===null){remaining=false;break;}
-           remaining=true;page=response.nextPage;
+           if(response.nextPage==null){remaining=false;reconciliationPage=0;break;}
+           remaining=true;page=response.nextPage;reconciliationPage=page;
          }
-         notice.textContent="Historical receipts: "+synced+" newly linked, "+already+" already linked, "+failed+" requiring review."+(remaining?" Additional older pages remain; repeat after review.":"");
+         const summary="Historical receipts: "+synced+" newly linked, "+already+" already linked, "+failed+" requiring review."+(remaining?" More pages remain; repeat to continue.":"")+(failures.length?" Details: "+failures.join(" · "):"");
          loaded=false;await load();
-       }catch(error){notice.textContent="Reconciliation stopped: "+error.message+" · Existing transactions are unchanged.";}
+         if(loaded)notice.textContent=summary;
+       }catch(error){notice.textContent="Reconciliation stopped: "+error.message+" · Previously saved transactions remain unchanged.";}
        finally{busy=false;reconcile.disabled=false;}
      };
      quick.append(reconcile);
