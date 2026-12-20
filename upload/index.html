@@ -851,6 +851,11 @@ body:has(#loginView:not([hidden])) main{min-height:100svh;display:flex;align-ite
         <input id="saleNetPrice" type="number" readonly aria-live="polite">
       </label>
       <label class="customer-field">
+        <span class="customer-field-heading"><span>Advance declared (₹)</span><span class="optional">Optional</span></span>
+        <input id="saleAdvancePaid" type="number" min="0" max="999999999.99" step="0.01" value="0" placeholder="0.00">
+        <small>Recorded as a declared advance only. It is not a received payment until Accounts records a receipt.</small>
+      </label>
+      <label class="customer-field">
         <span class="customer-field-heading"><span>Finance DD amount (₹)</span><span class="optional">Optional</span></span>
         <input id="financedAmount" data-finance-field type="number" min="0" max="999999999.99" step="0.01">
       </label>
