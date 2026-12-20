@@ -50,6 +50,7 @@ function setSelected(row,file){
   row.querySelector("[data-preview]").hidden=false;row.querySelector("[data-remove]").hidden=false;row.querySelector("[data-extract]").hidden=false;
   row.querySelector("[data-status]").textContent="Selected locally; not uploaded.";
   setProgress("");
+  state.host?.dispatchEvent(new CustomEvent("ndc-smart-scan-files-changed",{bubbles:true}));
   const selected=state.files[slot];
   queueMicrotask(()=>{if(state.visible&&row.isConnected&&state.files[slot]===selected&&!state.running)void runExtraction(Object.keys(state.files));});
 }
@@ -58,7 +59,7 @@ function removeFile(slot,renderAgain=true){
   const old=state.files[slot];if(old?.previewUrl)revoke(old.previewUrl);state.files[slot]=null;
   const row=state.host?.querySelector(`[data-slot="${slot}"]`);
   if(row){const input=row.querySelector("[data-file]");if(input)input.value="";const name=row.querySelector("[data-name]");name.textContent="No file selected";name.title="No file selected";row.querySelector("[data-preview]").hidden=true;row.querySelector("[data-remove]").hidden=true;row.querySelector("[data-extract]").hidden=true;row.querySelector("[data-status]").textContent="";}
-  state.results=[];if(renderAgain)renderResults();
+  state.results=[];state.host?.dispatchEvent(new CustomEvent("ndc-smart-scan-files-changed",{bubbles:true}));if(renderAgain)renderResults();
 }
 function preview(slot){
   const item=state.files[slot];if(!item)return;
@@ -155,5 +156,5 @@ function setVisibility({enabled,isNew,purpose}={}){
 }
 function reset(){state.sequence++;cancelOCR();clearFiles();state.running=false;if(state.host){render(state.host);setVisibility(state.visibility||{});}}
 export function mount(host,options={}){
-  state.host=host;state.bridge=options.bridge||null;state.visibility=options.visibility||{};render(host);setVisibility(state.visibility);return {setVisibility,reset,afterCreate,retryAttachments,hasFiles:()=>Object.values(state.files).some(Boolean),isReviewComplete:()=>!state.results.some(r=>r.success)||state.reviewAccepted,get pendingCustomerId(){return state.pendingCustomerId;},get attachmentsComplete(){return state.attachmentsComplete;},clear:()=>{state.sequence++;cancelOCR();state.running=false;clearFiles();render(host);}};
+  state.host=host;state.bridge=options.bridge||null;state.visibility=options.visibility||{};render(host);setVisibility(state.visibility);return {setVisibility,reset,afterCreate,retryAttachments,hasFiles:()=>Object.values(state.files).some(Boolean),hasAddressProof:()=>!!(state.files.combinedAadhaar||(state.files.aadhaarFront&&state.files.aadhaarBack)||state.files.secondary),hasPan:()=>!!state.files.pan,isReviewComplete:()=>!state.results.some(r=>r.success)||state.reviewAccepted,get pendingCustomerId(){return state.pendingCustomerId;},get attachmentsComplete(){return state.attachmentsComplete;},clear:()=>{state.sequence++;cancelOCR();state.running=false;clearFiles();render(host);}};
 }
