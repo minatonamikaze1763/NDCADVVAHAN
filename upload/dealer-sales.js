@@ -369,38 +369,105 @@
       const groups=[["payment","Payment Receivables Ledgers"],["finance","Finance masters"],["customers","Customers master"],["vehicle","Vehicle masters"],["branches","Branches master"]];
       const nav=el("div",null,"sale-settings-nav"),host=el("div",null,"sale-settings-content");root.append(nav,host);
       let ticket=0;
+      const canonical=m=>({UPI:"Bank","Bank Transfer":"Bank",Cheque:"Bank",Card:"Credit Card","Finance DD":"Bank",Other:"Custom"}[m]||m);
+      function editDialog(title,inputs,saveHandler){
+        const dialog=el("dialog",null,"sale-payment"),heading=el("h3",title),form=el("div",null,"sale-form-grid"),message=el("p",null,"status"),footer=el("div",null,"sale-dialog-actions");
+        const values=inputs.map(([label,initial])=>{const control=input("text",initial||"");control.maxLength=label==="Variant name"?50:label==="Model name"?60:80;form.append(field(label,control));return control;});
+        const close=button("Cancel",()=>dialog.close());
+        const save=button("Save changes",async()=>{
+          const payload=values.map(v=>v.value.trim());
+          if(payload.some(v=>!v)){message.textContent="Complete all required fields.";return;}
+          try{await saveHandler(payload);dialog.close();}
+          catch(error){message.textContent=error.message||"Unable to update master.";}
+        });
+        footer.append(close,save);dialog.append(heading,form,message,footer);document.body.append(dialog);
+        dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();values[0]?.focus();values[0]?.select();
+      }
+      function deleteDialog(label,deleteHandler){
+        const dialog=el("dialog",null,"sale-payment"),message=el("p","This master can only be deleted if no stock, sale, transfer, payment or other linked record exists. The server will check before deletion."),status=el("p",null,"status"),footer=el("div",null,"sale-dialog-actions");
+        const cancel=button("Cancel",()=>dialog.close()),remove=button("Delete",async()=>{
+          try{await deleteHandler();dialog.close();}
+          catch(error){status.textContent=error.message||"Deletion blocked by a linked record.";}
+        });
+        remove.classList.add("sale-danger-action");footer.append(cancel,remove);dialog.append(el("h3","Delete "+label+"?"),message,status,footer);document.body.append(dialog);
+        dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();cancel.focus();
+      }
+      const actions=()=>el("div",null,"sale-dialog-actions");
       async function open(kind,page=0){
         const n=++ticket;for(const b of nav.children)b.setAttribute("aria-pressed",String(b.dataset.kind===kind));
         host.replaceChildren(el("p","Loading masters…"));
         try{
           if(kind==="branches"){
             const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"});if(n!==ticket||seq!==sequence)return;
-            host.replaceChildren(el("h3","Branches master"),table(["Branch","Status"],meta.branches.map(b=>[b.name,"Active"])));
-            const name=input();const form=el("div",null,"sale-editor");form.append(field("Branch name",name),button("Add branch",async()=>{await request("/api/upload-portal/inventory/branches",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name.value})});await open(kind);}));host.prepend(form);return;
+            const name=input(),form=el("div",null,"sale-editor");name.maxLength=80;
+            form.append(field("Branch name",name),button("Add branch",async()=>{
+              await request("/api/upload-portal/inventory/branches",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name.value})});
+              await open(kind);
+            }));
+            const rows=meta.branches.map(b=>{
+              if(b.name.trim().toLowerCase()==="ho")return [b.name,"Active","System protected"];
+              const menu=actions();
+              menu.append(button("Edit",()=>editDialog("Edit branch",[["Branch name",b.name]],async([renamed])=>{
+                await request("/api/upload-portal/inventory/branches/"+encodeURIComponent(b.id),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:renamed})});await open(kind);
+              })));
+              menu.append(button("Delete",()=>deleteDialog(b.name,async()=>{
+                await request("/api/upload-portal/inventory/branches/"+encodeURIComponent(b.id),{method:"DELETE"});await open(kind);
+              })));
+              return [b.name,"Active",menu];
+            });
+            host.replaceChildren(el("h3","Branches master"),form,table(["Branch","Status","Actions"],rows));return;
           }
           const data=await api("/masters?page="+page);if(n!==ticket||seq!==sequence)return;
           host.replaceChildren();
           if(kind==="customers"){
-            host.dataset.ndcRowOffset=String(page*50);host.append(el("h3","Customers master · Read only"),table(["Customer ID","Customer name","Mobile"],data.customers.map(c=>[c.customerCode,c.customer?.customerName||"—",c.customer?.mobileNumber||"—"])));
-            const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>open(kind,page-1)),next=button("Next",()=>open(kind,page+1));prev.disabled=page===0;next.disabled=(page+1)*50>=data.total;pager.append(prev,el("span",data.total+" customers"),next);host.append(pager);return;
+            host.dataset.ndcRowOffset=String(page*50);
+            host.append(el("h3","Customers master · Read only"),table(["Customer ID","Customer name","Mobile"],data.customers.map(c=>[c.customerCode,c.customer?.customerName||"—",c.customer?.mobileNumber||"—"])));
+            const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>open(kind,page-1)),next=button("Next",()=>open(kind,page+1));
+            prev.disabled=page===0;next.disabled=(page+1)*50>=data.total;pager.append(prev,el("span",data.total+" customers"),next);host.append(pager);return;
           }
           if(kind==="vehicle"){
             const {models}=await api("/models");if(n!==ticket||seq!==sequence)return;
             const section=el("section",null,"sale-editor"),model=input(),variant=input(),grid=el("div",null,"sale-form-grid");
             grid.append(field("Model name",model),field("Variant name",variant));
-            section.append(el("h3","Vehicle models & variants"),grid,button("Add model / variant",async()=>{await api("/masters","POST",{kind:"vehicle",model:model.value,variant:variant.value});await open(kind);}),table(["Model","Variant"],models.map(r=>[r.model,r.variant||"—"])));
-            host.append(section);return;
+            const custom=data.rows.filter(r=>r.kind==="vehicle");
+            const nameKey=v=>String(v||"").toLowerCase().trim().replace(/\s+/g," ");
+            const items=models.map(entry=>{
+              const master=custom.find(r=>nameKey(r.model)===nameKey(entry.model)&&nameKey(r.variant)===nameKey(entry.variant));
+              if(!master)return [entry.model,entry.variant||"—","Linked catalog value · read only"];
+              const menu=actions();
+              menu.append(button("Edit",()=>editDialog("Edit vehicle model / variant",[["Model name",master.model],["Variant name",master.variant||""]],async([newModel,newVariant])=>{
+                await api("/masters/"+master._id,"PATCH",{model:newModel,variant:newVariant});await open(kind);
+              })));
+              menu.append(button("Delete",()=>deleteDialog(master.model+" / "+(master.variant||"—"),async()=>{
+                await api("/masters/"+master._id,"DELETE");await open(kind);
+              })));
+              return [entry.model,entry.variant||"—",menu];
+            });
+            section.append(el("h3","Vehicle models & variants"),grid,button("Add model / variant",async()=>{
+              await api("/masters","POST",{kind:"vehicle",model:model.value,variant:variant.value});await open(kind);
+            }),table(["Model","Variant","Actions"],items));host.append(section);return;
           }
-          const section=el("section",null,"sale-editor"),name=input(),mode=select(["Cash","Bank","Credit Card","Custom"].map(x=>[x,x])),custom=input(),grid=el("div",null,"sale-form-grid");
+          const section=el("section",null,"sale-editor"),name=input(),mode=select(["Cash","Bank","Credit Card","Custom"].map(v=>[v,v])),custom=input(),grid=el("div",null,"sale-form-grid");
           grid.append(field(kind==="payment"?"Ledger name":"Financier name",name));
           const customField=field("Custom mode label",custom);customField.hidden=true;
           if(kind==="payment"){grid.append(field("Payment mode",mode),customField);mode.onchange=()=>{customField.hidden=mode.value!=="Custom";};}
-          const canonical=m=>({UPI:"Bank","Bank Transfer":"Bank",Cheque:"Bank",Card:"Credit Card","Finance DD":"Bank",Other:"Custom"}[m]||m);
-          section.append(el("h3",kind==="payment"?"Payment Receivables Ledgers":"Finance masters"),grid,button(kind==="payment"?"Add ledger":"Add financier",async()=>{await api("/masters","POST",{kind,name:name.value,mode:mode.value,modeLabel:custom.value});await open(kind);}),table(["Name",...(kind==="payment"?["Mode"]:[]),"Status","Action"],data.rows.filter(r=>r.kind===kind).sort((a,b)=>a.name.localeCompare(b.name)).map(r=>[r.name,...(kind==="payment"?[r.modeLabel||canonical(r.mode)]:[]),r.active?"Active":"Inactive",r.default?"Default financier":(()=>{const actions=el("div",null,"sale-dialog-actions");if(kind==="finance")actions.append(button("Edit",()=>{const dialog=el("dialog",null,"sale-payment"),name=input("text",r.name),msg=el("p",null,"status"),footer=el("div",null,"sale-dialog-actions");name.maxLength=80;const cancel=button("Cancel",()=>dialog.close()),save=button("Save changes",async()=>{if(name.value.trim().length<2){msg.textContent="Enter a valid financier name.";return;}save.disabled=true;cancel.disabled=true;try{await api("/masters/"+r._id,"PATCH",{name:name.value.trim()});dialog.close();await open(kind);}catch(e){msg.textContent=e.message;}finally{save.disabled=false;cancel.disabled=false;}});footer.append(cancel,save);dialog.append(el("h3","Edit financier"),field("Financier name",name),msg,footer);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();name.focus();name.select();}));actions.append(button(r.active?"Deactivate":"Activate",async()=>{await api("/masters/"+r._id,"PATCH",{active:!r.active});await open(kind);}));return actions;})()])));host.append(section);
-
-        }catch(e){if(n===ticket&&seq===sequence)host.replaceChildren(el("p",e.message),button("Retry",()=>open(kind,page)));}
+          const rows=data.rows.filter(r=>r.kind===kind).sort((a,b)=>a.name.localeCompare(b.name)).map(r=>{
+            if(r.default)return [r.name,...(kind==="payment"?[r.modeLabel||canonical(r.mode)]:[]),r.active?"Active":"Inactive","Default financier"];
+            const menu=actions();
+            menu.append(button("Edit",()=>editDialog(kind==="payment"?"Edit payment ledger":"Edit financier",[[kind==="payment"?"Ledger name":"Financier name",r.name]],async([renamed])=>{
+              await api("/masters/"+r._id,"PATCH",{name:renamed});await open(kind);
+            })));
+            menu.append(button(r.active?"Deactivate":"Activate",async()=>{await api("/masters/"+r._id,"PATCH",{active:!r.active});await open(kind);}));
+            if(kind==="payment")menu.append(button("Delete",()=>deleteDialog(r.name,async()=>{await api("/masters/"+r._id,"DELETE");await open(kind);})));
+            return [r.name,...(kind==="payment"?[r.modeLabel||canonical(r.mode)]:[]),r.active?"Active":"Inactive",menu];
+          });
+          section.append(el("h3",kind==="payment"?"Payment Receivables Ledgers":"Finance masters"),grid,button(kind==="payment"?"Add ledger":"Add financier",async()=>{
+            await api("/masters","POST",{kind,name:name.value,mode:mode.value,modeLabel:custom.value});await open(kind);
+          }),table(["Name",...(kind==="payment"?["Mode"]:[]),"Status","Actions"],rows));host.append(section);
+        }catch(error){if(n===ticket&&seq===sequence)host.replaceChildren(el("p",error.message),button("Retry",()=>open(kind,page)));}
       }
-      for(const [kind,label] of groups){const b=button(label,()=>open(kind));b.className="sale-settings-card";b.dataset.kind=kind;nav.append(b);}await open("payment");
+      for(const [kind,label] of groups){const b=button(label,()=>open(kind));b.className="sale-settings-card";b.dataset.kind=kind;nav.append(b);}
+      await open("payment");
     }
     async function settingsView(seq){
       const nav=el("div",null,"sale-settings-nav"),host=el("div",null,"sale-settings-content");
