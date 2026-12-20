@@ -86,7 +86,7 @@
       const pricingInputs=()=>lockModel?{discount:$("saleDiscount")?.value||"",dd:$("financedAmount")?.value||"",financeCharges:$("saleFinanceCharges")?.value||""}:{discount:discount.value,dd:dd.value,financeCharges:charges.value};
       function read(){
         const m=current();if(!m)throw Error("Select model pricing.");
-        const values=pricingInputs(),payload={masterId:m._id,selected:m.charges.filter(c=>includedCharge(c,selected.filter(x=>x.control.checked).map(x=>x.id),mode.value)).map(c=>c.id),mode:mode.value,...(lockModel&&m.updatedAt?{masterRevision:m.updatedAt}:{}),dd:mode.value==="Finance"?values.dd:"0",discount:values.discount,financeCharges:mode.value==="Finance"?values.financeCharges:"0",advance:advance.value,financier:fin.value};
+        const values=pricingInputs(),payload={masterId:m._id,selected:m.charges.filter(c=>includedCharge(c,selected.filter(x=>x.control.checked).map(x=>x.id),mode.value)).map(c=>c.id),mode:mode.value,...(lockModel&&m.updatedAt?{masterRevision:m.updatedAt}:{}),dd:mode.value==="Finance"?values.dd:"0",discount:values.discount,financeCharges:mode.value==="Finance"?values.financeCharges:"0",advance:lockModel?($("saleAdvancePaid")?.value||"0"):advance.value,financier:fin.value};
         const orp=m.charges.filter(c=>includedCharge(c,payload.selected,mode.value)).reduce((s,c)=>s+c.amount,0);
         return {payload,master:m,orp,...saleAmounts(orp,mode.value,payload)};
       }
@@ -94,10 +94,16 @@
       function render(){checks.replaceChildren();selected=[];for(const c of current()?.charges||[]){const required=mandatoryCharge(c)||financeOnlyCharge(c),control=input("checkbox");control.checked=required||(initialSelected?initialSelected.includes(c.id):!quotation||quotation.pricing.charges.some(x=>x.id===c.id));control.disabled=required;selected.push({id:c.id,control,required});const label=required?el("div",c.label+" — "+money(c.amount)+(financeOnlyCharge(c)?" (finance only)":" (required)"),"sale-check"):field(c.label+" — "+money(c.amount),control);label.className="sale-check";checks.append(label);control.onchange=update;}update();}
       function setSelection(ids,paymentMode){if(paymentMode)mode.value=paymentMode;for(const x of selected)x.control.checked=x.required||ids.includes(x.id);update();}
       for(const n of [mode,dd,discount,charges,advance,fin])n.oninput=update;
-      if(lockModel){checks.hidden=true;mode.disabled=true;fin.disabled=true;}model.onchange=render;host.append(field("Model / variant",model),checks,...(!lockModel?[field("Payment type",mode),field("Finance DD amount (₹)",dd),field("Financier",fin),field("Discount (₹)",discount),field("Finance charges (display only, ₹)",charges)]:[]),field("Advance paid (optional, ₹)",advance),summary);render();return {read,update,setSelection};
+      if(lockModel){checks.hidden=true;mode.disabled=true;fin.disabled=true;}model.onchange=render;host.append(field("Model / variant",model),checks,...(!lockModel?[field("Payment type",mode),field("Finance DD amount (₹)",dd),field("Financier",fin),field("Discount (₹)",discount),field("Finance charges (display only, ₹)",charges),field("Advance paid (optional, ₹)",advance)]:[]),summary);if(lockModel)$("saleAdvancePaid")?.addEventListener("input",update);render();return {read,update,setSelection};
     }
     const draftHost=el("div",null,"sale-editor");draftHost.hidden=true;$("customerForm").append(draftHost);
-    let draftPicker=null,nominee,relation,age,registerAt,previewPopup=null,previewTimer=null,draftMaster=null;
+    const draftDetails=el("section",null,"sale-docket-details customer-field full"),nominee=input(),relation=input(),age=input("number"),registerAt=input();
+    age.step="1";age.min="0";age.max="120";
+    draftDetails.append(el("h3","Sale docket registration details"),field("Nominee name (if applicable)",nominee),field("Nominee relationship",relation),field("Nominee age",age),field("Registration office / RTO",registerAt));
+    $("customerForm").append(draftDetails);
+    function syncDraftDetails(){draftDetails.hidden=!roles(profile()).sales||$("customerPurpose").value==="document-upload"||!!$("customerForm").dataset.editing; }
+    $("customerPurpose").addEventListener("change",syncDraftDetails);syncDraftDetails();
+    let draftPicker=null,previewPopup=null,previewTimer=null,draftMaster=null;
     const normalized=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
     function matchesDraftVehicle(){return !!draftMaster&&normalized($("vehicleModel").value)===normalized(draftMaster.model)&&normalized($("variant").value)===normalized(draftMaster.variant);}
     function clearDraft(){clearTimeout(previewTimer);if(previewPopup&&!previewPopup.closed)previewPopup.close();previewPopup=null;draftHost.hidden=true;draftHost.replaceChildren();draftPicker=null;draftMaster=null;quoteForDraft=null;}
@@ -110,7 +116,7 @@
       if(!$("customerDialog").open||normalized($("vehicleModel").value)!==normalized(model)||normalized($("variant").value)!==normalized(variant))throw Error("Vehicle details changed. Retry.");
       const matched=match.master;if(!matched)throw Error("No matching saved price master. Contact GM/MD.");
       prices=[...prices.filter(m=>m._id!==matched._id),matched];draftMaster=matched;
-      const quote=quoteForDraft;if(quote){$("paymentMode").value=quote.pricing.mode;$("paymentMode").dispatchEvent(new Event("change",{bubbles:true}));if(quote.pricing.mode==="Finance")$("financerName").value=quote.pricing.financier;for(const [id,value] of Object.entries({saleDiscount:quote.pricing.discount,financedAmount:quote.pricing.dd,saleFinanceCharges:quote.pricing.financeCharges||0}))if($(id))$(id).value=(value/100).toFixed(2);}draftHost.hidden=false;draftHost.replaceChildren(el("h3","Sale docket pricing"));
+      const quote=quoteForDraft;if(quote){$("paymentMode").value=quote.pricing.mode;$("paymentMode").dispatchEvent(new Event("change",{bubbles:true}));if(quote.pricing.mode==="Finance")$("financerName").value=quote.pricing.financier;for(const [id,value] of Object.entries({saleDiscount:quote.pricing.discount,financedAmount:quote.pricing.dd,saleFinanceCharges:quote.pricing.financeCharges||0}))if($(id))$(id).value=(value/100).toFixed(2);}draftHost.hidden=true;draftHost.replaceChildren(el("h3","Sale docket pricing"));
       function fill(r){
         const amount=k=>((r.master.charges.find(c=>c.id===k&&(includedCharge(c,r.payload.selected,r.payload.mode)))?.amount||0)/100).toFixed(2);
         for(const [id,v] of Object.entries({exShowroomPrice:amount("ex-showroom"),invoiceAmount:amount("ex-showroom"),onRoadPrice:(r.orp/100).toFixed(2),roadTax:amount("life-tax"),insuranceAmount:amount("insurance"),registrationCharges:amount("rta")})){const n=$(id);if(n){n.value=v;n.dispatchEvent(new Event("change",{bubbles:true}));n.dispatchEvent(new Event("input",{bubbles:true}));}}
@@ -118,9 +124,7 @@
         schedulePreview();
       }
       draftPicker=listPicker(draftHost,{master:matched,initialMode:$("paymentMode").value,financier:$("financerName").value,quotation:quote,lockModel:true,initialSelected:selected,onChange:fill});
-      nominee=input();relation=input();age=input("number");age.step="1";registerAt=input();
-      draftHost.append(field("Nominee name",nominee),field("Relationship",relation),field("Nominee age",age),field("To be registered at",registerAt),button("Remove draft pricing",()=>{clearDraft();$("saleDraftPrepare").textContent="Generate sale docket draft";$("vehicleModel").dispatchEvent(new Event("change",{bubbles:true}));}));
-      draftHost.scrollIntoView({block:"center"});
+      // All registration inputs are visible in the original customer form, never added after saving.
     }
     function getDraft(){if(!draftPicker||!matchesDraftVehicle())throw Error("Load and confirm matching sale docket pricing first.");const r=draftPicker.read();return {...r.payload,financier:r.payload.mode==="Finance"?$("financerName").value:"",nominee:nominee.value,nomineeRelation:relation.value,nomineeAge:age.value,registerAt:registerAt.value,quotationId:quoteForDraft?._id||""};}
     function previewDraft(popup){
@@ -297,7 +301,7 @@
           const pager=el("div",null,"sale-actions"),prev=button("Previous",()=>loadRows(p-1)),next=button("Next",()=>loadRows(p+1));prev.disabled=p===0;next.disabled=(p+1)*50>=data.total;pager.append(prev,el("span","Page "+(p+1)+" · "+data.total+" records"),next);host.append(pager);
         }catch(e){if(seq===sequence&&requestId===latest)host.replaceChildren(el("p",e.message),button("Retry",()=>loadRows(p,recover)));}
       }
-      if(!accountsView&&rs.sales)bar.append(button("New sale draft",async()=>{await onNewCustomer();$("saleDraftPrepare").textContent="Generate sale docket draft";}));
+      if(!accountsView&&rs.sales)bar.append(button("New sale draft",onNewCustomer));
       bar.append(search,button("Search",()=>loadRows(0)));
       if(!accountsView&&(rs.sales||rs.manager))bar.append(button("Recover saved drafts",()=>loadRows(0,true)));
       dateFields.append(field("From date",from),field("To date",to),button("Apply dates",()=>loadRows(0)),button("Clear dates",()=>{from.value=to.value="";return loadRows(0);}));
@@ -326,7 +330,7 @@
             const a=el("div",null,"sale-actions");
             if(q.pricing&&profile()?.permissions?.printDocuments!==false)a.append(button("Preview / print quotation",()=>print(q)));
             if(rs.sales&&q.status==="enquiry")a.append(button("Generate quotation",()=>quoteEditor(q)));
-            if(rs.sales&&q.status==="pending"&&q.pricing)a.append(button("Convert to sale draft",async()=>{await onNewCustomer();quoteForDraft=q;$("customerName").value=q.customer.customerName;$("mobileNumber").value=q.customer.mobileNumber;$("vehicleModel").value=q.pricing.model;$("variant").value=q.pricing.variant;await prepareDraft();$("saleDraftPrepare").textContent="Save sale docket draft";}));
+            if(rs.sales&&q.status==="pending"&&q.pricing)a.append(button("Convert to sale draft",async()=>{await onNewCustomer();quoteForDraft=q;$("customerName").value=q.customer.customerName;$("mobileNumber").value=q.customer.mobileNumber;$("vehicleModel").value=q.pricing.model;$("variant").value=q.pricing.variant;await prepareDraft();}));
             if(!a.childNodes.length)a.append(el("span","View only"));
             const label=q.status==="pending"?"Quotation pending":statusLabel(q.status);
             return [dateText(q.createdAt),q.customer.customerName,q.customer.mobileNumber,[q.pricing?.model||q.interest?.model,q.pricing?.variant||q.interest?.variant].filter(Boolean).join(" / ")||"—",q.interest?.notes||"—",label,q.customerCode||"—",q.pricing?money(q.pricing.net):"—",a];
@@ -348,7 +352,7 @@
         if(mode==="settings")await settingsView(seq);else if(mode==="pricelist")currentPriceView();else if(mode==="dashboard")await dashboardView(seq);else if(mode==="quotations")await quotesView(seq);else await docketList(mode,seq);
       }catch(e){if(seq===sequence)root.replaceChildren(el("p",e.message),button("Retry",()=>show(mode)));}
     }
-    return {root,show,hide(){++sequence;root.hidden=true;},dispose(){++sequence;clearDraft();$("customerForm").removeEventListener("reset",clearDraft);$("customerForm").removeEventListener("input",schedulePreview);$("customerForm").removeEventListener("change",schedulePreview);$("customerDialog")?.removeEventListener("close",clearDraft);draftHost.remove();root.remove();},prepareDraft,getDraft,clearDraft,previewDraft,matchesDraftVehicle,setDraftSelection:(ids,mode)=>draftPicker?.setSelection(ids,mode),refreshDraftAmounts:()=>draftPicker?.update(),hasDraft:()=>!!draftPicker,roles:()=>roles(profile())};
+    return {root,show,hide(){++sequence;root.hidden=true;},dispose(){++sequence;clearDraft();$("customerForm").removeEventListener("reset",clearDraft);$("customerForm").removeEventListener("input",schedulePreview);$("customerForm").removeEventListener("change",schedulePreview);$("customerDialog")?.removeEventListener("close",clearDraft);draftHost.remove();root.remove();},prepareDraft,getDraft,clearDraft,previewDraft,matchesDraftVehicle,setDraftSelection:(ids,mode)=>draftPicker?.setSelection(ids,mode),refreshDraftAmounts:()=>draftPicker?.update(),hasDraft:()=>!!draftPicker,syncDraftDetails,roles:()=>roles(profile())};
   }
   window.NdcDealerSales={create,roles,mandatoryCharge,financeOnlyCharge,includedCharge,saleAmounts};
 })();
