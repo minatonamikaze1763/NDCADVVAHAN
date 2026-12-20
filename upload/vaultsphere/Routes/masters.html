@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="../scripts/cloud.js?v=20261216-report-recovery3" defer></script>
+  
+  <title>Masters | VaultSphere</title>
+  <meta name="description" content="Manage ledgers, account masters and account categories in VaultSphere." />
+  <meta name="author" content="Next Dimension Customs" />
+  <meta name="theme-color" content="#080808" />
+  <meta name="robots" content="noindex, follow" />
+  <link rel="canonical" href="https://vaultsphere.nextdimensioncustoms.in/Routes/masters.html" />
+  <meta property="og:site_name" content="VaultSphere" />
+  <meta property="og:title" content="Masters | VaultSphere" />
+  <meta property="og:description" content="Manage ledgers, account masters and account categories in VaultSphere." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://vaultsphere.nextdimensioncustoms.in/Routes/masters.html" />
+  <meta property="og:image" content="https://vaultsphere.nextdimensioncustoms.in/logo.png" />
+  <meta property="og:image:alt" content="VaultSphere logo" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Masters | VaultSphere" />
+  <meta name="twitter:description" content="Manage ledgers, account masters and account categories in VaultSphere." />
+  <meta name="twitter:image" content="https://vaultsphere.nextdimensioncustoms.in/logo.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="../logo.png?v=20261207-vaultsphere" />
+  <link rel="apple-touch-icon" href="../logo.png?v=20261207-vaultsphere" />
+  <link rel="stylesheet" href="../styles/style.css?v=20261216-recovery2" />
+  
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <script src="../scripts/dialogs.js?v=20261207-receipt2"></script>
+  <script src="../scripts/account-masters.js?v=20261216-recovery2"></script>
+  <script src="../scripts/ledger-masters.js?v=20261216-recovery2"></script>
+  <style>[hidden] { display:none !important; }</style>
+</head>
+
+<body data-vault-layout="masters">
+<header class="vault-shell">
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <div class="vault-shell-inner">
+    <a class="vault-brand" href="../index.html" aria-label="VaultSphere home">
+      <span class="vault-brand-mark" aria-hidden="true"><img src="../logo.png?v=0a9af5732321" alt="" width="38" height="38"></span>
+      <span class="vault-brand-copy"><strong>VaultSphere</strong><small>NEXT DIMENSION CUSTOMS</small></span>
+    </a>
+    <div class="vault-shell-actions">
+      <span class="vault-cloud-label">NDC Cloud</span>
+      <button type="button" class="sign-out" onclick="VaultCloud.logout()"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sign out</button>
+      <button type="button" id="hamburger" class="hamburger" aria-label="Open navigation" aria-expanded="false" aria-controls="vaultNavigation"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+    </div>
+    <nav id="vaultNavigation" class="vault-navigation" aria-label="Main navigation">
+      <ul class="nav-links" id="navLinks"><li><a href="../index.html"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Home</span></a></li><li><a href="accounts.html"><i class="fa-solid fa-address-book" aria-hidden="true"></i><span>Accounts</span></a></li><li><a href="masters.html" class="active" aria-current="page"><i class="fa-solid fa-sitemap" aria-hidden="true"></i><span>Masters</span></a></li><li><a href="transfer.html"><i class="fa-solid fa-right-left" aria-hidden="true"></i><span>Transfers</span></a></li><li><a href="reports.html"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Reports</span></a></li><li><a href="settings.html"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>Settings</span></a></li><li><a href="docs.html"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Help</span></a></li></ul>
+    </nav>
+  </div>
+</header>
+<main class="vault-main masters-page" id="workspace" tabindex="-1">
+  <header class="page-header"><div><p class="page-eyebrow">WORKSPACE CONFIGURATION</p><h1>Masters</h1><p>Manage account categories, their nodes and the ledgers used to record transactions and transfers.</p></div></header>
+  <section class="master-overview" aria-label="Account master overview">
+    <div class="card master-metric"><span><i class="fa-solid fa-sitemap" aria-hidden="true"></i> Account masters</span><strong id="masterCount">—</strong></div>
+    <div class="card master-metric"><span><i class="fa-solid fa-list" aria-hidden="true"></i> Active accounts</span><strong id="accountCount">—</strong></div>
+    <div class="card master-sync"><span class="master-sync-caption">NDC CLOUD SYNC</span><p id="masterStatus" role="status" aria-live="polite">Loading workspace configuration…</p><button type="button" id="masterRetry" hidden>Retry sync</button></div>
+  </section>
+  <div class="master-forms">
+    <form id="masterForm">
+      <h2>Add master</h2><p>Create a new account category.</p>
+      <label for="masterName">Master name</label><input id="masterName" maxlength="100" required placeholder="e.g. Projects" disabled>
+      <button class="primary" type="submit" disabled><span class="btn-text"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add master</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button>
+    </form>
+    <form id="accountForm">
+      <h2>Add account</h2><p>Add an account node to any master.</p>
+      <label for="accountMaster">Parent master</label><select id="accountMaster" required disabled><option value="">Select master</option></select>
+      <label for="accountName">Account name</label><input id="accountName" maxlength="100" required placeholder="e.g. Project expenses" disabled>
+      <button class="primary" type="submit" disabled><span class="btn-text"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add account</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button>
+    </form>
+  </div>
+  <section class="card ledger-master-panel" id="ledgerManagement" aria-labelledby="ledgerManagementTitle">
+    <div class="section-header">
+      <div><span class="page-eyebrow">LEDGER CREATION &amp; MANAGEMENT</span><h2 id="ledgerManagementTitle">Ledgers <span class="ledger-count-chip" id="ledgerCount">—</span></h2><p>Create, rename or remove ledgers. Transaction entry remains on the Ledger page.</p></div>
+      <button type="button" id="createLedger" class="primary" disabled><i class="fa-solid fa-folder-plus" aria-hidden="true"></i> New ledger</button>
+    </div>
+    <div class="ledger-master-toolbar"><div class="master-search"><label for="ledgerSearch">Search ledgers</label><input type="search" id="ledgerSearch" placeholder="Search by ledger name…" disabled></div><p>Balances are calculated from saved credits and debits.</p></div>
+    <div id="ledgerMasterList" class="master-groups" aria-live="polite"></div>
+    <p class="master-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Each new ledger starts with a zero-value Capital opening balance. Renaming retains transaction IDs and linked references. Deleting a ledger removes its records; linked transfers are protected by default.</p>
+  </section>
+  <section class="card master-list-panel" aria-labelledby="masterListHeading">
+    <div class="section-header"><div><h2 id="masterListHeading">Accounts master</h2><p>Browse your category and account hierarchy.</p></div><div class="master-search"><label for="masterSearch">Search masters or accounts</label><input type="search" id="masterSearch" placeholder="Search…" disabled></div></div>
+    <p class="master-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Removing an account or master hides it from new entries. Historical transactions and reports are preserved. User-created accounts can be renamed; built-in accounts cannot be edited. Capital is protected because it is required for automatic opening balances.</p>
+    <div id="masterGroups" class="master-groups"></div>
+  </section>
+</main>
+<script src="../scripts/masters.js?v=20261216-recovery2"></script>
+<script src="../scripts/navigation.js?v=20261207-global-layout" defer></script>
+</body>
+</html>
