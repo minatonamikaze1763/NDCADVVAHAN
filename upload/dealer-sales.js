@@ -39,7 +39,7 @@
     add(meta,"div",payment?"Payment receipt":!record.customerId?"Quotation":preview?"Preview only":record.status==="sold"?"Final sale docket":"Sale draft","document-kind");
     add(meta,"div",payment?.id||record.customerCode||record._id||"Not assigned","document-number");
     add(meta,"div",new Date(payment?.receivedAt||record.createdAt||Date.now()).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}),"document-date");
-    add(content,"h2",payment?"PAYMENT RECEIPT":record.customerId?(record.status==="sold"&&!preview?"CUSTOMER SALE DOCKET":"SALE DOCKET — DRAFT"):"CUSTOMER QUOTATION","docket-title");
+    add(content,"h2",payment?"PAYMENT RECEIPT":record.customerId?(record.status==="sold"?"CUSTOMER SALE DOCKET":"SALE DOCKET — DRAFT"):"CUSTOMER QUOTATION","docket-title");
     add(content,"div",payment?"Payment confirmation":preview?"Draft values · Customer ID assigned after saving":record.status==="sold"?"Finalized customer sale record":"Pending settlement","docket-meta");
     const badges=add(content,"div",null,"docket-badges");
     add(badges,"span",p.mode==="Finance"?"Finance sale":"Cash sale","docket-badge");
@@ -101,7 +101,7 @@
     age.step="1";age.min="0";age.max="120";
     draftDetails.append(el("h3","Sale docket registration details"),field("Nominee name (if applicable)",nominee),field("Nominee relationship",relation),field("Nominee age",age),field("Registration office / RTO",registerAt));
     $("customerForm").append(draftDetails);
-    function syncDraftDetails(){draftDetails.hidden=!roles(profile()).sales||$("customerPurpose").value==="document-upload"||!!$("customerForm").dataset.editing; }
+    function syncDraftDetails(){draftDetails.hidden=!roles(profile()).sales||$("customerPurpose").value==="document-upload"||!!$("customerForm")?.dataset?.editing; }
     $("customerPurpose").addEventListener("change",syncDraftDetails);syncDraftDetails();
     let draftPicker=null,previewPopup=null,previewTimer=null,draftMaster=null;
     const normalized=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
