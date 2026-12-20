@@ -2,6 +2,7 @@
 /* VaultSphere: authenticated, server-authoritative storage. Only the authentication session is persisted; financial data remains in memory. */
 (function () {
   const API = "https://server.nextdimensioncustoms.in/api/upload-portal/native-accounting";
+  if(window.top===window)location.replace("../index.html");
   // Native Cloud session is shared with the parent workspace. No VaultSphere login or session persistence.
   const AUTH_KEY = "ndc_vault_session";
   const LEGACY_KEYS = ["ledgers", "currentLedgerKey", "vaultSettings", "lastSelectedAccount"];
@@ -20,14 +21,14 @@
     clearTimeout(expiryTimer);
     try {
       const saved = JSON.parse(localStorage.getItem(PERSIST_KEY) || "null");
-      if (saved && saved.token === activeSession?.token) localStorage.removeItem(PERSIST_KEY);
+      /* Keep the parent Cloud Workspace session untouched. */
     } catch {}
     activeSession = null;
     sessionStorage.removeItem(AUTH_KEY);
   }
   function activateSession(saved, persist = false) {
     activeSession = saved;
-    if (persist) localStorage.setItem(PERSIST_KEY, JSON.stringify(saved));
+    // Cloud Workspace owns session persistence; never store an independent VaultSphere login.
     clearTimeout(expiryTimer);
     expiryTimer = setTimeout(() => { clearSession(); location.reload(); }, Math.max(0, saved.expiresAt - Date.now()));
   }
