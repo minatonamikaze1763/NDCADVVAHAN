@@ -415,15 +415,26 @@
   let inventoryWorkspace = null;
   let dealerSales=null;
   const salesTabs=[];
+  // Count only interaction minutes, not elapsed time since sign-in; do not collect input content.
+  let activityMinute=-1,activityAccount="";
+  function recordWorkspaceInteraction(event){
+    if(!event.isTrusted||document.hidden||!token||!apkProfile?.isSubUser||$("appView").hidden)return;
+    const minute=Math.floor(Date.now()/60000),account=String(apkProfile.subUserId||apkProfile.username);
+    if(activityMinute===minute&&activityAccount===account)return;
+    activityMinute=minute;activityAccount=account;
+    void request("/api/upload-portal/sales/activity",{method:"POST",cache:"no-store"}).catch(()=>{});
+  }
+  for(const event of ["pointerdown","keydown","touchstart"])document.addEventListener(event,recordWorkspaceInteraction,{passive:true});
+
   function refreshSalesTabs(){
     const r=window.NdcDealerSales?.roles(apkProfile)||{};
-    for(const [tab,mode] of salesTabs)tab.hidden=!apkProfile||(mode==="settings"&&!r.manager);
+    for(const [tab,mode] of salesTabs)tab.hidden=!apkProfile||(["settings","dashboard"].includes(mode)&&!r.manager);
     if($("saleDraftPrepare"))$("saleDraftPrepare").hidden=!r.sales;
   }
   async function showDealerSales(mode){
     const sequence=++navSequence;
     if(!await ensureActiveSession()||sequence!==navSequence)return;
-    if(mode==="settings"&&!window.NdcDealerSales?.roles(apkProfile).manager)return;
+    if(["settings","dashboard"].includes(mode)&&!window.NdcDealerSales?.roles(apkProfile).manager)return;
     if(!window.NdcDealerSales){await workspaceDialog("Sales workspace could not load. Refresh the page and try again.",{title:"Workspace unavailable"});return;}
     inventoryWorkspace?.hide();apkInit();apkSelect(mode);desktopNav(mode);
     $("settingsView").hidden=true;setCustomerSearchCardVisible(false);$("appView").querySelector(".intro").hidden=true;
@@ -431,7 +442,7 @@
     if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();}});
     await dealerSales.show(mode);window.scrollTo(0,0);
   }
-  for(const [mode,label] of [["sales","Sales"],["accounts","Accounts"],["quotations","Quotations"],["settings","Settings"]]){
+  for(const [mode,label] of [["sales","Sales"],["accounts","Accounts"],["quotations","Quotations"],["settings","Settings"],["dashboard","Dashboard"]]){
     const b=document.createElement("button");b.type="button";b.className="quiet sale-nav-tab";b.dataset.saleNav=mode;b.id="ndcWorkspaceTab-"+mode;b.textContent=label;b.hidden=true;b.onclick=()=>void showDealerSales(mode);$("settingsToggle").before(b);salesTabs.push([b,mode]);
   }
   const settingsPriceButton=document.createElement("button");settingsPriceButton.type="button";settingsPriceButton.className="secondary";settingsPriceButton.textContent="Price list master";settingsPriceButton.hidden=true;settingsPriceButton.onclick=()=>void showDealerSales("settings");$("settingsView").querySelector(".settings-heading").after(settingsPriceButton);salesTabs.push([settingsPriceButton,"settings"]);
@@ -586,6 +597,7 @@
     stats.insertAdjacentHTML("afterend", "<section id=\"apkEmployeeStats\" hidden><h2>My activity</h2><div class=\"apk-employee-stats\"><div class=\"apk-stat\"><small>Customers created</small><strong id=\"apkMyCustomers\">—</strong></div><div class=\"apk-stat\"><small>Customers today</small><strong id=\"apkMyToday\">—</strong></div><div class=\"apk-stat\"><small>Saved documents attributed</small><strong id=\"apkMyDocuments\">—</strong></div><div class=\"apk-stat\"><small>Completed cases</small><strong id=\"apkMyCompleted\">—</strong></div></div><div id=\"apkActivityError\" class=\"apk-activity-error\" role=\"alert\" hidden></div></section>");
     // Shared activity icons for desktop Cloud Workspace and Android APK.
     const activityIconPaths=['<circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M19 8v6m-3-3h6"/>','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5h6"/>','<path d="M14 3H5v18h14V8zM14 3v5h5M8 13h8m-8 4h8"/>','<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'];
+    const activityNotice=document.createElement("p");activityNotice.className="sale-activity-notice";activityNotice.textContent="Dealership management can review minutes with workspace interaction. No input content is recorded."; $("apkEmployeeStats").append(activityNotice);
     $("apkEmployeeStats").querySelectorAll(".apk-stat").forEach((card,i)=>{const icon=document.createElement("span");icon.className="desktop-activity-icon";icon.setAttribute("aria-hidden","true");icon.innerHTML='<svg viewBox="0 0 24 24">'+activityIconPaths[i]+'</svg>';card.append(icon);});
 
     const account=document.createElement("section");account.id="apkAccount";account.hidden=true;

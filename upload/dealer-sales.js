@@ -9,8 +9,8 @@
   const input=(type="text",value="")=>{const n=el("input");n.type=type;n.value=value;if(type==="number"){n.min="0";n.step="0.01";}return n;};
   const field=(label,control)=>{const n=el("label",label);n.append(control);return n;};
   const select=items=>{const n=el("select");for(const [v,t] of items)n.add(new Option(t,v));return n;};
-  const button=(name,fn)=>{const n=el("button",name,"secondary");n.type="button";n.onclick=async()=>{n.disabled=true;try{await fn();}catch(e){alert(e.message);}finally{n.disabled=false;}};return n;};
-  const table=(headers,rows)=>{const t=el("table"),head=el("thead"),tr=el("tr");headers.forEach(h=>tr.append(el("th",h)));head.append(tr);t.append(head);const body=el("tbody");for(const row of rows){const r=el("tr");for(const v of row){const cell=el("td");if(v instanceof Node)cell.append(v);else cell.textContent=v??"";r.append(cell);}body.append(r);}t.append(body);const wrap=el("div",null,"sale-table");wrap.append(t);return wrap;};
+  const button=(name,fn)=>{const n=el("button",name,"secondary");n.type="button";const icon=/print|receipt|preview/i.test(name)?"print":/search|filter|apply/i.test(name)?"search":/edit/i.test(name)?"edit":/new |add |create/i.test(name)?"add":/save|record|close sale/i.test(name)?"check":"";if(icon)n.setAttribute("data-sale-icon",icon);n.onclick=async()=>{n.disabled=true;try{await fn();}catch(e){alert(e.message);}finally{n.disabled=false;}};return n;};
+  const table=(headers,rows)=>{const t=el("table"),head=el("thead"),tr=el("tr");headers.forEach(h=>tr.append(el("th",h)));head.append(tr);t.append(head);const body=el("tbody");for(const row of rows){const r=el("tr");for(const v of row){const cell=el("td");if(v instanceof Node)cell.append(v);else if(["Sold","Pending settlement","Quotation pending","Enquiry","Sale draft created","Disabled","Enabled"].includes(v)){cell.append(el("span",v,"sale-status "+(v==="Sold"||v==="Enabled"?"is-good":v==="Disabled"?"is-bad":"is-pending")));}else cell.textContent=v??"";r.append(cell);}body.append(r);}t.append(body);const wrap=el("div",null,"sale-table");wrap.append(t);return wrap;};
   function print(record,payment){
     const p=record.pricing,c=record.customer,d=record.dealer||{},w=window.open("","_blank","width=820,height=900");
     if(!w)throw Error("Allow popups for print preview.");
@@ -74,13 +74,85 @@
       draftHost.scrollIntoView({block:"center"});
     }
     function getDraft(){if(!draftPicker)throw Error("Load and confirm sale docket pricing first.");const r=draftPicker.read();return {...r.payload,financier:$("financerName").value||r.payload.financier,nominee:nominee.value,nomineeRelation:relation.value,nomineeAge:age.value,registerAt:registerAt.value,quotationId:quoteForDraft?._id||""};}
-    async function priceView(){
-      const edit=el("div",null,"sale-editor"),model=input(),variant=input(),rows=el("div"),fields=[];
-      const createRow=(id,label,amount=0,builtIn=false)=>{const name=input("text",label),value=input("number",amount/100);name.readOnly=builtIn;const row=el("div",null,"sale-charge");row.append(field("Charge",name),field("Amount (₹)",value));if(!builtIn)row.append(button("Remove",()=>{row.remove();fields.splice(fields.indexOf(entry),1);}));const entry={id,name,value};fields.push(entry);rows.append(row);};
-      function reset(m){model.value=m?.model||"";variant.value=m?.variant||"";rows.replaceChildren();fields.length=0;for(const [id,label] of labels)createRow(id,label,m?.charges.find(x=>x.id===id)?.amount||0,true);for(const c of m?.charges||[])if(!labels.some(x=>x[0]===c.id))createRow(c.id,c.label,c.amount);}
-      reset();edit.append(field("Model",model),field("Variant",variant),rows,button("Add custom charge",()=>createRow("custom-"+crypto.randomUUID().slice(0,12),"",0)),button("Save price master",async()=>{await api("/prices","POST",{model:model.value,variant:variant.value,charges:fields.map(x=>({id:x.id,label:x.name.value,amount:x.value.value}))});await show("settings");}));
-      root.append(table(["Model","Variant","Ex-showroom","Action"],prices.map(m=>[m.model,m.variant,money(m.charges.find(c=>c.id==="ex-showroom")?.amount),button("Edit",()=>{reset(m);edit.scrollIntoView();})])),edit);
-      const bank=el("textarea",dealer.bankDetails||""),terms=el("textarea",dealer.terms||""),phone=input("text",dealer.phone||"");root.append(el("h3","Quotation and printing settings"),field("Bank details",bank),field("Terms and conditions",terms),field("Dealer phone",phone),button("Save settings",async()=>{await api("/settings","PUT",{bankDetails:bank.value,terms:terms.value,phone:phone.value});alert("Settings saved.");}));
+    const panelApi=(path,method="GET",body)=>request("/api/cloud/management/"+path,{method,cache:"no-store",...(body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
+    const totalPrice=m=>m.charges.reduce((n,c)=>n+c.amount,0);
+    async function priceView(host){
+      const {models}=await api("/models");
+      const listing=el("div"),edit=el("div",null,"sale-editor sale-master-editor"),model=input(),variant=input(),rows=el("div",null,"sale-charge-grid"),fields=[],total=el("p",null,"sale-summary");
+      const pair=m=>JSON.stringify([m.model,m.variant]);
+      const picker=select([["","Choose stock or saved model / variant"],...models.map(m=>[pair(m),m.model+(m.variant?" / "+m.variant:"")]),["__new","＋ Add new model / variant"]]);
+      const names=el("div",null,"sale-form-grid");names.append(field("Model name",model),field("Variant",variant));names.hidden=true;
+      function update(){total.textContent="Total on-road price: "+money(fields.reduce((n,f)=>n+Math.round((Number(f.value.value)||0)*100),0));}
+      const createRow=(id,label,amount=0,builtIn=false)=>{const name=input("text",label),value=input("number",amount/100);name.readOnly=builtIn;const row=el("div",null,"sale-charge");row.append(field("Charge",name),field("Amount (₹)",value));const entry={id,name,value};if(!builtIn)row.append(button("Remove",()=>{row.remove();fields.splice(fields.indexOf(entry),1);update();}));fields.push(entry);value.oninput=update;rows.append(row);};
+      function reset(m){model.value=m?.model||"";variant.value=m?.variant||"";rows.replaceChildren();fields.length=0;for(const [id,label] of labels)createRow(id,label,m?.charges?.find(x=>x.id===id)?.amount||0,true);for(const c of m?.charges||[])if(!labels.some(x=>x[0]===c.id))createRow(c.id,c.label,c.amount);update();}
+      const form=el("div");form.hidden=true;
+      function choose(m){picker.value=pair(m);names.hidden=true;form.hidden=false;reset(prices.find(x=>pair(x)===pair(m))||m);}
+      picker.onchange=()=>{if(!picker.value){form.hidden=true;return;}form.hidden=false;if(picker.value==="__new"){names.hidden=false;reset();}else{const [m,v]=JSON.parse(picker.value);choose({model:m,variant:v});}};
+      const actions=el("div",null,"sale-actions");actions.append(button("Add custom charge",()=>{createRow("custom-"+crypto.randomUUID().slice(0,12),"",0);update();}),button("Save price master",async()=>{if(!model.value.trim())throw Error("Enter the model name.");await api("/prices","POST",{model:model.value,variant:variant.value,charges:fields.map(x=>({id:x.id,label:x.name.value,amount:x.value.value}))});await load();await show("settings");}));
+      form.append(names,el("h3","Price components"),rows,total,actions);
+      edit.append(el("h3","Configure pricing"),field("Select model / variant",picker),form);
+      listing.append(el("h3","Current price masters"),table(["Model","Variant","Ex-showroom","On-road price","Updated","Action"],prices.map(m=>[m.model,m.variant,money(m.charges.find(c=>c.id==="ex-showroom")?.amount),money(totalPrice(m)),dateText(m.updatedAt),button("Edit",()=>{choose(m);edit.scrollIntoView({block:"nearest"});})])));
+      if(!prices.length)listing.append(el("p","No prices configured yet."));
+      host.append(edit,listing);
+    }
+    function printPrices(rows,header,period){
+      const w=window.open("","_blank","width=1000,height=850");if(!w)throw Error("Allow popups for print preview.");
+      const doc=w.document;doc.title="Dealer price list history";
+      const style=doc.createElement("style");style.textContent="@page{size:A4;margin:12mm}body{font:12px Arial;color:#202020;margin:20px}h1{font-size:22px;margin-bottom:5px}h2{font-size:16px;color:#725419;border-bottom:2px solid #b18c40;padding-bottom:8px}p{margin:5px 0}table{width:100%;border-collapse:collapse;margin:10px 0}th,td{text-align:left;padding:7px;border-bottom:1px solid #ddd}th{background:#f1e8d3}article{border:1px solid #d4c6a8;padding:10px;margin:14px 0;break-inside:avoid}button{padding:8px;margin-bottom:12px}@media print{button{display:none}body{margin:0}}";doc.head.append(style);
+      const add=(parent,tag,value)=>{const n=doc.createElement(tag);n.textContent=value??"";parent.append(n);return n;};
+      add(doc.body,"button","Print / Save as PDF").onclick=()=>w.print();add(doc.body,"h1",header.name||"Dealership");add(doc.body,"p",header.address);add(doc.body,"p",header.phone);add(doc.body,"h2","PRICE LIST RECONCILIATION");add(doc.body,"p",period+" · "+rows.length+" revisions");
+      for(const row of rows){const card=add(doc.body,"article","");add(card,"h3",row.model+" / "+(row.variant||"Standard"));add(card,"p","Effective "+dateTime(row.effectiveFrom)+" — "+(row.effectiveTo?dateTime(row.effectiveTo):"Current")+" · "+(row.updatedBy||""));const t=doc.createElement("table");for(const [name,value] of [...row.charges.map(c=>[c.label,money(c.amount)]),["Total on-road price",money(totalPrice(row))]]){const tr=t.insertRow();tr.insertCell().textContent=name;tr.insertCell().textContent=value;}card.append(t);}
+      w.focus();
+    }
+    async function priceReport(host){
+      const {models}=await api("/models");
+      const from=input("date"),to=input("date"),model=select([["","All models"],...[...new Set(models.map(m=>m.model))].map(m=>[m,m])]),variant=select([["","All variants"]]),result=el("div"),bar=el("div",null,"sale-actions");
+      model.onchange=()=>{variant.replaceChildren(new Option("All variants",""));for(const v of [...new Set(models.filter(m=>!model.value||m.model===model.value).map(m=>m.variant).filter(Boolean))])variant.add(new Option(v,v));};
+      model.onchange();
+      let ticket=0;
+      async function search(){const n=++ticket;result.replaceChildren(el("p","Loading price revisions…"));try{const data=await api("/price-report?"+new URLSearchParams({from:from.value,to:to.value,model:model.value,variant:variant.value}));if(n!==ticket)return;const period=(from.value||"All dates")+" — "+(to.value||"Present");result.replaceChildren(el("p",data.rows.length+" price revisions effective in the selected period"));if(data.rows.length){if(profile()?.permissions?.printDocuments!==false)result.append(button("Preview / print price list",()=>printPrices(data.rows,data.dealer,period)));result.append(table(["Model","Variant","Effective from","Effective until","Charges","On-road price","Revised by"],data.rows.map(r=>[r.model,r.variant,dateTime(r.effectiveFrom),r.effectiveTo?dateTime(r.effectiveTo):"Current",r.charges.map(c=>c.label+": "+money(c.amount)).join(" · "),money(totalPrice(r)),r.updatedBy||"—"])));}else result.append(el("p","No price revisions match."));}catch(e){if(n===ticket)result.replaceChildren(el("p",e.message));}}
+      bar.append(field("From date",from),field("To date",to),field("Model",model),field("Variant",variant),button("Apply filters",search));host.append(bar,result);await search();
+    }
+    function preferences(host){
+      const grid=el("div",null,"sale-editor"),bank=el("textarea"),terms=el("textarea"),phone=input("text",dealer.phone||"");bank.value=dealer.bankDetails||"";terms.value=dealer.terms||"";
+      grid.append(field("Bank details",bank),field("Quotation terms and conditions",terms),field("Dealer phone",phone),button("Save settings",async()=>{await api("/settings","PUT",{bankDetails:bank.value,terms:terms.value,phone:phone.value});await load();alert("Settings saved.");}));host.append(grid);
+    }
+    const permissionLabels={createCustomers:"Create customers",editCustomers:"Edit customers",uploadDocuments:"Upload documents",deleteDocuments:"Delete documents",exportExcel:"Export Excel",printDocuments:"Print documents",grnManagement:"Manage GRN",cancelSale:"Cancel sales",deleteVehicles:"Delete vehicles",accountsManagement:"Manage accounts",accessoriesManagement:"Manage accessories"};
+    async function employees(host){
+      const [data,{branches}]=await Promise.all([panelApi("employees"),panelApi("branches")]);
+      const editor=el("div"),listing=el("div"),caller=role(profile()),isMD=["md","managing director"].includes(caller),allowed=p=>!["md","managing director"].includes(role(p))&&(isMD||!["gm","general manager"].includes(role(p)));
+      const options=["TR Operator","Sales Executive","Manager","General Manager","Branch Manager","PDI Manager","PDI Executive","Sales Manager","Accounts Manager","Accountant","Inventory Manager","Stock Executive","Service Manager","Service Advisor","Service Executive","Customer Relations Executive","Cashier","Data Entry Operator","Receptionist","Admin Executive","HR Manager","IT Executive"].filter(profession=>allowed({profession}));
+      async function reload(){host.replaceChildren();await employees(host);}
+      function form(e){
+        editor.replaceChildren();const box=el("div",null,"sale-editor"),grid=el("div",null,"sale-form-grid"),user=input("text",e?.username||""),name=input("text",e?.name||""),mobile=input("tel",e?.mobileNumber||""),emp=input("text",e?.employeeId||""),email=input("email",e?.email||""),reporting=input("text",e?.reportingManager||""),join=input("date",e?.joiningDate||""),expiry=input("date",e?.accountExpiresAt||""),password=input("password"),prof=select([["","Select profession"],...[...new Set([...options,...(e?[e.profession]:[])])].map(p=>[p,p])]),branch=select([["","Unassigned"],...branches.map(b=>[b.name,b.name])]),photo=input("file"),disabled=input("checkbox"),checks=el("div",null,"sale-checks"),permissions={};
+        password.setAttribute("autocomplete","new-password");user.readOnly=!!e;prof.value=e?.profession||"";branch.value=e?.branch||"";photo.accept="image/jpeg";disabled.checked=!!e?.disabled;
+        for(const [k,label] of Object.entries(permissionLabels)){const c=input("checkbox");c.checked=e?!!e.permissions?.[k]:["createCustomers","editCustomers","uploadDocuments","printDocuments"].includes(k);permissions[k]=c;checks.append(field(label,c));}
+        grid.append(field("User ID",user),field("Employee name",name),field("Mobile number",mobile),field("Profession",prof),field("Branch",branch),field("Employee code",emp),field("Email",email),field("Reporting manager",reporting),field("Joining date",join),field("Account expiry",expiry),field(e?"New password (optional)":"Password (12+ characters)",password),field(e?"Replace photo (optional JPEG)":"Profile photo (JPEG, max 110 KB)",photo));
+        if(e)grid.append(field("Disable account",disabled));
+        box.append(el("h3",e?"Edit employee — "+e.username:"Create employee ID"),grid,el("h3","Workspace permissions"),checks,button(e?"Save employee":"Create employee",async()=>{
+          const payload={name:name.value,mobileNumber:mobile.value,profession:prof.value,branch:branch.value,employeeId:emp.value,email:email.value,reportingManager:reporting.value,joiningDate:join.value,accountExpiresAt:expiry.value,permissions:Object.fromEntries(Object.entries(permissions).map(([k,v])=>[k,v.checked]))};if(!e)payload.username=user.value;if(e)payload.disabled=disabled.checked;if(!e||password.value)payload.password=password.value;
+          if(photo.files?.[0]){const file=photo.files[0];if(file.type!=="image/jpeg"||file.size>110000)throw Error("Choose a JPEG under 110 KB.");payload.profilePhoto=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error("Unable to read photo."));reader.readAsDataURL(file);});}
+          if(!e&&!payload.profilePhoto)throw Error("Employee profile photo is required.");if(!confirm(e?"Save changes to "+e.username+"?":"Create this employee ID?"))return;await panelApi(e?"employees/"+e.id:"employees",e?"PATCH":"POST",payload);password.value="";await reload();
+        }),button("Cancel",()=>editor.replaceChildren()));editor.append(box);editor.scrollIntoView({block:"nearest"});
+      }
+      host.append(el("p","Employee IDs share your existing dealership subscription and role allowances."),button("Create employee ID",()=>form()),editor,listing);
+      listing.append(table(["ID / Name","Profession","Branch","Status","Last login","Action"],data.employees.map(e=>[e.username+" / "+e.name,e.profession,e.branch||"—",e.disabled?"Disabled":"Enabled",dateTime(e.lastLoginAt),allowed(e)&&e.username!==profile()?.username?button("Edit",()=>form(e)):"Owner / leadership only"])));
+    }
+    async function settingsView(seq){
+      const nav=el("div",null,"sale-settings-nav"),host=el("div",null,"sale-settings-content");
+      const sections=[["Price masters","Models, variants and charges",priceView],["User management","Create and manage employee IDs",employees],["Price list reports","History, reconciliation and PDF",priceReport],["Dealer preferences","Bank details and quotation terms",preferences]];
+      let current=0,selection=0;
+      async function open(i){current=i;const ticket=++selection;render();host.replaceChildren(el("p","Loading…"));const content=el("div");try{await sections[i][2](content);if(ticket===selection&&seq===sequence)host.replaceChildren(content);}catch(e){if(ticket===selection&&seq===sequence)host.replaceChildren(el("p",e.message),button("Retry",()=>open(i)));}}
+      function render(){nav.replaceChildren(...sections.map(([title,description],i)=>{const b=button(title,()=>open(i));b.className="sale-settings-card";b.setAttribute("aria-pressed",String(i===current));b.append(el("small",description));return b;}));}
+      root.append(nav,host);await open(0);
+    }
+    const dateTime=value=>value?new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"}):"—";
+    async function dashboardView(seq){
+      const from=input("date"),to=input("date"),bar=el("div",null,"sale-actions"),host=el("div");
+      const today=new Date(),first=new Date(today.getTime()-29*86400000),day=d=>new Date(d.getTime()+330*60000).toISOString().slice(0,10);
+      from.value=day(first);to.value=day(today);let ticket=0;
+      async function refresh(){const n=++ticket;host.replaceChildren(el("p","Loading management metrics…"));try{const {employees,totals:t}=await api("/dashboard?"+new URLSearchParams({from:from.value,to:to.value}));if(n!==ticket||seq!==sequence)return;const cards=el("div",null,"sale-totals sale-management-metrics");for(const [label,value] of [["Completed dockets",t.sold],["Sales revenue",money(t.revenue)],["Active employees",t.activeEmployees+" / "+t.employees],["Pending dockets",t.pending],["Outstanding",money(t.outstanding)],["Quotations",t.quotes],["Draft conversion",t.quotes?(100*t.converted/t.quotes).toFixed(1)+"%":"—"]]){const c=el("div");c.append(el("span",label),el("strong",value));cards.append(c);}host.replaceChildren(cards,el("h3","Employee performance"),el("p","Active duration estimates count distinct minutes with visible workspace interaction (up to 366 days of activity history)."),table(["Employee ID","Name","Role / branch","Status","Sales","Revenue","Pending","Quotes","Converted","Settled","Active duration","Last interaction"],employees.map(e=>[e.username,e.name,e.profession+" / "+(e.branch||"—"),e.disabled?"Disabled":"Enabled",e.sold,money(e.revenue),e.pending,e.quotes,e.converted,e.settled,Math.floor(e.minutes/60)+"h "+e.minutes%60+"m",dateTime(e.lastActivity)])));}catch(e){if(n===ticket&&seq===sequence)host.replaceChildren(el("p",e.message),button("Retry",refresh));}}
+      bar.append(field("From date",from),field("To date",to),button("Apply dates",refresh));root.append(bar,host);await refresh();
     }
     const dateText=value=>value?new Date(value).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"—";
     const statusLabel=value=>({pending:"Pending settlement",sold:"Sold",enquiry:"Enquiry",converted:"Sale draft created"}[value]||value);
@@ -187,11 +259,11 @@
     async function show(mode){
       const seq=++sequence,rs=roles(profile());active=mode;root.hidden=false;root.replaceChildren(el("p","Loading…"));
       try{
-        if(!rs.read||(mode==="settings"&&!rs.manager))throw Error("Your dealership role does not permit this workspace.");
+        if(!rs.read||(["settings","dashboard"].includes(mode)&&!rs.manager))throw Error("Your dealership role does not permit this workspace.");
         if(mode==="settings"||(mode==="quotations"&&rs.sales))await load();
         if(seq!==sequence)return;
-        root.replaceChildren(el("h2",({settings:"Settings — price list master",accounts:"Accounts",quotations:"Quotations & enquiries",sales:"Sales"})[mode]||"Sales"));
-        if(mode==="settings")await priceView();else if(mode==="quotations")await quotesView(seq);else await docketList(mode,seq);
+        root.replaceChildren(el("h2",({settings:"Dealership settings",dashboard:"Management dashboard",accounts:"Accounts",quotations:"Quotations & enquiries",sales:"Sales"})[mode]||"Sales"));
+        if(mode==="settings")await settingsView(seq);else if(mode==="dashboard")await dashboardView(seq);else if(mode==="quotations")await quotesView(seq);else await docketList(mode,seq);
       }catch(e){if(seq===sequence)root.replaceChildren(el("p",e.message),button("Retry",()=>show(mode)));}
     }
     return {root,show,hide(){++sequence;root.hidden=true;},dispose(){++sequence;clearDraft();$("customerForm").removeEventListener("reset",clearDraft);draftHost.remove();root.remove();},prepareDraft,getDraft,clearDraft,hasDraft:()=>!!draftPicker,roles:()=>roles(profile())};

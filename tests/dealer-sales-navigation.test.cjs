@@ -21,6 +21,8 @@ function ui(profession){
   const sandbox={document,window:{},Node,Option:class extends Node{constructor(t,v){super("option");this.value=v;this.textContent=t;}},URLSearchParams,Date,alert:()=>{},confirm:()=>false};vm.createContext(sandbox);vm.runInContext(read("dealer-sales.js"),sandbox);
   const profile=()=>({profession,permissions:{}}),request=async(url,opts)=>{
     requests.push([url,opts]);if(url.endsWith("/prices"))return {prices:[],dealer:{}};
+    if(url.endsWith("/models"))return {models:[{model:"Jupiter",variant:"ZX"}]};
+    if(url.includes("/dashboard?"))return {employees:[],totals:{sold:1,revenue:10000,pending:0,quotes:1,converted:1,activeEmployees:1,employees:1}};
     const q=new URL(url,"https://example.test").searchParams;
     if(url.includes("/dockets?"))return {dockets:[docket(q.get("status")==="sold"?"sold":"pending")],total:1,summary:{net:10000,paid:0,balance:10000}};
     if(url.includes("/quotations?"))return {quotations:[{_id:"q",customer:{customerName:"Enquiry",mobileNumber:"9876543210"},status:"enquiry",interest:{model:"Jupiter"},createdAt:"2026-12-20"}],total:1};
@@ -29,10 +31,10 @@ function ui(profession){
   const module=sandbox.window.NdcDealerSales,workspace=module.create({request,profile,onNewCustomer:async()=>{}});
   return {workspace,requests,module,root:workspace.root};
 }
-test("four dedicated navigation tabs, price settings restricted",()=>{
+test("five dedicated navigation tabs, price settings restricted",()=>{
   const source=read("upload.js");
-  assert.match(source,/\[\["sales","Sales"\],\["accounts","Accounts"\],\["quotations","Quotations"\],\["settings","Settings"\]\]/);
-  assert.match(source,/mode==="settings"&&!r\.manager/);
+  assert.match(source,/\[\["sales","Sales"\],\["accounts","Accounts"\],\["quotations","Quotations"\],\["settings","Settings"\],\["dashboard","Dashboard"\]\]/);
+  assert.match(source,/\["settings","dashboard"\]\.includes\(mode\)&&!r\.manager/);
   const {module}=ui("TR Operator");assert(module.roles({profession:"TR Operator"}).read);assert(!module.roles({profession:"Accountant"}).manager);assert(module.roles({profession:"MD"}).manager);
 });
 test("accounts completed rows offer printing only, not payment or closing",async()=>{
@@ -52,4 +54,14 @@ test("sales is tracking only; quotes expose enquiries and generation for sales e
 test("non-manager cannot render Settings; read-only user cannot mutate quotations",async()=>{
   const {workspace,root,requests}=ui("TR Operator");await workspace.show("settings");assert.equal(requests.length,0);
   await workspace.show("quotations");assert(!buttons(root).some(b=>["New enquiry","New quotation","Generate quotation"].includes(b.textContent)));
+});
+
+test("manager dashboard is role gated and loads tenant metrics",async()=>{
+  const staff=ui("Accountant");await staff.workspace.show("dashboard");assert.equal(staff.requests.length,0);
+  const md=ui("MD");await md.workspace.show("dashboard");assert(md.requests.some(r=>r[0].includes("/dashboard?")));assert(flatten(md.root).some(n=>n.textContent==="Completed dockets"));
+});
+test("GM settings shows dedicated sections and discovered model choices",async()=>{
+  const gm=ui("General Manager");await gm.workspace.show("settings");assert(gm.requests.some(r=>r[0].endsWith("/models")));
+  for(const name of ["Price masters","User management","Price list reports","Dealer preferences"])assert(buttons(gm.root).some(b=>b.textContent===name));
+  assert(flatten(gm.root).some(n=>n.textContent==="Jupiter / ZX"));
 });

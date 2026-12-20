@@ -49,3 +49,27 @@ body:has(.sale-workspace:not([hidden])) .workspace-use-section,body:has(.sale-wo
 .sale-payment{border:1px solid var(--border,#49412e);border-radius:14px;background:var(--card,#1b1b1e);color:inherit}
 .sale-payment::backdrop{background:#0009}
 @media(max-width:600px){.sale-actions>input[type=search]{flex:1 1 100%}.sale-charge label{min-width:0;flex-basis:42%}.sale-workspace{padding:14px}.sale-table td,.sale-table th{padding:10px}}
+
+/* Management sections share the existing workspace card and table palette. */
+.sale-settings-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:24px}
+.sale-settings-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;gap:8px;min-height:94px;padding:16px;color:inherit;background:var(--card,#1b1b1e);border:1px solid var(--border,#49412e);border-radius:12px;font-weight:650;white-space:normal}
+.sale-settings-card small{font-weight:400;line-height:1.4;opacity:.78}
+.sale-settings-card[aria-pressed="true"]{border-color:#d4af37;background:#d4af3715;color:#f6d77f}
+.sale-settings-content>div{display:grid;gap:20px}
+.sale-charge-grid,.sale-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sale-form-grid[hidden],.sale-settings-content [hidden]{display:none!important}
+.sale-charge-grid .sale-charge{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end}
+.sale-charge input,.sale-form-grid input,.sale-form-grid select{width:100%;min-width:0}
+.sale-status{display:inline-block;border-radius:99px;padding:4px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.sale-status.is-good{color:#8ce5b0;background:#2f9d5020}.sale-status.is-pending{color:#f5cf7c;background:#d8a12a20}.sale-status.is-bad{color:#ff9999;background:#d34e4e20}
+.sale-management-metrics{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.sale-workspace [data-sale-icon]::before{display:inline-block;width:15px;height:15px;content:"";background:currentColor;vertical-align:-2px;margin-right:7px;mask:var(--sale-icon) center/contain no-repeat}
+[data-sale-icon="print"]{--sale-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M6 9V3h12v6M6 18H3V9h18v9h-3M6 14h12v7H6z'/%3E%3C/svg%3E")}
+[data-sale-icon="search"]{--sale-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E")}
+[data-sale-icon="edit"]{--sale-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='m4 16 13-13 4 4L8 20H4z'/%3E%3C/svg%3E")}
+[data-sale-icon="add"]{--sale-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M12 4v16M4 12h16'/%3E%3C/svg%3E")}
+[data-sale-icon="check"]{--sale-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='m4 12 5 5L20 6'/%3E%3C/svg%3E")}
+@media(max-width:900px){.sale-settings-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.sale-charge-grid,.sale-form-grid{grid-template-columns:1fr}.sale-settings-card{padding:12px;min-height:80px}}
+
+.sale-activity-notice{font-size:12px;opacity:.75;margin:12px 0 0}
