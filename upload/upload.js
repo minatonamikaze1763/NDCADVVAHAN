@@ -56,10 +56,10 @@
     ["dealer-invoice", "Dealers Invoice"], ["form20", "Form 20 (Finance)"],
     ["inspection", "Inspection"], ["form22", "Form 22"],
     ["form21", "Form 21"], ["owner-signature", "Owners Signature"],
-    ["pan-card", "PAN Card"], ["owner-photo", "Owners Photo"]
+    ["pan-card", "PAN Card"], ["sale-card", "Sale Card"], ["owner-photo", "Owners Photo"]
   ];
   const addressTypes = ["Aadhaar", "Bank Passbook", "Electricity Bill", "Gas Bill", "Water Bill", "Passport", "Voter ID", "Ration Card", "Telephone Bill", "GST Certificate"];
-  const documentDisplayOrder = ["address-proof", "insurance", "dealer-invoice", "inspection", "form22", "form21", "frontphoto", "owner-photo", "owner-signature", "pan-card", "chassis-photo", "form20"];
+  const documentDisplayOrder = ["address-proof", "insurance", "dealer-invoice", "inspection", "form22", "form21", "frontphoto", "owner-photo", "owner-signature", "pan-card", "sale-card", "chassis-photo", "form20"];
   const sessionDevice = localStorage.getItem("ndcCloudWorkspaceDeviceId") || crypto.randomUUID();
   localStorage.setItem("ndcCloudWorkspaceDeviceId", sessionDevice);
   function getDocumentRetentionInfo(user) {
