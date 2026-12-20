@@ -376,7 +376,7 @@
         const close=button("Cancel",()=>dialog.close());
         const save=button("Save changes",async()=>{
           const payload=values.map(v=>v.value.trim());
-          if(payload.some(v=>!v)){message.textContent="Complete all required fields.";return;}
+          if(payload.some((v,i)=>!v&&inputs[i][0]!=="Variant name")){message.textContent="Complete all required fields.";return;}
           try{await saveHandler(payload);dialog.close();}
           catch(error){message.textContent=error.message||"Unable to update master.";}
         });
