@@ -4,20 +4,19 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const read=part=>fs.readFileSync(path.join(__dirname,"../upload",part),"utf8");
-test("VAHAN Cloud embeds accounting modules with dedicated finance-role navigation",()=>{
- const js=read("upload.js"),html=read("index.html"),accounts=read("business-accounts.js");
- assert.match(html,/business-accounts\.css/);
- assert.match(html,/business-accounts\.js/);
+test("VAHAN Cloud Finance tab opens original VaultSphere UI without legacy accounting assets",()=>{
+ const js=read("upload.js"),html=read("index.html");
+ assert.doesNotMatch(html,/<script[^>]+src="business-accounts\.js/);
+ assert.doesNotMatch(html,/<link[^>]+href="business-accounts\.css/);
  assert.match(js,/function showAccounting\(section/);
+ assert.match(js,/ndcNativeAccountingFrame/);
+ assert.match(js,/const accountingModes=\{finance:"home"\}/);
  assert.match(js,/const canAccessAccounting=/);
  assert.match(js,/const accountantOnly=/);
- for(const tab of ["journal","ledgers","accountMasters","accountReports"])assert.match(js,new RegExp(tab));
- assert.match(accounts,/section==="dashboard"/);
- assert.match(accounts,/section==="journal"/);
- assert.match(accounts,/section==="ledgers"/);
- assert.match(accounts,/section==="financials"/);
+ for(const tab of ["finance","sales","quotations","pricelist","masters"])assert.match(js,new RegExp(tab));
+ for(const page of ["index.html","Routes/accounts.html","Routes/accounting.html","Routes/masters.html","Routes/transfer.html","Routes/reports.html"])assert.ok(require("node:fs").existsSync(require("node:path").join(__dirname,"../upload/vaultsphere",page)));
  assert.match(js,/desktopReportsTab/);
- assert.match(js,/apkReportsTab/);
+ assert.match(js,/apkFinanceTab/);
 });
 test("VAHAN customer form keeps its financing dropdown and admin-managed custom finance names",()=>{
  const js=read("upload.js");
