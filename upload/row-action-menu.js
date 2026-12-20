@@ -31,7 +31,7 @@
     close();
     if (same) return;
     const actions = visibleActions(group);
-    if (actions.length < 3) return;
+    if (actions.length < 2) return;
     const panel = document.createElement("div");
     panel.className = "ndc-row-action-panel";
     panel.setAttribute("role", "group");
@@ -65,7 +65,7 @@
   function sync(group) {
     const actions = visibleActions(group);
     let trigger = states.get(group);
-    const shouldCompact = actions.length > 2;
+    const shouldCompact = actions.length > 1;
     if (!trigger && !shouldCompact) return;
     if (!trigger) {
       trigger = document.createElement("button");
@@ -96,7 +96,7 @@
       // Existing dedicated menus and ordinary one/two-action layouts stay untouched.
       if (cell.querySelector(".ba-row-menu")) continue;
       for (const group of [cell, ...cell.children]) {
-        if (states.has(group) || Array.from(group.children).filter(child => child.matches(controls)).length > 2) sync(group);
+        if (states.has(group) || Array.from(group.children).filter(child => child.matches(controls)).length > 1) sync(group);
       }
     }
   }
