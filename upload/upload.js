@@ -460,7 +460,7 @@
     businessAccounts?.hide();inventoryWorkspace?.hide();apkInit();apkSelect(mode);desktopNav(mode);
     $("settingsView").hidden=true;setCustomerSearchCardVisible(false);$("appView").querySelector(".intro").hidden=true;
     $("appView").querySelector(".workspace-start-card").hidden=true;$("customerView").hidden=true;
-    if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,validatePreview:()=>assertCustomerFields(false),onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();}});
+    if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,onEditCustomer:openCustomerEdit,validatePreview:()=>assertCustomerFields(false),onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();}});
     await dealerSales.show(mode);window.scrollTo(0,0);
   }
   for(const [mode,label] of [["sales","Sales"],["accounts","Accounts"],["quotations","Quotations"],["pricelist","Price List"],["masters","Masters"],["settings","Settings"],["dashboard","Dashboard"]]){
@@ -1691,7 +1691,7 @@
   });
   const previewButton=document.createElement("button");previewButton.type="button";previewButton.id="saleDraftPreview";previewButton.className="secondary";previewButton.textContent="Preview sale docket draft";previewButton.hidden=true;$("customerFormSubmit").before(previewButton);
   function ensureDealerSales(){
-    if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,validatePreview:()=>assertCustomerFields(false),onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();}});
+    if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,onEditCustomer:openCustomerEdit,validatePreview:()=>assertCustomerFields(false),onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();}});
     return dealerSales;
   }
   function assertCustomerFields(report=true){
