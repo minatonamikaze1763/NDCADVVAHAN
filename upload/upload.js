@@ -413,6 +413,25 @@
   const apkShell = !!window.NdcDownload;
   let apkProfile = null, apkTab = "home";
   let inventoryWorkspace = null;
+  let dealerSales=null;
+  const salesTabs=[];
+  function refreshSalesTabs(){
+    const r=window.NdcDealerSales?.roles(apkProfile)||{};
+    for(const [tab,mode] of salesTabs)tab.hidden=!apkProfile||!(mode==="sales"?(r.sales||r.manager):mode==="accounts"?(r.accounts||r.manager):r.manager);
+    if($("saleDraftPrepare"))$("saleDraftPrepare").hidden=!r.sales;
+  }
+  async function showDealerSales(mode){
+    const sequence=++navSequence;
+    if(!await ensureActiveSession()||sequence!==navSequence)return;
+    inventoryWorkspace?.hide();apkInit();apkSelect(mode);desktopNav(mode);
+    $("settingsView").hidden=true;setCustomerSearchCardVisible(false);$("appView").querySelector(".intro").hidden=true;
+    $("appView").querySelector(".workspace-start-card").hidden=true;$("customerView").hidden=true;
+    if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");}});
+    await dealerSales.show(mode);window.scrollTo(0,0);
+  }
+  for(const [mode,label] of [["sales","Sales"],["accounts","Accounts"],["settings","Price list"]]){
+    const b=document.createElement("button");b.type="button";b.className="quiet";b.textContent=label;b.hidden=true;b.onclick=()=>void showDealerSales(mode);$("settingsToggle").before(b);salesTabs.push([b,mode]);
+  }
   const canManageAccessories = user => !!user && (!user.isSubUser || user.permissions?.accessoriesManagement === true);
   if (!apkShell) {
     const desktopInventoryTab = document.createElement("button");
@@ -641,7 +660,7 @@
   function apkSetProfile(user) {
     applyEmployeeUiPermissions(user);
     
-    apkInit();apkProfile=user||null;
+    apkInit();apkProfile=user||null;refreshSalesTabs();
     updateMainIdPolicyNotice(user);
     const addFinancier=document.getElementById("addFinancierName");if(addFinancier)addFinancier.hidden=!user||user.isSubUser===true;
     const u=apkProfile||{};
@@ -767,6 +786,7 @@
   }
   async function showInventory(mode="inventory") {
     const sequence = ++navSequence;
+    dealerSales?.hide();
     $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
     const tab = $(mode==="reports"?"apkReportsTab":"apkInventoryTab");
     if (apkShell) tab?.setAttribute("aria-busy","true");
@@ -796,7 +816,7 @@
   }
   function apkShowAccount(){
     ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
-    inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
+    dealerSales?.hide(); inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
     
     $("settingsView").hidden=true;
     setCustomerSearchCardVisible(false);
@@ -813,7 +833,7 @@
     welcome.textContent = accountName ? "Welcome back, " + accountName : "Welcome back";
     welcome.hidden = false;
   }
-  function showLogin() { ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy"); if ($("desktopHomeTab")) $("desktopHomeTab").hidden = true; desktopNav(""); inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopReportsTab")) $("desktopReportsTab").hidden=true; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
+  function showLogin() { ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy"); if ($("desktopHomeTab")) $("desktopHomeTab").hidden = true; desktopNav(""); dealerSales?.hide();dealerSales?.root.remove();dealerSales=null;inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopReportsTab")) $("desktopReportsTab").hidden=true; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
   function showApp() { if ($("desktopHomeTab")) $("desktopHomeTab").hidden = false; desktopNav((apkTab === "inventory" || apkTab === "reports") ? apkTab : apkTab === "home" ? "home" : "account"); if ($("desktopReportsTab")) $("desktopReportsTab").hidden=false; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = false; apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate(); if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else if(apkProfile)void apkRefreshStatistics(); }
   let configuredManufacturer = "";
   const branchSelect=document.createElement("select");branchSelect.id="customerBranchId";const branchLabel=document.createElement("label");branchLabel.textContent="Branch";branchLabel.append(branchSelect);branchSelect.add(new Option("HO",""));branchLabel.className="customer-field full";branchLabel.htmlFor="customerBranchId";$("ndcSmartScanCustomerHost").after(branchLabel);
@@ -836,7 +856,7 @@
   function showWorkspace() {
     ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
     desktopNav("home");
-    inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
+    dealerSales?.hide(); inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
     apkSelect("home");$("appView").querySelector(".workspace-start-card").hidden=false;if(apkProfile?.isSubUser)void apkRefreshEmployeeActivity();else void apkRefreshStatistics();
     $("settingsView").hidden = true;
     setCustomerSearchCardVisible(true);
@@ -884,7 +904,7 @@
   }
   async function showSettings() {
     ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
-    inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
+    dealerSales?.hide(); inventoryWorkspace?.hide(); $("desktopInventoryTab")?.removeAttribute("aria-current");
     {apkSelect(apkShell?"settings":"account");if(!apkShell)$("apkAccount").desktopSelectSettings();$("appView").querySelector(".workspace-start-card").hidden=true;$("backToWorkspace").textContent="Back to account";}
     if(apkShell)void loadAppUpdates();
     $("settingsView").hidden = false;
@@ -1495,6 +1515,7 @@
         $("dialogEyebrow").textContent = "NEW CUSTOMER";
         $("dialogTitle").textContent = "Create customer";
         $("customerFormSubmit").textContent = "Create customer";
+        $("saleDraftPrepare").hidden=!window.NdcDealerSales?.roles(apkProfile).sales;
         status($("createStatus"), "");
         await syncNdcSmartScanCustomer();
         $("customerDialog").showModal();
@@ -1525,9 +1546,20 @@
     const cursor = Math.min(field.value.length, digitsBefore + Math.floor(Math.max(0, digitsBefore - 1) / 4));
     field.setSelectionRange(cursor, cursor);
   });
+  const draftButton=document.createElement("button");draftButton.type="button";draftButton.id="saleDraftPrepare";draftButton.className="secondary";draftButton.textContent="Generate sale docket draft";draftButton.hidden=true;$("customerFormSubmit").before(draftButton);
+  draftButton.onclick=async()=>{
+    if(editingCustomerId||!window.NdcDealerSales?.roles(apkProfile).sales)return;
+    try{if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));}});
+    if(dealerSales.hasDraft()){$("customerForm").requestSubmit();return;}
+    $("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();await dealerSales.prepareDraft();draftButton.textContent="Save sale docket draft";
+    }catch(e){status($("createStatus"),e.message,"error");}
+  };
+  $("customerForm").addEventListener("reset",()=>{draftButton.textContent="Generate sale docket draft";});
   $("customerForm").addEventListener("submit", async event => {
     event.preventDefault();
     const id = editingCustomerId;
+    let saleDraft=null;
+    if(!id&&dealerSales?.hasDraft()){try{saleDraft=dealerSales.getDraft();}catch(e){status($("createStatus"),e.message,"error");return;}}
     if (!validateExShowroomPrice()) {
       status($("createStatus"), "Enter a valid Ex-showroom price greater than zero.", "error");
       $("exShowroomPrice").focus();
@@ -1560,6 +1592,7 @@
       const customerData = { branchId:branchSelect.value, chassisNumber: id ? $("chassisNumber").value : chassisNumber, customerName: $("customerName").value, registrationNumber: $("registrationNumber")?.value.trim().toUpperCase() || "" };
       if (!id) customerData.customerPurpose = customerPurpose;
       else if (editingCustomerPurpose === "document-upload" && customerPurpose === "tr-and-documents-upload") customerData.customerPurpose = customerPurpose;
+      if(saleDraft)customerData.saleDraft=saleDraft;
       if (customerPurpose !== "document-upload") Object.assign(customerData, { careOfName: $("careOfName").value.trim().toUpperCase(), dateOfBirth: $("dateOfBirth").value, birthYear: $("birthYear").value, gender: $("gender").value, relationshipType: $("relationshipType").value, stateName: $("stateName").value, ownershipType: $("ownershipType").value, specialNumberSelection: $("specialNumberSelection").value, engineNumber: $("engineNumber").value, ownerCategory: $("ownerCategory").value, mobileNumber: $("mobileNumber").value, alternateMobileNumber: $("alternateMobileNumber").value, email: $("email").value.trim(), panNumber: $("panNumber").value.trim().toUpperCase(), aadhaarNumber: $("aadhaarNumber").value.replace(/[^0-9]/g, ""), addressFillType: $("addressFillType").value, houseNumber: $("houseNumber").value, villageTown: $("villageTown").value, landmark: $("landmark").value, districtCode: $("districtCode").value, talukaCode: $("talukaCode").value, talukaName: $("talukaCode").selectedOptions[0]?.textContent.trim() || "", pincode: $("pincode").value, paymentMode: $("paymentMode").value, financerName: $("financerName").value, insuranceType: $("insuranceType").value, insuranceCompany: $("insuranceCompany").value, insurancePolicyNumber: $("insurancePolicyNumber").value, insuranceStartDate: $("insuranceStartDate").value, applicationNumber: $("applicationNumber").value, invoiceNumber: $("invoiceNumber").value, invoiceDate: $("invoiceDate").value, saleDate: $("saleDate").value, vehicleModel: $("vehicleModel").value, variant: $("variant").value, manufacturer: $("manufacturer").value, vehicleColor: $("vehicleColor").value, manufacturingMonthYear: $("manufacturingMonthYear").value, hsnCode: $("hsnCode").value.trim(), fuelType: $("fuelType").value, purchaseAmount: $("purchaseAmount").value, exShowroomPrice: $("exShowroomPrice").value, invoiceAmount: $("invoiceAmount").value, onRoadPrice: $("onRoadPrice").value, insuranceAmount: $("insuranceAmount").value, roadTax: $("roadTax").value, registrationCharges: $("registrationCharges").value });
       if (customerPurpose !== "document-upload") {
         for (const field of financeOnlyFields) {
@@ -1570,9 +1603,9 @@
       const accessorySelection=canManageAccessories(apkProfile)&&!id&&!pendingAccessoryCustomer&&customerPurpose==="tr-and-documents-upload"?customerAccessories?.read():null;
       const body = JSON.stringify(customerData);
       const data = pendingAccessoryCustomer?{customer:pendingAccessoryCustomer.customer}:await request(id ? `/api/upload-portal/customers/${id}` : "/api/upload-portal/customers", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body });
-      if(!id&&customerAccessories){try{if(pendingAccessoryCustomer)await customerAccessories.retry();else if(accessorySelection)await customerAccessories.save(data.customer,accessorySelection);customerAccessories.clearPending();}catch(error){status($("createStatus"),"Customer saved, accessories not confirmed: "+error.message+". Retry the same sale, or continue and check View / Add Accessories before adding again.","error");customerAccessories.allowSkip(()=>$("customerForm").requestSubmit());return;}}
+      if(!id&&customerAccessories&&!saleDraft){try{if(pendingAccessoryCustomer)await customerAccessories.retry();else if(accessorySelection)await customerAccessories.save(data.customer,accessorySelection);customerAccessories.clearPending();}catch(error){status($("createStatus"),"Customer saved, accessories not confirmed: "+error.message+". Retry the same sale, or continue and check View / Add Accessories before adding again.","error");customerAccessories.allowSkip(()=>$("customerForm").requestSubmit());return;}}
       if (!id && customerSmartScan?.hasFiles()) { const attached = await customerSmartScan.afterCreate(data.customer._id, { request, prepareUploadFile }); if (!attached.success) { status($("createStatus"), "Customer was created, but attachments failed. Retry them above; do not submit again.", "error"); return; } customerSmartScan.clear(); }
-      $("customerDialog").close();if(id)await openCustomer(id);else await openCustomer(data.customer._id);await searchCustomers($("search").value);
+      $("customerDialog").close();if(saleDraft){dealerSales.clearDraft();await showDealerSales("sales");if(data.customer.saleDraftRecoveryRequired)await workspaceDialog("Customer saved. Select Recover saved drafts in Sales to finish creating the docket.",{title:"Saved customer draft"});return;}if(id)await openCustomer(id);else await openCustomer(data.customer._id);await searchCustomers($("search").value);
     } catch (error) { status($("createStatus"), error.message, "error"); }
     finally { button.disabled = false; }
     };
@@ -2594,6 +2627,7 @@
         $("dialogEyebrow").textContent = "EDIT CUSTOMER";
         $("dialogTitle").textContent = "Edit customer";
         $("customerFormSubmit").textContent = "Save changes";
+        $("saleDraftPrepare").hidden=true;
         status($("createStatus"), "");
         return session;
       });
