@@ -1717,7 +1717,7 @@
   draftButton.remove();
   let pendingSaleCreation=null,customerCreationRequestId=crypto.randomUUID(),customerSubmitInProgress=false;
   const saleDocumentInputs=[{id:"saleAddressProofFile",category:"address-proof",label:"Address proof"},{id:"salePanCardFile",category:"pan-card",label:"PAN card"}];
-  const saleCreationRequired=()=>!editingCustomerId&&$("customerPurpose").value!=="document-upload"&&!!window.NdcDealerSales?.roles(apkProfile).sales;
+  function saleCreationRequired(){return !editingCustomerId&&$("customerPurpose").value!=="document-upload"&&!!window.NdcDealerSales?.roles(apkProfile).sales;}
   function syncRequiredSaleDocuments(){
     const active=saleCreationRequired(),host=$("saleRequiredAttachments");
     if(!host)return;
