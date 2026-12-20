@@ -6,6 +6,7 @@ export async function attachDocuments(customerId,documents,{request,prepareUploa
   else if(documents.aadhaarFront||documents.aadhaarBack){const accepted=window.confirm("Only one Aadhaar side is available. The attachment may be incomplete and is not verified. Attach the available side anyway?");if(accepted)queue.push({name:"Incomplete Aadhaar",category:"address-proof",file:documents.aadhaarFront||documents.aadhaarBack,subcategory:"Aadhaar"});}
   if(documents.secondary&&!documents.combinedAadhaar&&!documents.aadhaarFront&&!documents.aadhaarBack&&documents.secondaryType)queue.push({name:documents.secondaryType,category:"address-proof",file:documents.secondary,subcategory:documents.secondaryType});
   if(documents.pan)queue.push({name:"PAN Card",category:"pan-card",file:documents.pan});
+  if(documents.salecard)queue.push({name:"Sale Card",category:"sale-card",file:documents.salecard});
   for(const item of queue){
     try{
       const prepared=prepareUploadFile?await prepareUploadFile(item.file,item.category):item.file;
