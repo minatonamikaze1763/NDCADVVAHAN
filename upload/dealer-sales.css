@@ -13,3 +13,16 @@
 .sale-workspace textarea{min-height:80px;width:100%}.sale-charge label{flex:1;min-width:130px}
 
 @media(max-width:850px){.topbar-actions{max-width:72vw;overflow-x:auto;scrollbar-width:thin}.topbar-actions button{flex:none}.sale-workspace{padding:12px}.sale-charge label{min-width:100px}}
+
+/* Dedicated workspace navigation; keep every item reachable on narrow screens. */
+.topbar-actions{min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:thin;align-items:center}
+.topbar-actions>button{flex-shrink:0;white-space:nowrap}
+.sale-nav-tab[hidden],.sale-actions[hidden]{display:none!important}
+.sale-nav-tab[aria-current="page"],.sale-actions .sale-selected{border-color:#d4af37!important;background:#362d1b!important;color:#f6d77f!important}
+.sale-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:16px 0}
+.sale-totals>div{border:1px solid #7776;padding:12px;border-radius:9px;display:grid;gap:5px}
+.sale-totals span{font-size:12px;opacity:.8}.sale-totals strong{font-size:17px}
+body:has(.sale-workspace:not([hidden])) .workspace-use-section,body:has(.sale-workspace:not([hidden])) .workspace-dashboard{display:none!important}
+@media(max-width:850px){.topbar-actions{max-width:70vw}.sale-totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+@media(min-width:1050px){body:not(.ndc-apk-shell) .topbar:has(.sale-nav-tab:not([hidden])){padding-inline:clamp(12px,2vw,32px)}}

@@ -4,7 +4,7 @@
   const labels=[["ex-showroom","Ex-showroom"],["life-tax","Life tax / TR"],["insurance","Insurance"],["std","STD accessories"],["pdi","PDI / FC"],["optional","Optional accessories"],["rta","RTA agent"],["hp","HP"],["helmet","Helmet"],["rsa","RSA"],["ew","Extended warranty"]];
   const money=n=>(Number(n||0)/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
   const role=p=>String(p?.profession||"").trim().toLowerCase();
-  const roles=p=>({manager:["md","managing director","general manager","gm"].includes(role(p)),sales:role(p)==="sales executive"&&p.permissions?.createCustomers!==false,accounts:["accountant","accounts manager"].includes(role(p))});
+  const roles=p=>({read:!!p,manager:["md","managing director","general manager","gm"].includes(role(p)),sales:role(p)==="sales executive"&&p.permissions?.createCustomers!==false,accounts:["accountant","accounts manager"].includes(role(p))});
   const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(cls)n.className=cls;return n;};
   const input=(type="text",value="")=>{const n=el("input");n.type=type;n.value=value;if(type==="number"){n.min="0";n.step="0.01";}return n;};
   const field=(label,control)=>{const n=el("label",label);n.append(control);return n;};
@@ -82,28 +82,118 @@
       root.append(table(["Model","Variant","Ex-showroom","Action"],prices.map(m=>[m.model,m.variant,money(m.charges.find(c=>c.id==="ex-showroom")?.amount),button("Edit",()=>{reset(m);edit.scrollIntoView();})])),edit);
       const bank=el("textarea",dealer.bankDetails||""),terms=el("textarea",dealer.terms||""),phone=input("text",dealer.phone||"");root.append(el("h3","Quotation and printing settings"),field("Bank details",bank),field("Terms and conditions",terms),field("Dealer phone",phone),button("Save settings",async()=>{await api("/settings","PUT",{bankDetails:bank.value,terms:terms.value,phone:phone.value});alert("Settings saved.");}));
     }
-    async function docketList(mode,page=0,status="",query=""){
-      const host=el("div"),filter=select([["","All"],["pending","Pending settlement"],["sold","Sold"]]),search=input("search",query);filter.value=status;search.placeholder="CX ID or customer name";
-      root.append(host);const loadRows=async(p=0,recover=false)=>{host.replaceChildren(el("p","Loading dockets…"));const data=await api("/dockets?"+new URLSearchParams({page:p,status:filter.value,q:search.value,recover:recover?"1":"0"}));const rs=roles(profile());
-        const actions=d=>{const a=el("div",null,"sale-actions");if(profile()?.permissions?.printDocuments!==false){a.append(button("Preview / print",()=>print(d)));for(const receipt of d.payments)a.append(button("Receipt "+money(receipt.amount),()=>print(d,receipt)));}
-          if(mode==="accounts"&&rs.accounts&&d.status==="pending"){if(d.paid<d.pricing.net)a.append(button("Receive payment",async()=>{
-            const dialog=el("dialog",null,"sale-payment"),amount=input("number",((d.pricing.net-d.paid)/100).toFixed(2)),method=select(["Cash","UPI","Bank Transfer","Cheque","Card","Finance DD","Other"].map(x=>[x,x])),reference=input(),requestId=crypto.randomUUID(),msg=el("p");
-            const close=button("Cancel",()=>dialog.close());const submit=button("Record payment",async()=>{try{const result=await api("/dockets/"+d._id+"/payments","POST",{amount:amount.value,mode:method.value,reference:reference.value,requestId});dialog.close();await loadRows(p);if(profile()?.permissions?.printDocuments!==false)print(result.docket,result.payment);}catch(e){msg.textContent=e.message;}});
-            dialog.append(el("h3","Receive payment — "+d.customerCode),field("Amount (₹)",amount),field("Mode",method),field("Reference",reference),msg,submit,close);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
-          }));else a.append(button("Close sale",async()=>{if(confirm("Confirm fully settled sale?")){await api("/dockets/"+d._id+"/close","POST",{});await loadRows(p);}}));}return a;};
-        host.replaceChildren(table(["Customer ID","Customer","Model","Status","Total","Paid","Balance","Actions"],data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,d.status,money(d.pricing.net),money(d.paid),money(d.pricing.net-d.paid),actions(d)])),el("p",data.total+" dockets"),button("Previous",()=>p>0&&loadRows(p-1)),button("Next",()=> (p+1)*50<data.total&&loadRows(p+1)));};
-      const bar=el("div",null,"sale-actions");bar.append(filter,search,button("Search",()=>loadRows(0)),button("Recover saved drafts",()=>loadRows(0,true)));root.insertBefore(bar,host);filter.onchange=()=>loadRows(0).catch(e=>alert(e.message));await loadRows(page);
+    const dateText=value=>value?new Date(value).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"—";
+    const statusLabel=value=>({pending:"Pending settlement",sold:"Sold",enquiry:"Enquiry",converted:"Sale draft created"}[value]||value);
+    function selectedButton(name,selected,fn){
+      const b=button(name,fn);b.setAttribute("aria-pressed",String(selected));if(selected)b.classList.add("sale-selected");return b;
     }
-    async function quotesView(){
-      const rs=roles(profile());if(rs.sales){const form=el("div",null,"sale-editor"),name=input(),phone=input("tel"),address=input();form.append(el("h3","New quotation"),field("Customer name",name),field("Mobile number",phone),field("Address",address));const picker=listPicker(form);form.append(button("Save quotation",async()=>{const r=await api("/quotations","POST",{...picker.read().payload,customerName:name.value,mobileNumber:phone.value,address:address.value});await show("quotations");if(profile()?.permissions?.printDocuments!==false)print(r.quotation);}));root.append(form);}
-      const filter=select([["","All"],["pending","Pending"],["sold","Sold"]]),host=el("div");root.append(filter,host);
-      const list=async(page=0)=>{const data=await api("/quotations?"+new URLSearchParams({status:filter.value,page}));host.replaceChildren(table(["Date","Customer","Model","Status","Total","Actions"],data.quotations.map(q=>{const a=el("div",null,"sale-actions");if(profile()?.permissions?.printDocuments!==false)a.append(button("Preview / print",()=>print(q)));if(rs.sales&&q.status==="pending")a.append(button("Create sale draft",async()=>{await onNewCustomer();quoteForDraft=q;$("customerName").value=q.customer.customerName;$("mobileNumber").value=q.customer.mobileNumber;$("vehicleModel").value=q.pricing.model;$("variant").value=q.pricing.variant;await prepareDraft();}));return [new Date(q.createdAt).toLocaleDateString("en-IN"),q.customer.customerName,q.pricing.model,q.status,money(q.pricing.net),a];})),el("p",data.total+" quotations"),button("Previous",()=>page>0&&list(page-1)),button("Next",()=> (page+1)*50<data.total&&list(page+1)));};filter.onchange=()=>list().catch(e=>alert(e.message));await list();
+    function totalsBlock(summary,total){
+      const row=el("div",null,"sale-totals");
+      for(const [label,value] of [["Dockets",total],["Total value",money(summary?.net)],["Received",money(summary?.paid)],["Outstanding",money(summary?.balance)]]){
+        const cell=el("div");cell.append(el("span",label),el("strong",value));row.append(cell);
+      }
+      return row;
+    }
+    function printReport(rows,summary,total,period){
+      const w=window.open("","_blank","width=1000,height=750");if(!w)throw Error("Allow popups for print preview.");
+      const doc=w.document;doc.title="Completed sale dockets";
+      const style=doc.createElement("style");style.textContent="body{font:12px Arial;margin:20px}table{width:100%;border-collapse:collapse}th,td{padding:6px;border:1px solid #888;text-align:left}h1{font-size:20px}@media print{button{display:none}}";doc.head.append(style);
+      const add=(tag,text)=>{const n=doc.createElement(tag);n.textContent=text;doc.body.append(n);return n;};
+      add("h1","Completed sale dockets — report page");add("p",period);add("p","Filtered totals: "+total+" dockets · "+money(summary.net)+" total · "+money(summary.paid)+" received");
+      const t=doc.createElement("table"),h=t.insertRow();for(const title of ["CX ID","Customer","Model","Closed date","Total","Received","Closed by"])h.append(Object.assign(doc.createElement("th"),{textContent:title}));
+      for(const d of rows){const r=t.insertRow();for(const value of [d.customerCode,d.customer.customerName,d.pricing.model,dateText(d.closedAt),money(d.pricing.net),money(d.paid),d.closedBy])r.insertCell().textContent=value||"";}
+      doc.body.append(t);add("button","Print / Save as PDF").onclick=()=>w.print();w.focus();
+    }
+    async function docketList(mode,seq){
+      const rs=roles(profile()),accountsView=mode==="accounts";
+      const filter=select(accountsView?[["pending","Pending settlement"],["sold","Completed dockets"]]:[["","All dockets"],["pending","Pending settlement"],["sold","Sold"]]);
+      filter.value=accountsView?"pending":"";
+      const search=input("search"),from=input("date"),to=input("date"),host=el("div"),bar=el("div",null,"sale-actions"),sections=el("div",null,"sale-actions"),dateFields=el("div",null,"sale-actions");
+      search.placeholder="CX ID, customer, phone or model";search.setAttribute("aria-label","Search dockets");
+      let latest=0;
+      function renderSections(){
+        sections.replaceChildren(...(accountsView?[["pending","Pending settlement"],["sold","Completed reports"]]:[["","All dockets"],["pending","Pending dockets"],["sold","Sold dockets"]]).map(([value,label])=>selectedButton(label,filter.value===value,async()=>{filter.value=value;renderSections();await loadRows(0);})));
+        dateFields.hidden=accountsView&&filter.value!=="sold";
+      }
+      async function loadRows(p=0,recover=false){
+        const requestId=++latest;host.replaceChildren(el("p","Loading dockets…"));
+        try{
+          const completed=accountsView&&filter.value==="sold";
+          const data=await api("/dockets?"+new URLSearchParams({page:p,status:filter.value,q:search.value,from:dateFields.hidden?"":from.value,to:dateFields.hidden?"":to.value,recover:recover?"1":"0"}));
+          if(seq!==sequence||requestId!==latest)return;
+          const canPrint=profile()?.permissions?.printDocuments!==false;
+          const actions=d=>{
+            const a=el("div",null,"sale-actions");
+            if(canPrint){a.append(button(d.status==="sold"?"Print docket":"Preview / print draft",()=>print(d)));for(const receipt of d.payments||[])a.append(button("Receipt "+money(receipt.amount),()=>print(d,receipt)));}
+            if(accountsView&&rs.accounts&&d.status==="pending"&&!completed){
+              if(d.paid<d.pricing.net)a.append(button("Receive payment",()=>{
+                const dialog=el("dialog",null,"sale-payment"),amount=input("number",((d.pricing.net-d.paid)/100).toFixed(2)),method=select(["Cash","UPI","Bank Transfer","Cheque","Card","Finance DD","Other"].map(x=>[x,x])),reference=input(),paymentRequestId=crypto.randomUUID(),msg=el("p");
+                const close=button("Cancel",()=>dialog.close());
+                const submit=button("Record payment",async()=>{try{const result=await api("/dockets/"+d._id+"/payments","POST",{amount:amount.value,mode:method.value,reference:reference.value,requestId:paymentRequestId});dialog.close();await loadRows(p);if(canPrint)print(result.docket,result.payment);}catch(e){msg.textContent=e.message;}});
+                dialog.append(el("h3","Receive payment — "+d.customerCode),field("Amount (₹)",amount),field("Mode",method),field("Reference",reference),msg,submit,close);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+              }));else a.append(button("Close sale",async()=>{if(confirm("Confirm fully settled sale?")){await api("/dockets/"+d._id+"/close","POST",{});await loadRows(p);}}));
+            }
+            if(!a.childNodes.length)a.append(el("span","View only"));return a;
+          };
+          const headers=["Customer ID","Customer","Model","Status",completed?"Completed on":"Created on","Total","Paid","Balance",completed?"Closed by":"Sales executive","Actions"];
+          host.replaceChildren(totalsBlock(data.summary,data.total));
+          if(completed&&canPrint)host.append(button("Print report page",()=>printReport(data.dockets,data.summary,data.total,(from.value||"All dates")+" — "+(to.value||"Present"))));
+          host.append(table(headers,data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,statusLabel(d.status),dateText(completed?d.closedAt:d.createdAt),money(d.pricing.net),money(d.paid),money(d.pricing.net-d.paid),completed?d.closedBy:d.createdBy,actions(d)])));
+          if(!data.dockets.length)host.append(el("p","No matching dockets."));
+          const pager=el("div",null,"sale-actions"),prev=button("Previous",()=>loadRows(p-1)),next=button("Next",()=>loadRows(p+1));prev.disabled=p===0;next.disabled=(p+1)*50>=data.total;pager.append(prev,el("span","Page "+(p+1)+" · "+data.total+" records"),next);host.append(pager);
+        }catch(e){if(seq===sequence&&requestId===latest)host.replaceChildren(el("p",e.message),button("Retry",()=>loadRows(p,recover)));}
+      }
+      if(!accountsView&&rs.sales)bar.append(button("New sale draft",async()=>{await onNewCustomer();await prepareDraft();$("saleDraftPrepare").textContent="Save sale docket draft";}));
+      bar.append(search,button("Search",()=>loadRows(0)));
+      if(!accountsView&&(rs.sales||rs.manager))bar.append(button("Recover saved drafts",()=>loadRows(0,true)));
+      dateFields.append(field("From date",from),field("To date",to),button("Apply dates",()=>loadRows(0)),button("Clear dates",()=>{from.value=to.value="";return loadRows(0);}));
+      root.append(sections,bar,dateFields,host);renderSections();await loadRows();
+    }
+    async function quotesView(seq){
+      const rs=roles(profile()),editor=el("div"),toolbar=el("div",null,"sale-actions"),search=input("search"),sections=el("div",null,"sale-actions"),host=el("div");let filter="",latest=0;
+      search.placeholder="Customer, phone or model";search.setAttribute("aria-label","Search enquiries and quotations");
+      const closeEditor=()=>editor.replaceChildren();
+      function quoteEditor(enquiry=null){
+        editor.replaceChildren();const form=el("div",null,"sale-editor"),name=input("text",enquiry?.customer.customerName||""),phone=input("tel",enquiry?.customer.mobileNumber||""),address=input("text",enquiry?.customer.address||"");
+        form.append(el("h3",enquiry?"Generate quotation from enquiry":"New quotation"),field("Customer name",name),field("Mobile number",phone),field("Address",address));if(enquiry)name.readOnly=phone.readOnly=address.readOnly=true;
+        const interest=enquiry?.interest,master=prices.find(m=>m.model.toLowerCase()===String(interest?.model||"").toLowerCase()&&m.variant.toLowerCase()===String(interest?.variant||"").toLowerCase());
+        const picker=listPicker(form,{master});
+        form.append(button("Save quotation",async()=>{const payload={...picker.read().payload,customerName:name.value,mobileNumber:phone.value,address:address.value};const r=await api(enquiry?"/quotations/"+enquiry._id+"/generate":"/quotations","POST",payload);closeEditor();filter="pending";renderSections();await list();if(profile()?.permissions?.printDocuments!==false)print(r.quotation);}),button("Cancel",closeEditor));editor.append(form);editor.scrollIntoView({block:"nearest"});
+      }
+      function enquiryEditor(){
+        editor.replaceChildren();const form=el("div",null,"sale-editor"),name=input(),phone=input("tel"),address=input(),model=input(),variant=input(),notes=el("textarea");
+        form.append(el("h3","New customer enquiry"),field("Customer name",name),field("Mobile number",phone),field("Address (optional)",address),field("Interested model (optional)",model),field("Variant (optional)",variant),field("Enquiry notes (optional)",notes),button("Save enquiry",async()=>{await api("/enquiries","POST",{customerName:name.value,mobileNumber:phone.value,address:address.value,model:model.value,variant:variant.value,notes:notes.value});closeEditor();filter="enquiry";renderSections();await list();}),button("Cancel",closeEditor));editor.append(form);editor.scrollIntoView({block:"nearest"});
+      }
+      function renderSections(){sections.replaceChildren(...[["","All"],["enquiry","Enquiries"],["pending","Quotations"],["converted","Sale draft created"],["sold","Sold"]].map(([value,label])=>selectedButton(label,filter===value,async()=>{filter=value;renderSections();await list();})));}
+      async function list(page=0){
+        const ticket=++latest;host.replaceChildren(el("p","Loading enquiries and quotations…"));
+        try{const data=await api("/quotations?"+new URLSearchParams({status:filter,page,q:search.value}));if(seq!==sequence||ticket!==latest)return;
+          host.replaceChildren(table(["Date","Customer","Phone","Model","Enquiry notes","Status","CX ID","Value","Actions"],data.quotations.map(q=>{
+            const a=el("div",null,"sale-actions");
+            if(q.pricing&&profile()?.permissions?.printDocuments!==false)a.append(button("Preview / print quotation",()=>print(q)));
+            if(rs.sales&&q.status==="enquiry")a.append(button("Generate quotation",()=>quoteEditor(q)));
+            if(rs.sales&&q.status==="pending"&&q.pricing)a.append(button("Convert to sale draft",async()=>{await onNewCustomer();quoteForDraft=q;$("customerName").value=q.customer.customerName;$("mobileNumber").value=q.customer.mobileNumber;$("vehicleModel").value=q.pricing.model;$("variant").value=q.pricing.variant;await prepareDraft();$("saleDraftPrepare").textContent="Save sale docket draft";}));
+            if(!a.childNodes.length)a.append(el("span","View only"));
+            const label=q.status==="pending"?"Quotation pending":statusLabel(q.status);
+            return [dateText(q.createdAt),q.customer.customerName,q.customer.mobileNumber,[q.pricing?.model||q.interest?.model,q.pricing?.variant||q.interest?.variant].filter(Boolean).join(" / ")||"—",q.interest?.notes||"—",label,q.customerCode||"—",q.pricing?money(q.pricing.net):"—",a];
+          })));
+          if(!data.quotations.length)host.append(el("p","No matching enquiries or quotations."));
+          const pager=el("div",null,"sale-actions"),prev=button("Previous",()=>list(page-1)),next=button("Next",()=>list(page+1));prev.disabled=page===0;next.disabled=(page+1)*50>=data.total;pager.append(prev,el("span","Page "+(page+1)+" · "+data.total+" records"),next);host.append(pager);
+        }catch(e){if(seq===sequence&&ticket===latest)host.replaceChildren(el("p",e.message),button("Retry",()=>list(page)));}
+      }
+      if(rs.sales)toolbar.append(button("New enquiry",enquiryEditor),button("New quotation",()=>quoteEditor()));
+      toolbar.append(search,button("Search",()=>list()));root.append(sections,toolbar,editor,host);renderSections();await list();
     }
     async function show(mode){
-      const seq=++sequence,rs=roles(profile());active=mode;root.hidden=false;root.replaceChildren(el("p","Loading…"));try{await load();if(seq!==sequence)return;root.replaceChildren(el("h2",mode==="settings"?"Price list master":mode==="accounts"?"Accounts — sale settlement":"Sales"));const nav=el("div",null,"sale-actions");
-      if(rs.sales||rs.manager){nav.append(button("Sale dockets",()=>show("sales")),button("Quotations",()=>show("quotations")));}if(rs.accounts||rs.manager)nav.append(button("Accounts",()=>show("accounts")));if(rs.manager)nav.append(button("Price list master",()=>show("settings")));root.append(nav);
-      if(mode==="settings"&&rs.manager)await priceView();else if(mode==="quotations")await quotesView();else await docketList(mode);
-      }catch(e){if(seq===sequence)root.replaceChildren(el("p",e.message),button("Retry",()=>show(mode)));}}
+      const seq=++sequence,rs=roles(profile());active=mode;root.hidden=false;root.replaceChildren(el("p","Loading…"));
+      try{
+        if(!rs.read||(mode==="settings"&&!rs.manager))throw Error("Your dealership role does not permit this workspace.");
+        if(mode==="settings"||(mode==="quotations"&&rs.sales))await load();
+        if(seq!==sequence)return;
+        root.replaceChildren(el("h2",({settings:"Settings — price list master",accounts:"Accounts",quotations:"Quotations & enquiries",sales:"Sales"})[mode]||"Sales"));
+        if(mode==="settings")await priceView();else if(mode==="quotations")await quotesView(seq);else await docketList(mode,seq);
+      }catch(e){if(seq===sequence)root.replaceChildren(el("p",e.message),button("Retry",()=>show(mode)));}
+    }
     return {root,show,hide(){++sequence;root.hidden=true;},dispose(){++sequence;clearDraft();$("customerForm").removeEventListener("reset",clearDraft);draftHost.remove();root.remove();},prepareDraft,getDraft,clearDraft,hasDraft:()=>!!draftPicker,roles:()=>roles(profile())};
   }
   window.NdcDealerSales={create,roles};
