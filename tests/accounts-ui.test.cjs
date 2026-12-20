@@ -6,7 +6,7 @@ test("legacy standalone Accounts navigation retired without affecting Inventory 
  assert.doesNotMatch(src,/desktopAccountsTab|showBusinessAccounts/);
  assert.match(src,/desktopInventoryTab/);
  assert.match(src,/desktopReportsTab/);
- assert.match(src,/const accountingModes=\{finance:"home"\}/);
+ assert.doesNotMatch(src,/accountingModes|ndcNativeAccountingFrame|apkFinanceTab/);
 });
 test("native VaultSphere accounting uses its original double-entry and financial report UI",()=>{
  const home=read("vaultsphere/index.html"),accounting=read("vaultsphere/Routes/accounting.html"),reports=read("vaultsphere/Routes/reports.html");
