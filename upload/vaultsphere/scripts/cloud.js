@@ -390,6 +390,7 @@
       const data=await api("/state");
       view(data);
       access=access||{isOwner:false,permissions:{}};
+      if(window.VaultMasters?.refreshVahan)await window.VaultMasters.refreshVahan();
       blocked.forEach(el=>el.inert=false);
       banner("Connected to dealership accounting");
       document.dispatchEvent(new Event("vault-ready"));
