@@ -174,3 +174,12 @@ test("form discount, finance DD and informational charges flow into saved draft 
   const cash=h.module.saleAmounts(8000000,"Cash",{discount:"1500",dd:"60000",financeCharges:"2800"});
   assert.equal(cash.net,7850000);assert.equal(cash.dd,0);assert.equal(cash.financeCharges,0);
 });
+
+test("quotation table and printed document use the permanent QUOT number, never the Mongo ID",async()=>{
+  const {workspace,root}=ui("Sales Executive");
+  await workspace.show("quotations");
+  assert(flatten(root).some(node=>node.textContent==="Quotation No."));
+  const source=read("dealer-sales.js");
+  assert.match(source,/record\.quotationNumber/);
+  assert.doesNotMatch(source,/record\.customerCode\|\|record\._id/);
+});
