@@ -440,13 +440,13 @@
 
   function refreshSalesTabs(){
     const r=window.NdcDealerSales?.roles(apkProfile)||{};
-    for(const [tab,mode] of salesTabs)tab.hidden=!apkProfile||(["settings","dashboard"].includes(mode)&&!r.manager);
+    for(const [tab,mode] of salesTabs)tab.hidden=!apkProfile||(["settings","dashboard","masters"].includes(mode)&&!r.manager);
     if($("saleDraftPreview"))$("saleDraftPreview").hidden=!r.sales;
   }
   async function showDealerSales(mode){
     const sequence=++navSequence;
     if(!await ensureActiveSession()||sequence!==navSequence)return;
-    if(["settings","dashboard"].includes(mode)&&!window.NdcDealerSales?.roles(apkProfile).manager)return;
+    if(["settings","dashboard","masters"].includes(mode)&&!window.NdcDealerSales?.roles(apkProfile).manager)return;
     if(!window.NdcDealerSales){await workspaceDialog("Sales workspace could not load. Refresh the page and try again.",{title:"Workspace unavailable"});return;}
     inventoryWorkspace?.hide();apkInit();apkSelect(mode);desktopNav(mode);
     $("settingsView").hidden=true;setCustomerSearchCardVisible(false);$("appView").querySelector(".intro").hidden=true;
@@ -454,8 +454,8 @@
     if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,validatePreview:()=>assertCustomerFields(false),onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();}});
     await dealerSales.show(mode);window.scrollTo(0,0);
   }
-  for(const [mode,label] of [["sales","Sales"],["accounts","Accounts"],["quotations","Quotations"],["pricelist","Price List"],["settings","Settings"],["dashboard","Dashboard"]]){
-    const b=document.createElement("button");b.type="button";b.className="quiet sale-nav-tab";b.dataset.saleNav=mode;b.id="ndcWorkspaceTab-"+mode;b.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+({sales:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',accounts:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 9v6m-3-3h6"/>',quotations:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h6M9 16h6"/>',pricelist:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M19 5l-3 3M8 16l-3 3"/>',dashboard:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'})[mode]+'</svg> '+label;b.hidden=true;b.onclick=()=>void showDealerSales(mode);$("settingsToggle").before(b);salesTabs.push([b,mode]);
+  for(const [mode,label] of [["sales","Sales"],["accounts","Accounts"],["quotations","Quotations"],["pricelist","Price List"],["masters","Masters"],["settings","Settings"],["dashboard","Dashboard"]]){
+    const b=document.createElement("button");b.type="button";b.className="quiet sale-nav-tab";b.dataset.saleNav=mode;b.id="ndcWorkspaceTab-"+mode;b.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+({sales:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',accounts:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 9v6m-3-3h6"/>',quotations:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h6M9 16h6"/>',pricelist:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',masters:'<path d="M3 7h18v13H3zM3 7l3-4h6l3 4M8 12h8M8 16h8"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M19 5l-3 3M8 16l-3 3"/>',dashboard:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'})[mode]+'</svg> '+label;b.hidden=true;b.onclick=()=>void showDealerSales(mode);$("settingsToggle").before(b);salesTabs.push([b,mode]);
   }
   const settingsPriceButton=document.createElement("button");settingsPriceButton.type="button";settingsPriceButton.className="secondary";settingsPriceButton.textContent="Price list master";settingsPriceButton.hidden=true;settingsPriceButton.onclick=()=>void showDealerSales("settings");$("settingsView").querySelector(".settings-heading").after(settingsPriceButton);salesTabs.push([settingsPriceButton,"settings"]);
   const canManageAccessories = user => !!user && (!user.isSubUser || user.permissions?.accessoriesManagement === true);
