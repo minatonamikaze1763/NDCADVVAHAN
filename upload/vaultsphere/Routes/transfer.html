@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Transfers | VaultSphere</title>
+  <meta name="description" content="Record and review fund transfers between ledgers in VaultSphere." />
+  <meta name="author" content="Next Dimension Customs" />
+  <meta name="theme-color" content="#080808" />
+  <meta name="robots" content="noindex, follow" />
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  <script src="../scripts/cloud.js?v=20261216-report-recovery3" defer></script>
+
+  <link rel="stylesheet" href="../styles/style.css?v=20261216-recovery2" />
+  <link rel="stylesheet" href="../styles/ndc-native.css">
+  <link rel="stylesheet" href="../styles/reports.css?v=20261207-preview" />
+  <link rel="stylesheet" href="../styles/transfer.css?v=20261207-workspace" />
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <script src="../scripts/report-preview.js?v=20261216-recovery2"></script>
+  <script src="../scripts/dialogs.js?v=20261207-receipt2"></script>
+  <script src="../scripts/account-masters.js?v=20261216-recovery2"></script>
+  <style>[hidden] { display:none !important; }</style>
+</head>
+<body data-vault-layout="report">
+<header class="vault-shell">
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <div class="vault-shell-inner">
+    <a class="vault-brand" href="../index.html" aria-label="Dealership accounting"><span class="vault-brand-copy"><strong>NDC Accounting</strong><small>VAHAN CLOUD WORKSPACE</small></span></a>
+    <div class="vault-shell-actions">
+      <span class="vault-cloud-label">NDC Cloud</span>
+      <a class="sign-out" href="../../index.html">VAHAN Cloud</a>
+      <button type="button" id="hamburger" class="hamburger" aria-label="Open navigation" aria-expanded="false" aria-controls="vaultNavigation"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+    </div>
+    <nav id="vaultNavigation" class="vault-navigation" aria-label="Main navigation">
+      <ul class="nav-links" id="navLinks"><li><a href="../index.html">Home</a></li><li><a href="accounts.html">Accounts</a></li><li><a href="accounting.html">Accounting</a></li><li><a href="masters.html">Masters</a></li><li><a href="transfer.html" class="active" aria-current="page">Transfers</a></li><li><a href="reports.html">Reports</a></li></ul>
+    </nav>
+  </div>
+</header>
+<main class="vault-main report-page" id="workspace" tabindex="-1">
+
+  
+  
+
+  <!-- Main Section -->
+    <header class="page-header"><div><p class="page-eyebrow">LEDGER OPERATIONS</p><h1>Transfer funds</h1><p>Move money between ledgers and review current balances.</p></div></header>
+
+    <!-- Transfer Form -->
+<form id="transferForm">
+  <h2>Transfer details</h2>
+  
+  <!-- From Ledger -->
+  <div class="account-container"><label for="fromLedger">From ledger</label>
+    <select id="fromLedger" required>
+      <option value="">Select From Ledger</option>
+    </select>
+  </div>
+  
+  <!-- Transaction Details -->
+  <div class="inputs-container">
+    <div><label for="date">Date</label><input type="date" id="date" required /></div>
+    <div><label for="desc">Description</label><input type="text" id="desc" placeholder="Enter description" required /></div>
+    <div><label for="amount">Amount</label><input type="number" id="amount" placeholder="0.00" required /></div>
+        <div><label for="txnAccount">Account</label><select id="txnAccount" required>
+      <option value="">Select Transaction Account</option>
+    </select></div>
+  </div>
+  
+  <!-- To Ledger -->
+  <div class="account-container"><label for="toLedger">To ledger</label>
+    <select id="toLedger" required>
+      <option value="">Select To Ledger</option>
+    </select>
+  </div>
+  
+  <div class="form-actions"><button class="submit" type="submit"><span class="btn-text"><i class="fa-solid fa-right-left" aria-hidden="true"></i> Transfer</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button>
+  <button type="button" id="clearBtn" class="delete-btn">Clear</button></div>
+</form>
+    <!-- Ledger Balances -->
+    <section class="report-table-section">
+      <h2><i class="fa-solid fa-table"></i> Ledger Balances</h2>
+      <div class="table-scroll"><table class="report-table" id="ledgerTable">
+        <thead>
+          <tr>
+            <th>Sl.No</th>
+            <th>Ledger Name</th>
+            <th>Total Balance</th>
+            <th data-export-ignore>Actions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="2"><strong>Final Balance</strong></td>
+            <td id="finalBalance">0</td><td></td>
+          </tr>
+        </tfoot>
+      </table></div>
+    </section>
+
+  
+</main>
+<script src="../scripts/transfer.js?v=20261216-recovery2"></script>
+  
+
+</body>
+</html>

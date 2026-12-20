@@ -1,0 +1,17 @@
+.period-analytics{display:grid;gap:16px;margin-top:24px;min-width:0}
+.period-analytics .analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.period-analytics .analytics-tile{padding:15px;background:var(--panel2,#181818);border:1px solid var(--line,#393939);border-radius:10px;min-width:0}
+.period-analytics .analytics-tile h3{margin:0 0 12px;color:var(--gold2,#d8b66e);font-size:.92rem}
+.period-analytics .analytics-value{font-size:1.2rem;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.period-analytics .analytics-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line,#393939)}
+.period-analytics .analytics-row:last-child{border-bottom:0}
+.period-analytics .analytics-label{color:var(--muted,#aaa69c);font-size:.83rem;overflow-wrap:anywhere}
+.period-analytics .analytics-detail{font-size:.78rem;color:var(--muted,#aaa69c);overflow-wrap:anywhere;margin:4px 0 0}
+.period-analytics .analytics-chart{height:260px;position:relative;min-width:0}
+.period-analytics .analytics-chart-wide{height:300px}
+.period-analytics .analytics-note{color:var(--muted,#aaa69c);font-size:.84rem;margin:6px 0 12px}
+.period-analytics .analytics-dates{max-height:180px;overflow:auto;overflow-wrap:anywhere}
+@media(max-width:650px){.period-analytics .analytics-grid{grid-template-columns:minmax(0,1fr)}.period-analytics .analytics-chart{height:230px}}
+
+.period-analytics > .report-table-section{margin:0}
+.period-analytics .analytics-detail{line-height:1.5}

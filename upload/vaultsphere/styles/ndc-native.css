@@ -1,0 +1,16 @@
+/* Embedded VaultSphere preserves original finance UI with NDC typography and tokens. */
+:root{--gold:#caa33e;--gold2:#e8c567;--panel:#17191c;--panel2:#202225;--line:#393b40;--text:#f7f7f7;--muted:#b0b0b0}
+html,body{background:#101113!important;color:var(--text);font-family:"DM Sans",system-ui,sans-serif}
+.vault-main{max-width:1500px;margin:auto;padding:clamp(14px,2vw,32px)}
+.vault-brand-copy strong,.page-header h1,.card h2,.summary-container h2{font-family:"Space Grotesk","DM Sans",sans-serif}
+.vault-brand-copy strong{color:#e8c567}
+.vault-navigation .nav-links{display:flex;gap:8px;flex-wrap:wrap}
+.vault-navigation .nav-links a{border-radius:9px;font-weight:600;white-space:nowrap}
+.vault-navigation .nav-links a[aria-current="page"]{color:var(--gold2)}
+:where(button,input,select,textarea){font-family:"DM Sans",system-ui,sans-serif}
+:where(button,select,input):focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.summary-grid,.overview-grid,.entry-grid{gap:16px}
+:where(.summary-box,.entry-section,.card,.white-card,.summary-container){border-radius:12px}
+body:has(#workspace) .sign-out{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--gold2);border:1px solid var(--line);padding:9px 12px;border-radius:9px}
+.dashboard-profile{display:none!important}
+@media(max-width:720px){.vault-navigation .nav-links{flex-wrap:wrap}.vault-main{padding:12px}}

@@ -1,0 +1,27 @@
+name: Native VaultSphere Cloud Integration
+on:
+  push:
+    branches: [main, vaultsphere-native-port]
+    paths:
+      - 'upload/vaultsphere/**'
+      - 'upload/upload.js'
+      - 'upload/index.html'
+      - 'tests/native-vault-integration.test.cjs'
+      - '.github/workflows/native-vault-integration.yml'
+  pull_request:
+    paths:
+      - 'upload/vaultsphere/**'
+      - 'upload/upload.js'
+      - 'upload/index.html'
+      - 'tests/native-vault-integration.test.cjs'
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check upload/upload.js
+      - run: node --test tests/native-vault-integration.test.cjs

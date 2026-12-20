@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <script src="../scripts/cloud.js?v=20261216-report-recovery3" defer></script>
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Accounting | VaultSphere</title>
+  <meta name="description" content="Double-entry accounting and financial operations." />
+  <meta name="author" content="Next Dimension Customs" />
+  <meta name="theme-color" content="#080808" />
+  <meta name="robots" content="noindex, follow" />
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  <link rel="stylesheet" href="../styles/style.css?v=20261216-recovery2" />
+  <link rel="stylesheet" href="../styles/ndc-native.css">
+  <link rel="stylesheet" href="../styles/reports.css?v=20261207-preview" />
+  <link rel="stylesheet" href="../styles/accounts.css?v=20261207-workspace" />
+
+  <!-- Font Awesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <script src="../scripts/report-preview.js?v=20261216-recovery2"></script>
+  <script src="../scripts/dialogs.js?v=20261207-receipt2"></script>
+  <script src="../vendor/qrcode-generator.js?v=20261207-receipt2"></script>
+  <script src="../vendor/receipt-fonts.js?v=20261207-receipt2"></script>
+  <script src="../scripts/transaction-receipt.js?v=20261208-compact-a4"></script>
+<link rel="stylesheet" href="../styles/accounting.css?v=20261216-closing-layout"><link rel="stylesheet" href="../styles/attachments.css?v=20261208-documents"></head>
+
+<body class="accounting-page" data-vault-layout="report">
+<header class="vault-shell">
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <div class="vault-shell-inner">
+    <a class="vault-brand" href="../index.html" aria-label="Dealership accounting"><span class="vault-brand-copy"><strong>NDC Accounting</strong><small>VAHAN CLOUD WORKSPACE</small></span></a>
+    <div class="vault-shell-actions">
+      <span class="vault-cloud-label">NDC Cloud</span>
+      <a class="sign-out" href="../../index.html">VAHAN Cloud</a>
+      <button type="button" id="hamburger" class="hamburger" aria-label="Open navigation" aria-expanded="false" aria-controls="vaultNavigation"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+    </div>
+    <nav id="vaultNavigation" class="vault-navigation" aria-label="Main navigation">
+      <ul class="nav-links" id="navLinks"><li><a href="../index.html">Home</a></li><li><a href="accounts.html">Accounts</a></li><li><a href="accounting.html" class="active" aria-current="page">Accounting</a></li><li><a href="masters.html">Masters</a></li><li><a href="transfer.html">Transfers</a></li><li><a href="reports.html">Reports</a></li></ul>
+    </nav>
+  </div>
+</header>
+<main class="vault-main report-page" id="workspace" tabindex="-1">
+<header class="page-header"><div><p class="page-eyebrow">FINANCIAL MANAGEMENT</p><h1>Accounting workspace</h1><p>Journal vouchers, financial statements and operating registers.</p></div></header>
+<section class="report-filter"><h3>Report and register filters</h3><div class="report-filter-dropdowns accounting-grid">
+<label>Module<select id="module" class="report-dropdown"><option value="outstanding">Outstanding balances</option><option value="journal">Journal vouchers / split transactions</option><option value="approvals">Transaction approvals</option><option value="recurring">Recurring transactions</option><option value="funds">Funds held on behalf of others</option><option value="audit">Transaction edit history</option><option value="trial">Trial balance</option><option value="balance">Balance sheet</option><option value="profit">Profit &amp; loss</option><option value="receivable">Receivables</option><option value="payable">Payables</option><option value="finance-pending">Finance pending report</option><option value="finance-closed">Finance payments closed report</option><option value="customer-differences">Customer-wise short and excess report</option><option value="reconciliation">Bank reconciliation</option><option value="gst">GST register</option><option value="investor">Investors</option><option value="asset">Fixed assets</option><option value="centre">Cost centres</option><option value="year">Financial years</option></select></label>
+<label>Date range<select id="datePreset"><option value="custom">Custom dates</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">This week</option><option value="last-week">Last week</option><option value="month">This month</option><option value="last-month">Last month</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="quarter">This quarter</option><option value="last-quarter">Last quarter</option><option value="fy">This financial year</option><option value="last-fy">Last financial year</option><option value="year">This calendar year</option><option value="last-year">Last calendar year</option><option value="all">All time</option></select></label><label>From<input type="date" id="from"></label><label>To<input type="date" id="to"></label><label>Financial year<select id="fy"><option value="">All years</option></select></label>
+<label>Cost centre<select id="centre"><option value="">All centres</option></select></label><label>Search<input id="query" placeholder="Search results"></label></div>
+<div class="accounting-report-controls"><button class="report-btn primary" id="generate"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Generate report</button><button class="report-btn" id="refresh" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh selected report</button></div></section>
+<div id="outstandingCards" hidden></div><section class="report-table-section" id="reportSection" aria-busy="true"><div class="section-header"><div><h2 id="heading">Journal vouchers</h2></div><div class="accounting-actions"><button class="report-btn primary" id="add">New entry</button><button class="report-btn primary" id="closeFinance"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i> Add closing entry</button><button class="report-btn" id="runRecurring" hidden>Generate due requests</button><button class="report-btn" id="export"><i class="fa-solid fa-file-csv"></i> Export transactions (CSV)</button></div></div>
+<div id="summary" class="accounting-summary" role="status" aria-live="polite"></div>
+<div id="reportLoading" class="vault-report-loading" role="status"><span class="vault-report-spinner" aria-hidden="true"></span><span>Loading selected report…</span></div><div class="table-scroll"><table class="report-table" id="results"><thead></thead><tbody></tbody></table></div></section>
+<p id="legacyNote" class="page-eyebrow"></p></main>
+<dialog id="entryDialog" class="vault-confirm-dialog accounting-dialog"><form id="entryForm"><h2 id="dialogTitle">New entry</h2><div id="fields" class="accounting-grid"></div><div id="lines"></div><p id="formError" role="alert"></p><div class="accounting-actions"><button type="button" class="report-btn" id="cancel">Cancel</button><button type="submit" class="report-btn primary"><span class="btn-text">Save entry</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button></div></form></dialog>
+<dialog id="closingDialog" class="vault-confirm-dialog accounting-dialog" aria-labelledby="closingTitle">
+<form id="closingForm">
+<h2 id="closingTitle">Add closing entry — payable or receivable</h2>
+<p class="finance-hint">Select a customer and their pending payable/receivable, then allocate actual payments to your bank and cash ledgers. Closing the balance records any shortage or excess as a separate balanced adjustment.</p>
+<div class="accounting-grid">
+<label>Customer account<select id="closingCustomer" required></select></label>
+<label>Finance company<select id="closingFinance" required></select></label>
+<label>Pending payable / receivable<select id="closingDue" required></select></label>
+<label>Payment date<input type="date" id="closingDate" required></label>
+<label>Description<input id="closingDescription" required maxlength="300" value="Finance payment closing"></label>
+<label>Reference / DD number<input id="closingReference" maxlength="120"></label>
+<label>Bank UTR (optional)<input id="closingUTR" maxlength="120"></label>
+</div>
+<section class="finance-allocations">
+<h3>Payment allocations</h3><p class="finance-hint">Add each cash or bank ledger payment separately. Amounts are recorded against the selected receivable or payable.</p>
+<div id="closingAllocations"></div>
+<button type="button" id="addClosingAllocation" class="report-btn"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add payment transaction</button>
+</section>
+<label class="finance-close-toggle"><input type="checkbox" id="closingFinalize"> Finalize the outstanding balance and record any short/excess difference</label>
+<div class="finance-closing-summary" role="status" aria-live="polite" id="closingSummary"></div>
+<p id="closingError" role="alert" class="accounting-negative"></p>
+<div class="accounting-actions"><button type="button" id="cancelClosing" class="report-btn">Cancel</button><button type="submit" class="report-btn primary"><span class="btn-text">Save closing entry</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button></div>
+</form></dialog>
+<script src="../scripts/account-masters.js?v=20261216-recovery2"></script><script src="../scripts/accounting-engine.js?v=20261207-audit"></script><script src="../scripts/attachments-compression.js?v=20261208-2"></script><script src="../scripts/accounting-workspace.js?v=20261216-due-delete4" defer></script><script>document.addEventListener("vault-ready",function(){const status=document.getElementById("vault-status"),header=document.querySelector("#workspace .page-header");if(status&&header)header.after(status);});</script></body></html>
