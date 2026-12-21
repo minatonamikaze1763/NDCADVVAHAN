@@ -628,7 +628,7 @@
         try{
           const data=await api("/payment-ledger-report?"+new URLSearchParams({...params(),page}));
           if(seq!==sequence||ticket!==latest)return;
-          if(renew||ledger.options.length===1){
+          if(ledger.options.length===1){
             const chosen=ledger.value;
             ledger.replaceChildren(new Option("All payment ledgers","all"),...data.ledgers.filter(l=>l.id!=="unassigned").map(l=>new Option(l.name+(l.active?"":" (inactive)"),l.id)),new Option("Unassigned / default accounts","unassigned"));
             if([...ledger.options].some(o=>o.value===chosen))ledger.value=chosen;
