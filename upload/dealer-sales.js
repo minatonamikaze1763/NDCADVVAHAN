@@ -561,12 +561,13 @@
       const heading=el("div",null,"sale-ledger-heading");
       heading.append(el("h2","Payment ledger reports"),el("p","Review receipts recorded against payment ledgers in NDC Masters. Approved finance DD is not counted until actually received."));
       const ledger=select([["all","All payment ledgers"]]),preset=select([["all","All dates"],["today","Today"],["month","This month"],["year","This financial year"],["custom","Custom range"]]);
+      const reportType=select([["transactions","Transactions / ID search"],["balances","Combined ledger balances"],["analytics","Basic & advanced analytics"],["audit","Ledger arithmetic audit"]]);
       const from=input("date"),to=input("date"),search=input("search");
-      search.placeholder="Search receipt, customer, reference, branch or ledger";search.setAttribute("aria-label","Search payment ledger receipts");
+      search.placeholder="Search REC, CX, transaction ID or description";search.setAttribute("aria-label","Search payment ledger receipts");
       const controls=el("div",null,"sale-ledger-controls"),metrics=el("div",null,"sale-totals sale-docket-totals"),results=el("div",null,"sale-results"),pager=el("div",null,"sale-actions sale-pager"),message=el("p",null,"sale-ledger-note");
       const generate=button("Generate report",()=>load(0,true)),refresh=button("Refresh",()=>load(0,true)),exportBtn=button("Export full report CSV",()=>exportCsv());
       generate.classList.replace("secondary","primary");exportBtn.disabled=true;
-      controls.append(field("Payment ledger",ledger),field("Date range",preset),field("From",from),field("To",to),field("Search",search));
+      controls.append(field("Report type",reportType),field("Payment ledger",ledger),field("Date range",preset),field("From",from),field("To",to),field("Search",search));
       const actions=el("div",null,"sale-actions sale-ledger-actions");actions.append(generate,refresh,exportBtn);
       filterBox.append(controls,actions);results.dataset.ndcDateFilters="off";pane.append(heading,filterBox,metrics,message,results);host.append(pane);
       let latest=0,last=null,currentPage=0,loading=false;
@@ -583,7 +584,7 @@
       for(const date of [from,to])date.onchange=()=>{preset.value="custom";};
       function csvQuote(value){const v=String(value??"");return '"'+(/^[=+@\-\t\r]/.test(v)?"'":"")+v.replaceAll('"','""')+'"';}
       function downloadCsv(rows){
-        const cols=["Sl.No","Date","Ledger","Receipt No.","Customer","Customer ID","Mode","Reference","Branch","Received by","Debit (INR)","Credit (INR)","Running balance (INR)"];
+        const cols=["Sl.No","Date","Ledger","Receipt No.","Customer","Customer ID","Mode","External reference","Branch","Received by","Debit (INR)","Credit (INR)","Running balance (INR)"];
         const records=rows.map((r,i)=>[i+1,r.date,r.ledger,r.receiptNumber,r.customer,r.customerId,r.mode,r.reference,r.branch,r.receivedBy,(r.debit/100).toFixed(2),(r.credit/100).toFixed(2),(r.balance/100).toFixed(2)]);
         const total=last?.summary||{};
         const csv=[cols,...records,[],["Opening balance (INR)",(total.opening/100).toFixed(2)],["Total receipts (INR)",(total.debit/100).toFixed(2)],["Total payments (INR)",(total.credit/100).toFixed(2)],["Closing balance (INR)",(total.closing/100).toFixed(2)]].map(r=>r.map(csvQuote).join(",")).join("\r\n");
@@ -608,22 +609,44 @@
       }
       const params=()=>({ledgerId:ledger.value,from:from.value,to:to.value,q:search.value.trim()});
       const filterState=()=>JSON.stringify(params());
+      reportType.onchange=()=>{if(last)draw(last);};
       function draw(data){
         last={...data,key:filterState()};currentPage=data.page;
         metrics.replaceChildren();
         for(const [label,n] of [["Opening balance",data.summary.opening],["Total receipts",data.summary.debit],["Total payments",data.summary.credit],["Closing balance",data.summary.closing]]){
           const cell=el("div");cell.dataset.metric=label.toLowerCase().replace(/ /g,"-");cell.append(el("span",label),el("strong",money(n)));metrics.append(cell);
         }
-        message.textContent=data.total+" matching receipts · "+data.summary.count+" recorded transactions. Search filters the transaction totals; clear search for the complete ledger balance.";
+        message.textContent=data.total+" matching receipts · "+data.summary.count+" recorded transactions. Search filters transaction rows only; balances and insights cover the full selected period.";
         results.replaceChildren(table(["Date","Payment ledger","Receipt No.","Customer","Customer ID","Mode","Reference","Branch","Received by","Debit","Credit","Balance"],data.rows.map(r=>[r.date,r.ledger,r.receiptNumber||"—",r.customer,r.customerId,r.mode,r.reference||"—",r.branch,r.receivedBy,money(r.debit),money(r.credit),money(r.balance)])));
         if(!data.rows.length)results.append(el("p","No recorded payments match these filters."));
         pager.replaceChildren();
         const prev=button("Previous",()=>load(currentPage-1)),next=button("Next",()=>load(currentPage+1));prev.disabled=currentPage===0;next.disabled=(currentPage+1)*data.pageSize>=data.total;
         pager.append(prev,el("span","Page "+(currentPage+1)+" · "+data.total+" transactions"),next);
-        results.dataset.ndcRowOffset=String(currentPage*data.pageSize);
+        results.dataset.ndcRowOffset=String(reportType.value==="transactions"?currentPage*data.pageSize:0);
         results.append(pager);
-        const reportTable=results.querySelector("table");
-        if(reportTable){reportTable.dataset.exportName="NDC-Payment-Ledger";window.NdcTable?.refresh();}
+        if(reportType.value!=="transactions"){
+          results.replaceChildren();
+          const addTable=(title,headers,rows)=>{results.append(el("h3",title),table(headers,rows));};
+          const stats=data.analytics||{},ledgers=data.ledgers||[];
+          const balances=()=>addTable("Ledger balance report",["Ledger","Opening","Receipts","Payments","Closing","Transactions"],ledgers.map(l=>[l.name,money(l.opening),money(l.debit),money(l.credit),money(l.closing),String(l.count)]));
+          if(reportType.value==="balances")balances();
+          if(reportType.value==="audit"){
+            balances();
+            addTable("Arithmetic verification",["Ledger","Expected closing","Recorded closing","Difference","Status"],ledgers.map(l=>{const expected=l.opening+l.debit-l.credit;return [l.name,money(expected),money(l.closing),money(l.closing-expected),expected===l.closing?"Balanced":"Review"];}));
+            results.append(el("p","Internal arithmetic only; not bank reconciliation."));
+          }
+          if(reportType.value==="analytics"){
+            const chart=(title,items,keys)=>{const section=el("section",null,"sale-filter-panel");section.append(el("h3",title));const max=Math.max(1,...items.flatMap(x=>keys.map(k=>Math.abs(x[k]||0))));for(const item of items){const line=el("div",null,"sale-ledger-chart-row");line.append(el("strong",item.name));for(const k of keys){const label=el("span",k+": "+money(item[k]||0));const bar=el("div",null,"sale-ledger-chart-track"),fill=el("div");fill.style.width=(Math.abs(item[k]||0)/max*100)+"%";fill.style.background=k==="credit"?"var(--muted)":"var(--gold2)";bar.append(fill);line.append(label,bar);}section.append(line);}results.append(section);};
+            const groups=(title,items)=>addTable(title,["Group","Receipts","Payments","Transactions"],items.map(x=>[x.name,money(x.debit),money(x.credit),String(x.count)]));
+            const daily=stats.daily||[],monthly=stats.monthly||[];
+            addTable("Basic reports",["Metric","Value"],[["Average receipt",money(Math.round(data.summary.debit/Math.max(1,data.summary.count)))],["Average daily receipts",money(Math.round(data.summary.debit/Math.max(1,daily.length)))],["Average monthly receipts",money(Math.round(data.summary.debit/Math.max(1,monthly.length)))],["Recorded days",String(daily.length)]]);
+            chart("Receipts vs payments",[{name:"Selected period",debit:data.summary.debit,credit:data.summary.credit}],["debit","credit"]);
+            chart("Monthly totals",monthly,["debit","credit"]);chart("Balance over time",stats.trend||[],["balance"]);
+            groups("Payment mode summary",stats.modes||[]);groups("Branch summary",stats.branches||[]);groups("Monthly summary",monthly);
+            addTable("Top receipts",["Receipt No.","Customer ID","Customer","Ledger","Amount"],(stats.top||[]).map(r=>[r.receiptNumber,r.customerId,r.customer,r.ledger,money(r.debit)]));
+          }
+        }
+        for(const reportTable of results.querySelectorAll("table"))reportTable.dataset.exportName="NDC-Payment-Ledger";window.NdcTable?.refresh();
         exportBtn.disabled=!data.total;
       }
       async function load(page=0,renew=false){
@@ -648,13 +671,13 @@
     }
     async function docketList(mode,seq){
       const rs=roles(profile()),accountsView=mode==="accounts";
-      const filter=select(accountsView?[["pending","Pending settlement"],["disbursements","Finance Disbursement Pendings"],["report","Reports"],["sold","Completed dockets"]]:[["","All dockets"],["pending","Pending settlement"],["sold","Sold"]]);
+      const filter=select(accountsView?[["pending","Pending settlement"],["disbursements","Finance Disbursement Pendings"],["report","Ledger Reports"],["sold","Completed dockets"]]:[["","All dockets"],["pending","Pending settlement"],["sold","Sold"]]);
       filter.value=accountsView?"pending":"";
       const search=input("search"),from=input("date"),to=input("date"),host=el("div",null,"sale-results"),bar=el("div",null,"sale-actions sale-toolbar"),sections=el("div",null,"sale-actions sale-section-tabs"),dateFields=el("div",null,"sale-actions sale-date-fields");
       search.placeholder="CX ID, customer, phone or model";search.setAttribute("aria-label","Search dockets");
       let latest=0;
       function renderSections(){
-        sections.replaceChildren(...(accountsView?[["pending","Pending settlement"],["disbursements","Finance Disbursement Pendings"],["report","Reports"],["sold","Completed reports"]]:[["","All dockets"],["pending","Pending dockets"],["sold","Sold dockets"]]).map(([value,label])=>selectedButton(label,filter.value===value,async()=>{filter.value=value;renderSections();await loadRows(0);})));
+        sections.replaceChildren(...(accountsView?[["pending","Pending settlement"],["disbursements","Finance Disbursement Pendings"],["report","Ledger Reports"],["sold","Completed reports"]]:[["","All dockets"],["pending","Pending dockets"],["sold","Sold dockets"]]).map(([value,label])=>selectedButton(label,filter.value===value,async()=>{filter.value=value;renderSections();await loadRows(0);})));
         dateFields.hidden=accountsView&&filter.value!=="sold";bar.hidden=accountsView&&filter.value==="report";
       }
       async function loadRows(p=0,recover=false){
