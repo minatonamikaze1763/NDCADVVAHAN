@@ -301,3 +301,22 @@ body:has(.sale-workspace:not([hidden])) .workspace-use-section,body:has(.sale-wo
 
 /* Master lifecycle actions use the existing NDC dark dialogs, not browser prompts. */
 .sale-payment .sale-danger-action{background:var(--panel2,#24272c);color:var(--text,#f1f3f5);border:1px solid #815454}.sale-payment .sale-danger-action:hover{background:#422b2b;border-color:#b96969}.sale-payment .status{min-height:1.4em;color:#efaaaa;font-size:.84rem}.sale-themed[data-sale-view="masters"] .sale-data-table .sale-action-cell .sale-dialog-actions{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* Accounts payment-ledger reporting reuses the Cloud Workspace black/gold design. */
+.sale-themed .sale-ledger-report{display:grid;gap:16px;min-width:0}
+.sale-themed .sale-ledger-heading{display:grid;gap:7px}
+.sale-themed .sale-ledger-heading h2{margin:0;font:700 clamp(18px,2vw,24px)/1.25 "Space Grotesk","DM Sans",sans-serif;color:var(--text)}
+.sale-themed .sale-ledger-heading p,.sale-themed .sale-ledger-note{margin:0;color:var(--muted);font:500 .85rem/1.6 "DM Sans",system-ui,sans-serif}
+.sale-themed .sale-ledger-controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;align-items:end}
+.sale-themed .sale-ledger-controls label{display:grid;gap:7px;min-width:0}
+.sale-themed .sale-ledger-controls :is(select,input){width:100%;min-width:0}
+.sale-themed .sale-ledger-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding-top:4px}
+.sale-themed .sale-ledger-report .sale-docket-totals strong{color:var(--gold2)}
+.sale-themed .sale-ledger-report .sale-data-table :is(td,th)[data-label="Debit"],
+.sale-themed .sale-ledger-report .sale-data-table :is(td,th)[data-label="Credit"],
+.sale-themed .sale-ledger-report .sale-data-table :is(td,th)[data-label="Balance"]{text-align:right;font-variant-numeric:tabular-nums}
+.sale-themed .sale-ledger-report .sale-data-table td[data-label="Payment ledger"],
+.sale-themed .sale-ledger-report .sale-data-table td[data-label="Customer"]{white-space:normal;min-width:150px;max-width:260px;overflow-wrap:anywhere}
+@media(max-width:1050px){.sale-themed .sale-ledger-controls{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.sale-themed .sale-ledger-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sale-themed .sale-ledger-actions button{flex:1 1 auto}}
+@media(max-width:400px){.sale-themed .sale-ledger-controls{grid-template-columns:minmax(0,1fr)}}
