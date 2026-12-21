@@ -13,7 +13,7 @@
     return {net,down,discount:discountPaise,dd:ddPaise,financeCharges:chargesPaise,advance:advancePaise};
   }
   const role=p=>String(p?.profession||"").trim().toLowerCase();
-  const roles=p=>({read:!!p,manager:!p?.isSubUser||["md","managing director","general manager","gm"].includes(role(p)),sales:role(p)==="sales executive"&&p.permissions?.createCustomers!==false,accounts:["accountant","accounts manager"].includes(role(p))});
+  const roles=p=>({read:!!p,manager:!p?.isSubUser||["md","managing director","general manager","gm"].includes(role(p)),sales:role(p)==="sales executive"&&p.permissions?.createCustomers!==false,accounts:!!p&&(!p.isSubUser||["accountant","accounts manager","general manager","gm","managing director","md"].includes(role(p)))});
   function syncDraftFields(profile){
     const form=$("customerForm");
     const visible=roles(profile).sales&&$("customerPurpose")?.value!=="document-upload"&&!form?.dataset?.editing;
@@ -682,7 +682,7 @@
     async function show(mode){
       const seq=++sequence,rs=roles(profile());active=mode;root.classList.toggle("sale-themed",["sales","accounts","quotations","pricelist","settings","masters"].includes(mode));root.dataset.saleView=mode;root.hidden=false;root.replaceChildren(el("p","Loading…"));
       try{
-        if(!rs.read||(["settings","dashboard","masters"].includes(mode)&&!rs.manager))throw Error("Your dealership role does not permit this workspace.");
+        if(!rs.read||(["settings","dashboard","masters"].includes(mode)&&!rs.manager)||(mode==="accounts"&&!rs.accounts))throw Error("Your dealership role does not permit this workspace.");
         if(mode==="settings"||mode==="pricelist"||(mode==="quotations"&&rs.sales))await load();
         if(seq!==sequence)return;
         const title=({masters:"Masters",settings:"Dealership settings",pricelist:"Current price list",dashboard:"Management dashboard",accounts:"Accounts",quotations:"Quotations & enquiries",sales:"Sales"})[mode]||"Sales";if(root.classList.contains("sale-themed")){const heading=el("header",null,"sale-view-heading");heading.append(el("h1",title));root.replaceChildren(heading);}else root.replaceChildren(el("h2",title));
