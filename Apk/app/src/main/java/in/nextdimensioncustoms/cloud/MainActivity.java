@@ -283,6 +283,40 @@ public class MainActivity extends Activity {
    try{return task.get(30,java.util.concurrent.TimeUnit.SECONDS);}catch(Exception e){task.cancel(false);return false;}
   }
   @JavascriptInterface public void failed(){runOnUiThread(()->Toast.makeText(MainActivity.this,"Download failed",Toast.LENGTH_SHORT).show());}
+  // Render the existing sale document HTML in an isolated, network-disabled WebView.
+  @JavascriptInterface public void printSaleHtml(String html,String name){
+   if(html==null||html.length()>2000000||!trustedPage())return;
+   runOnUiThread(()->{
+    if(!trustedPageOnUi()||isFinishing()||isDestroyed())return;
+    final WebView printView=new WebView(MainActivity.this);
+    printView.getSettings().setJavaScriptEnabled(false);
+    printView.getSettings().setBlockNetworkLoads(true);
+    printView.getSettings().setAllowFileAccess(false);
+    printView.getSettings().setAllowContentAccess(false);
+    final String title=name==null?"NDC Sale Document":name.substring(0,Math.min(name.length(),100));
+    printView.setWebViewClient(new WebViewClient(){
+     private boolean started;
+     @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){return true;}
+     @Override public void onPageFinished(WebView view,String url){
+      if(started)return;started=true;
+      if(!trustedPageOnUi()||isFinishing()||isDestroyed()){printView.destroy();return;}
+      try{
+       android.print.PrintManager manager=(android.print.PrintManager)getSystemService(Context.PRINT_SERVICE);
+       if(manager==null)throw new IllegalStateException("Print service unavailable");
+       android.print.PrintDocumentAdapter delegate=printView.createPrintDocumentAdapter(title);
+       android.print.PrintDocumentAdapter adapter=new android.print.PrintDocumentAdapter(){
+        @Override public void onStart(){delegate.onStart();}
+        @Override public void onLayout(android.print.PrintAttributes oldAttrs,android.print.PrintAttributes newAttrs,android.os.CancellationSignal signal,LayoutResultCallback callback,android.os.Bundle extras){delegate.onLayout(oldAttrs,newAttrs,signal,callback,extras);}
+        @Override public void onWrite(android.print.PageRange[] pages,android.os.ParcelFileDescriptor destination,android.os.CancellationSignal signal,WriteResultCallback callback){delegate.onWrite(pages,destination,signal,callback);}
+        @Override public void onFinish(){try{delegate.onFinish();}finally{printView.destroy();}}
+       };
+       manager.print(title,adapter,new android.print.PrintAttributes.Builder().setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).setMinMargins(android.print.PrintAttributes.Margins.NO_MARGINS).build());
+      }catch(Exception error){printView.destroy();Toast.makeText(MainActivity.this,"Unable to print sale document",Toast.LENGTH_LONG).show();}
+     }
+    });
+    printView.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
+   });
+  }
   // Print the authenticated Cloud PDF through Android's native print sheet.
   @JavascriptInterface public void printPdf(String data,String name){
    if(data==null||data.length()>12000000||!data.startsWith("data:application/pdf;base64,"))return;
