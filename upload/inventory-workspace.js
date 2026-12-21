@@ -571,6 +571,20 @@
           }
           if(shortcuts.children.length){actionPanel.append(shortcuts);overview.append(actionPanel);void refreshDDPrintActions(shortcuts);}
         }
+        if(v.status==="available"&&v.id){
+          const actionPanel=node("section",null,"inv-history-actions");
+          const shortcuts=node("div",null,"inv-document-actions inv-history-action-buttons");
+          const afterClose=fn=>{dialog.addEventListener("close",fn,{once:true});dialog.close();};
+          if(canCreateGrn&&canManageGrn()){
+            const edit=node("button",null,"inv-document-button inv-document-edit");
+            setInventoryActionIcon(edit,"edit");edit.type="button";edit.onclick=()=>afterClose(()=>editVehicle(v));shortcuts.append(edit);
+          }
+          if(canDeleteVehicles){
+            const remove=node("button",null,"inv-document-button inv-delete-vehicle");
+            setInventoryActionIcon(remove,"delete");remove.type="button";remove.onclick=()=>afterClose(()=>deleteVehicle(v));shortcuts.append(remove);
+          }
+          if(shortcuts.children.length){actionPanel.append(node("h3","Vehicle actions"),shortcuts);overview.append(actionPanel);}
+        }
         timeline.append(node("h3","Chronological event history"));
         const line=node("ol",null,"inv-history-list");
         for(const e of data.history||[]){
