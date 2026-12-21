@@ -179,16 +179,19 @@
       $("irFrom").disabled=$("irTo").disabled=p!=="custom";
     }
     $("irPeriod").onchange=reportDates;reportDates();
-    const syncFinance=()=>{const mode=$("irPayment").value,disabled=mode==="cash"||mode==="unspecified";$("irFinancer").disabled=disabled||$("irFinancer").dataset.loading==="true";if(disabled)$("irFinancer").value="";};
+    const syncFinance=()=>{const payment=$("irPayment"),financer=$("irFinancer");if(!payment||!financer||!root.isConnected)return;const mode=payment.value,disabled=mode==="cash"||mode==="unspecified";financer.disabled=disabled||financer.dataset.loading==="true";if(disabled)financer.value="";};
     $("irPayment").onchange=syncFinance;
-    $("irFinancer").onchange=()=>{if($("irFinancer").value)$("irPayment").value="finance";syncFinance();};
+    $("irFinancer").onchange=()=>{if($("irFinancer")?.value&&$("irPayment"))$("irPayment").value="finance";syncFinance();};
     async function loadFinanceOptions(){
-      const select=$("irFinancer"),previous=select.value;select.dataset.loading="true";syncFinance();$("irFinanceStatus").textContent="Loading finance companies…";
-      try{const data=await request(API_BASE+"/report-options",{cache:"no-store"});select.replaceChildren(new Option("All finance companies",""));for(const name of data.financers||[])select.add(new Option(name,name));if([...select.options].some(o=>o.value===previous))select.value=previous;
+      const select=$("irFinancer"),status=$("irFinanceStatus"),payment=$("irPayment");
+      if(!select||!status||!payment||!root.isConnected)return;
+      const active=()=>root.isConnected&&$("irFinancer")===select&&$("irFinanceStatus")===status&&$("irPayment")===payment;
+      const previous=select.value;select.dataset.loading="true";syncFinance();status.textContent="Loading finance companies…";
+      try{const data=await request(API_BASE+"/report-options",{cache:"no-store"});if(!active())return;select.replaceChildren(new Option("All finance companies",""));for(const name of data.financers||[])select.add(new Option(name,name));if([...select.options].some(o=>o.value===previous))select.value=previous;
         for(const [id,key,placeholder] of [["irModel","models","All models"],["irVariant","variants","All variants"],["irColour","colours","All colours"]]){const filter=$(id);if(!filter||filter.tagName!=="SELECT")continue;const selected=filter.value;filter.replaceChildren(new Option(placeholder,""));for(const option of data[key]||[])filter.add(new Option(option,option));if([...filter.options].some(o=>o.value===selected))filter.value=selected;}
-        $("irFinanceStatus").textContent="Options from your dealership inventory and customer records.";}
-      catch(e){$("irFinanceStatus").textContent="Unable to load finance companies. Refresh stock to retry.";select.replaceChildren(new Option("All finance companies",""));}
-      finally{select.dataset.loading="false";syncFinance();}
+        status.textContent="Options from your dealership inventory and customer records.";}
+      catch(e){if(!active())return;status.textContent="Unable to load finance companies. Refresh stock to retry.";select.replaceChildren(new Option("All finance companies",""));}
+      finally{select.dataset.loading="false";if(active())syncFinance();}
     }
     async function exportInventory(format){
       const from=$("irFrom").value,to=$("irTo").value,status=$("irStatus");
