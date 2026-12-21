@@ -428,7 +428,7 @@
   let dealerSales=null;
   let businessAccounts=null;
   let accountantLandingRequested=false;
-  const accountRole=p=>String(p?.profession||"").trim().toLowerCase();
+  const accountRole=p=>String(p?.profession||"").trim().toLowerCase().replace(/\s+/g," ");
   const accountingRoles=new Set(["accountant","accounts manager","general manager","gm","managing director","md"]);
   const accountantOnly=p=>!!p?.isSubUser&&["accountant","accounts manager"].includes(accountRole(p));
   const canAccessAccounting=p=>!!p&&(!p.isSubUser||accountingRoles.has(accountRole(p)));
