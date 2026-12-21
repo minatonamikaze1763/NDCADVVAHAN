@@ -46,7 +46,7 @@
   const exportButton=button("Export CSV",()=>{
    apply();
    const cols=names.map((name,i)=>({name,i})).filter(({name,i})=>name&&!action.test(name)&&!headers[i].hasAttribute("data-no-export")&&!headers[i].hidden);
-   const autoSerial=existingSerial<0&&!t.tFoot;
+   const autoSerial=existingSerial<0&&(!t.tFoot||t.tFoot.hasAttribute("data-ndc-totals"));
    const lines=[[...(autoSerial?["#"]:[]),...cols.map(c=>c.name)],...exportRows.map((row,index)=>[...(autoSerial?[index+1+rowOffset()]:[]),...cols.map(c=>{if(c.i===existingSerial)return index+1+rowOffset();const td=cell(row,c.i);return td?.dataset.exportValue??td?.innerText?.trim()??td?.textContent?.trim()??"";})])];
    const csv="\uFEFF"+lines.map(row=>row.map(csvCell).join(",")).join("\r\n");
    const title=t.dataset.exportName||t.caption?.textContent||t.closest("section")?.querySelector("h1,h2,h3")?.textContent||"ndc-table";
@@ -61,7 +61,7 @@
   t.classList.add("ndc-global-table");const state={toolbar,footer,body,head,apply};states.set(t,state);
   const originalHidden=new WeakMap();const rows=()=>[...body.rows].filter(r=>{const cells=[...r.cells].filter(c=>!c.hasAttribute("data-ndc-serial"));return cells.length===headers.length&&cells.every(c=>c.colSpan===1&&c.rowSpan===1);});
   const cell=(r,i)=>[...r.cells].filter(c=>!c.hasAttribute("data-ndc-serial"))[i];
-  if(existingSerial<0&&!t.tFoot){const th=el("th","ndc-table-serial","#");th.dataset.ndcSerial="";head.prepend(th);}
+  if(existingSerial<0&&(!t.tFoot||t.tFoot.hasAttribute("data-ndc-totals"))){const th=el("th","ndc-table-serial","#");th.dataset.ndcSerial="";head.prepend(th);}
   const filterButtons=[];
   function openFilter(i,anchor){
    close();const panel=el("div","ndc-table-filter-panel");panel.setAttribute("role","group");panel.setAttribute("aria-label","Filter "+names[i]);const options=[...new Set(rows().map(r=>value(cell(r,i))))].sort(collator.compare);const chosen=new Set(filters.get(i)||options);const list=el("div","ndc-table-filter-list"),q=el("input");q.type="search";q.placeholder="Find values";q.setAttribute("aria-label","Find filter values");panel.append(el("strong","",names[i]),q);
@@ -70,11 +70,30 @@
    (anchor.closest("dialog[open]")||document.body).append(panel);popup={panel,anchor};anchor.setAttribute("aria-expanded","true");const rect=anchor.getBoundingClientRect();panel.style.left=Math.max(8,Math.min(rect.left,innerWidth-panel.offsetWidth-8))+"px";panel.style.top=Math.max(8,Math.min(rect.bottom+5,innerHeight-panel.offsetHeight-8))+"px";q.focus();
   }
   headers.forEach((h,i)=>{if(i===existingSerial||action.test(names[i])||!names[i]||h.querySelector("input,button,select"))return;const sortButton=button(names[i],()=>{dir=sort===i?-dir:1;sort=i;page=1;apply();});sortButton.classList.add("ndc-table-sort");const filter=button("⌄",()=>openFilter(i,filter));filter.classList.add("ndc-table-filter");filter.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>';filter.title="Filter "+names[i];filter.setAttribute("aria-label",filter.title);filter.setAttribute("aria-expanded","false");sortButton.setAttribute("data-no-action-icon","");filter.setAttribute("data-no-action-icon","");const heading=el("span","ndc-table-heading");heading.append(sortButton,filter);h.replaceChildren(heading);filterButtons.push([i,filter]);});
+  function totals(matched){
+   if(t.tFoot&&!t.tFoot.hasAttribute("data-ndc-totals"))return;
+   const supplied=t.ndcTotals||null;
+   const parse=v=>{const x=String(v).trim();if(!/^-?\s*(?:₹|INR|Rs\.?)?\s*[\d,]+(?:\.\d{1,2})?$/i.test(x))return null;const n=Math.round(Number(x.replace(/₹|INR|Rs\.?|,|\s/gi,""))*100);return Number.isSafeInteger(n)?n:null;};
+   const sums=names.map((name,i)=>{
+    if(i===existingSerial||action.test(name)||/balance|price per|unit price|rate|percent|%|id\b|number|count|qty|quantity/i.test(name))return null;
+    const vals=matched.map(r=>value(cell(r,i))).filter(v=>v&&v!=="—"&&v!=="-");
+    if(supplied&&Object.prototype.hasOwnProperty.call(supplied,name))return supplied[name];
+    if(!/amount|total|debit|credit|receipt|payment|discount|tax|gst|price|charge|cost|fee|₹|\(inr\)/i.test(name)&&!vals.some(v=>/₹|INR|Rs\./i.test(v)))return null;
+    if(!vals.length||vals.some(v=>parse(v)===null))return null;
+    return vals.reduce((n,v)=>n+parse(v),0);
+   });
+   if(!sums.some(n=>n!==null)){if(t.tFoot?.hasAttribute("data-ndc-totals"))t.tFoot.remove();return;}
+   const foot=t.tFoot||t.createTFoot();foot.dataset.ndcTotals="";const row=foot.rows[0]||foot.insertRow();const auto=existingSerial<0;
+   const cells=[...(auto?[null]:[]),...sums];const labelIndex=auto?0:Math.max(0,cells.findIndex(n=>n===null));
+   const label=remote&&!supplied?"Loaded totals":"Total";
+   cells.forEach((n,i)=>{const c=row.cells[i]||row.insertCell();const txt=n===null?(i===labelIndex?label:""):new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n/100);if(c.textContent!==txt)c.textContent=txt;c.style.fontWeight="700";c.style.background="var(--panel2)";if(n!==null)c.style.textAlign="right";});
+  }
   function apply(){
-   if(!t.isConnected)return;const source=sourcePager();remote=!!source;sizeField.hidden=remote;footer.hidden=remote;prev.hidden=next.hidden=remote;if(source)source.classList.add("ndc-table-source-pager");const all=t.getAttribute("aria-busy")==="true"?[]:rows().filter(r=>!r.classList.contains("inv-report-skeleton-row"));for(const r of all){if(!originalHidden.has(r))originalHidden.set(r,r.hidden);if(existingSerial<0&&!t.tFoot&&!r.querySelector("[data-ndc-serial]")){const c=el("td","ndc-table-serial");c.dataset.ndcSerial="";r.prepend(c);}}
+   if(!t.isConnected)return;const source=sourcePager();remote=!!source;sizeField.hidden=remote;footer.hidden=remote;prev.hidden=next.hidden=remote;if(source)source.classList.add("ndc-table-source-pager");const all=t.getAttribute("aria-busy")==="true"?[]:rows().filter(r=>!r.classList.contains("inv-report-skeleton-row"));for(const r of all){if(!originalHidden.has(r))originalHidden.set(r,r.hidden);if(existingSerial<0&&(!t.tFoot||t.tFoot.hasAttribute("data-ndc-totals"))&&!r.querySelector("[data-ndc-serial]")){const c=el("td","ndc-table-serial");c.dataset.ndcSerial="";r.prepend(c);}}
    const query=search.value.trim().toLowerCase(),lo=from.value?new Date(from.value+"T00:00:00").getTime():-Infinity,hi=to.value?new Date(to.value+"T23:59:59.999").getTime():Infinity;
    let matched=all.filter(r=>!originalHidden.get(r)&&(!query||r.textContent.toLowerCase().includes(query))&&[...filters].every(([i,set])=>set.has(value(cell(r,i))))&&(!dateFilters||!(from.value||to.value)||(()=>{const d=date(value(cell(r,+dateCol.value)));return d>=lo&&d<=hi;})()));
    if(sort>=0)matched.sort((a,b)=>dir*compare(value(cell(a,sort)),value(cell(b,sort)),dateCols.includes(sort)));
+   totals(matched);
    exportRows=matched;exportButton.disabled=!matched.length;exportButton.title=remote?"Export matching rows from the currently loaded page":"Export all matching rows across local pages";exportButton.textContent=remote?"Export loaded CSV":"Export CSV";
    const n=remote||size.value==="All"?Math.max(1,matched.length):+size.value,max=Math.max(1,Math.ceil(matched.length/n));page=Math.max(1,Math.min(page,max));const start=(page-1)*n,visible=new Set(matched.slice(start,start+n));
    for(const r of all){const hidden=!visible.has(r);if(r.hidden!==hidden)r.hidden=hidden;}
