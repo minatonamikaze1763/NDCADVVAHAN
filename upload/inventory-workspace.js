@@ -414,6 +414,21 @@
       actions.insertBefore(reverse,actions.querySelector(".inv-customer-edit"));
       docs.classList.remove("inv-empty-field");
     }
+    async function printSaleDocument(customerId,receiptIndex=null){
+      if(document.body.classList.contains("ndc-deny-printDocuments"))return;
+      if(!window.NdcDealerSales?.printCustomerDocuments){toast("Sale printing is unavailable. Refresh and retry.");return;}
+      try{await window.NdcDealerSales.printCustomerDocuments(request,customerId,receiptIndex);}
+      catch(error){toast(error.message||"Unable to print sale documents.");}
+    }
+    function appendSalePrintActions(actions,customerId){
+      if(!customerId)return;
+      for(const [label,index] of [["Print sale docket",null],["Print receipts","all"]]){
+        const action=node("button",label,"inv-document-button inv-sale-print-action");
+        action.type="button";action.title=label;
+        action.onclick=()=>void printSaleDocument(customerId,index);
+        actions.append(action);
+      }
+    }
     function renderRows(tbody,data,currentPage){
         tbody.replaceChildren();
         if (!data.vehicles.length) {
@@ -450,7 +465,7 @@
               if(typeof window.NdcDownload?.save==="function"){const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});window.NdcDownload.save(dataUrl,filename);}
               else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
             }catch(e){toast(e.message||"Unable to download ZIP.");}finally{zip.disabled=false;zipLabel.textContent="ZIP";}};
-            zip.hidden=false;actions.append(zip);const editCustomer=node("button","Edit customer details","inv-document-button inv-document-edit inv-customer-edit");editCustomer.type="button";editCustomer.dataset.employeeAction="editCustomers";editCustomer.onclick=()=>{if(typeof window.NdcEditCustomer==="function")return window.NdcEditCustomer(v.customer.id);const message="Customer editor unavailable. Refresh this page or update the NDC Cloud app.";if(typeof window.ndcWorkspaceDialog==="function")void window.ndcWorkspaceDialog(message,{title:"Edit customer"});else toast(message);};actions.append(editCustomer);if(accessories&&canManageAccessories()){const accessorySale=node("button","Add Accessories","inv-document-button inv-add-accessories");accessorySale.type="button";accessorySale.onclick=()=>openAccessories(v.customer);actions.append(accessorySale);}docs.append(actions);
+            zip.hidden=false;actions.append(zip);appendSalePrintActions(actions,v.customer.id);const editCustomer=node("button","Edit customer details","inv-document-button inv-document-edit inv-customer-edit");editCustomer.type="button";editCustomer.dataset.employeeAction="editCustomers";editCustomer.onclick=()=>{if(typeof window.NdcEditCustomer==="function")return window.NdcEditCustomer(v.customer.id);const message="Customer editor unavailable. Refresh this page or update the NDC Cloud app.";if(typeof window.ndcWorkspaceDialog==="function")void window.ndcWorkspaceDialog(message,{title:"Edit customer"});else toast(message);};actions.append(editCustomer);if(accessories&&canManageAccessories()){const accessorySale=node("button","Add Accessories","inv-document-button inv-add-accessories");accessorySale.type="button";accessorySale.onclick=()=>openAccessories(v.customer);actions.append(accessorySale);}docs.append(actions);
           }else if(v.status==="available"&&canCreateGrn&&canManageGrn()&&tbody.id==="invRows"){
             const actions=node("div",null,"inv-document-actions");const edit=node("button",null,"inv-document-button inv-document-edit");setInventoryActionIcon(edit,"edit");edit.type="button";edit.onclick=()=>editVehicle(v);actions.append(edit);docs.append(actions);
           }else docs.classList.add("inv-empty-field");
@@ -503,10 +518,10 @@
         }
         details.append(detailGrid);overview.append(details);
         const historyActionsEnabled= document.body.classList.contains("ndc-apk-shell") || window.matchMedia("(min-width:1100px) and (hover: hover) and (pointer: fine)").matches;
-        if(historyActionsEnabled && String(v.status||"").toLowerCase()==="sold"){
+        if(String(v.status||"").toLowerCase()==="sold"){
           const sourceRows=[$("invRows"),$("irRows")].filter(Boolean);
           const sourceRow=sourceRows.flatMap(rows=>Array.from(rows.querySelectorAll("tr[data-vehicle-id]"))).find(row=>row.dataset.vehicleId===String(v.id)||normalizeKey(row.cells[1]?.textContent)===normalizeKey(v.chassisNumber));
-          const sourceActions=sourceRow?.querySelector(".inv-document-actions");
+          const sourceActions=historyActionsEnabled?sourceRow?.querySelector(".inv-document-actions"):null;
           const actionPanel=node("section",null,"inv-history-actions");
           actionPanel.append(node("h3","Vehicle actions"));
           actionPanel.append(node("p","Print or download the customer documents and manage this sale.","muted"));
@@ -514,7 +529,7 @@
           const afterClose=fn=>{dialog.addEventListener("close",fn,{once:true});dialog.close();};
           if(sourceActions?.children.length){
             for(const sourceButton of Array.from(sourceActions.children)){
-              if(sourceButton.classList.contains("inv-add-accessories")||sourceButton.classList.contains("inv-reverse-sale")&&!canReverseSale)continue;
+              if(sourceButton.classList.contains("inv-add-accessories")||sourceButton.classList.contains("inv-sale-print-action")||sourceButton.classList.contains("inv-reverse-sale")&&!canReverseSale)continue;
               const shortcut=sourceButton.cloneNode(true);
               shortcut.disabled=sourceButton.disabled;
               shortcut.addEventListener("click",()=>afterClose(()=>{if(sourceButton.isConnected)sourceButton.click();}));
@@ -532,6 +547,7 @@
             zip.onclick=()=>afterClose(()=>{void(async()=>{zip.disabled=true;try{const encoded=encodeURIComponent(customerId),result=await request("/api/upload-portal/customers/"+encoded),customer=result.customer;if(!customer)throw Error("Customer record unavailable.");const blob=await request("/api/upload-portal/customers/"+encoded+"/documents.zip",{},true);const safe=value=>String(value||"customer").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,80)||"customer";const filename=safe(customer.customerName)+"_"+safe(customer.chassisNumber)+".zip";if(typeof window.NdcDownload?.save==="function"){const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});window.NdcDownload.save(dataUrl,filename);}else{const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}}catch(e){toast(e.message||"Unable to download ZIP.");}finally{zip.disabled=false;}})();});
             shortcuts.append(zip);
           }
+          if(v.customer?.id)appendSalePrintActions(shortcuts,v.customer.id);
           if(accessories&&canManageAccessories()&&v.customer?.id){const add=node("button","Add Accessories","inv-document-button inv-add-accessories");add.type="button";add.onclick=()=>afterClose(()=>openAccessories(v.customer));shortcuts.append(add);}
           if(canReverseSale&&v.customer?.id&&!shortcuts.querySelector(".inv-reverse-sale")){
             const reverse=node("button",null,"inv-document-button inv-reverse-sale");setInventoryActionIcon(reverse,"reverse");reverse.type="button";reverse.onclick=()=>afterClose(()=>reverseSale(v));shortcuts.append(reverse);
