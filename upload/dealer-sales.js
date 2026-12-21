@@ -587,8 +587,9 @@
                   if(!receiving.value||!reference.value.trim()){msg.textContent="Select the receiving bank ledger and enter the UTR / DD reference.";return;}
                   if(!confirm("Confirm actual financier disbursement received: "+money(due)+"?"))return;
                   busy=true;submit.disabled=true;cancel.disabled=true;
-                  try{const result=await api("/dockets/"+d._id+"/disbursement","POST",{requestId,amount:(due/100).toFixed(2),receivingAccountId:receiving.value,reference:reference.value.trim()});dialog.close();await loadRows(p);if(canPrint)print(result.docket,result.payment);}
-                  catch(error){msg.textContent=error.message;}finally{busy=false;submit.disabled=false;cancel.disabled=false;}
+                  const preview=canPrint?openSalePrintPreview():null;
+                  try{const result=await api("/dockets/"+d._id+"/disbursement","POST",{requestId,amount:(due/100).toFixed(2),receivingAccountId:receiving.value,reference:reference.value.trim()});dialog.close();await loadRows(p);if(canPrint)print(result.docket,result.payment,{popup:preview});}
+                  catch(error){preview?.close();msg.textContent=error.message;}finally{busy=false;submit.disabled=false;cancel.disabled=false;}
                 });
                 submit.classList.replace("secondary","primary");
                 dialog.append(el("h3","Close finance disbursement — "+d.customerCode),el("p","Approved DD outstanding: "+money(due)),field("Receiving bank ledger",receiving),field("UTR / DD reference / remarks",reference),msg,el("div",null,"sale-dialog-actions"));
@@ -613,7 +614,8 @@
                   if(receiving.required&&!receiving.value){msg.textContent="Select a receiving account.";return;}
                   if(!confirm("Record actual receipt of "+money(paise)+"? Remaining balance: "+money(outstanding-paise)))return;
                   busy=true;submit.disabled=true;close.disabled=true;
-                  try{const result=await api("/dockets/"+d._id+"/payments","POST",{amount:raw,mode:method.value,receivingAccountId:receiving.value,reference:reference.value,requestId:paymentRequestId});dialog.close();await loadRows(p);if(canPrint)print(result.docket,result.payment);}catch(e){msg.textContent=e.message;}finally{busy=false;submit.disabled=false;close.disabled=false;}
+                  const preview=canPrint?openSalePrintPreview():null;
+                  try{const result=await api("/dockets/"+d._id+"/payments","POST",{amount:raw,mode:method.value,receivingAccountId:receiving.value,reference:reference.value,requestId:paymentRequestId});dialog.close();await loadRows(p);if(canPrint)print(result.docket,result.payment,{popup:preview});}catch(e){preview?.close();msg.textContent=e.message;}finally{busy=false;submit.disabled=false;close.disabled=false;}
                 });
                 submit.classList.replace("secondary","primary");submit.disabled=true;
                 amount.addEventListener("input",()=>{const raw=amount.value.trim(),n=Math.round(Number(raw)*100);const valid=/^\d+(?:\.\d{1,2})?$/.test(raw)&&Number.isSafeInteger(n)&&n>0&&n<=outstanding;submit.disabled=!valid||busy;msg.textContent=valid?"Balance after this payment: "+money(outstanding-n):"Enter the actual amount received.";});
