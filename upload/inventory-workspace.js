@@ -75,7 +75,7 @@
     const preview=node("section",null,"inv-panel inv-report-preview");
     preview.hidden=true;
     preview.innerHTML='<div class="inv-section-title inv-report-preview-heading"><div><h2>Report preview</h2><p class="muted">Matching vehicles for the selected report filters.</p></div><input type="search" hidden id="irPreviewSearch" placeholder="Search any value in report rows" aria-label="Search report preview rows" autocomplete="off"></div>';
-    const table=root.querySelector("#invRows").closest(".inv-scroll").cloneNode(true);table.querySelector("tbody").id="irRows";table.dataset.ndcDateFilters="off";
+    const table=root.querySelector("#invRows").closest(".inv-scroll").cloneNode(true);table.removeAttribute("data-ndc-table-exclude");table.querySelector("tbody").id="irRows";table.dataset.ndcDateFilters="off";
     if(reportFiltersEnabled()){
       const customerHeader=Array.from(table.querySelectorAll("thead th")).find(th=>th.textContent.trim()==="Sold by");
       if(customerHeader){const mobileHeader=node("th","Customer mobile");customerHeader.after(mobileHeader);}
