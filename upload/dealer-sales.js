@@ -623,5 +623,29 @@
     }
     return {root,show,hide(){++sequence;root.hidden=true;},dispose(){++sequence;clearDraft();$("customerForm").removeEventListener("reset",clearDraft);$("customerForm").removeEventListener("input",schedulePreview);$("customerForm").removeEventListener("change",schedulePreview);$("customerDialog")?.removeEventListener("close",clearDraft);$("customerPurpose").removeEventListener("change",syncDraftDetails);syncDraftFields(null);draftHost.remove();root.remove();},prepareDraft,getDraft,clearDraft,previewDraft,matchesDraftVehicle,setDraftSelection:(ids,mode)=>draftPicker?.setSelection(ids,mode),refreshDraftAmounts:()=>draftPicker?.update(),hasDraft:()=>!!draftPicker,syncDraftDetails,roles:()=>roles(profile())};
   }
-  window.NdcDealerSales={create,roles,syncDraftFields,mandatoryCharge,financeOnlyCharge,includedCharge,saleAmounts};
+  async function printCustomerDocuments(request,customerId,receiptIndex=null){
+    if(document.body.classList.contains("ndc-deny-printDocuments"))throw Error("Printing documents is not permitted.");
+    const id=String(customerId||"");
+    if(!/^[a-f\d]{24}$/i.test(id))throw Error("Customer record is unavailable.");
+    const popup=window.open("","_blank","width=900,height=920");
+    if(!popup)throw Error("Allow popups for print preview.");
+    try{
+      popup.document.body.textContent="Preparing saved sale documents…";
+      const response=await request(base+"/dockets/by-customer/"+encodeURIComponent(id),{cache:"no-store"});
+      const docket=response.docket;
+      if(!docket)throw Error("Saved sale docket not found.");
+      if(receiptIndex===null){print(docket,null,{popup});return;}
+      if(receiptIndex==="all"){
+        const payments=docket.payments||[];
+        if(!payments.length)throw Error("No recorded payment receipts for this sale.");
+        print(docket,payments[0],{popup});
+        for(let i=1;i<payments.length;i++)print(docket,payments[i]);
+        return;
+      }
+      const payment=docket.payments?.[receiptIndex];
+      if(!payment)throw Error("Selected receipt is unavailable.");
+      print(docket,payment,{popup});
+    }catch(error){popup.close();throw error;}
+  }
+  window.NdcDealerSales={create,roles,syncDraftFields,mandatoryCharge,financeOnlyCharge,includedCharge,saleAmounts,printCustomerDocuments};
 })();
