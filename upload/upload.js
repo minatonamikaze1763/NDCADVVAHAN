@@ -449,6 +449,10 @@
     for(const [tab,mode] of salesTabs)tab.hidden=!apkProfile
       ||(["settings","dashboard","masters"].includes(mode)&&!r.manager)
       ||(mode==="accounts"&&!canAccessAccounting(apkProfile));
+    for(const tab of $("apkBottomNav")?.querySelectorAll("[data-apk-sale-nav]")||[]){
+      const source=salesTabs.find(([button,mode])=>button.dataset.saleNav&&mode===tab.dataset.apkSaleNav)?.[0];
+      tab.hidden=!source||source.hidden;
+    }
     if($("saleDraftPreview"))$("saleDraftPreview").hidden=!r.sales;
   }
   async function showDealerSales(mode){
@@ -498,6 +502,9 @@
       #apkBottomNav{position:fixed;bottom:0;left:0;right:0;z-index:90;background:#10100f;border-top:1px solid #51452b;display:flex;padding:8px 0 calc(8px + env(safe-area-inset-bottom));}
       #apkBottomNav[hidden],#apkAccount[hidden],#apkBrand[hidden],#apkStats[hidden],#apkEmployeeStats[hidden]{display:none!important}
       #apkBottomNav button{flex:1;background:none;border:0;color:#eee;display:grid;justify-items:center;gap:4px;font-size:13px;padding:6px}
+      body.ndc-apk-shell #apkBottomNav{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#655638 transparent}
+      body.ndc-apk-shell #apkBottomNav button{flex:1 0 76px;min-width:76px;white-space:nowrap}
+      #apkBottomNav button[hidden]{display:none!important}
       #apkBottomNav button[aria-current="page"]{color:#f2d477}
       #apkBottomNav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8}
       #apkBrand{display:flex;align-items:center;gap:12px;padding:16px 4px;color:#f5df9a;background:linear-gradient(155deg,#10100f 65%,#3b2c12)}
@@ -642,7 +649,14 @@
     }
     const nav=document.createElement("nav");nav.id="apkBottomNav";nav.setAttribute("aria-label","App navigation");nav.hidden=true;nav.innerHTML='<button id="apkHomeTab" type="button" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>Home</button><button id="apkInventoryTab" type="button"><svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Inventory</button><button id="apkReportsTab" type="button"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v18h17M8 16v-5m5 5V7m5 9V4"/></svg>Reports</button><button id="apkAccountTab" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>Account</button>';document.body.append(nav);
 
-    if(!apkShell)nav.hidden=true;
+    if(apkShell){
+      for(const [source,mode] of salesTabs){
+        if(!source.dataset.saleNav)continue;
+        const tab=document.createElement("button");tab.type="button";tab.dataset.apkSaleNav=mode;tab.innerHTML=source.innerHTML;tab.hidden=source.hidden;
+        tab.onclick=()=>void showDealerSales(mode);
+        nav.insertBefore(tab,$("apkAccountTab"));
+      }
+    }else nav.hidden=true;
     $("apkHomeTab").onclick=()=>{if(apkTab!=="home"){showWorkspace();window.scrollTo(0,0);animateApkView();}};
     $("apkInventoryTab").onclick=()=>{if(apkTab!=="inventory" || $("apkReportsTab").getAttribute("aria-busy")==="true")void showInventory();};
     $("apkReportsTab").onclick=()=>{if(apkTab!=="reports" || $("apkInventoryTab").getAttribute("aria-busy")==="true")void (showInventory("reports"));};
@@ -793,6 +807,8 @@
 
     $("apkInventoryTab").setAttribute("aria-current",tab==="inventory"?"page":"false");
     $("apkReportsTab").setAttribute("aria-current",tab==="reports"?"page":"false");
+    for(const button of $("apkBottomNav").querySelectorAll("[data-apk-sale-nav]"))button.setAttribute("aria-current",button.dataset.apkSaleNav===tab?"page":"false");
+    if(apkShell){const active=$("apkBottomNav").querySelector('[aria-current="page"]:not([hidden])');if(active)active.scrollIntoView({block:"nearest",inline:"nearest"}); }
   }
   function desktopNav(view) {
     for(const [tab,mode] of salesTabs){if(tab.dataset.saleNav){if(view===mode)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}}
