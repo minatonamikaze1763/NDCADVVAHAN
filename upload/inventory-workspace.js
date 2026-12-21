@@ -422,12 +422,26 @@
     }
     function appendSalePrintActions(actions,customerId){
       if(!customerId)return;
-      for(const [label,index] of [["Print sale docket",null],["Print receipts","all"]]){
-        const action=node("button",label,"inv-document-button inv-sale-print-action");
+      for(const [label,index] of [["Print sale docket",null],["Print receipts","all"],["Print DD","finance"]]){
+        const action=node("button",label,"inv-document-button inv-sale-print-action"+(index==="finance"?" inv-sale-dd-print":""));
         action.type="button";action.title=label;
+        if(index==="finance"){action.hidden=true;action.dataset.ddCustomerId=String(customerId);}
         action.onclick=()=>void printSaleDocument(customerId,index);
         actions.append(action);
       }
+    }
+    // One dealership-scoped batch lookup for each visible stock/history set; never expose unreceived DD.
+    async function refreshDDPrintActions(host){
+      const buttons=Array.from(host.querySelectorAll(".inv-sale-dd-print"));
+      const customerIds=[...new Set(buttons.map(button=>button.dataset.ddCustomerId).filter(Boolean))];
+      if(!customerIds.length)return;
+      try{
+        const result=await request("/api/upload-portal/sales/printable-disbursements",{
+          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customerIds})
+        });
+        const printable=new Set(result.customerIds||[]);
+        for(const button of buttons)if(button.isConnected)button.hidden=!printable.has(button.dataset.ddCustomerId);
+      }catch(error){console.warn("DD receipt availability unavailable:",error.message);}
     }
     function renderRows(tbody,data,currentPage){
         tbody.replaceChildren();
@@ -479,7 +493,7 @@
           let historyActions=docs.querySelector(".inv-document-actions");if(!historyActions){historyActions=node("div",null,"inv-document-actions");docs.append(historyActions);}historyActions.dataset.ndcForceMenu="";docs.classList.remove("inv-empty-field");const historyButton=node("button",null,"inv-document-button inv-history-button");setInventoryActionIcon(historyButton,"history");historyButton.type="button";historyButton.onclick=()=>showHistory(v.id);historyActions.append(historyButton);
           tr.append(docs);tbody.append(tr);
         }
-
+        void refreshDDPrintActions(tbody);
     }
 
     const branchLabel=id=>branches.find(b=>b.id===String(id))?.name||(id?"Unknown branch":"Not assigned");
@@ -552,7 +566,7 @@
           if(canReverseSale&&v.customer?.id&&!shortcuts.querySelector(".inv-reverse-sale")){
             const reverse=node("button",null,"inv-document-button inv-reverse-sale");setInventoryActionIcon(reverse,"reverse");reverse.type="button";reverse.onclick=()=>afterClose(()=>reverseSale(v));shortcuts.append(reverse);
           }
-          if(shortcuts.children.length){actionPanel.append(shortcuts);overview.append(actionPanel);}
+          if(shortcuts.children.length){actionPanel.append(shortcuts);overview.append(actionPanel);void refreshDDPrintActions(shortcuts);}
         }
         timeline.append(node("h3","Chronological event history"));
         const line=node("ol",null,"inv-history-list");
