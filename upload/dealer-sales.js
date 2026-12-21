@@ -646,7 +646,7 @@
             addTable("Top receipts",["Receipt No.","Customer ID","Customer","Ledger","Amount"],(stats.top||[]).map(r=>[r.receiptNumber,r.customerId,r.customer,r.ledger,money(r.debit)]));
           }
         }
-        for(const reportTable of results.querySelectorAll("table"))reportTable.dataset.exportName="NDC-Payment-Ledger";window.NdcTable?.refresh();
+        for(const reportTable of results.querySelectorAll("table")){reportTable.dataset.exportName="NDC-Payment-Ledger";if(reportType.value==="transactions"&&!search.value.trim())reportTable.ndcTotals={Debit:data.summary.debit,Credit:data.summary.credit};}window.NdcTable?.refresh();
         exportBtn.disabled=!data.total;
       }
       async function load(page=0,renew=false){
