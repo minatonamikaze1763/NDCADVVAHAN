@@ -596,13 +596,8 @@
         exportBtn.disabled=true;
         try{
           // Export every matching row, not just the visible page.
-          const all=last.rows,count=last.total,pageSize=last.pageSize||50;
+          const all=last.rows,count=last.total;
           if(count>50000)throw Error("Report exceeds the safe export limit of 50,000 rows. Narrow the date range.");
-          for(let page=0;false&&page*pageSize<count;page++){
-            const next=await api("/payment-ledger-report?"+new URLSearchParams({...params(),page}));
-            if(seq!==sequence||filterState()!==last.key)throw Error("Report filters changed. Generate again before exporting.");
-            all.push(...next.rows);
-          }
           if(filterState()!==last.key)throw Error("Generate again after changing filters.");downloadCsv(all);
         }catch(e){message.textContent="Export unavailable: "+e.message;}
         finally{exportBtn.disabled=!last||!last.total;}
@@ -627,7 +622,7 @@
             const rows=data.rows.filter(r=>r.ledgerId===l.id);
             const wrapper=table(["Date","Receipt No.","Customer","Customer ID","Mode","External reference","Branch","Received by","Debit","Credit","Balance"],rows.map(r=>[r.date,r.receiptNumber||"—",r.customer,r.customerId,r.mode,r.reference||"—",r.branch,r.receivedBy,money(r.debit),money(r.credit),money(r.balance)]));
             const t=wrapper.matches("table")?wrapper:wrapper.querySelector("table");
-            if(t){t.dataset.exportName="NDC-"+l.name;t.ndcClosingBalance=true;}
+            if(t){t.dataset.exportName="NDC-"+l.name;t.ndcClosingBalance=l.closing;}
             section.append(wrapper);if(!rows.length)section.append(el("p","No matching transactions."));results.append(section);
           }
         }
@@ -636,11 +631,6 @@
           const stats=data.analytics||{},ledgers=data.ledgers||[];
           const balances=()=>addTable("Ledger balance report",["Ledger","Opening","Receipts","Payments","Closing","Transactions"],ledgers.map(l=>[l.name,money(l.opening),money(l.debit),money(l.credit),money(l.closing),String(l.count)]));
           if(reportType.value==="balances")balances();
-          if(false){
-            balances();
-            addTable("Arithmetic verification",["Ledger","Expected closing","Recorded closing","Difference","Status"],ledgers.map(l=>{const expected=l.opening+l.debit-l.credit;return [l.name,money(expected),money(l.closing),money(l.closing-expected),expected===l.closing?"Balanced":"Review"];}));
-            results.append(el("p","Internal arithmetic only; not bank reconciliation."));
-          }
           {
             const chart=(title,items,keys)=>{const section=el("section",null,"sale-filter-panel");section.append(el("h3",title));const max=Math.max(1,...items.flatMap(x=>keys.map(k=>Math.abs(x[k]||0))));for(const item of items){const line=el("div",null,"sale-ledger-chart-row");line.append(el("strong",item.name));for(const k of keys){const label=el("span",k+": "+money(item[k]||0));const bar=el("div",null,"sale-ledger-chart-track"),fill=el("div");fill.style.width=(Math.abs(item[k]||0)/max*100)+"%";fill.style.background=k==="credit"?"var(--muted)":"var(--gold2)";bar.append(fill);line.append(label,bar);}section.append(line);}results.append(section);};
             const groups=(title,items)=>addTable(title,["Group","Receipts","Payments","Transactions"],items.map(x=>[x.name,money(x.debit),money(x.credit),String(x.count)]));
