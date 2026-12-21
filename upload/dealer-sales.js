@@ -189,7 +189,8 @@
   function create({request,profile,onNewCustomer,onEditCustomer,validatePreview=()=>{}}){
     const api=(path,method="GET",body)=>request(base+path,{method,cache:"no-store",...(body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
     const root=el("section",null,"sale-workspace");root.hidden=true;$("appView").append(root);
-    let prices=[],dealer={},active="",quoteForDraft=null,sequence=0;
+    let prices=[],dealer={},active="",quoteForDraft=null,sequence=0,vehicleSyncPromise=null;
+    const syncVehicleMasters=()=>vehicleSyncPromise||(vehicleSyncPromise=api("/sync-vehicle-masters","POST",{}).catch(error=>{vehicleSyncPromise=null;throw error;}));
     const load=async()=>{const data=await api("/prices");prices=data.prices;dealer=data.dealer;};
     function listPicker(host,{master=null,initialMode="Cash",financier="",quotation=null,lockModel=false,initialSelected=null,onChange=()=>{}}={}){
       const model=select([["","Choose model / variant"],...prices.map(m=>[m._id,m.model+(m.variant?" / "+m.variant:"")])]);
@@ -263,6 +264,7 @@
     const panelApi=(path,method="GET",body)=>request("/api/cloud/management/"+path,{method,cache:"no-store",...(body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
     const totalPrice=(m,mode="Finance")=>m.charges.filter(c=>includedCharge(c,null,mode)).reduce((n,c)=>n+c.amount,0);
     async function priceView(host){
+      await syncVehicleMasters();
       const {models}=await api("/models");
       const listing=el("div"),edit=el("div",null,"sale-editor sale-master-editor"),model=input(),variant=input(),rows=el("div",null,"sale-master-sections"),fields=[],total=el("div",null,"sale-master-totals");
       let editingMasterId=null;
@@ -283,6 +285,16 @@
       edit.append(el("h3","Configure pricing"),field("Select model / variant",picker),form);
       listing.append(el("h3","Current price masters"),table(["Model","Variant","Ex-showroom","Cash ORP","Finance ORP","Updated","Action"],prices.map(m=>[m.model,m.variant,money(m.charges.find(c=>c.id==="ex-showroom")?.amount),money(totalPrice(m,"Cash")),money(totalPrice(m)),dateText(m.updatedAt),button("Edit",()=>{choose(m);edit.scrollIntoView({block:"nearest"});})])));
       if(!prices.length)listing.append(el("p","No prices configured yet."));
+      const modelKey=v=>String(v||"").trim().toLowerCase().replace(/\s+/g," ");
+      const priced=new Set(prices.map(m=>JSON.stringify([modelKey(m.model),modelKey(m.variant)])));
+      const unpriced=models.filter(m=>m.variant&&!priced.has(JSON.stringify([modelKey(m.model),modelKey(m.variant)])));
+      if(unpriced.length){
+        const pending=el("section",null,"sale-master-pending");
+        pending.append(el("h3","Awaiting pricing · "+unpriced.length),
+          el("p","These models and variants are already in dealership stock or sales. Assign their prices before using them for new sale dockets."),
+          table(["Model","Variant","Status","Action"],unpriced.map(m=>[m.model,m.variant,"Awaiting pricing",button("Assign pricing",()=>{choose(m);edit.scrollIntoView({block:"nearest"});})])));
+        listing.prepend(pending);
+      }
       host.append(edit,listing);
     }
     function printPrices(rows,header,period,{current=false}={}){
@@ -419,6 +431,7 @@
             });
             host.replaceChildren(el("h3","Branches master"),form,table(["Branch","Status","Actions"],rows));return;
           }
+          if(kind==="vehicle")await syncVehicleMasters();
           const data=await api("/masters?page="+page);if(n!==ticket||seq!==sequence)return;
           host.replaceChildren();
           if(kind==="customers"){
