@@ -44,9 +44,22 @@
     }
     t.append(body);const wrap=el("div",null,"sale-table");wrap.append(t);return wrap;
   };
+  function openSalePrintPreview(){
+    if(!window.NdcDownload)return window.open("","_blank","width=900,height=920");
+    const dialog=document.createElement("dialog"),close=document.createElement("button"),frame=document.createElement("iframe");
+    dialog.style.cssText="width:96vw;max-width:900px;height:92dvh;padding:8px;background:#fff;color:#222;border:0;border-radius:8px";
+    close.textContent="Close preview";close.type="button";close.style.cssText="display:block;margin:0 0 8px auto";
+    frame.title="Sale document preview";frame.style.cssText="width:100%;height:calc(100% - 44px);border:0";
+    dialog.append(close,frame);document.body.append(dialog);dialog.showModal();
+    close.onclick=()=>dialog.close();dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+    return {document:frame.contentDocument,focus(){},close(){dialog.close();},get closed(){return !dialog.open;},print(){
+      if(typeof window.NdcDownload.printSaleHtml!=="function"){alert("Update NDC Cloud to the latest APK to print sale documents.");return;}
+      window.NdcDownload.printSaleHtml("<!doctype html>"+frame.contentDocument.documentElement.outerHTML,frame.contentDocument.title);
+    }};
+  }
   function print(record,payment,{popup=null,preview=false,focus=true,canPrint=true}={}){
     if(payment&&!/^REC\d{7,}$/.test(payment.receiptNumber||""))throw Error("Receipt number is not assigned yet. Refresh the sales list and retry.");
-    const p=record.pricing||{},c=record.customer||{},d=record.dealer||{},w=popup||window.open("","_blank","width=900,height=920");
+    const p=record.pricing||{},c=record.customer||{},d=record.dealer||{},w=popup||openSalePrintPreview();
     if(!w)throw Error("Allow popups for print preview.");
     const doc=w.document;doc.title=preview?"PREVIEW ONLY — Sale docket":payment?"Payment receipt":record.customerId?"Customer sale docket":"Quotation";
     doc.body.replaceChildren();doc.getElementById("ndcDocketPrintStyle")?.remove();
@@ -658,7 +671,7 @@
     if(document.body.classList.contains("ndc-deny-printDocuments"))throw Error("Printing documents is not permitted.");
     const id=String(customerId||"");
     if(!/^[a-f\d]{24}$/i.test(id))throw Error("Customer record is unavailable.");
-    const popup=window.open("","_blank","width=900,height=920");
+    const popup=openSalePrintPreview();
     if(!popup)throw Error("Allow popups for print preview.");
     try{
       popup.document.body.textContent="Preparing saved sale documents…";
