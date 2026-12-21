@@ -553,19 +553,110 @@
       for(const d of rows){const r=t.insertRow();for(const value of [d.customerCode,d.customer.customerName,d.pricing.model,dateText(d.closedAt),money(d.pricing.orp??d.pricing.net),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),d.closedBy])r.insertCell().textContent=value||"";}
       doc.body.append(t);add("button","Print / Save as PDF").onclick=()=>w.print();w.focus();
     }
+    // Read-only NDC ledger reports follow VaultSphere's filter/generate/export workflow,
+    // but use only NDC sales receipt records through the authenticated sales API.
+    function paymentLedgerReports(host,seq){
+      host.replaceChildren();
+      const pane=el("section",null,"sale-ledger-report"),filterBox=el("div",null,"sale-filter-panel");
+      const heading=el("div",null,"sale-ledger-heading");
+      heading.append(el("h2","Payment ledger reports"),el("p","Review receipts recorded against payment ledgers in NDC Masters. Approved finance DD is not counted until actually received."));
+      const ledger=select([["all","All payment ledgers"]]),preset=select([["all","All dates"],["today","Today"],["month","This month"],["year","This financial year"],["custom","Custom range"]]);
+      const from=input("date"),to=input("date"),search=input("search");
+      search.placeholder="Search receipt, customer, reference, branch or ledger";search.setAttribute("aria-label","Search payment ledger receipts");
+      const controls=el("div",null,"sale-ledger-controls"),metrics=el("div",null,"sale-totals sale-docket-totals"),results=el("div",null,"sale-results"),pager=el("div",null,"sale-actions sale-pager"),message=el("p",null,"sale-ledger-note");
+      const generate=button("Generate report",()=>load(0,true)),refresh=button("Refresh",()=>load(0,true)),exportBtn=button("Export CSV",()=>exportCsv());
+      generate.classList.replace("secondary","primary");exportBtn.disabled=true;
+      controls.append(field("Payment ledger",ledger),field("Date range",preset),field("From",from),field("To",to),field("Search",search));
+      const actions=el("div",null,"sale-actions sale-ledger-actions");actions.append(generate,refresh,exportBtn);
+      filterBox.append(controls,actions);pane.append(heading,filterBox,metrics,message,results,pager);host.append(pane);
+      let latest=0,last=null,currentPage=0,loading=false;
+      function localDate(date){const d=new Date(date.getTime()+330*60000);return d.toISOString().slice(0,10);}
+      function applyPreset(){
+        const now=new Date(),today=localDate(now);
+        if(preset.value==="all"){from.value=to.value="";return;}
+        to.value=today;
+        if(preset.value==="today")from.value=today;
+        else if(preset.value==="month")from.value=today.slice(0,7)+"-01";
+        else if(preset.value==="year"){const fyYear=Number(today.slice(5,7))>=4?Number(today.slice(0,4)):Number(today.slice(0,4))-1;from.value=fyYear+"-04-01";}
+      }
+      preset.onchange=()=>{if(preset.value!=="custom")applyPreset();};
+      for(const date of [from,to])date.onchange=()=>{preset.value="custom";};
+      function csvQuote(value){return '"'+String(value??"").replace(/^[=+\-@\t\r]/,"'    async function docketList(mode,seq){").replaceAll('"','""')+'"';}
+      function downloadCsv(rows){
+        const cols=["Sl.No","Date","Ledger","Receipt No.","Customer","Customer ID","Mode","Reference","Branch","Received by","Debit (INR)","Credit (INR)","Running balance (INR)"];
+        const records=rows.map((r,i)=>[i+1,r.date,r.ledger,r.receiptNumber,r.customer,r.customerId,r.mode,r.reference,r.branch,r.receivedBy,(r.debit/100).toFixed(2),(r.credit/100).toFixed(2),(r.balance/100).toFixed(2)]);
+        const total=last?.summary||{};
+        const csv=[cols,...records,[],["Opening balance (INR)",(total.opening/100).toFixed(2)],["Total receipts (INR)",(total.debit/100).toFixed(2)],["Total payments (INR)",(total.credit/100).toFixed(2)],["Closing balance (INR)",(total.closing/100).toFixed(2)]].map(r=>r.map(csvQuote).join(",")).join("\r\n");
+        const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+        const a=document.createElement("a");a.href=url;a.download="NDC-Payment-Ledger-"+(from.value||"all")+"-"+(to.value||"dates")+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      }
+      async function exportCsv(){
+        if(!last||loading)return;
+        exportBtn.disabled=true;
+        try{
+          // Export every matching row, not just the visible page.
+          const all=[],count=last.total,pageSize=last.pageSize||50;
+          if(count>50000)throw Error("Report exceeds the safe export limit of 50,000 rows. Narrow the date range.");
+          for(let page=0;page*pageSize<count;page++){
+            const next=await api("/payment-ledger-report?"+new URLSearchParams({...params(),page}));
+            if(seq!==sequence||filterState()!==last.key)throw Error("Report filters changed. Generate again before exporting.");
+            all.push(...next.rows);
+          }
+          downloadCsv(all);
+        }catch(e){message.textContent="Export unavailable: "+e.message;}
+        finally{exportBtn.disabled=!last||!last.total;}
+      }
+      const params=()=>({ledgerId:ledger.value,from:from.value,to:to.value,q:search.value.trim()});
+      const filterState=()=>JSON.stringify(params());
+      function draw(data){
+        last={...data,key:filterState()};currentPage=data.page;
+        metrics.replaceChildren();
+        for(const [label,n] of [["Opening balance",data.summary.opening],["Total receipts",data.summary.debit],["Total payments",data.summary.credit],["Closing balance",data.summary.closing]]){
+          const cell=el("div");cell.dataset.metric=label.toLowerCase().replace(/ /g,"-");cell.append(el("span",label),el("strong",money(n)));metrics.append(cell);
+        }
+        message.textContent=data.total+" matching receipts · "+data.summary.count+" recorded transactions. Ledger balances reflect the selected period and account.";
+        results.replaceChildren(table(["Date","Payment ledger","Receipt No.","Customer","Customer ID","Mode","Reference","Branch","Received by","Debit","Credit","Balance"],data.rows.map(r=>[r.date,r.ledger,r.receiptNumber||"—",r.customer,r.customerId,r.mode,r.reference||"—",r.branch,r.receivedBy,money(r.debit),money(r.credit),money(r.balance)])));
+        if(!data.rows.length)results.append(el("p","No recorded payments match these filters."));
+        pager.replaceChildren();
+        const prev=button("Previous",()=>load(currentPage-1)),next=button("Next",()=>load(currentPage+1));prev.disabled=currentPage===0;next.disabled=(currentPage+1)*data.pageSize>=data.total;
+        pager.append(prev,el("span","Page "+(currentPage+1)+" · "+data.total+" transactions"),next);
+        exportBtn.disabled=!data.total;
+      }
+      async function load(page=0,renew=false){
+        const ticket=++latest;loading=true;generate.disabled=refresh.disabled=exportBtn.disabled=true;
+        results.replaceChildren(el("p","Generating payment ledger report…"));pager.replaceChildren();message.textContent="";
+        try{
+          const data=await api("/payment-ledger-report?"+new URLSearchParams({...params(),page}));
+          if(seq!==sequence||ticket!==latest)return;
+          if(renew||ledger.options.length===1){
+            const chosen=ledger.value;
+            ledger.replaceChildren(new Option("All payment ledgers","all"),...data.ledgers.filter(l=>l.id!=="unassigned").map(l=>new Option(l.name+(l.active?"":" (inactive)"),l.id)),new Option("Unassigned / default accounts","unassigned"));
+            if([...ledger.options].some(o=>o.value===chosen))ledger.value=chosen;
+          }
+          draw(data);
+        }catch(e){
+          if(seq!==sequence||ticket!==latest)return;
+          last=null;metrics.replaceChildren();pager.replaceChildren();results.replaceChildren();message.textContent="Report unavailable: "+e.message;
+          results.append(button("Retry",()=>load(page,true)));
+        }finally{if(ticket===latest){loading=false;generate.disabled=refresh.disabled=false;exportBtn.disabled=!last||!last.total;}}
+      }
+      applyPreset();void load(0,true);
+    }
     async function docketList(mode,seq){
       const rs=roles(profile()),accountsView=mode==="accounts";
-      const filter=select(accountsView?[["pending","Pending settlement"],["disbursements","Finance Disbursement Pendings"],["sold","Completed dockets"]]:[["","All dockets"],["pending","Pending settlement"],["sold","Sold"]]);
+      const filter=select(accountsView?[["pending","Pending settlement"],["disbursements","Finance Disbursement Pendings"],["report","Reports"],["sold","Completed dockets"]]:[["","All dockets"],["pending","Pending settlement"],["sold","Sold"]]);
       filter.value=accountsView?"pending":"";
       const search=input("search"),from=input("date"),to=input("date"),host=el("div",null,"sale-results"),bar=el("div",null,"sale-actions sale-toolbar"),sections=el("div",null,"sale-actions sale-section-tabs"),dateFields=el("div",null,"sale-actions sale-date-fields");
       search.placeholder="CX ID, customer, phone or model";search.setAttribute("aria-label","Search dockets");
       let latest=0;
       function renderSections(){
-        sections.replaceChildren(...(accountsView?[["pending","Pending settlement"],["disbursements","Finance Disbursement Pendings"],["sold","Completed reports"]]:[["","All dockets"],["pending","Pending dockets"],["sold","Sold dockets"]]).map(([value,label])=>selectedButton(label,filter.value===value,async()=>{filter.value=value;renderSections();await loadRows(0);})));
-        dateFields.hidden=accountsView&&filter.value!=="sold";
+        sections.replaceChildren(...(accountsView?[["pending","Pending settlement"],["disbursements","Finance Disbursement Pendings"],["report","Reports"],["sold","Completed reports"]]:[["","All dockets"],["pending","Pending dockets"],["sold","Sold dockets"]]).map(([value,label])=>selectedButton(label,filter.value===value,async()=>{filter.value=value;renderSections();await loadRows(0);})));
+        dateFields.hidden=accountsView&&filter.value!=="sold";bar.hidden=accountsView&&filter.value==="report";
       }
       async function loadRows(p=0,recover=false){
-        const requestId=++latest;host.replaceChildren(el("p","Loading dockets…"));
+        const requestId=++latest;
+        if(accountsView&&filter.value==="report"){host.replaceChildren();paymentLedgerReports(host,seq);return;}
+        host.replaceChildren(el("p","Loading dockets…"));
         try{
           const completed=accountsView&&filter.value==="sold",financeQueue=accountsView&&filter.value==="disbursements";
           const data=await api(financeQueue?"/disbursements?"+new URLSearchParams({page:p,q:search.value}):"/dockets?"+new URLSearchParams({page:p,status:filter.value,q:search.value,from:dateFields.hidden?"":from.value,to:dateFields.hidden?"":to.value,recover:recover?"1":"0"}));
