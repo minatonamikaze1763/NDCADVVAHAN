@@ -651,7 +651,7 @@
       if(!canCreateGrn)return;
       const rows=$("invTransferRows");rows.replaceChildren();$("invTransferStatus").textContent=transferCache?"Filtering cached transfers…":"Loading transfer history…";
       const seq=++transferRequest,period=$("invTransferPeriod").value,from=$("invTransferDateFrom").value,to=$("invTransferDateTo").value;
-      if((from&&to&&from>to)||(period!=="all"&&!from&&!to)){$("invTransferStatus").textContent="Select a valid date range.";return;}
+      if(period!=="all"&&(!from||!to||from>to)){$("invTransferStatus").textContent="Select a valid date range.";return;}
       try{
         const cache=await getTransferCache(force);
         if(seq!==transferRequest||root.hidden||root.dataset.mode!=="inventory")return;
