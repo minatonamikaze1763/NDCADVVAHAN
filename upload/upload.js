@@ -429,8 +429,8 @@
   let businessAccounts=null;
   let accountantLandingRequested=false;
   const accountRole=p=>String(p?.profession||"").trim().toLowerCase().replace(/\s+/g," ");
-  const accountingRoles=new Set(["accountant","accounts manager","general manager","gm","managing director","md"]);
-  const accountantOnly=p=>!!p?.isSubUser&&["accountant","accounts manager"].includes(accountRole(p));
+  const accountingRoles=new Set(["accountant","accounts manager","cashier","general manager","gm","managing director","md"]);
+  const accountantOnly=p=>!!p?.isSubUser&&["accountant","accounts manager","cashier"].includes(accountRole(p));
   const canAccessAccounting=p=>!!p&&(!p.isSubUser||accountingRoles.has(accountRole(p)));
   const salesTabs=[];
   // Count only interaction minutes, not elapsed time since sign-in; do not collect input content.
