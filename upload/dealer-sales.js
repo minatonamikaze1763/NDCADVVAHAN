@@ -561,15 +561,15 @@
       const heading=el("div",null,"sale-ledger-heading");
       heading.append(el("h2","Payment ledger reports"),el("p","Review receipts recorded against payment ledgers in NDC Masters. Approved finance DD is not counted until actually received."));
       const ledger=select([["all","All payment ledgers"]]),preset=select([["all","All dates"],["today","Today"],["month","This month"],["year","This financial year"],["custom","Custom range"]]);
-      const reportType=select([["transactions","Transactions / ID search"],["balances","Combined ledger balances"],["analytics","Basic & advanced analytics"],["audit","Ledger arithmetic audit"]]);
+      const reportType=select([["transactions","Ledger-wise Report"],["balances","Ledger Balance Report"]]);
       const from=input("date"),to=input("date"),search=input("search");
       search.placeholder="Search REC, CX, transaction ID or description";search.setAttribute("aria-label","Search payment ledger receipts");
       const controls=el("div",null,"sale-ledger-controls"),metrics=el("div",null,"sale-totals sale-docket-totals"),results=el("div",null,"sale-results"),pager=el("div",null,"sale-actions sale-pager"),message=el("p",null,"sale-ledger-note");
       const generate=button("Generate report",()=>load(0,true)),refresh=button("Refresh",()=>load(0,true)),exportBtn=button("Export full report CSV",()=>exportCsv());
       generate.classList.replace("secondary","primary");exportBtn.disabled=true;
-      controls.append(field("Report type",reportType),field("Payment ledger",ledger),field("Date range",preset),field("From",from),field("To",to),field("Search",search));
+      controls.append(field("Report type",reportType),field("Payment ledger",ledger),field("Date range",preset),field("From",from),field("To",to));
       const actions=el("div",null,"sale-actions sale-ledger-actions");actions.append(generate,refresh,exportBtn);
-      filterBox.append(controls,actions);results.dataset.ndcDateFilters="off";pane.append(heading,filterBox,metrics,message,results);host.append(pane);
+      const searchPanel=el("div",null,"sale-filter-panel");searchPanel.append(el("h3","Transaction search"),field("Receipt, customer, transaction ID or description",search),button("Search transactions",()=>load(0,true)));filterBox.append(controls,actions);results.dataset.ndcDateFilters="off";pane.append(heading,searchPanel,filterBox,metrics,message,results);host.append(pane);
       let latest=0,last=null,currentPage=0,loading=false;
       function localDate(date){const d=new Date(date.getTime()+330*60000);return d.toISOString().slice(0,10);}
       function applyPreset(){
@@ -596,14 +596,14 @@
         exportBtn.disabled=true;
         try{
           // Export every matching row, not just the visible page.
-          const all=[],count=last.total,pageSize=last.pageSize||50;
+          const all=last.rows,count=last.total,pageSize=last.pageSize||50;
           if(count>50000)throw Error("Report exceeds the safe export limit of 50,000 rows. Narrow the date range.");
-          for(let page=0;page*pageSize<count;page++){
+          for(let page=0;false&&page*pageSize<count;page++){
             const next=await api("/payment-ledger-report?"+new URLSearchParams({...params(),page}));
             if(seq!==sequence||filterState()!==last.key)throw Error("Report filters changed. Generate again before exporting.");
             all.push(...next.rows);
           }
-          downloadCsv(all);
+          if(filterState()!==last.key)throw Error("Generate again after changing filters.");downloadCsv(all);
         }catch(e){message.textContent="Export unavailable: "+e.message;}
         finally{exportBtn.disabled=!last||!last.total;}
       }
@@ -617,25 +617,31 @@
           const cell=el("div");cell.dataset.metric=label.toLowerCase().replace(/ /g,"-");cell.append(el("span",label),el("strong",money(n)));metrics.append(cell);
         }
         message.textContent=data.total+" matching receipts · "+data.summary.count+" recorded transactions. Search filters transaction rows only; balances and insights cover the full selected period.";
-        results.replaceChildren(table(["Date","Payment ledger","Receipt No.","Customer","Customer ID","Mode","Reference","Branch","Received by","Debit","Credit","Balance"],data.rows.map(r=>[r.date,r.ledger,r.receiptNumber||"—",r.customer,r.customerId,r.mode,r.reference||"—",r.branch,r.receivedBy,money(r.debit),money(r.credit),money(r.balance)])));
-        if(!data.rows.length)results.append(el("p","No recorded payments match these filters."));
-        pager.replaceChildren();
-        const prev=button("Previous",()=>load(currentPage-1)),next=button("Next",()=>load(currentPage+1));prev.disabled=currentPage===0;next.disabled=(currentPage+1)*data.pageSize>=data.total;
-        pager.append(prev,el("span","Page "+(currentPage+1)+" · "+data.total+" transactions"),next);
-        results.dataset.ndcRowOffset=String(reportType.value==="transactions"?currentPage*data.pageSize:0);
-        results.append(pager);
-        if(reportType.value!=="transactions"){
-          results.replaceChildren();
+        results.replaceChildren();
+        if(reportType.value==="transactions"){
+          for(const l of data.ledgers){
+            const section=el("section",null,"sale-filter-panel"),summary=el("div",null,"sale-totals sale-docket-totals");
+            section.append(el("h3",l.name),el("p","Report period: "+(from.value||"All dates")+" — "+(to.value||"Present")));
+            for(const [label,n] of [["Opening balance",l.opening],["Debit",l.debit],["Credit",l.credit],["Closing balance",l.closing]]){const c=el("div");c.append(el("span",label),el("strong",money(n)));summary.append(c);}
+            section.append(summary);
+            const rows=data.rows.filter(r=>r.ledgerId===l.id);
+            const wrapper=table(["Date","Receipt No.","Customer","Customer ID","Mode","External reference","Branch","Received by","Debit","Credit","Balance"],rows.map(r=>[r.date,r.receiptNumber||"—",r.customer,r.customerId,r.mode,r.reference||"—",r.branch,r.receivedBy,money(r.debit),money(r.credit),money(r.balance)]));
+            const t=wrapper.matches("table")?wrapper:wrapper.querySelector("table");
+            if(t){t.dataset.exportName="NDC-"+l.name;t.ndcClosingBalance=true;}
+            section.append(wrapper);if(!rows.length)section.append(el("p","No matching transactions."));results.append(section);
+          }
+        }
+        {
           const addTable=(title,headers,rows)=>{results.append(el("h3",title),table(headers,rows));};
           const stats=data.analytics||{},ledgers=data.ledgers||[];
           const balances=()=>addTable("Ledger balance report",["Ledger","Opening","Receipts","Payments","Closing","Transactions"],ledgers.map(l=>[l.name,money(l.opening),money(l.debit),money(l.credit),money(l.closing),String(l.count)]));
           if(reportType.value==="balances")balances();
-          if(reportType.value==="audit"){
+          if(false){
             balances();
             addTable("Arithmetic verification",["Ledger","Expected closing","Recorded closing","Difference","Status"],ledgers.map(l=>{const expected=l.opening+l.debit-l.credit;return [l.name,money(expected),money(l.closing),money(l.closing-expected),expected===l.closing?"Balanced":"Review"];}));
             results.append(el("p","Internal arithmetic only; not bank reconciliation."));
           }
-          if(reportType.value==="analytics"){
+          {
             const chart=(title,items,keys)=>{const section=el("section",null,"sale-filter-panel");section.append(el("h3",title));const max=Math.max(1,...items.flatMap(x=>keys.map(k=>Math.abs(x[k]||0))));for(const item of items){const line=el("div",null,"sale-ledger-chart-row");line.append(el("strong",item.name));for(const k of keys){const label=el("span",k+": "+money(item[k]||0));const bar=el("div",null,"sale-ledger-chart-track"),fill=el("div");fill.style.width=(Math.abs(item[k]||0)/max*100)+"%";fill.style.background=k==="credit"?"var(--muted)":"var(--gold2)";bar.append(fill);line.append(label,bar);}section.append(line);}results.append(section);};
             const groups=(title,items)=>addTable(title,["Group","Receipts","Payments","Transactions"],items.map(x=>[x.name,money(x.debit),money(x.credit),String(x.count)]));
             const daily=stats.daily||[],monthly=stats.monthly||[];
@@ -646,7 +652,7 @@
             addTable("Top receipts",["Receipt No.","Customer ID","Customer","Ledger","Amount"],(stats.top||[]).map(r=>[r.receiptNumber,r.customerId,r.customer,r.ledger,money(r.debit)]));
           }
         }
-        for(const reportTable of results.querySelectorAll("table")){reportTable.dataset.exportName="NDC-Payment-Ledger";if(reportType.value==="transactions"&&!search.value.trim())reportTable.ndcTotals={Debit:data.summary.debit,Credit:data.summary.credit};}window.NdcTable?.refresh();
+        for(const reportTable of results.querySelectorAll("table")){reportTable.dataset.exportName="NDC-Payment-Ledger";}window.NdcTable?.refresh();
         exportBtn.disabled=!data.total;
       }
       async function load(page=0,renew=false){
@@ -660,6 +666,8 @@
             ledger.replaceChildren(new Option("All payment ledgers","all"),...data.ledgers.filter(l=>l.id!=="unassigned").map(l=>new Option(l.name+(l.active?"":" (inactive)"),l.id)),new Option("Unassigned / default accounts","unassigned"));
             if([...ledger.options].some(o=>o.value===chosen))ledger.value=chosen;
           }
+          if(data.total>50000)throw Error("Select a shorter reporting period (maximum 50,000 transactions).");
+          for(let p=1;p*data.pageSize<data.total;p++){const next=await api("/payment-ledger-report?"+new URLSearchParams({...params(),page:p}));if(seq!==sequence||ticket!==latest)return;data.rows.push(...next.rows);}
           draw(data);
         }catch(e){
           if(seq!==sequence||ticket!==latest)return;
