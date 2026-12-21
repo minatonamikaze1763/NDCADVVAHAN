@@ -560,7 +560,7 @@
       const pane=el("section",null,"sale-ledger-report"),filterBox=el("div",null,"sale-filter-panel");
       const heading=el("div",null,"sale-ledger-heading");
       heading.append(el("h2","Payment ledger reports"),el("p","Review receipts recorded against payment ledgers in NDC Masters. Approved finance DD is not counted until actually received."));
-      const ledger=select([["all","All payment ledgers"]]),preset=select([["all","All dates"],["today","Today"],["month","This month"],["year","This financial year"],["custom","Custom range"]]);
+      const ledger=select([["all","All ledgers"],["custom","Custom selection"]]),preset=select([["all","All dates"],["today","Today"],["month","This month"],["year","This financial year"],["custom","Custom range"]]);
       const reportType=select([["transactions","Ledger-wise Report"],["balances","Ledger Balance Report"]]);
       const from=input("date"),to=input("date"),search=input("search");
       search.placeholder="Search REC, CX, transaction ID or description";search.setAttribute("aria-label","Search payment ledger receipts");
@@ -568,8 +568,14 @@
       const generate=button("Generate report",()=>load(0,true)),refresh=button("Refresh",()=>load(0,true)),exportBtn=button("Export full report CSV",()=>exportCsv());
       generate.classList.replace("secondary","primary");exportBtn.disabled=true;
       controls.append(field("Report type",reportType),field("Payment ledger",ledger),field("Date range",preset),field("From",from),field("To",to));
-      const actions=el("div",null,"sale-actions sale-ledger-actions");actions.append(generate,refresh,exportBtn);
-      const searchPanel=el("div",null,"sale-filter-panel");searchPanel.append(el("h3","Transaction search"),field("Receipt, customer, transaction ID or description",search),button("Search transactions",()=>load(0,true)));filterBox.append(controls,actions);results.dataset.ndcDateFilters="off";pane.append(heading,searchPanel,filterBox,metrics,message,results);host.append(pane);
+      const actions=el("div",null,"sale-actions sale-ledger-actions");const excel=button("Export all (Excel)",()=>bulk("xlsx")),zip=button("Export all CSVs (ZIP)",()=>bulk("zip"));
+      excel.disabled=zip.disabled=true;actions.append(generate,refresh,exportBtn,excel,zip);
+      const picker=el("div",null,"sale-filter-panel"),choices=el("div",null,"sale-ledger-controls"),count=el("span");
+      let available=[],chosen=new Set();
+      function renderChoices(){choices.replaceChildren();for(const l of available){const c=input("checkbox");c.checked=chosen.has(l.id);c.onchange=()=>{if(c.checked)chosen.add(l.id);else chosen.delete(l.id);count.textContent=chosen.size+" selected";};const label=el("label");label.append(c,document.createTextNode(l.name+(l.active?"":" (inactive)")));choices.append(label);}count.textContent=chosen.size+" selected";picker.hidden=ledger.value!=="custom";}
+      picker.append(el("h3","Select ledgers"),button("Select all",()=>{chosen=new Set(available.map(l=>l.id));renderChoices();}),button("Clear all",()=>{chosen.clear();renderChoices();}),count,choices);
+      ledger.onchange=renderChoices;picker.hidden=true;
+      const searchPanel=el("div",null,"sale-filter-panel");searchPanel.append(el("h3","Transaction search"),field("Receipt, customer, transaction ID or description",search),button("Search transactions",()=>load(0,true)));filterBox.append(controls,picker,actions);results.dataset.ndcDateFilters="off";pane.append(heading,searchPanel,filterBox,metrics,message,results);host.append(pane);
       let latest=0,last=null,currentPage=0,loading=false;
       function localDate(date){const d=new Date(date.getTime()+330*60000);return d.toISOString().slice(0,10);}
       function applyPreset(){
@@ -602,9 +608,24 @@
         }catch(e){message.textContent="Export unavailable: "+e.message;}
         finally{exportBtn.disabled=!last||!last.total;}
       }
-      const params=()=>({ledgerId:ledger.value,from:from.value,to:to.value,q:search.value.trim()});
+      async function bulk(format){
+        if(!last||loading||last.key!==filterState()){message.textContent="Generate the report again before exporting.";return;}
+        const snapshot=last;excel.disabled=zip.disabled=true;
+        try{
+          const reports=snapshot.ledgers.map((l,i)=>({name:(i+1)+"-"+l.name.replace(/[\\/:*?\[\]<>|"]/g,"_"),rows:[["Ledger",l.name],["Opening balance",l.opening/100],["Debit",l.debit/100],["Credit",l.credit/100],["Closing balance",l.closing/100],[],["Date","Receipt No.","Customer","Customer ID","Mode","External reference","Branch","Received by","Debit","Credit","Balance"],...snapshot.rows.filter(r=>r.ledgerId===l.id).map(r=>[r.date,r.receiptNumber,r.customer,r.customerId,r.mode,r.reference,r.branch,r.receivedBy,r.debit/100,r.credit/100,r.balance/100]),["TOTAL","","","","","","","",l.debit/100,l.credit/100,l.closing/100]]}));
+          if(format==="xlsx"){
+            if(!window.XLSX)throw Error("Excel export library unavailable.");
+            const book=window.XLSX.utils.book_new();for(const r of reports)window.XLSX.utils.book_append_sheet(book,window.XLSX.utils.aoa_to_sheet(r.rows),r.name.slice(0,31));window.XLSX.writeFile(book,"NDC-ledger-reports.xlsx");
+          }else{
+            if(!window.JSZip)throw Error("ZIP export library unavailable.");
+            const archive=new window.JSZip();for(const r of reports)archive.file(r.name+".csv","\uFEFF"+r.rows.map(row=>row.map(v=>typeof v==="number"?String(v):csvQuote(v)).join(",")).join("\r\n"));
+            const url=URL.createObjectURL(await archive.generateAsync({type:"blob"}));const link=document.createElement("a");link.href=url;link.download="NDC-ledger-reports.zip";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+          }
+        }catch(e){message.textContent="Export unavailable: "+e.message;}finally{excel.disabled=zip.disabled=!last||loading;}
+      }
+      const params=()=>({ledgerId:"all",...(ledger.value==="custom"?{ledgerIds:[...chosen].sort().join(",")}:{}),from:from.value,to:to.value,q:search.value.trim()});
       const filterState=()=>JSON.stringify(params());
-      reportType.onchange=()=>{if(last)draw(last);};
+      reportType.onchange=()=>{if(last&&last.key===filterState())draw(last);};
       function draw(data){
         last={...data,key:filterState()};currentPage=data.page;
         metrics.replaceChildren();
@@ -643,22 +664,18 @@
           }
         }
         for(const reportTable of results.querySelectorAll("table")){reportTable.dataset.exportName="NDC-Payment-Ledger";}window.NdcTable?.refresh();
-        exportBtn.disabled=!data.total;
+        exportBtn.disabled=!data.total;excel.disabled=zip.disabled=!data.ledgers.length;
       }
       async function load(page=0,renew=false){
-        const ticket=++latest;loading=true;generate.disabled=refresh.disabled=exportBtn.disabled=true;
+        if(ledger.value==="custom"&&(!chosen.size||chosen.size>100)){message.textContent="Select between 1 and 100 ledgers.";return;}const request=params(),requestKey=filterState();const ticket=++latest;loading=true;excel.disabled=zip.disabled=true;generate.disabled=refresh.disabled=exportBtn.disabled=true;
         results.replaceChildren(el("p","Generating payment ledger report…"));pager.replaceChildren();message.textContent="";
         try{
-          const data=await api("/payment-ledger-report?"+new URLSearchParams({...params(),page}));
+          const data=await api("/payment-ledger-report?"+new URLSearchParams({...request,page}));
           if(seq!==sequence||ticket!==latest)return;
-          if(renew&&ledger.value==="all"||ledger.options.length===1){
-            const chosen=ledger.value;
-            ledger.replaceChildren(new Option("All payment ledgers","all"),...data.ledgers.filter(l=>l.id!=="unassigned").map(l=>new Option(l.name+(l.active?"":" (inactive)"),l.id)),new Option("Unassigned / default accounts","unassigned"));
-            if([...ledger.options].some(o=>o.value===chosen))ledger.value=chosen;
-          }
+          const first=!available.length;available=data.availableLedgers||data.ledgers;if(first)chosen=new Set(available.map(l=>l.id));renderChoices();
           if(data.total>50000)throw Error("Select a shorter reporting period (maximum 50,000 transactions).");
-          for(let p=1;p*data.pageSize<data.total;p++){const next=await api("/payment-ledger-report?"+new URLSearchParams({...params(),page:p}));if(seq!==sequence||ticket!==latest)return;data.rows.push(...next.rows);}
-          draw(data);
+          for(let p=1;p*data.pageSize<data.total;p++){const next=await api("/payment-ledger-report?"+new URLSearchParams({...request,page:p}));if(seq!==sequence||ticket!==latest)return;data.rows.push(...next.rows);}
+          if(requestKey!==filterState())throw Error("Filters changed. Generate the report again.");draw(data);
         }catch(e){
           if(seq!==sequence||ticket!==latest)return;
           last=null;metrics.replaceChildren();pager.replaceChildren();results.replaceChildren();message.textContent="Report unavailable: "+e.message;
