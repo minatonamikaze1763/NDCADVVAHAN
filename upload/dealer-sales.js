@@ -189,7 +189,7 @@
   function create({request,profile,onNewCustomer,onEditCustomer,validatePreview=()=>{}}){
     const api=(path,method="GET",body)=>request(base+path,{method,cache:"no-store",...(body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
     const root=el("section",null,"sale-workspace");root.hidden=true;$("appView").append(root);
-    let prices=[],dealer={},active="",quoteForDraft=null,sequence=0,vehicleSyncPromise=null;
+    let prices=[],dealer={},active="",quoteForDraft=null,sequence=0,vehicleSyncPromise=null,pendingPricingSelection=null;
     const syncVehicleMasters=()=>vehicleSyncPromise||(vehicleSyncPromise=api("/sync-vehicle-masters","POST",{}).catch(error=>{vehicleSyncPromise=null;throw error;}));
     const load=async()=>{const data=await api("/prices");prices=data.prices;dealer=data.dealer;};
     function listPicker(host,{master=null,initialMode="Cash",financier="",quotation=null,lockModel=false,initialSelected=null,onChange=()=>{}}={}){
@@ -296,6 +296,7 @@
         listing.prepend(pending);
       }
       host.append(edit,listing);
+      if(pendingPricingSelection){choose(pendingPricingSelection);pendingPricingSelection=null;}
     }
     function printPrices(rows,header,period,{current=false}={}){
       const w=window.open("","_blank","width=1000,height=850");if(!w)throw Error("Allow popups for print preview.");
@@ -316,15 +317,32 @@
       }
       details.append(list);return details;
     }
-    function currentPriceView(){
+    async function currentPriceView(seq){
+      let awaiting=[];
+      if(roles(profile()).manager){
+        await syncVehicleMasters();
+        const {models}=await api("/models");
+        if(seq!==sequence)return;
+        const normalize=v=>String(v||"").trim().toLowerCase().replace(/\s+/g," ");
+        const configured=new Set(prices.map(m=>JSON.stringify([normalize(m.model),normalize(m.variant)])));
+        awaiting=models.filter(m=>m.variant&&!configured.has(JSON.stringify([normalize(m.model),normalize(m.variant)])));
+      }
       const search=input("search"),bar=el("div",null,"sale-actions sale-toolbar"),host=el("div",null,"sale-results");
       search.placeholder="Search model or variant";search.setAttribute("aria-label","Search current price list");
       const results=()=>prices.filter(m=>[m.model,m.variant].some(v=>String(v||"").toLowerCase().includes(search.value.trim().toLowerCase())));
       function render(){
         const rows=results();
         const resultBar=el("div",null,"sale-result-count");resultBar.append(el("span",rows.length+" current price lists"));host.replaceChildren(resultBar);
-        if(!rows.length){host.append(el("p","No matching current price masters."));return;}
-        const printList=button("Print latest price list",()=>printPrices(results(),dealer,"Current as displayed",{current:true}));resultBar.append(printList);host.append(table(["Model","Variant","Ex-showroom","Charge breakdown","Cash ORP","Finance ORP","Action"],rows.map(m=>[m.model,m.variant,money(m.charges.find(c=>c.id==="ex-showroom")?.amount),priceChargeDetails(m),money(totalPrice(m,"Cash")),money(totalPrice(m)),button("Print",()=>printPrices([m],dealer,"Current as displayed",{current:true}))])));
+        if(!rows.length)host.append(el("p","No matching current price masters."));
+        else{
+          const printList=button("Print latest price list",()=>printPrices(results(),dealer,"Current as displayed",{current:true}));resultBar.append(printList);
+          host.append(table(["Model","Variant","Ex-showroom","Charge breakdown","Cash ORP","Finance ORP","Action"],rows.map(m=>[m.model,m.variant,money(m.charges.find(c=>c.id==="ex-showroom")?.amount),priceChargeDetails(m),money(totalPrice(m,"Cash")),money(totalPrice(m)),button("Print",()=>printPrices([m],dealer,"Current as displayed",{current:true}))])));
+        }
+        const waiting=awaiting.filter(m=>[m.model,m.variant].some(v=>String(v||"").toLowerCase().includes(search.value.trim().toLowerCase())));
+        if(waiting.length){
+          host.append(el("h3","Awaiting pricing · "+waiting.length),el("p","These stock and sales models have no saved price. Assign prices before using them on new dockets."),
+            table(["Model","Variant","Status","Action"],waiting.map(m=>[m.model,m.variant,"Awaiting pricing",button("Assign pricing",async()=>{pendingPricingSelection=m;await show("settings");})])));
+        }
       }
       bar.append(search,button("Search",render),button("Refresh",async()=>{await load();render();}));search.oninput=render;const filters=el("div",null,"sale-filter-panel");filters.append(bar);root.append(filters,host);render();
     }
@@ -631,7 +649,7 @@
         if(mode==="settings"||mode==="pricelist"||(mode==="quotations"&&rs.sales))await load();
         if(seq!==sequence)return;
         const title=({masters:"Masters",settings:"Dealership settings",pricelist:"Current price list",dashboard:"Management dashboard",accounts:"Accounts",quotations:"Quotations & enquiries",sales:"Sales"})[mode]||"Sales";if(root.classList.contains("sale-themed")){const heading=el("header",null,"sale-view-heading");heading.append(el("h1",title));root.replaceChildren(heading);}else root.replaceChildren(el("h2",title));
-        if(mode==="masters")await mastersView(seq);else if(mode==="settings")await settingsView(seq);else if(mode==="pricelist")currentPriceView();else if(mode==="dashboard")await dashboardView(seq);else if(mode==="quotations")await quotesView(seq);else await docketList(mode,seq);
+        if(mode==="masters")await mastersView(seq);else if(mode==="settings")await settingsView(seq);else if(mode==="pricelist")await currentPriceView(seq);else if(mode==="dashboard")await dashboardView(seq);else if(mode==="quotations")await quotesView(seq);else await docketList(mode,seq);
       }catch(e){if(seq===sequence)root.replaceChildren(el("p",e.message),button("Retry",()=>show(mode)));}
     }
     return {root,show,hide(){++sequence;root.hidden=true;},dispose(){++sequence;clearDraft();$("customerForm").removeEventListener("reset",clearDraft);$("customerForm").removeEventListener("input",schedulePreview);$("customerForm").removeEventListener("change",schedulePreview);$("customerDialog")?.removeEventListener("close",clearDraft);$("customerPurpose").removeEventListener("change",syncDraftDetails);syncDraftFields(null);draftHost.remove();root.remove();},prepareDraft,getDraft,clearDraft,previewDraft,matchesDraftVehicle,setDraftSelection:(ids,mode)=>draftPicker?.setSelection(ids,mode),refreshDraftAmounts:()=>draftPicker?.update(),hasDraft:()=>!!draftPicker,syncDraftDetails,roles:()=>roles(profile())};
