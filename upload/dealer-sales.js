@@ -593,7 +593,7 @@
         const cols=["Sl.No","Date","Ledger","Receipt No.","Customer","Customer ID","Mode","External reference","Branch","Received by","Debit (INR)","Credit (INR)","Running balance (INR)"];
         const records=rows.map((r,i)=>[i+1,r.date,r.ledger,r.receiptNumber,r.customer,r.customerId,r.mode,r.reference,r.branch,r.receivedBy,(r.debit/100).toFixed(2),(r.credit/100).toFixed(2),(r.balance/100).toFixed(2)]);
         const total=last?.summary||{};
-        const csv=[cols,...records,[],["Opening balance (INR)",(total.opening/100).toFixed(2)],["Total receipts (INR)",(total.debit/100).toFixed(2)],["Total payments (INR)",(total.credit/100).toFixed(2)],["Closing balance (INR)",(total.closing/100).toFixed(2)]].map(r=>r.map(csvQuote).join(",")).join("\r\n");
+        const csv=[cols,...records,[],["Opening balance (INR)",(total.opening/100).toFixed(2)],["Total receipts / credits (INR)",(total.credit/100).toFixed(2)],["Total payments / debits (INR)",(total.debit/100).toFixed(2)],["Closing balance (INR)",(total.closing/100).toFixed(2)]].map(r=>r.map(csvQuote).join(",")).join("\r\n");
         const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
         const a=document.createElement("a");a.href=url;a.download="NDC-Payment-Ledger-"+(from.value||"all")+"-"+(to.value||"dates")+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
       }
@@ -629,7 +629,7 @@
       function draw(data){
         last={...data,key:filterState()};currentPage=data.page;
         metrics.replaceChildren();
-        for(const [label,n] of [["Opening balance",data.summary.opening],["Total receipts",data.summary.debit],["Total payments",data.summary.credit],["Closing balance",data.summary.closing]]){
+        for(const [label,n] of [["Opening balance",data.summary.opening],["Total receipts / credit",data.summary.credit],["Total payouts / debit",data.summary.debit],["Closing balance",data.summary.closing]]){
           const cell=el("div");cell.dataset.metric=label.toLowerCase().replace(/ /g,"-");cell.append(el("span",label),el("strong",money(n)));metrics.append(cell);
         }
         message.textContent=data.total+" matching receipts · "+data.summary.count+" recorded transactions. Search filters transaction rows only; balances and insights cover the full selected period.";
@@ -650,17 +650,17 @@
         {
           const addTable=(title,headers,rows)=>{results.append(el("h3",title),table(headers,rows));};
           const stats=data.analytics||{},ledgers=data.ledgers||[];
-          const balances=()=>addTable("Ledger balance report",["Ledger","Opening","Receipts","Payments","Closing","Transactions"],ledgers.map(l=>[l.name,money(l.opening),money(l.debit),money(l.credit),money(l.closing),String(l.count)]));
+          const balances=()=>addTable("Ledger balance report",["Ledger","Opening","Receipts / Credit","Payouts / Debit","Closing","Transactions"],ledgers.map(l=>[l.name,money(l.opening),money(l.credit),money(l.debit),money(l.closing),String(l.count)]));
           if(reportType.value==="balances")balances();
           {
-            const chart=(title,items,keys)=>{const section=el("section",null,"sale-filter-panel");section.append(el("h3",title));const max=Math.max(1,...items.flatMap(x=>keys.map(k=>Math.abs(x[k]||0))));for(const item of items){const line=el("div",null,"sale-ledger-chart-row");line.append(el("strong",item.name));for(const k of keys){const label=el("span",k+": "+money(item[k]||0));const bar=el("div",null,"sale-ledger-chart-track"),fill=el("div");fill.style.width=(Math.abs(item[k]||0)/max*100)+"%";fill.style.background=k==="credit"?"var(--muted)":"var(--gold2)";bar.append(fill);line.append(label,bar);}section.append(line);}results.append(section);};
-            const groups=(title,items)=>addTable(title,["Group","Receipts","Payments","Transactions"],items.map(x=>[x.name,money(x.debit),money(x.credit),String(x.count)]));
+            const chart=(title,items,keys)=>{const section=el("section",null,"sale-filter-panel");section.append(el("h3",title));const max=Math.max(1,...items.flatMap(x=>keys.map(k=>Math.abs(x[k]||0))));for(const item of items){const line=el("div",null,"sale-ledger-chart-row");line.append(el("strong",item.name));for(const k of keys){const label=el("span",(k==="credit"?"Receipts / Credit":k==="debit"?"Payouts / Debit":k)+": "+money(item[k]||0));const bar=el("div",null,"sale-ledger-chart-track"),fill=el("div");fill.style.width=(Math.abs(item[k]||0)/max*100)+"%";fill.style.background=k==="credit"?"var(--gold2)":k==="debit"?"var(--muted)":"var(--gold2)";bar.append(fill);line.append(label,bar);}section.append(line);}results.append(section);};
+            const groups=(title,items)=>addTable(title,["Group","Receipts / Credit","Payouts / Debit","Transactions"],items.map(x=>[x.name,money(x.credit),money(x.debit),String(x.count)]));
             const daily=stats.daily||[],monthly=stats.monthly||[];
-            addTable("Basic reports",["Metric","Value"],[["Average receipt",money(Math.round(data.summary.debit/Math.max(1,data.summary.count)))],["Average daily receipts",money(Math.round(data.summary.debit/Math.max(1,daily.length)))],["Average monthly receipts",money(Math.round(data.summary.debit/Math.max(1,monthly.length)))],["Recorded days",String(daily.length)]]);
+            addTable("Basic reports",["Metric","Value"],[["Average receipt",money(Math.round(data.summary.credit/Math.max(1,data.summary.count)))],["Average daily receipts",money(Math.round(data.summary.credit/Math.max(1,daily.length)))],["Average monthly receipts",money(Math.round(data.summary.credit/Math.max(1,monthly.length)))],["Recorded days",String(daily.length)]]);
             chart("Receipts vs payments",[{name:"Selected period",debit:data.summary.debit,credit:data.summary.credit}],["debit","credit"]);
             chart("Monthly totals",monthly,["debit","credit"]);chart("Balance over time",stats.trend||[],["balance"]);
             groups("Payment mode summary",stats.modes||[]);groups("Branch summary",stats.branches||[]);groups("Monthly summary",monthly);
-            addTable("Top receipts",["Receipt No.","Customer ID","Customer","Ledger","Amount"],(stats.top||[]).map(r=>[r.receiptNumber,r.customerId,r.customer,r.ledger,money(r.debit)]));
+            addTable("Top receipts",["Receipt No.","Customer ID","Customer","Ledger","Amount"],(stats.top||[]).map(r=>[r.receiptNumber,r.customerId,r.customer,r.ledger,money(r.credit)]));
           }
         }
         for(const reportTable of results.querySelectorAll("table")){reportTable.dataset.exportName="NDC-Payment-Ledger";}window.NdcTable?.refresh();
