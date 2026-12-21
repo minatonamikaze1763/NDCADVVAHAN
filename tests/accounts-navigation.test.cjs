@@ -13,6 +13,9 @@ test("VAHAN Cloud retains dealership navigation without embedded Finance",()=>{
  assert.doesNotMatch(js,/accountingModes|ndcNativeAccountingFrame|apkFinanceTab/);
  assert.match(js,/const canAccessAccounting=/);
  assert.match(js,/const accountantOnly=/);
+ assert.match(js,/const accountingRoles=new Set\(\[[^\]]*"cashier"/);
+ assert.match(js,/const accountantOnly=[^\n]*"cashier"/);
+ assert.match(require("node:fs").readFileSync(require("node:path").join(__dirname,"../upload/dealer-sales.js"),"utf8"),/accounts:[^\n]*"cashier"/);
  for(const tab of ["accounts","sales","quotations","pricelist","masters"])assert.match(js,new RegExp(tab));
  for(const page of ["index.html","Routes/accounts.html","Routes/accounting.html","Routes/masters.html","Routes/transfer.html","Routes/reports.html"])assert.ok(require("node:fs").existsSync(require("node:path").join(__dirname,"../upload/vaultsphere",page)));
  assert.match(js,/desktopReportsTab/);
