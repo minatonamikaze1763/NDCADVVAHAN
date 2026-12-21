@@ -614,7 +614,7 @@
         for(const [label,n] of [["Opening balance",data.summary.opening],["Total receipts",data.summary.debit],["Total payments",data.summary.credit],["Closing balance",data.summary.closing]]){
           const cell=el("div");cell.dataset.metric=label.toLowerCase().replace(/ /g,"-");cell.append(el("span",label),el("strong",money(n)));metrics.append(cell);
         }
-        message.textContent=data.total+" matching receipts · "+data.summary.count+" recorded transactions. Ledger balances reflect the selected period and account.";
+        message.textContent=data.total+" matching receipts · "+data.summary.count+" recorded transactions. Search filters the transaction totals; clear search for the complete ledger balance.";
         results.replaceChildren(table(["Date","Payment ledger","Receipt No.","Customer","Customer ID","Mode","Reference","Branch","Received by","Debit","Credit","Balance"],data.rows.map(r=>[r.date,r.ledger,r.receiptNumber||"—",r.customer,r.customerId,r.mode,r.reference||"—",r.branch,r.receivedBy,money(r.debit),money(r.credit),money(r.balance)])));
         if(!data.rows.length)results.append(el("p","No recorded payments match these filters."));
         pager.replaceChildren();
