@@ -75,7 +75,7 @@
    const supplied=t.ndcTotals||null;
    const parse=v=>{const x=String(v).trim();if(!/^-?\s*(?:₹|INR|Rs\.?)?\s*[\d,]+(?:\.\d{1,2})?$/i.test(x))return null;const n=Math.round(Number(x.replace(/₹|INR|Rs\.?|,|\s/gi,""))*100);return Number.isSafeInteger(n)?n:null;};
    const sums=names.map((name,i)=>{
-    if(t.ndcClosingBalance&&/^balance$/i.test(name)){const ordered=matched.slice().sort((a,b)=>[...body.rows].indexOf(a)-[...body.rows].indexOf(b));return ordered.length?parse(value(cell(ordered[ordered.length-1],i))):null;}
+    if(Number.isSafeInteger(t.ndcClosingBalance)&&/^balance$/i.test(name))return t.ndcClosingBalance;
     if(i===existingSerial||action.test(name)||/balance|price per|unit price|rate|percent|%|id\b|number|count|qty|quantity/i.test(name))return null;
     const vals=matched.map(r=>value(cell(r,i))).filter(v=>v&&v!=="—"&&v!=="-");
     if(supplied&&Object.prototype.hasOwnProperty.call(supplied,name))return supplied[name];
