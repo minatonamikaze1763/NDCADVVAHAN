@@ -320,3 +320,5 @@ body:has(.sale-workspace:not([hidden])) .workspace-use-section,body:has(.sale-wo
 @media(max-width:1050px){.sale-themed .sale-ledger-controls{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.sale-themed .sale-ledger-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sale-themed .sale-ledger-actions button{flex:1 1 auto}}
 @media(max-width:400px){.sale-themed .sale-ledger-controls{grid-template-columns:minmax(0,1fr)}}
+
+.sale-themed .sale-ledger-chart-row{display:grid;gap:6px;margin:12px 0;color:var(--text);font-size:.85rem}.sale-themed .sale-ledger-chart-track{height:10px;border-radius:6px;background:var(--panel3);overflow:hidden}.sale-themed .sale-ledger-chart-track>div{height:100%;border-radius:6px}.sale-themed .sale-ledger-report .sale-results{display:grid;gap:16px;min-width:0}.sale-themed .sale-ledger-report h3{margin:8px 0;font:700 1rem/1.4 "Space Grotesk","DM Sans",sans-serif}
