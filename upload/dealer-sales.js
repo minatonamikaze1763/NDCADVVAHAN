@@ -564,11 +564,11 @@
       const from=input("date"),to=input("date"),search=input("search");
       search.placeholder="Search receipt, customer, reference, branch or ledger";search.setAttribute("aria-label","Search payment ledger receipts");
       const controls=el("div",null,"sale-ledger-controls"),metrics=el("div",null,"sale-totals sale-docket-totals"),results=el("div",null,"sale-results"),pager=el("div",null,"sale-actions sale-pager"),message=el("p",null,"sale-ledger-note");
-      const generate=button("Generate report",()=>load(0,true)),refresh=button("Refresh",()=>load(0,true)),exportBtn=button("Export CSV",()=>exportCsv());
+      const generate=button("Generate report",()=>load(0,true)),refresh=button("Refresh",()=>load(0,true)),exportBtn=button("Export full report CSV",()=>exportCsv());
       generate.classList.replace("secondary","primary");exportBtn.disabled=true;
       controls.append(field("Payment ledger",ledger),field("Date range",preset),field("From",from),field("To",to),field("Search",search));
       const actions=el("div",null,"sale-actions sale-ledger-actions");actions.append(generate,refresh,exportBtn);
-      filterBox.append(controls,actions);pane.append(heading,filterBox,metrics,message,results,pager);host.append(pane);
+      filterBox.append(controls,actions);results.dataset.ndcDateFilters="off";pane.append(heading,filterBox,metrics,message,results);host.append(pane);
       let latest=0,last=null,currentPage=0,loading=false;
       function localDate(date){const d=new Date(date.getTime()+330*60000);return d.toISOString().slice(0,10);}
       function applyPreset(){
@@ -620,6 +620,10 @@
         pager.replaceChildren();
         const prev=button("Previous",()=>load(currentPage-1)),next=button("Next",()=>load(currentPage+1));prev.disabled=currentPage===0;next.disabled=(currentPage+1)*data.pageSize>=data.total;
         pager.append(prev,el("span","Page "+(currentPage+1)+" · "+data.total+" transactions"),next);
+        results.dataset.ndcRowOffset=String(currentPage*data.pageSize);
+        results.append(pager);
+        const reportTable=results.querySelector("table");
+        if(reportTable){reportTable.dataset.exportName="NDC-Payment-Ledger";window.NdcTable?.refresh();}
         exportBtn.disabled=!data.total;
       }
       async function load(page=0,renew=false){
