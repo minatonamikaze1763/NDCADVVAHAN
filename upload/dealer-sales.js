@@ -581,7 +581,7 @@
       }
       preset.onchange=()=>{if(preset.value!=="custom")applyPreset();};
       for(const date of [from,to])date.onchange=()=>{preset.value="custom";};
-      function csvQuote(value){return '"'+String(value??"").replace(/^[=+\-@\t\r]/,"'    async function docketList(mode,seq){").replaceAll('"','""')+'"';}
+      function csvQuote(value){const v=String(value??"");return '"'+(/^[=+@\-\t\r]/.test(v)?"'":"")+v.replaceAll('"','""')+'"';}
       function downloadCsv(rows){
         const cols=["Sl.No","Date","Ledger","Receipt No.","Customer","Customer ID","Mode","Reference","Branch","Received by","Debit (INR)","Credit (INR)","Running balance (INR)"];
         const records=rows.map((r,i)=>[i+1,r.date,r.ledger,r.receiptNumber,r.customer,r.customerId,r.mode,r.reference,r.branch,r.receivedBy,(r.debit/100).toFixed(2),(r.credit/100).toFixed(2),(r.balance/100).toFixed(2)]);
