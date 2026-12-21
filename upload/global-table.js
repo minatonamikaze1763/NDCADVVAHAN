@@ -75,6 +75,7 @@
    const supplied=t.ndcTotals||null;
    const parse=v=>{const x=String(v).trim();if(!/^-?\s*(?:₹|INR|Rs\.?)?\s*[\d,]+(?:\.\d{1,2})?$/i.test(x))return null;const n=Math.round(Number(x.replace(/₹|INR|Rs\.?|,|\s/gi,""))*100);return Number.isSafeInteger(n)?n:null;};
    const sums=names.map((name,i)=>{
+    if(t.ndcClosingBalance&&/^balance$/i.test(name)){const ordered=matched.slice().sort((a,b)=>[...body.rows].indexOf(a)-[...body.rows].indexOf(b));return ordered.length?parse(value(cell(ordered[ordered.length-1],i))):null;}
     if(i===existingSerial||action.test(name)||/balance|price per|unit price|rate|percent|%|id\b|number|count|qty|quantity/i.test(name))return null;
     const vals=matched.map(r=>value(cell(r,i))).filter(v=>v&&v!=="—"&&v!=="-");
     if(supplied&&Object.prototype.hasOwnProperty.call(supplied,name))return supplied[name];
@@ -86,7 +87,7 @@
    const foot=t.tFoot||t.createTFoot();foot.dataset.ndcTotals="";const row=foot.rows[0]||foot.insertRow();const auto=existingSerial<0;
    const cells=[...(auto?[null]:[]),...sums];const labelIndex=auto?0:Math.max(0,cells.findIndex(n=>n===null));
    const label=remote&&!supplied?"Loaded totals":"Total";
-   cells.forEach((n,i)=>{const c=row.cells[i]||row.insertCell();const txt=n===null?(i===labelIndex?label:""):new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n/100);if(c.textContent!==txt)c.textContent=txt;c.style.fontWeight="700";c.style.background="var(--panel2)";if(n!==null)c.style.textAlign="right";});
+   cells.forEach((n,i)=>{const c=row.cells[i]||row.insertCell();const txt=n===null?(i===labelIndex?label:""):new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n/100);if(c.textContent!==txt)c.textContent=txt;c.style.fontWeight="700";c.style.background="var(--panel2)";c.style.borderTop="2px solid var(--gold2)";if(n!==null)c.style.textAlign="right";});
   }
   function apply(){
    if(!t.isConnected)return;const source=sourcePager();remote=!!source;sizeField.hidden=remote;footer.hidden=remote;prev.hidden=next.hidden=remote;if(source)source.classList.add("ndc-table-source-pager");const all=t.getAttribute("aria-busy")==="true"?[]:rows().filter(r=>!r.classList.contains("inv-report-skeleton-row"));for(const r of all){if(!originalHidden.has(r))originalHidden.set(r,r.hidden);if(existingSerial<0&&(!t.tFoot||t.tFoot.hasAttribute("data-ndc-totals"))&&!r.querySelector("[data-ndc-serial]")){const c=el("td","ndc-table-serial");c.dataset.ndcSerial="";r.prepend(c);}}
