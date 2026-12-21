@@ -744,7 +744,7 @@ body.ndc-apk-shell .inv-vehicle-history .inv-history-action-buttons>.inv-documen
 
 
 /* The detached history dialog follows the same print permission as the vehicle rows. */
-body.ndc-deny-printDocuments .inv-vehicle-history .inv-history-action-buttons :is(.inv-document-challan,.inv-document-invoice){
+body.ndc-deny-printDocuments .inv-vehicle-history .inv-history-action-buttons :is(.inv-document-challan,.inv-document-invoice,.inv-sale-print-action){
   display:none!important;
 }
 
@@ -1066,3 +1066,7 @@ body:not(.ndc-apk-shell) #ndcInventoryView .inv-document-button:is(.inv-document
   .ndc-inventory .inv-sale-summary .inv-sale-billing td::before{display:none!important}
   .ndc-inventory .inv-accessories .inv-table td[data-label="Actions"],.ndc-inventory .inv-accessories .inv-table td[data-label="Action"]{grid-column:1/-1}
 }
+
+/* Saved sales documents use the existing print permission on both stock/report rows. */
+body.ndc-deny-printDocuments .ndc-inventory .inv-sale-print-action{display:none!important}
+.inv-vehicle-history .inv-history-action-buttons .inv-sale-print-action{background:#28251e;color:#d6b866;border-color:#655638}
