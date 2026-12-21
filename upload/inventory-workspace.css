@@ -1,5 +1,6 @@
 /* Shared Android WebView and desktop inventory workspace */
 .ndc-inventory[hidden],.ndc-inventory [hidden]{display:none!important}
+.inv-sale-dd-print[hidden]{display:none!important}
 .ndc-inventory{max-width:1120px;margin:0 auto;padding:16px 0 100px;color:var(--text)}
 .ndc-inventory .inv-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
 .ndc-inventory h1{margin:2px 0;font-size:clamp(26px,4vw,36px);letter-spacing:-.04em}
