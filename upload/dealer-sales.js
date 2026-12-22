@@ -950,7 +950,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
             if(!payment)throw Error("Original sale receipt not found.");
             print(response.docket,payment);
           }));
-          if(!e.originalEntryId&&!e.reversedAt&&!e.reconciledAt&&!e.allocations?.length&&!e.refundedAmount&&!e.quotationId){
+          if(e.category!=="Customer Payment"&&!e.docketId&&!e.originalEntryId&&!e.reversedAt&&!e.reconciledAt&&!e.allocations?.length&&!e.refundedAmount&&!e.quotationId){
             actions.append(button("Edit notes",()=>editAction(e)),button("Reverse transaction",()=>reverseAction(e)));
           }
           if(e.category==="Advance Booking"&&e.availableAmount>0){
