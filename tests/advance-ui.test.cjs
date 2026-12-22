@@ -39,3 +39,19 @@ test("Global Table download selector offers CSV Excel and PDF",()=>{
  }
  assert(!table.includes('const exportButton=button("Export CSV"'));
 });
+
+test("Entries account selector matches the complete accounting master, including nested dealer accounts",()=>{
+ const entries=source.slice(source.indexOf('async function entriesView(host,seq)'),source.indexOf('async function docketList(mode,seq)'));
+ const shared=fs.readFileSync(path.join(__dirname,"../upload/business-accounts.js"),"utf8");
+ const standard=JSON.parse(shared.match(/const STANDARD = (\\{[^\\n]+\\});/)[1]);
+ const listed=JSON.parse(entries.match(/standardAccounts=(\\{[^\\n]+\\})/)[1]);
+ assert.deepEqual(listed,standard,"Entries and Masters must use the same built-in accounts");
+ assert.match(entries,/folderIndex=new Map/);
+ assert.match(entries,/masterPath=/);
+ assert.match(entries,/r\.type!=="ledger"/);
+ assert.match(entries,/!r\.voidedAt/);
+ assert.match(entries,/el\("optgroup"\)/);
+ assert.match(entries,/accountSearch\.oninput=renderAccounts/);
+ assert.match(entries,/accountSearch\.value\.trim\(\)\.toLowerCase\(\)\.split\(\/\\s\+\//);
+ assert.match(entries,/account\.replaceChildren\(new Option\("Advance Booking","Advance Booking"\)\)/);
+});
