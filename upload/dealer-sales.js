@@ -104,7 +104,7 @@
       .docket-note { margin: calc(4px + 3px * var(--docket-density)) 0 0; }
       .docket-signatures { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin-top: calc(24px + 14px * var(--docket-density)); text-align: center; }
       .docket-signatures div { border-top: 1px solid #666; padding-top: calc(3px + 2px * var(--docket-density)); font-size: calc(10px + 1px * var(--docket-density)); }
-      .docket-receipt-signature { grid-template-columns: minmax(0,1fr); width: 48%; margin-left: auto; }
+      .docket-receipt-signature { grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; margin-left: 0; gap: 24%; }
       .docket-print-action { display: block; margin: 0 auto 9px; padding: 7px 16px; font-weight: 700; border: 0; border-radius: 6px; background: #b89445; color: #151515; cursor: pointer; }
       .docket-watermark { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; transform: rotate(-35deg); font: bold 62px Arial; letter-spacing: 3px; color: rgba(120,120,120,.16); z-index: 2; pointer-events: none; white-space: nowrap; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
       @media print {
@@ -140,7 +140,7 @@
     if(payment){
       const block=section("Receipt details");fields(block,[["Receipt number",payment.receiptNumber],["Received on",new Date(payment.receivedAt||Date.now()).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})],["Mode",payment.mode],["Reference",payment.reference],["Received by",payment.receivedBy]]);
       add(block,"div",null,"docket-total");const total=block.lastElementChild;add(total,"span","Amount received");add(total,"strong",money(payment.amount));
-      const sign=add(content,"div",null,"docket-signatures docket-receipt-signature");add(sign,"div","Accountant / customer signature");
+      const sign=add(content,"div",null,"docket-signatures docket-receipt-signature");add(sign,"div","Cashier signature");add(sign,"div","Customer signature");
     }else{
       const charges=section("Price breakdown"),items=(p.charges||[]).map(item=>[item.label,money(item.amount)]);
       if(p.discount>0)items.push(["Discount","− "+money(p.discount)]);
