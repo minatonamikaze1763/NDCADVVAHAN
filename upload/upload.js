@@ -1412,10 +1412,14 @@
     return window.NdcDealerSales.saleAmounts(Math.round(Number($("onRoadPrice").value)*100),$("paymentMode").value,customerAmountInput());
   }
   function refreshCustomerAmounts(syncDraft=false){
-    if((!strictSaleContext()&&!pendingDocketEdit&&lockedSavedPricing)||$("customerPurpose").value==="document-upload")return;
+    const discount=$("saleDiscount"),orp=Math.round(Number($("onRoadPrice").value)*100),balance=$("balancePayable");
+    discount.max=String(Math.max(0,orp)/100);discount.setCustomValidity(Number(discount.value)<0||Number(discount.value)*100>orp+0.00001?"Discount cannot exceed the on-road price.":"");
+    balance.readOnly=true;balance.value="";
+    if($("customerPurpose").value==="document-upload")return;
     $("saleNetPrice").value="";$("downPayment").value="";
     if(Number($("onRoadPrice").value)>0){try{const p=calculateCustomerAmounts();$("saleNetPrice").value=(p.net/100).toFixed(2);if($("paymentMode").value==="Finance")$("downPayment").value=(p.down/100).toFixed(2);}catch(e){/* Validation reports the exact error before any save or preview. */}}
     if(syncDraft&&dealerSales?.hasDraft())dealerSales.refreshDraftAmounts();
+    try{const p=calculateCustomerAmounts(),advance=$("saleAdvancePaid").value;if(advance!=="")balance.value=(Math.max(0,p.down-Math.round(Number(advance)*100))/100).toFixed(2);}catch(e){balance.value="";}
   }
   for(const id of ["onRoadPrice","saleDiscount","financedAmount","saleFinanceCharges"])$(id).addEventListener("input",()=>refreshCustomerAmounts(true));
   function renderMasterCharges(master,selected){
@@ -1451,6 +1455,7 @@
     if(syncDraft&&dealerSales?.hasDraft())dealerSales.setDraftSelection(selectedMasterCharges,$("paymentMode").value);
   }
   $("customerForm").addEventListener("ndc-sale-pricing",event=>{applyMasterSelection(event.detail.master,event.detail.selected);});
+  $("customerForm").addEventListener("ndc-booking-amount",()=>refreshCustomerAmounts());
 
   function refreshModePricing(){if(strictSaleContext()&&matchedPriceMaster&&masterPriceSignature===modelSignature())applyMasterSelection(matchedPriceMaster,selectedMasterCharges,true);}
   $("paymentMode").addEventListener("change",refreshModePricing);
