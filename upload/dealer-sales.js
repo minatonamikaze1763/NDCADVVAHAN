@@ -3,6 +3,21 @@
   const base="/api/upload-portal/sales", $=id=>document.getElementById(id);
   const labels=[["ex-showroom","Ex-showroom"],["life-tax","Life tax / TR"],["insurance","Insurance"],["std","STD accessories"],["pdi","PDI / FC"],["optional","Optional accessories"],["rta","RTA agent"],["hp","HP"],["helmet","Helmet"],["rsa","RSA"],["ew","Extended warranty"]];
   const money=n=>(Number(n||0)/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
+  function amountInWords(value){
+    const n=Number(value??0);
+    if(!Number.isSafeInteger(n)||n<0)return "Amount unavailable";
+    const ones=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+    const tens=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+    function words(v){
+      if(v<20)return ones[v];
+      if(v<100)return tens[Math.floor(v/10)]+(v%10?"-"+ones[v%10]:"");
+      for(const [unit,label] of [[10000000,"Crore"],[100000,"Lakh"],[1000,"Thousand"],[100,"Hundred"]]){
+        if(v>=unit)return words(Math.floor(v/unit))+" "+label+(v%unit?" "+words(v%unit):"");
+      }
+    }
+    const rupees=Math.floor(n/100),paise=n%100;
+    return (rupees===1?"Rupee ":"Rupees ")+words(rupees)+(paise?" and "+words(paise)+(paise===1?" Paisa":" Paise"):"")+" Only";
+  }
   const mandatoryCharge=c=>c.mandatory===true||["ex-showroom","life-tax","rta","hp"].includes(c.id)||/\b(?:tax|gst|cgst|sgst|igst|utgst|cess|registration|hypothecation|rto|tr fee)\b/i.test(String(c.label||"").replace(/[-_/]/g," "));
   const financeOnlyCharge=c=>c.financeOnly===true||c.id==="hp"||/\b(?:hp|hypothecation|hypothication)\b/i.test(String(c.label||"").replace(/[-_/]/g," "));
   const includedCharge=(c,ids,mode)=>financeOnlyCharge(c)?mode==="Finance":mandatoryCharge(c)||ids===null||ids.includes(c.id);
@@ -99,6 +114,7 @@
       .docket-receipt-table th:nth-child(2) { width: 61%; }
       .docket-receipt-table th:last-child { width: 22%; }
       .docket-total { margin-top: calc(5px + 3px * var(--docket-density)); padding: calc(5px + 4px * var(--docket-density)) 10px; background: #f5f1e6; border: 1px solid #c1ab74; border-left: 3px solid #b58e36; display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: calc(13px + 2px * var(--docket-density)); font-weight: 800; }
+      .docket-amount-words { margin: 4px 0 0; padding: 3px 10px; font-weight: 600; font-size: calc(10px + 1px * var(--docket-density)); overflow-wrap: anywhere; break-inside: avoid; }
       .docket-badges { display: flex; gap: 6px; flex-wrap: wrap; margin: calc(3px + 2px * var(--docket-density)) 0; }
       .docket-badge { border: 1px solid #c1ab74; color: #77571a; padding: calc(1px + 1px * var(--docket-density)) 7px; border-radius: 4px; font-weight: 700; font-size: calc(9px + .5px * var(--docket-density)); }
       .docket-note { margin: calc(4px + 3px * var(--docket-density)) 0 0; }
@@ -140,6 +156,7 @@
     if(payment){
       const block=section("Receipt details");fields(block,[["Receipt number",payment.receiptNumber],["Received on",new Date(payment.receivedAt||Date.now()).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})],["Mode",payment.mode],["Reference",payment.reference],["Received by",payment.receivedBy],["Quotation ID",payment.booking?record.quotationNumber:null],["Branch",payment.branch],["Payment ledger",payment.ledger]]);
       add(block,"div",null,"docket-total");const total=block.lastElementChild;add(total,"span","Amount received");add(total,"strong",money(payment.amount));
+      add(block,"p","Amount in words: "+amountInWords(payment.amount),"docket-amount-words");
       const sign=add(content,"div",null,"docket-signatures docket-receipt-signature");add(sign,"div","Cashier signature");add(sign,"div","Customer signature");
     }else{
       const charges=section("Price breakdown"),items=(p.charges||[]).map(item=>[item.label,money(item.amount)]);
@@ -148,6 +165,7 @@
       for(let i=0;i<items.length;i+=2)priceRows.push([...items[i],...(items[i+1]||["",""])]);
       printTable(charges,["Charge","Amount","Charge","Amount"],priceRows,"docket-price-table",[1,3]);
       const total=add(charges,"div",null,"docket-total");add(total,"span","Final sale price");add(total,"strong",money(p.net));
+      add(charges,"p","Amount in words: "+amountInWords(p.net),"docket-amount-words");
       if(p.mode==="Finance"){
         const finance=section("Finance settlement");
         fields(finance,[["Financier",p.financier],["Finance DD / loan",money(p.dd)],["Down payment",money(p.downPayment)],["Finance charges (information only)",p.financeCharges?money(p.financeCharges):null],["Declared advance",p.advance?money(p.advance):null],["Balance down payment after advance",money(p.balanceDownPayment)]]);
