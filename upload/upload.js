@@ -1424,7 +1424,7 @@
     const heading=document.createElement("strong");heading.textContent="Price master — complete charge breakdown";
     const table=document.createElement("table");table.className="sale-table";
     const fmt=value=>(value/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
-    const editable=strictSaleContext()&&!lockedSavedPricing;
+    const editable=(strictSaleContext()&&!lockedSavedPricing)||pendingDocketEdit;
     for(const charge of master.charges){
       const row=table.insertRow(),name=row.insertCell(),financeOnly=financeOnlySaleCharge(charge),required=mandatorySaleCharge(charge)||financeOnly,included=!selected||selected.includes(charge.id);
       if(editable&&!required){
@@ -1819,7 +1819,7 @@
       const customerData = { branchId:branchSelect.value, chassisNumber: id ? $("chassisNumber").value : chassisNumber, customerName: $("customerName").value, registrationNumber: $("registrationNumber")?.value.trim().toUpperCase() || "" };
       if (!id){customerData.customerPurpose = customerPurpose;customerData.clientRequestId=customerCreationRequestId;}
       else if (editingCustomerPurpose === "document-upload" && customerPurpose === "tr-and-documents-upload") customerData.customerPurpose = customerPurpose;
-      if(pendingDocketEdit)customerData.saleDiscount=$("saleDiscount").value;
+      if(pendingDocketEdit){customerData.saleDiscount=$("saleDiscount").value;if(matchedPriceMaster)customerData.selectedSaleCharges=[...selectedMasterCharges];}
       if(pendingDocketEdit&&$("paymentMode").value==="Finance")customerData.saleFinanceCharges=$("saleFinanceCharges").value;
       if(saleDraft)customerData.saleDraft=saleDraft;
       else if(strictSaleContext()&&customerPurpose!=="document-upload"&&matchedPriceMaster)customerData.priceSelection={masterId:matchedPriceMaster._id,...(matchedPriceMaster.updatedAt?{masterRevision:matchedPriceMaster.updatedAt}:{}),selected:[...selectedMasterCharges],...customerAmountInput()};
@@ -2854,7 +2854,7 @@
         if (document.body.classList.contains("ndc-deny-editCustomers")) throw Error("Edit customer permission required.");
         for (const key of ["specialNumberSelection", "customerName", "registrationNumber", "careOfName", "dateOfBirth", "birthYear", "gender", "relationshipType", "stateName", "ownershipType", "chassisNumber", "engineNumber", "mobileNumber", "alternateMobileNumber", "email", "panNumber", "aadhaarNumber", "addressFillType", "houseNumber", "villageTown", "landmark", "pincode", "paymentMode", "financerName", "insuranceType", "insuranceCompany", "insurancePolicyNumber", "insuranceStartDate", "ownerCategory", "applicationNumber", "invoiceNumber", "invoiceDate", "saleDate", "vehicleModel", "variant", "manufacturer", "vehicleColor", "manufacturingMonthYear", "hsnCode", "fuelType", "hypothecationStatus", "purchaseAmount", "exShowroomPrice", "invoiceAmount", "onRoadPrice", "insuranceAmount", "roadTax", "registrationCharges"]) $(key).value = customer[key] ?? (key === "ownershipType" ? "Individual" : key === "addressFillType" ? "2" : key === "insuranceType" ? "2" : key === "ownerCategory" ? "7" : "");
         lockedSavedPricing=!!customer.priceMasterSnapshot;pendingDocketEdit=customer.saleSettlementPending===true&&!!window.NdcDealerSales?.roles(apkProfile).sales;
-        if(lockedSavedPricing){const p=customer.priceMasterSnapshot;renderMasterCharges({charges:p.masterCharges||p.charges},p.charges.map(c=>c.id));}
+        if(lockedSavedPricing){const p=customer.priceMasterSnapshot;const master={_id:p.masterId,model:p.model,variant:p.variant,charges:p.masterCharges||p.charges};selectedMasterCharges=p.charges.map(c=>c.id);if(pendingDocketEdit){matchedPriceMaster=master;masterPriceSignature=modelSignature();}renderMasterCharges(master,selectedMasterCharges);}
         for (const field of financeFields) field.value = customer[field.id] ?? "";
         const savedPrice=customer.priceMasterSnapshot;$("saleDiscount").value=((savedPrice?.discount||0)/100).toFixed(2);$("saleFinanceCharges").value=((savedPrice?.financeCharges||0)/100).toFixed(2);$("saleNetPrice").value=savedPrice?.net!=null?(savedPrice.net/100).toFixed(2):customer.onRoadPrice||"";
         $("stateName").value = customer.stateName || "Telangana";
