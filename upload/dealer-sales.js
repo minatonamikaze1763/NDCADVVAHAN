@@ -948,8 +948,31 @@
         editor.replaceChildren();const form=el("div",null,"sale-editor"),name=input("text",enquiry?.customer.customerName||""),phone=input("tel",enquiry?.customer.mobileNumber||""),address=input("text",enquiry?.customer.address||"");
         form.append(el("h3",enquiry?"Generate quotation from enquiry":"New quotation"),field("Customer name",name),field("Mobile number",phone),field("Address",address));if(enquiry)name.readOnly=phone.readOnly=address.readOnly=true;
         const interest=enquiry?.interest,master=prices.find(m=>m.model.toLowerCase()===String(interest?.model||"").toLowerCase()&&m.variant.toLowerCase()===String(interest?.variant||"").toLowerCase());
-        const picker=listPicker(form,{master});
-        form.append(button("Save quotation",async()=>{const payload={...picker.read().payload,customerName:name.value,mobileNumber:phone.value,address:address.value};const r=await api(enquiry?"/quotations/"+enquiry._id+"/generate":"/quotations","POST",payload);closeEditor();filter="pending";renderSections();await list();if(profile()?.permissions?.printDocuments!==false)print(r.quotation);}),button("Cancel",closeEditor));editor.append(form);editor.scrollIntoView({block:"nearest"});
+        const picker=listPicker(form,{master}),bookings=el("div",null,"sale-filter-panel"),found=el("div"),selected=new Set();
+        bookings.append(el("h3","Existing Advance Booking Receipts"),button("Search booking receipts",async()=>{
+          const mobile=phone.value.trim();if(!/^\d{10}$/.test(mobile))throw Error("Enter a valid 10-digit mobile number.");
+          const response=await api("/entries/advances?"+new URLSearchParams({q:mobile}));
+          found.replaceChildren();selected.clear();
+          for(const entry of (response.rows||[]).filter(e=>e.customer?.mobileNumber===mobile&&!e.quotationId)){
+            const tick=input("checkbox");
+            tick.onchange=()=>tick.checked?selected.add(entry._id):selected.delete(entry._id);
+            found.append(field(entry.receiptNumber+" · available "+money(entry.availableAmount),tick));
+          }
+          if(!found.childNodes.length)found.append(el("p","No available, unlinked booking receipts."));
+        }),found);
+        form.append(bookings);
+        form.append(button("Save quotation",async()=>{
+          const payload={...picker.read().payload,customerName:name.value,mobileNumber:phone.value,address:address.value};
+          const r=await api(enquiry?"/quotations/"+enquiry._id+"/generate":"/quotations","POST",payload);
+          const issues=[];
+          for(const id of selected)try{await api("/entries/"+id+"/quotation","POST",{quotationId:r.quotation._id});}catch(error){issues.push(error.message);}
+          closeEditor();filter="pending";renderSections();await list();
+          if(profile()?.permissions?.printDocuments!==false){
+            const newest=await api("/quotations?"+new URLSearchParams({q:r.quotation.quotationNumber||phone.value}));
+            print((newest.quotations||[]).find(q=>q._id===r.quotation._id)||r.quotation);
+          }
+          if(issues.length)alert("Quotation saved, but some booking links failed: "+issues.join("; "));
+        }),button("Cancel",closeEditor));editor.append(form);editor.scrollIntoView({block:"nearest"});
       }
       function enquiryEditor(){
         editor.replaceChildren();const form=el("div",null,"sale-editor"),name=input(),phone=input("tel"),address=input(),model=input(),variant=input(),notes=el("textarea");
