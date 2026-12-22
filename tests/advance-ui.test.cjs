@@ -26,3 +26,16 @@ test("Cloud Entries never renders a second navbar or embedded VaultSphere iframe
  assert.match(functionText,/Cashier signature/);
  assert.match(functionText,/Customer signature/);
 });
+
+test("Entries users can audit, safely edit metadata, and reverse without a second receipt",()=>{
+ for(const token of ['"Audit history"','"Edit notes"','"Reverse transaction"','"/entries/"+entry._id+"/reverse"','pendingEntryRequestId']){
+  assert(source.includes(token),"Missing Entries action "+token);
+ }
+});
+test("Global Table download selector offers CSV Excel and PDF",()=>{
+ const table=fs.readFileSync(path.join(__dirname,"../upload/global-table.js"),"utf8");
+ for(const token of ['["csv","CSV"]','["xlsx","Excel"]','["pdf","PDF"]','window.XLSX','window.jspdf?.jsPDF']){
+  assert(table.includes(token),"Missing download function "+token);
+ }
+ assert(!table.includes('const exportButton=button("Export CSV"'));
+});
