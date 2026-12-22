@@ -152,6 +152,12 @@
         const finance=section("Finance settlement");
         fields(finance,[["Financier",p.financier],["Finance DD / loan",money(p.dd)],["Down payment",money(p.downPayment)],["Finance charges (information only)",p.financeCharges?money(p.financeCharges):null],["Declared advance",p.advance?money(p.advance):null],["Balance down payment after advance",money(p.balanceDownPayment)]]);
       }
+      if(!record.customerId&&record.advanceReceipts?.length){
+        const advanceSection=section("Linked advance booking receipts");
+        printTable(advanceSection,["Receipt number","Booking date","Amount available"],record.advanceReceipts.map(x=>[x.receiptNumber,x.date,money(x.availableAmount)]));
+        fields(advanceSection,[["Estimated remaining customer payable",money(record.estimatedCustomerPayable)]]);
+        add(advanceSection,"p","Advance association does not consume the receipt. Allocation occurs upon sale docket creation.","docket-note");
+      }
       const settlement=section("Payment status"),received=record.paid||0,financeReceived=(record.payments||[]).filter(x=>x.mode==="Finance DD").reduce((n,x)=>n+x.amount,0),customerDue=Math.max(0,p.net-(p.mode==="Finance"?p.dd||0:0)-(received-financeReceived)),financeDue=Math.max(0,(p.mode==="Finance"?p.dd||0:0)-financeReceived),outstanding=customerDue,settlementFields=[];
       if(p.mode!=="Finance"&&p.advance>0)settlementFields.push(["Declared advance (subject to receipt)",money(p.advance)]);
       // Declared advances are planning amounts until Accounts records a receipt.
@@ -919,6 +925,24 @@
               }));else if((d.settlement?.customer??(d.pricing.net-d.paid))===0&&Array.isArray(d.payments)&&d.payments.reduce((sum,p)=>sum+p.amount,0)===d.paid)a.append(button("Close sale",async()=>{if(confirm("Confirm fully settled sale?")){try{await api("/dockets/"+d._id+"/close","POST",{});await loadRows(p);}catch(e){alert(e.message);}}}));else a.append(el("span","Payment ledger mismatch — contact support."));
             }
             if(!accountsView&&rs.sales&&d.status==="pending"){
+              a.append(button("Apply existing advance",async()=>{
+                const response=await api("/entries/advances?"+new URLSearchParams({q:d.customer.mobileNumber}));
+                const matches=(response.rows||[]).filter(e=>e.customer?.mobileNumber===d.customer.mobileNumber&&(!e.quotationId||e.quotationId===d.quotationId));
+                if(!matches.length)throw Error("No eligible booking advances found for this customer.");
+                const dialog=el("dialog",null,"sale-payment"),pick=select(matches.map(e=>[e._id,e.receiptNumber+" · "+money(e.availableAmount)])),
+                  amount=input("number"),msg=el("p"),actions=el("div",null,"sale-dialog-actions");
+                const updateAmount=()=>{const e=matches.find(x=>x._id===pick.value);amount.value=e?(e.availableAmount/100).toFixed(2):"";};
+                pick.onchange=updateAmount;updateAmount();amount.step="0.01";amount.min="0.01";
+                const cancel=button("Cancel",()=>dialog.close()),apply=button("Apply advance",async()=>{
+                  try{
+                    await api("/entries/"+pick.value+"/allocate","POST",{docketId:d._id,amount:amount.value,requestId:crypto.randomUUID()});
+                    dialog.close();await loadRows(p);
+                  }catch(error){msg.textContent=error.message;}
+                });
+                apply.classList.replace("secondary","primary");actions.append(cancel,apply);
+                dialog.append(el("h3","Apply advance to "+d.customerCode),field("Original booking receipt",pick),
+                  field("Amount (₹)",amount),msg,actions);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+              }));
               if(profile()?.permissions?.editCustomers!==false&&onEditCustomer)a.append(button("Edit customer details",async()=>{await onEditCustomer(d.customerId);}));
               if(d.paid===0&&Array.isArray(d.payments)&&!d.payments.length)a.append(button("Delete sale docket",async()=>{if(!confirm("Cancel this unsettled docket? The customer record is retained."))return;try{await api("/dockets/"+d._id,"DELETE");await loadRows(p);}catch(e){alert(e.message);}}));
             }
