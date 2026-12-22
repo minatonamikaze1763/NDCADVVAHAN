@@ -230,9 +230,10 @@
     function syncDraftDetails(){syncDraftFields(profile());}
     $("customerPurpose").addEventListener("change",syncDraftDetails);syncDraftDetails();
     let draftPicker=null,previewPopup=null,previewTimer=null,draftMaster=null;
+    const advanceSelections=new Map();
     const normalized=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
     function matchesDraftVehicle(){return !!draftMaster&&normalized($("vehicleModel").value)===normalized(draftMaster.model)&&normalized($("variant").value)===normalized(draftMaster.variant);}
-    function clearDraft(){clearTimeout(previewTimer);if(previewPopup&&!previewPopup.closed)previewPopup.close();previewPopup=null;draftHost.hidden=true;draftHost.replaceChildren();draftPicker=null;draftMaster=null;quoteForDraft=null;}
+    function clearDraft(){clearTimeout(previewTimer);if(previewPopup&&!previewPopup.closed)previewPopup.close();previewPopup=null;draftHost.hidden=true;draftHost.replaceChildren();draftPicker=null;draftMaster=null;quoteForDraft=null;advanceSelections.clear();}
     $("customerForm").addEventListener("reset",clearDraft);
     async function prepareDraft({selected=null}={}){
       if(!roles(profile()).sales)throw Error("Only authorized sales staff or managers can create drafts.");
@@ -250,9 +251,31 @@
         schedulePreview();
       }
       draftPicker=listPicker(draftHost,{master:matched,initialMode:$("paymentMode").value,financier:$("financerName").value,quotation:quote,lockModel:true,initialSelected:selected,onChange:fill});
+      // The advance itself was already received by Accounts: selecting it does not collect money.
+      advanceSelections.clear();
+      const existingAdvances=el("section",null,"sale-filter-panel"),matches=el("div",null,"sale-results");
+      const findAdvances=button("Find existing advance receipts",async()=>{
+        const mobile=String($("mobileNumber")?.value||"").trim();
+        if(!/^\d{10}$/.test(mobile))throw Error("Enter the customer's 10-digit mobile number first.");
+        const response=await api("/entries/advances?"+new URLSearchParams({q:mobile}));
+        const rows=(response.rows||[]).filter(e=>e.customer?.mobileNumber===mobile&&(!e.quotationId||e.quotationId===quoteForDraft?._id));
+        matches.replaceChildren();
+        if(!rows.length)matches.append(el("p","No unallocated booking receipts for this mobile number."));
+        for(const entry of rows){
+          const checked=input("checkbox"),allocation=input("number",String(entry.availableAmount/100));
+          allocation.min="0.01";allocation.max=String(entry.availableAmount/100);allocation.step="0.01";allocation.disabled=true;
+          checked.onchange=()=>{allocation.disabled=!checked.checked;if(checked.checked)advanceSelections.set(entry._id,allocation);else advanceSelections.delete(entry._id);schedulePreview();};
+          allocation.oninput=schedulePreview;
+          const row=el("div",null,"sale-actions");row.append(field(entry.receiptNumber+" · "+entry.customer.customerName+" · available "+money(entry.availableAmount),checked),field("Apply ₹",allocation));matches.append(row);
+        }
+      });
+      existingAdvances.append(el("h3","Existing Advance Booking Receipts"),
+        el("p","Match by mobile number. A selected advance reduces customer payable when the docket is saved; its original receipt and ledger are not recreated."),
+        findAdvances,matches);
+      draftHost.append(existingAdvances);
       // All registration inputs are visible in the original customer form, never added after saving.
     }
-    function getDraft(){if(!draftPicker||!matchesDraftVehicle())throw Error("Load and confirm matching sale docket pricing first.");const r=draftPicker.read();return {...r.payload,financier:r.payload.mode==="Finance"?$("financerName").value:"",nominee:nominee.value,nomineeRelation:relation.value,nomineeAge:age.value,registerAt:registerAt.value,quotationId:quoteForDraft?._id||""};}
+    function getDraft(){if(!draftPicker||!matchesDraftVehicle())throw Error("Load and confirm matching sale docket pricing first.");const r=draftPicker.read();return {...r.payload,financier:r.payload.mode==="Finance"?$("financerName").value:"",nominee:nominee.value,nomineeRelation:relation.value,nomineeAge:age.value,registerAt:registerAt.value,quotationId:quoteForDraft?._id||"",advanceAllocations:[...advanceSelections].map(([entryId,amount])=>({entryId,amount:amount.value}))};}
     function previewDraft(popup){
       if(!draftPicker||!matchesDraftVehicle())throw Error("Load matching sale pricing first.");
       if(previewPopup&&previewPopup!==popup&&!previewPopup.closed)previewPopup.close();
