@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'upload/business-accounts.js'
+      - 'upload/dealer-sales.js'
+      - 'tests/advance-ui.test.cjs'
       - 'upload/business-accounts.css'
       - 'upload/upload.js'
       - 'upload/index.html'
@@ -12,6 +14,8 @@ on:
   pull_request:
     paths:
       - 'upload/business-accounts.js'
+      - 'upload/dealer-sales.js'
+      - 'tests/advance-ui.test.cjs'
       - 'upload/business-accounts.css'
       - 'upload/upload.js'
       - 'upload/index.html'
@@ -27,5 +31,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check upload/business-accounts.js
+      - run: node --check upload/dealer-sales.js
       - run: node --check upload/upload.js
       - run: node --test tests/accounts-navigation.test.cjs tests/accounts-ui.test.cjs
+      - run: node --test tests/advance-ui.test.cjs tests/dealer-sales-navigation.test.cjs
