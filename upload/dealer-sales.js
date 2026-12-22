@@ -831,9 +831,51 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         type=select([["Credit","Credit / Money in"],["Debit","Debit / Money out"]]),customerName=input(),mobile=input("tel"),
         model=input(),variant=input(),customerId=input(),enquiry=input(),quotation=input();
       date.value=new Date().toISOString().slice(0,10);amount.required=true;amount.step="0.01";amount.min="0.01";
-      const posting=select([]),postingField=field("Account",posting);const chart=new Map(Object.entries({"Cash":"Cash & bank","Bank":"Cash & bank","Accounts receivable":"Receivables","Inventory":"Current assets","Fixed assets":"Fixed assets","Accounts payable":"Payables","Loans payable":"Loans","Owner capital":"Capital & equity","Sales":"Operating income","Other income":"Other income","Purchases / direct costs":"Direct costs","Operating expenses":"Operating expenses","Discounts Allowed":"Operating expenses","Other expenses":"Other expenses"}).map(([n,g])=>[n,{name:n,group:g}]));for(const row of books.records||[])if(row.type==="ledger"&&!row.voidedAt)chart.set(row.description,{name:row.displayName||row.description,group:row.ledgerGroup});const bookingFields=el("div",null,"booking-grid");
+      const chartGroups={"Cash & bank":"asset","Receivables":"asset","Current assets":"asset","Fixed assets":"asset","Payables":"liability","Current liabilities":"liability","Loans":"liability","Capital & equity":"equity","Operating income":"income","Other income":"income","Direct costs":"expense","Operating expenses":"expense","Other expenses":"expense"},standardAccounts={"Cash":"Cash & bank","Bank":"Cash & bank","Accounts receivable":"Receivables","Inventory":"Current assets","GST input CGST":"Current assets","GST input SGST":"Current assets","GST input IGST":"Current assets","Government payment clearing":"Current assets","Fixed assets":"Fixed assets","Accounts payable":"Payables","GST output CGST":"Current liabilities","GST output SGST":"Current liabilities","GST output IGST":"Current liabilities","Loans payable":"Loans","Owner capital":"Capital & equity","Owner drawings":"Capital & equity","Opening balance equity":"Capital & equity","Sales":"Operating income","Other income":"Other income","Purchases / direct costs":"Direct costs","Operating expenses":"Operating expenses","Discounts Allowed":"Operating expenses","Other expenses":"Other expenses"};
+      const activeRecords=(books.records||[]).filter(r=>!r.voidedAt);
+      const folderIndex=new Map(activeRecords.filter(r=>r.type==="master").map(r=>[r.description,r]));
+      const masterPath=(name)=>{
+        const parts=[],seen=new Set();let parent=name;
+        while(parent&&!seen.has(parent)){
+          seen.add(parent);const folder=folderIndex.get(parent);
+          if(!folder){parts.unshift(parent);break;}
+          parts.unshift(folder.displayName||folder.description);
+          parent=folder.parentMaster||folder.ledgerGroup;
+        }
+        return parts.join(" / ");
+      };
+      // Identical system account definitions and persisted custom ledgers to Cloud Accounting Masters.
+      const chart=new Map(Object.entries(standardAccounts).map(([name,group])=>[name,{name,label:name,group,parent:group}]));
+      for(const row of activeRecords){
+        if(row.type!=="ledger"||!Object.hasOwn(chartGroups,row.ledgerGroup))continue;
+        chart.set(row.description,{name:row.description,label:row.displayName||row.description,
+          group:row.ledgerGroup,parent:row.parentMaster||row.ledgerGroup});
+      }
+      const choices=[...chart.values()].filter(r=>r.group!=="Cash & bank"&&r.name!=="Advance Booking")
+        .map(r=>({...r,path:masterPath(r.parent||r.group)}))
+        .sort((a,b)=>a.path.localeCompare(b.path)||a.label.localeCompare(b.label,undefined,{sensitivity:"base"})||a.name.localeCompare(b.name));
+      const accountSearch=input("search"),accountStatus=el("small",null,"ledger-selection-hint");
+      accountSearch.placeholder="Search dealership accounts...";
+      accountSearch.setAttribute("aria-label","Search dealership accounts");
+      const bookingFields=el("div",null,"booking-grid");
       bookingFields.append(el("h3","Link advance to quotation"),field("Quotation ID (required)",quotation));quotation.placeholder="QUOT0000001";
-      account.replaceChildren(...[["Advance Booking","Advance Booking"],...[...chart].filter(([n,r])=>r.group!=="Cash & bank"&&n!=="Advance Booking").map(([n,r])=>["account:"+n,r.group+" · "+r.name])].map(([v,l])=>{const o=el("option",l);o.value=v;return o;}));
+      const renderAccounts=()=>{
+        const terms=accountSearch.value.trim().toLowerCase().split(/\\s+/).filter(Boolean);
+        const matched=choices.filter(c=>terms.every(term=>(c.path+" "+c.label+" "+c.name).toLowerCase().includes(term)));
+        const previous=account.value;account.replaceChildren(new Option("Advance Booking","Advance Booking"));
+        const byGroup=new Map();
+        for(const item of matched){
+          if(!byGroup.has(item.path)){const group=el("optgroup");group.label=item.path;byGroup.set(item.path,group);account.append(group);}
+          byGroup.get(item.path).append(new Option(item.label,"account:"+item.name));
+        }
+        if([...account.options].some(o=>o.value===previous))account.value=previous;
+        else if(terms.length)account.value="";
+        else account.value="Advance Booking";
+        accountStatus.textContent=matched.length+" of "+choices.length+" dealership accounts"+(terms.length?" matched":"");
+        syncBooking();
+      };
+      accountSearch.oninput=renderAccounts;
+      renderAccounts();
       const syncBooking=()=>{
         const booking=account.value==="Advance Booking";
         bookingFields.hidden=!booking;postingField.hidden=true;
@@ -854,7 +896,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         if(data.entry.receiptNumber&&profile()?.permissions?.printDocuments!==false)receipt(data.entry);
         await refresh(0);
       });save.classList.replace("secondary","primary");
-      const inputs=el("div",null,"inputs-container");inputs.append(field("Branch",branch),field("Account",account),
+      const inputs=el("div",null,"inputs-container");inputs.append(field("Branch",branch),field("Account",account),field("Search accounts",accountSearch),accountStatus,
         field("Transaction date",date),field("Description",description),
         field("Amount (₹)",amount),field("Transaction type",type),field("Reference / UTR",reference),
         field("Remarks",remarks));form.append(el("h2","Add transaction"),inputs,bookingFields,el("div",null,"form-actions"),entryStatus);
