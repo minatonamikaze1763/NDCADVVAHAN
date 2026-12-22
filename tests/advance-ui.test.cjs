@@ -48,7 +48,7 @@ test("Entries account selector matches the complete accounting master, including
  assert.deepEqual(listed,standard,"Entries and Masters must use the same built-in accounts");
  assert.match(entries,/folderIndex=new Map/);
  assert.match(entries,/masterPath=/);
- assert.match(entries,/r\.type!=="ledger"/);
+ assert.match(entries,/row\.type!=="ledger"/);
  assert.match(entries,/!r\.voidedAt/);
  assert.match(entries,/el\("optgroup"\)/);
  assert.match(entries,/accountSearch\.oninput=renderAccounts/);
