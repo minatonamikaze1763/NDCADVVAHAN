@@ -867,7 +867,14 @@
         const columns=["Transaction ID","Receipt No.","Date","Account","Branch","Description","Type","Debit (INR)","Credit (INR)","Closing balance","Booking status","Created by","Actions"];
         const rows=data.rows.map(e=>{
           const actions=el("div",null,"sale-actions");
-          if(e.receiptNumber&&profile()?.permissions?.printDocuments!==false)actions.append(button("Print receipt",()=>receipt(e)));
+          if(e.receiptNumber&&profile()?.permissions?.printDocuments!==false)actions.append(button("Print receipt",async()=>{
+            if(e.category==="Advance Booking"){receipt(e);return;}
+            if(!e.customerId)throw Error("This payment is not linked to a printable sale docket.");
+            const response=await api("/dockets/by-customer/"+encodeURIComponent(e.customerId));
+            const payment=(response.docket?.payments||[]).find(p=>p.receiptNumber===e.receiptNumber);
+            if(!payment)throw Error("Original sale receipt not found.");
+            print(response.docket,payment);
+          }));
           if(e.category==="Advance Booking"&&e.availableAmount>0){
             actions.append(button("Allocate",()=>allocateAction(e)),button("Link quotation",()=>linkAction(e)),button("Refund",()=>refundAction(e)));
           }
