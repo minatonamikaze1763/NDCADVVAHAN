@@ -723,6 +723,8 @@
         ledger=select([["","All payment ledgers"],...ledgers.map(r=>[r._id,r.name])]),
         from=input("date"),to=input("date"),category=select([["","All categories"],...["Advance Booking","Customer Payment","Booking Refund","Miscellaneous Income","Dealership Expenses","Other"].map(x=>[x,x])]),
         typeFilter=select([["","All types"],["Credit","Credit / Money in"],["Debit","Debit / Money out"]]),
+        branchFilter=input("search"),minAmount=input("number"),maxAmount=input("number"),
+        bookingStatus=select([["","All booking statuses"],["Unallocated","Unallocated"],["Partially allocated","Partially allocated"],["Fully allocated","Fully allocated"],["Partially refunded","Partially refunded"],["Refunded","Refunded"]]),
         metrics=el("div",null,"sale-totals"),health=el("div",null,"sale-filter-panel"),insights=el("div",null,"sale-filter-panel"),
         form=el("div",null,"sale-filter-panel"),results=el("div",null,"sale-results");
       const receipt=(e)=>{
@@ -824,7 +826,8 @@
       from.onchange=to.onchange=()=>presets.value="custom";
       heading.append(el("h2","Entries · Dealership accounting"),field("Selected ledger",ledger),
         field("Date period",presets),field("From",from),field("To",to),field("Category",category),field("Type",typeFilter),
-        button("Apply filters",()=>refresh(0)),button("Clear filters",()=>{ledger.value=from.value=to.value=category.value=typeFilter.value="";presets.value="all";refresh(0);}));
+        field("Branch",branchFilter),field("Min ₹",minAmount),field("Max ₹",maxAmount),field("Booking status",bookingStatus),
+        button("Apply filters",()=>refresh(0)),button("Clear filters",()=>{ledger.value=from.value=to.value=category.value=typeFilter.value=branchFilter.value=minAmount.value=maxAmount.value=bookingStatus.value="";presets.value="all";refresh(0);}));
       const summaryTitle=el("div",null,"sale-actions sale-toolbar");
       const pngButton=button("Download balance PNG",()=>{
         const canvas=document.createElement("canvas");canvas.width=1120;canvas.height=375;
@@ -841,7 +844,7 @@
       let lastSummary=null,latest=0;
       async function refresh(p=0){
         const request=++latest;results.replaceChildren(el("p","Loading accounting entries…"));
-        const data=await api("/entries?"+new URLSearchParams({ledgerId:ledger.value,from:from.value,to:to.value,category:category.value,type:typeFilter.value,page:p}));
+        const data=await api("/entries?"+new URLSearchParams({ledgerId:ledger.value,from:from.value,to:to.value,category:category.value,type:typeFilter.value,branch:branchFilter.value,minAmount:minAmount.value,maxAmount:maxAmount.value,bookingStatus:bookingStatus.value,page:p}));
         if(request!==latest||seq!==sequence)return;lastSummary=data.summary;
         metrics.replaceChildren(...[["Opening balance",data.summary.opening],["Total credits / money in",data.summary.credit],["Total debits / money out",data.summary.debit],["Closing balance",data.summary.closing]].map(([k,v])=>{
           const card=el("div",null,"sale-filter-panel");card.append(el("strong",k),el("h3",money(v)));return card;
@@ -864,9 +867,28 @@
         const credits=el("span"),debits=el("span");credits.style.cssText="display:block;background:#298a6b;width:"+(100*data.summary.creditCount/count)+"%";
         debits.style.cssText="display:block;background:#c47759;width:"+(100*data.summary.debitCount/count)+"%";
         distribution.append(credits,debits);insights.append(el("p","Credit / debit transaction distribution"),distribution);
-        const columns=["Transaction ID","Receipt No.","Date","Account","Branch","Description","Type","Debit (INR)","Credit (INR)","Closing balance","Booking status","Created by","Actions"];
+        const columns=["Transaction ID","Receipt No.","Date","Account","Branch","Description","Type","Debit (INR)","Credit (INR)","Closing balance","Booking status","Linked customer / quotation","Created by","Actions"];
         const rows=data.rows.map(e=>{
           const actions=el("div",null,"sale-actions");
+          actions.append(button("View details",()=>{
+            const dialog=el("dialog",null,"sale-payment"),body=el("div",null,"sale-results");
+            for(const [key,val] of [["Transaction ID",e.transactionId],["Receipt number",e.receiptNumber],
+              ["Date",e.date],["Description",e.description],["Category",e.category],["Amount",money(e.amount)],
+              ["Credit / Debit",e.type],["Reference / UTR",e.reference],["Customer",e.customer?.customerName],
+              ["Booking status",e.bookingStatus],["Created by",e.createdBy]]){
+              body.append(el("p",key+": "+(val||"—")));
+            }
+            dialog.append(el("h3","Transaction details"),body,button("Close",()=>dialog.close()));
+            document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+          }));
+          if(e.allocations?.length)actions.append(button("Allocation history",()=>{
+            const dialog=el("dialog",null,"sale-payment"),body=el("div",null,"sale-results");
+            for(const allocation of e.allocations)body.append(el("p",money(allocation.amount)+" · Docket "+allocation.docketId+
+              " · "+new Date(allocation.allocatedAt).toLocaleString("en-IN")+
+              " · Allocated by "+allocation.allocatedBy));
+            dialog.append(el("h3","Allocation history · "+e.receiptNumber),body,button("Close",()=>dialog.close()));
+            document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+          }));
           if(e.receiptNumber&&profile()?.permissions?.printDocuments!==false)actions.append(button("Print receipt",async()=>{
             if(e.category==="Advance Booking"){receipt(e);return;}
             if(!e.customerId)throw Error("This payment is not linked to a printable sale docket.");
@@ -880,7 +902,7 @@
           }
           return [e.transactionId,e.receiptNumber||"—",e.date,e.category,e.branchName,e.description,e.type,
             e.type==="Debit"?money(e.amount):"—",e.type==="Credit"?money(e.amount):"—",money(e.balance),
-            e.bookingStatus||"—",e.createdBy,actions];
+            e.bookingStatus||"—",[e.customer?.customerId||e.customer?.customerName,e.quotationNumber||e.customer?.quotationNumber].filter(Boolean).join(" / ")||"—",e.createdBy,actions];
         });
         results.dataset.ndcDateFilters="off";
         results.replaceChildren(el("h3","Transactions · "+data.total+" records"),table(columns,rows));
