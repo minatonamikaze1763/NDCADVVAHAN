@@ -13,7 +13,7 @@
     return {net,down,discount:discountPaise,dd:ddPaise,financeCharges:chargesPaise,advance:advancePaise};
   }
   const role=p=>String(p?.profession||"").trim().toLowerCase();
-  const roles=p=>({read:!!p,manager:!p?.isSubUser||["md","managing director","general manager","gm"].includes(role(p)),sales:role(p)==="sales executive"&&p.permissions?.createCustomers!==false,accounts:!!p&&(!p.isSubUser||["accountant","accounts manager","cashier","general manager","gm","managing director","md"].includes(role(p)))});
+  const roles=p=>({read:!!p,manager:!p?.isSubUser||["md","managing director","general manager","gm"].includes(role(p)),sales:!!p&&(role(p)==="sales executive"||!p.isSubUser||["md","managing director","general manager","gm"].includes(role(p)))&&p.permissions?.createCustomers!==false,accounts:!!p&&(!p.isSubUser||["accountant","accounts manager","cashier","general manager","gm","managing director","md"].includes(role(p)))});
   function syncDraftFields(profile){
     const form=$("customerForm");
     const visible=roles(profile).sales&&$("customerPurpose")?.value!=="document-upload"&&!form?.dataset?.editing;
@@ -235,7 +235,7 @@
     function clearDraft(){clearTimeout(previewTimer);if(previewPopup&&!previewPopup.closed)previewPopup.close();previewPopup=null;draftHost.hidden=true;draftHost.replaceChildren();draftPicker=null;draftMaster=null;quoteForDraft=null;}
     $("customerForm").addEventListener("reset",clearDraft);
     async function prepareDraft({selected=null}={}){
-      if(!roles(profile()).sales)throw Error("Only sales executives can create drafts.");
+      if(!roles(profile()).sales)throw Error("Only authorized sales staff or managers can create drafts.");
       const model=$("vehicleModel").value.trim(),variant=$("variant").value.trim();
       if(!model||!variant)throw Error("Fill the vehicle model and variant before preparing a draft.");
       const [match]=await Promise.all([api("/price-match?"+new URLSearchParams({model,variant})),load()]);
