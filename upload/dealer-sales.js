@@ -127,18 +127,18 @@
     }
     const header=add(content,"header",null,"docket-header"),identity=add(header,"div"),meta=add(header,"div");
     add(identity,"h1",d.name||"Dealership","dealer-name");add(identity,"div",[d.address,d.phone].filter(Boolean).join("\n"),"dealer-meta");
-    add(meta,"div",payment?.mode==="Finance DD"?"Finance DD receipt":payment?"Payment receipt":!record.customerId?"Quotation":preview?"Preview only":record.status==="sold"?"Final sale docket":"Sale draft","document-kind");
+    add(meta,"div",payment?.booking?"Advance booking receipt":payment?.mode==="Finance DD"?"Finance DD receipt":payment?"Payment receipt":!record.customerId?"Quotation":preview?"Preview only":record.status==="sold"?"Final sale docket":"Sale draft","document-kind");
     add(meta,"div",payment?.receiptNumber||(record.customerId?record.customerCode:record.quotationNumber)||"Not assigned","document-number");
     add(meta,"div",new Date(payment?.receivedAt||record.createdAt||Date.now()).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}),"document-date");
-    add(content,"h2",payment?.mode==="Finance DD"?"FINANCE DISBURSEMENT RECEIPT":payment?"PAYMENT RECEIPT":record.customerId?(record.status==="sold"?"CUSTOMER SALE DOCKET":"SALE DOCKET — DRAFT"):"CUSTOMER QUOTATION","docket-title");
+    add(content,"h2",payment?.booking?"ADVANCE BOOKING RECEIPT":payment?.mode==="Finance DD"?"FINANCE DISBURSEMENT RECEIPT":payment?"PAYMENT RECEIPT":record.customerId?(record.status==="sold"?"CUSTOMER SALE DOCKET":"SALE DOCKET — DRAFT"):"CUSTOMER QUOTATION","docket-title");
     add(content,"div",payment?"Payment confirmation":preview?"Draft values · Customer ID assigned after saving":record.status==="sold"?"Finalized customer sale record":"Pending settlement","docket-meta");
     const badges=add(content,"div",null,"docket-badges");
-    add(badges,"span",p.mode==="Finance"?"Finance sale":"Cash sale","docket-badge");
+    add(badges,"span",payment?.booking?"Advance booking":p.mode==="Finance"?"Finance sale":"Cash sale","docket-badge");
     if(record.status==="sold"&&!preview)add(badges,"span",p.mode==="Finance"&&(p.dd||0)>(record.payments||[]).filter(x=>x.mode==="Finance DD").reduce((n,x)=>n+x.amount,0)?"Sold · DD pending":"Sold / settled","docket-badge");
     fields(section("Customer information"),[["Customer",c.customerName],["Mobile",c.mobileNumber],["Customer ID",record.customerCode],["Sales executive",record.createdBy],["Care of",c.careOfName],["Address",c.address||[c.houseNumber,c.villageTown,c.landmark,c.talukaName,c.districtName||c.districtCode,c.stateName,c.pincode].filter(Boolean).join(", ")],["Email",c.email],["Date of birth / gender",[c.dateOfBirth,c.gender].filter(Boolean).join(" / ")]]);
     fields(section(payment?"Vehicle details":"Vehicle & registration details"),[["Model / variant",[p.model,p.variant].filter(Boolean).join(" / ")],["Colour",c.vehicleColor],["Chassis number",c.chassisNumber],["Engine number",c.engineNumber],["Invoice number",c.invoiceNumber],["Registration office",record.registerAt],...(!payment?[["Nominee",[record.nominee,record.nomineeRelation,record.nomineeAge].filter(Boolean).join(" / ")],["Aadhaar",c.aadhaarLast4?"XXXX XXXX "+c.aadhaarLast4:""]]:[])]);
     if(payment){
-      const block=section("Receipt details");fields(block,[["Receipt number",payment.receiptNumber],["Received on",new Date(payment.receivedAt||Date.now()).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})],["Mode",payment.mode],["Reference",payment.reference],["Received by",payment.receivedBy]]);
+      const block=section("Receipt details");fields(block,[["Receipt number",payment.receiptNumber],["Received on",new Date(payment.receivedAt||Date.now()).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})],["Mode",payment.mode],["Reference",payment.reference],["Received by",payment.receivedBy],["Quotation ID",payment.booking?record.quotationNumber:null],["Branch",payment.branch],["Payment ledger",payment.ledger]]);
       add(block,"div",null,"docket-total");const total=block.lastElementChild;add(total,"span","Amount received");add(total,"strong",money(payment.amount));
       const sign=add(content,"div",null,"docket-signatures docket-receipt-signature");add(sign,"div","Cashier signature");add(sign,"div","Customer signature");
     }else{
@@ -260,26 +260,18 @@
       // The advance itself was already received by Accounts: selecting it does not collect money.
       advanceSelections.clear();
       const existingAdvances=el("section",null,"sale-filter-panel"),matches=el("div",null,"sale-results");
-      const loadAdvances=async()=>{
-        const mobile=String($("mobileNumber")?.value||"").trim();
-        if(!/^\d{10}$/.test(mobile))throw Error("Enter the customer's 10-digit mobile number first.");
-        const response=await api("/entries/advances?"+new URLSearchParams({q:mobile}));
-        const rows=(response.rows||[]).filter(e=>e.customer?.mobileNumber===mobile&&(!e.quotationId||e.quotationId===quoteForDraft?._id));
-        matches.replaceChildren();
-        if(!rows.length)matches.append(el("p","No unallocated booking receipts for this mobile number."));
+      if(quoteForDraft?._id){
+        const response=await api("/entries/advances?"+new URLSearchParams({q:quoteForDraft.quotationNumber,quotationId:quoteForDraft._id}));
+        const rows=(response.rows||[]).filter(e=>e.quotationId===quoteForDraft._id);
+        let remaining=draftPicker.read().down;
         for(const entry of rows){
-          const checked=input("checkbox"),allocation=input("number",String(entry.availableAmount/100));
-          allocation.min="0.01";allocation.max=String(entry.availableAmount/100);allocation.step="0.01";allocation.disabled=true;
-          checked.onchange=()=>{allocation.disabled=!checked.checked;if(checked.checked)advanceSelections.set(entry._id,allocation);else advanceSelections.delete(entry._id);schedulePreview();};
-          if(quoteForDraft?._id&&entry.quotationId===quoteForDraft._id){const remaining=Math.max(0,draftPicker.read().down-[...advanceSelections.values()].reduce((n,a)=>n+Math.round(Number(a.value)*100),0));const applied=Math.min(remaining,entry.availableAmount);if(applied>0){checked.checked=true;allocation.disabled=false;allocation.value=String(applied/100);advanceSelections.set(entry._id,allocation);}}allocation.oninput=schedulePreview;
-          const row=el("div",null,"sale-actions");row.append(field(entry.receiptNumber+" · "+entry.customer.customerName+" · available "+money(entry.availableAmount),checked),field("Apply ₹",allocation));matches.append(row);
+          const applied=Math.min(remaining,entry.availableAmount);if(applied<=0)continue;
+          remaining-=applied;const allocation=input("number",String(applied/100));advanceSelections.set(entry._id,allocation);
+          matches.append(el("p",entry.receiptNumber+" · "+money(applied)+" automatically applied"));
         }
-        schedulePreview();
-      };const findAdvances=button("Find existing advance receipts",loadAdvances);
-      existingAdvances.append(el("h3","Existing Advance Booking Receipts"),
-        el("p","Match by mobile number. A selected advance reduces customer payable when the docket is saved; its original receipt and ledger are not recreated."),
-        findAdvances,matches);
-      draftHost.append(existingAdvances);if(quoteForDraft)await loadAdvances();
+        if(!matches.childNodes.length)matches.append(el("p","No available advance linked to this quotation."));
+        existingAdvances.append(el("h3","Existing Advance Booking Receipts"),matches);draftHost.append(existingAdvances);
+      }
       // All registration inputs are visible in the original customer form, never added after saving.
     }
     function getDraft(){if(!draftPicker||!matchesDraftVehicle())throw Error("Load and confirm matching sale docket pricing first.");const r=draftPicker.read();return {...r.payload,financier:r.payload.mode==="Finance"?$("financerName").value:"",nominee:nominee.value,nomineeRelation:relation.value,nomineeAge:age.value,registerAt:registerAt.value,quotationId:quoteForDraft?._id||"",advanceAllocations:[...advanceSelections].map(([entryId,amount])=>({entryId,amount:amount.value}))};}
@@ -752,24 +744,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         metrics=el("div",null,"summary-grid"),health=el("div",null,"wealth-light-section card"),insights=el("div",null,"ledger-insights"),
         form=el("div",null,"entry-form"),results=el("div",null,"table-panel");
       const displayEntryId=e=>/^REC\d+$/.test(e.receiptNumber||"")?e.receiptNumber:/^TRAN\d+$/.test(e.transactionId||"")?e.transactionId:"—";
-      const receipt=(e)=>{
-        const popup=openSalePrintPreview();if(!popup)throw Error("Unable to open receipt preview.");
-        const doc=popup.document;doc.title="Advance Booking Receipt "+e.receiptNumber;
-        doc.body.replaceChildren();
-        const style=doc.createElement("style");
-        style.textContent="@page{size:A4;margin:14mm}body{font:14px Arial;color:#252525;background:#eee;padding:16px}.receipt{background:white;max-width:760px;margin:auto;padding:36px;border-top:5px solid #b58e36}h1{font-size:22px}h2{font-size:17px}dl{display:grid;grid-template-columns:1fr 1fr;gap:10px}dt{color:#666;font-size:12px}dd{margin:4px 0 8px;font-weight:bold}.sign{display:flex;justify-content:space-between;margin-top:100px;gap:60px}.sign div{width:45%;border-top:1px solid #222;padding-top:10px}button{background:#b58e36;border:0;padding:10px;cursor:pointer}@media print{body{background:white;padding:0}.no-print{display:none}}";
-        doc.head.append(style);
-        const content=doc.createElement("main");content.className="receipt";doc.body.append(content);
-        const add=(tag,value)=>{const node=doc.createElement(tag);node.textContent=value;content.append(node);return node;};
-        add("h1",business.name||"DEALERSHIP");add("p",business.address||"");add("p",business.phone||"");add("h2","ADVANCE BOOKING RECEIPT · "+e.receiptNumber);
-        const details=doc.createElement("dl");content.append(details);
-        for(const [label,value] of [["Customer",e.customer?.customerName],["Mobile",e.customer?.mobileNumber],["Receipt number",e.receiptNumber],["Transaction",e.transactionId],["Date",e.date],["Interested model",e.customer?.model],["Variant",e.customer?.variant],["Branch",e.branchName],["Payment ledger",e.receivingAccountName],["Payment mode",e.paymentMode],["Reference / UTR",e.reference],["Received by",e.createdBy],["Booking amount",money(e.amount)]]){
-          const group=doc.createElement("div"),dt=doc.createElement("dt"),dd=doc.createElement("dd");dt.textContent=label;dd.textContent=value||"—";group.append(dt,dd);details.append(group);
-        }
-        const signatures=doc.createElement("div");signatures.className="sign";for(const label of ["Cashier signature","Customer signature"]){const n=doc.createElement("div");n.textContent=label;signatures.append(n);}content.append(signatures);
-        const printButton=doc.createElement("button");printButton.className="no-print";printButton.textContent="Print receipt";
-        printButton.onclick=()=>popup.print();content.append(printButton);
-      };
+      const receipt=(e)=>print({dealer:business,customer:e.customer,pricing:{model:e.customer?.model,variant:e.customer?.variant},quotationNumber:e.quotationNumber||e.customer?.quotationNumber},{booking:true,receiptNumber:e.receiptNumber,amount:e.amount,receivedAt:e.date+"T00:00:00+05:30",mode:e.paymentMode,reference:e.reference,receivedBy:e.createdBy,branch:e.branchName,ledger:e.receivingAccountName});
       const dlg=(title,fields,onSave)=>{
         const dialog=el("dialog",null,"sale-payment"),footer=el("div",null,"sale-dialog-actions"),message=el("p");
         const close=button("Cancel",()=>dialog.close()),save=button("Confirm",async()=>{try{await onSave();dialog.close();await refresh(0);}catch(e){message.textContent=e.message;}});
@@ -859,6 +834,18 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
       accountSearch.setAttribute("aria-label","Search dealership accounts");
       const bookingFields=el("div",null,"booking-grid");
       bookingFields.append(el("h3","Link advance to quotation"),field("Quotation ID (required)",quotation));quotation.placeholder="QUOT0000001";
+      const quotePreview=el("p",null,"status");bookingFields.append(quotePreview);
+      let quoteTicket=0,verifiedQuote="";
+      async function verifyQuote(){
+        const ticket=++quoteTicket,number=quotation.value.trim().toUpperCase();verifiedQuote="";
+        if(!/^QUOT\d+$/.test(number)){quotePreview.textContent="Enter a valid quotation ID.";return;}
+        quotePreview.textContent="Checking quotation…";
+        try{const data=await api("/entries/quotation-preview?"+new URLSearchParams({number}));if(ticket!==quoteTicket)return;
+          const q=data.quotation;verifiedQuote=number;quotePreview.textContent=q.customerName+" · "+q.model+" / "+q.variant;
+        }catch(error){if(ticket===quoteTicket)quotePreview.textContent=error.message;}
+      }
+      quotation.oninput=verifyQuote;
+
       const renderAccounts=()=>{
         const terms=accountSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
         const matched=choices.filter(c=>terms.every(term=>(c.path+" "+c.label+" "+c.name).toLowerCase().includes(term)));
@@ -884,7 +871,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
       const clear=()=>{pendingEntryRequestId=null;for(const inputNode of [amount,description,reference,remarks,customerName,mobile,model,variant,customerId,enquiry,quotation])inputNode.value="";entryStatus.textContent="";};
       let pendingEntryRequestId=null;
       const save=button("Add entry",async()=>{
-        if(!payment.value)throw Error("Create a Payment Receivables Ledger in Masters first.");if(account.value==="Advance Booking"&&!/^QUOT\d+$/i.test(quotation.value.trim()))throw Error("Enter a valid quotation ID.");if(account.value!=="Advance Booking"&&!account.value.startsWith("account:"))throw Error("Choose an account from Masters.");
+        if(!payment.value)throw Error("Create a Payment Receivables Ledger in Masters first.");if(account.value==="Advance Booking"&&verifiedQuote!==quotation.value.trim().toUpperCase())throw Error("Verify the pending quotation first.");if(account.value!=="Advance Booking"&&!account.value.startsWith("account:"))throw Error("Choose an account from Masters.");
         const data=await api("/entries","POST",{requestId:pendingEntryRequestId||(pendingEntryRequestId=crypto.randomUUID()),category:account.value==="Advance Booking"?"Advance Booking":"Other",type:type.value,
           date:date.value,description:description.value,amount:amount.value,reference:reference.value,remarks:remarks.value,
           branchName:branch.value,receivingAccountId:payment.value,postingAccount:account.value==="Advance Booking"?"":account.value.slice(8),customerName:customerName.value,mobileNumber:mobile.value,
@@ -1132,30 +1119,15 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         editor.replaceChildren();const form=el("div",null,"sale-editor"),name=input("text",enquiry?.customer.customerName||""),phone=input("tel",enquiry?.customer.mobileNumber||""),address=input("text",enquiry?.customer.address||"");
         form.append(el("h3",enquiry?"Generate quotation from enquiry":"New quotation"),field("Customer name",name),field("Mobile number",phone),field("Address",address));if(enquiry)name.readOnly=phone.readOnly=address.readOnly=true;
         const interest=enquiry?.interest,master=prices.find(m=>m.model.toLowerCase()===String(interest?.model||"").toLowerCase()&&m.variant.toLowerCase()===String(interest?.variant||"").toLowerCase());
-        const picker=listPicker(form,{master}),bookings=el("div",null,"sale-filter-panel"),found=el("div"),selected=new Set();
-        bookings.append(el("h3","Existing Advance Booking Receipts"),button("Search booking receipts",async()=>{
-          const mobile=phone.value.trim();if(!/^\d{10}$/.test(mobile))throw Error("Enter a valid 10-digit mobile number.");
-          const response=await api("/entries/advances?"+new URLSearchParams({q:mobile}));
-          found.replaceChildren();selected.clear();
-          for(const entry of (response.rows||[]).filter(e=>e.customer?.mobileNumber===mobile&&!e.quotationId)){
-            const tick=input("checkbox");
-            tick.onchange=()=>tick.checked?selected.add(entry._id):selected.delete(entry._id);
-            found.append(field(entry.receiptNumber+" · available "+money(entry.availableAmount),tick));
-          }
-          if(!found.childNodes.length)found.append(el("p","No available, unlinked booking receipts."));
-        }),found);
-        form.append(bookings);
+        const picker=listPicker(form,{master});
         form.append(button("Save quotation",async()=>{
           const payload={...picker.read().payload,customerName:name.value,mobileNumber:phone.value,address:address.value};
           const r=await api(enquiry?"/quotations/"+enquiry._id+"/generate":"/quotations","POST",payload);
-          const issues=[];
-          for(const id of selected)try{await api("/entries/"+id+"/quotation","POST",{quotationId:r.quotation._id});}catch(error){issues.push(error.message);}
           closeEditor();filter="pending";renderSections();await list();
           if(profile()?.permissions?.printDocuments!==false){
             const newest=await api("/quotations?"+new URLSearchParams({q:r.quotation.quotationNumber||phone.value}));
             print((newest.quotations||[]).find(q=>q._id===r.quotation._id)||r.quotation);
           }
-          if(issues.length)alert("Quotation saved, but some booking links failed: "+issues.join("; "));
         }),button("Cancel",closeEditor));editor.append(form);editor.scrollIntoView({block:"nearest"});
       }
       function enquiryEditor(){
