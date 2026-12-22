@@ -734,6 +734,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
     // Cloud-only accounting dashboard; no VaultSphere iframe or shared database.
     async function entriesView(host,seq){
       const [masterData,priceData,books,meta]=await Promise.all([api("/master-options"),api("/prices"),request("/api/upload-portal/business-accounts",{cache:"no-store"}),request("/api/upload-portal/inventory/meta",{cache:"no-store"})]);
+      const customerAccounts=await api("/entries/customer-accounts");
       const business=priceData.dealer||{};
       const ledgers=(masterData.rows||[]).filter(r=>r.kind==="payment"&&r.active!==false);
       const panel=el("div",null,"ndc-vault-entries"),heading=el("div",null,"filter-section"),
@@ -808,7 +809,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         model=input(),variant=input(),customerId=input(),enquiry=input(),quotation=input();
       date.value=new Date().toISOString().slice(0,10);amount.required=true;amount.step="0.01";amount.min="0.01";
       const chartGroups={"Cash & bank":"asset","Receivables":"asset","Current assets":"asset","Fixed assets":"asset","Payables":"liability","Current liabilities":"liability","Loans":"liability","Capital & equity":"equity","Operating income":"income","Other income":"income","Direct costs":"expense","Operating expenses":"expense","Other expenses":"expense"},standardAccounts={"Cash":"Cash & bank","Bank":"Cash & bank","Accounts receivable":"Receivables","Inventory":"Current assets","GST input CGST":"Current assets","GST input SGST":"Current assets","GST input IGST":"Current assets","Government payment clearing":"Current assets","Fixed assets":"Fixed assets","Accounts payable":"Payables","GST output CGST":"Current liabilities","GST output SGST":"Current liabilities","GST output IGST":"Current liabilities","Loans payable":"Loans","Owner capital":"Capital & equity","Owner drawings":"Capital & equity","Opening balance equity":"Capital & equity","Sales":"Operating income","Other income":"Other income","Purchases / direct costs":"Direct costs","Operating expenses":"Operating expenses","Discounts Allowed":"Operating expenses","Other expenses":"Other expenses"};
-      const activeRecords=(books.records||[]).filter(r=>!r.voidedAt);
+      const activeRecords=[...(books.records||[]),...(customerAccounts.rows||[])].filter(r=>!r.voidedAt);
       const folderIndex=new Map(activeRecords.filter(r=>r.type==="master").map(r=>[r.description,r]));
       const masterPath=(name)=>{
         const parts=[],seen=new Set();let parent=name;
