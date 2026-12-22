@@ -43,16 +43,57 @@
   const reset=button("Reset filters",()=>{search.value=from.value=to.value="";filters.clear();sort=-1;page=1;apply();});toolbar.append(reset);
   let exportRows=[];
   const csvCell=v=>{let text=String(v??"");if(/^[\s\u0000-\u001f]*[=+@-]/.test(text)&&! /^-?\d+(?:\.\d+)?$/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};
-  const exportButton=button("Export CSV",()=>{
+  const exportButton=el("select","ndc-table-export");
+  exportButton.setAttribute("aria-label","Download table");
+  for(const [id,title] of [["","Download…"],["csv","CSV"],["xlsx","Excel"],["pdf","PDF"]])exportButton.add(new Option(title,id));
+  function exportData(){
    apply();
    const cols=names.map((name,i)=>({name,i})).filter(({name,i})=>name&&!action.test(name)&&!headers[i].hasAttribute("data-no-export")&&!headers[i].hidden);
    const autoSerial=existingSerial<0&&(!t.tFoot||t.tFoot.hasAttribute("data-ndc-totals"));
-   const lines=[[...(autoSerial?["#"]:[]),...cols.map(c=>c.name)],...exportRows.map((row,index)=>[...(autoSerial?[index+1+rowOffset()]:[]),...cols.map(c=>{if(c.i===existingSerial)return index+1+rowOffset();const td=cell(row,c.i);return td?.dataset.exportValue??td?.innerText?.trim()??td?.textContent?.trim()??"";})])];
-   const csv="\uFEFF"+lines.map(row=>row.map(csvCell).join(",")).join("\r\n");
+   return [[...(autoSerial?["#"]:[]),...cols.map(c=>c.name)],...exportRows.map((row,index)=>[...(autoSerial?[index+1+rowOffset()]:[]),...cols.map(c=>{if(c.i===existingSerial)return index+1+rowOffset();const td=cell(row,c.i);return td?.dataset.exportValue??td?.innerText?.trim()??td?.textContent?.trim()??"";})])];
+  }
+  const filename=()=>{
    const title=t.dataset.exportName||t.caption?.textContent||t.closest("section")?.querySelector("h1,h2,h3")?.textContent||"ndc-table";
-   const filename=title.trim().replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,80)||"ndc-table";
-   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),link=el("a");link.href=url;link.download=filename+"-"+new Date().toISOString().slice(0,10)+".csv";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  });exportButton.classList.add("ndc-table-export");toolbar.append(exportButton);
+   return (title.trim().replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,80)||"ndc-table")+"-"+new Date().toISOString().slice(0,10);
+  };
+  function download(blob,ext){
+   const url=URL.createObjectURL(blob),link=el("a");link.href=url;link.download=filename()+"."+ext;
+   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  exportButton.onchange=()=>{
+   const format=exportButton.value;exportButton.value="";
+   if(!format)return;
+   try{
+    const data=exportData();
+    if(format==="csv"){
+     const csv="\uFEFF"+data.map(row=>row.map(csvCell).join(",")).join("\r\n");
+     download(new Blob([csv],{type:"text/csv;charset=utf-8"}),"csv");
+    }else if(format==="xlsx"){
+     if(!window.XLSX)throw Error("Excel export library not available.");
+     const book=window.XLSX.utils.book_new();
+     window.XLSX.utils.book_append_sheet(book,window.XLSX.utils.aoa_to_sheet(data),"Report");
+     const file=window.XLSX.write(book,{type:"array",bookType:"xlsx"});
+     download(new Blob([file],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),"xlsx");
+    }else if(format==="pdf"){
+     const pdfCtor=window.jspdf?.jsPDF;
+     if(!pdfCtor)throw Error("PDF export library not available.");
+     const pdf=new pdfCtor({orientation:"landscape",unit:"pt",format:"a4"}),width=pdf.internal.pageSize.getWidth(),height=pdf.internal.pageSize.getHeight();
+     const usable=width-48,colWidth=usable/data[0].length,lineHeight=17;
+     let y=40,page=1;
+     const line=(cells,heading=false)=>{
+      if(y+lineHeight>height-35){pdf.addPage();page++;y=40;}
+      pdf.setFont("helvetica",heading?"bold":"normal");pdf.setFontSize(8);
+      cells.forEach((value,index)=>{
+       const text=String(value??"").replace(/[^\x20-\x7E]/g," ");
+       pdf.text(text.slice(0,Math.max(4,Math.floor(colWidth/4))),24+colWidth*index,y,{maxWidth:colWidth-5});
+      });y+=lineHeight;
+     };
+     for(let i=0;i<data.length;i++){if(i===0)line(data[i],true);else line(data[i]);}
+     download(pdf.output("blob"),"pdf");
+    }
+   }catch(error){window.alert("Download unavailable: "+error.message);}
+  };
+  toolbar.append(exportButton);
   const prev=button("Previous",()=>{page--;apply();}),next=button("Next",()=>{page++;apply();});const pageLabel=el("span","ndc-table-page-label");pageLabel.setAttribute("aria-live","polite");footer.append(count,prev,pageLabel,next);
   // Keep controls outside horizontal scrolling when the table has its own wrapper.
   const isolated=wrap.children.length===1&&wrap!==document.body&&wrap!==document.documentElement;
@@ -95,7 +136,7 @@
    let matched=all.filter(r=>!originalHidden.get(r)&&(!query||r.textContent.toLowerCase().includes(query))&&[...filters].every(([i,set])=>set.has(value(cell(r,i))))&&(!dateFilters||!(from.value||to.value)||(()=>{const d=date(value(cell(r,+dateCol.value)));return d>=lo&&d<=hi;})()));
    if(sort>=0)matched.sort((a,b)=>dir*compare(value(cell(a,sort)),value(cell(b,sort)),dateCols.includes(sort)));
    totals(matched);
-   exportRows=matched;exportButton.disabled=!matched.length;exportButton.title=remote?"Export matching rows from the currently loaded page":"Export all matching rows across local pages";exportButton.textContent=remote?"Export loaded CSV":"Export CSV";
+   exportRows=matched;exportButton.disabled=!matched.length;exportButton.title=remote?"Download only currently loaded rows":"Download all matching rows";
    const n=remote||size.value==="All"?Math.max(1,matched.length):+size.value,max=Math.max(1,Math.ceil(matched.length/n));page=Math.max(1,Math.min(page,max));const start=(page-1)*n,visible=new Set(matched.slice(start,start+n));
    for(const r of all){const hidden=!visible.has(r);if(r.hidden!==hidden)r.hidden=hidden;}
    matched.forEach((r,i)=>{const c=existingSerial<0?r.querySelector("[data-ndc-serial]"):cell(r,existingSerial);if(c&&!c.querySelector("input,button")&&c.textContent!==String(rowOffset()+i+1))c.textContent=String(rowOffset()+i+1);});
