@@ -825,7 +825,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
           await api("/entries/"+entry._id+"/refund","POST",{amount:amount.value,reference:reference.value,remarks:remarks.value,requestId:crypto.randomUUID()});
         });
       }
-      const account=select([["Advance Booking","Advance Booking"],["Customer Payment","Customer Payment"],["Miscellaneous Income","Miscellaneous Income"],["Dealership Expenses","Dealership Expenses"],["Other","Other"]]),
+      const account=select([]),
         branch=select([...new Set(["HO",...(meta.branches||[]).map(b=>b.name)])].map(n=>[n,n])),payment=ledger,
         amount=input("number"),date=input("date"),description=input(),reference=input(),remarks=input(),
         type=select([["Credit","Credit / Money in"],["Debit","Debit / Money out"]]),customerName=input(),mobile=input("tel"),
@@ -833,28 +833,29 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
       date.value=new Date().toISOString().slice(0,10);amount.required=true;amount.step="0.01";amount.min="0.01";
       const posting=select([]),postingField=field("Account",posting);const chart=new Map(Object.entries({"Cash":"Cash & bank","Bank":"Cash & bank","Accounts receivable":"Receivables","Inventory":"Current assets","Fixed assets":"Fixed assets","Accounts payable":"Payables","Loans payable":"Loans","Owner capital":"Capital & equity","Sales":"Operating income","Other income":"Other income","Purchases / direct costs":"Direct costs","Operating expenses":"Operating expenses","Discounts Allowed":"Operating expenses","Other expenses":"Other expenses"}).map(([n,g])=>[n,{name:n,group:g}]));for(const row of books.records||[])if(row.type==="ledger"&&!row.voidedAt)chart.set(row.description,{name:row.displayName||row.description,group:row.ledgerGroup});const bookingFields=el("div",null,"booking-grid");
       bookingFields.append(el("h3","Link advance to quotation"),field("Quotation ID (required)",quotation));quotation.placeholder="QUOT0000001";
+      account.replaceChildren(...[["Advance Booking","Advance Booking"],...[...chart].filter(([n,r])=>r.group!=="Cash & bank"&&n!=="Advance Booking").map(([n,r])=>["account:"+n,r.group+" · "+r.name])].map(([v,l])=>{const o=el("option",l);o.value=v;return o;}));
       const syncBooking=()=>{
-        bookingFields.hidden=account.value!=="Advance Booking";postingField.hidden=["Advance Booking","Customer Payment"].includes(account.value);posting.replaceChildren(...[["","Choose account"],...[...chart].filter(([n,r])=>r.group!=="Cash & bank"&&(account.value==="Other"||account.value==="Dealership Expenses"&&["Direct costs","Operating expenses","Other expenses"].includes(r.group)||account.value==="Miscellaneous Income"&&["Operating income","Other income"].includes(r.group))).map(([n,r])=>[n,r.group+" · "+r.name])].map(([v,l])=>{const o=el("option",l);o.value=v;return o;}));
-        if(account.value==="Advance Booking"||["Customer Payment","Miscellaneous Income"].includes(account.value))type.value="Credit";
-        if(account.value==="Dealership Expenses")type.value="Debit";
-        type.disabled=account.value!=="Other";
+        const booking=account.value==="Advance Booking";
+        bookingFields.hidden=!booking;postingField.hidden=true;
+        if(booking)type.value="Credit";
+        type.disabled=booking;
       };account.onchange=syncBooking;syncBooking();
       const entryStatus=el("p");
       const clear=()=>{pendingEntryRequestId=null;for(const inputNode of [amount,description,reference,remarks,customerName,mobile,model,variant,customerId,enquiry,quotation])inputNode.value="";entryStatus.textContent="";};
       let pendingEntryRequestId=null;
       const save=button("Add entry",async()=>{
-        if(!payment.value)throw Error("Create a Payment Receivables Ledger in Masters first.");if(account.value==="Advance Booking"&&!/^QUOT\d+$/i.test(quotation.value.trim()))throw Error("Enter a valid quotation ID.");if(!postingField.hidden&&!posting.value)throw Error("Choose an account from Masters.");
-        const data=await api("/entries","POST",{requestId:pendingEntryRequestId||(pendingEntryRequestId=crypto.randomUUID()),category:account.value,type:type.value,
+        if(!payment.value)throw Error("Create a Payment Receivables Ledger in Masters first.");if(account.value==="Advance Booking"&&!/^QUOT\d+$/i.test(quotation.value.trim()))throw Error("Enter a valid quotation ID.");if(account.value!=="Advance Booking"&&!account.value.startsWith("account:"))throw Error("Choose an account from Masters.");
+        const data=await api("/entries","POST",{requestId:pendingEntryRequestId||(pendingEntryRequestId=crypto.randomUUID()),category:account.value==="Advance Booking"?"Advance Booking":"Other",type:type.value,
           date:date.value,description:description.value,amount:amount.value,reference:reference.value,remarks:remarks.value,
-          branchName:branch.value,receivingAccountId:payment.value,postingAccount:postingField.hidden?"":posting.value,customerName:customerName.value,mobileNumber:mobile.value,
+          branchName:branch.value,receivingAccountId:payment.value,postingAccount:account.value==="Advance Booking"?"":account.value.slice(8),customerName:customerName.value,mobileNumber:mobile.value,
           model:model.value,variant:variant.value,customerId:customerId.value,enquiryNumber:enquiry.value,quotationNumber:quotation.value});
         pendingEntryRequestId=null;
         entryStatus.textContent="Saved "+data.entry.transactionId+(data.entry.receiptNumber?" · "+data.entry.receiptNumber:"");
         if(data.entry.receiptNumber&&profile()?.permissions?.printDocuments!==false)receipt(data.entry);
         await refresh(0);
       });save.classList.replace("secondary","primary");
-      const inputs=el("div",null,"inputs-container");inputs.append(field("Branch",branch),field("Account category",account),
-        postingField,field("Transaction date",date),field("Description",description),
+      const inputs=el("div",null,"inputs-container");inputs.append(field("Branch",branch),field("Account",account),
+        field("Transaction date",date),field("Description",description),
         field("Amount (₹)",amount),field("Transaction type",type),field("Reference / UTR",reference),
         field("Remarks",remarks));form.append(el("h2","Add transaction"),inputs,bookingFields,el("div",null,"form-actions"),entryStatus);
       form.lastElementChild.previousElementSibling.append(save,button("Clear entry",clear));
