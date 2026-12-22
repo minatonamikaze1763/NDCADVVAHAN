@@ -240,7 +240,7 @@
       function read(){
         const m=current();if(!m)throw Error("Select model pricing.");
         if(lockModel)mode.value=$("paymentMode").value;
-        const values=pricingInputs();if(!lockModel&&mode.value==="Finance"&&(!String(values.dd).trim()||Number(values.dd)<=0||!fin.value.trim()||!String(values.financeCharges).trim()||Number(values.financeCharges)<0))throw Error("Enter Finance DD amount, financier and finance charges.");const payload={masterId:m._id,selected:m.charges.filter(c=>includedCharge(c,selected.filter(x=>x.control.checked).map(x=>x.id),mode.value)).map(c=>c.id),mode:mode.value,...(lockModel&&m.updatedAt?{masterRevision:m.updatedAt}:{}),dd:mode.value==="Finance"?values.dd:"0",discount:values.discount,financeCharges:mode.value==="Finance"?values.financeCharges:"0",advance:lockModel?($("saleAdvancePaid")?.value||"0"):"0",financier:fin.value};
+        const values=pricingInputs();if(!lockModel&&mode.value==="Finance"&&(!String(values.dd).trim()||Number(values.dd)<=0||!fin.value.trim()||!String(values.financeCharges).trim()||Number(values.financeCharges)<0))throw Error("Enter Finance DD amount, financier and finance charges.");const payload={masterId:m._id,selected:m.charges.filter(c=>includedCharge(c,selected.filter(x=>x.control.checked).map(x=>x.id),mode.value)).map(c=>c.id),mode:mode.value,...(lockModel&&m.updatedAt?{masterRevision:m.updatedAt}:{}),dd:mode.value==="Finance"?values.dd:"0",discount:values.discount,financeCharges:mode.value==="Finance"?values.financeCharges:"0",advance:"0",financier:fin.value};
         const orp=m.charges.filter(c=>includedCharge(c,payload.selected,mode.value)).reduce((s,c)=>s+c.amount,0);
         return {payload,master:m,orp,...saleAmounts(orp,mode.value,payload)};
       }
@@ -248,7 +248,7 @@
       function render(){checks.replaceChildren();selected=[];for(const c of current()?.charges||[]){const required=mandatoryCharge(c)||financeOnlyCharge(c),control=input("checkbox");control.checked=required||(initialSelected?initialSelected.includes(c.id):!quotation||quotation.pricing.charges.some(x=>x.id===c.id));control.disabled=required;selected.push({id:c.id,control,required});const label=required?el("div",c.label+" — "+money(c.amount)+(financeOnlyCharge(c)?" (finance only)":" (required)"),"sale-check"):field(c.label+" — "+money(c.amount),control);label.className="sale-check";checks.append(label);control.onchange=update;}update();}
       function setSelection(ids,paymentMode){if(paymentMode)mode.value=paymentMode;for(const x of selected)x.control.checked=x.required||ids.includes(x.id);update();}
       for(const n of [mode,dd,discount,charges,advance,fin])n.oninput=update;mode.onchange=update;
-      if(lockModel){checks.hidden=true;mode.disabled=true;fin.disabled=true;}model.onchange=render;host.append(field("Model / variant",model),checks,...(!lockModel?[field("Payment type",mode),financeFields[0],financeFields[1],field("Discount (₹)",discount),financeFields[2]]:[]),summary);if(lockModel)$("saleAdvancePaid")?.addEventListener("input",update);render();return {read,update,setSelection};
+      if(lockModel){checks.hidden=true;mode.disabled=true;fin.disabled=true;}model.onchange=render;host.append(field("Model / variant",model),checks,...(!lockModel?[field("Payment type",mode),financeFields[0],financeFields[1],field("Discount (₹)",discount),financeFields[2]]:[]),summary);render();return {read,update,setSelection};
     }
     const draftHost=el("div",null,"sale-editor");draftHost.hidden=true;$("customerForm").append(draftHost);
     const nominee=$("saleNominee"),relation=$("saleNomineeRelation"),age=$("saleNomineeAge"),registerAt=$("saleRegisterAt");
@@ -256,9 +256,15 @@
     $("customerPurpose").addEventListener("change",syncDraftDetails);syncDraftDetails();
     let draftPicker=null,previewPopup=null,previewTimer=null,draftMaster=null;
     const advanceSelections=new Map();
+    let bookingRows=[],fillingDraft=false;
+    function syncBookingAmount(down){
+      advanceSelections.clear();let remaining=Math.max(0,down);
+      for(const entry of bookingRows){const applied=Math.min(remaining,Math.max(0,Number(entry.availableAmount)||0));if(applied>0){advanceSelections.set(entry._id,{value:(applied/100).toFixed(2)});remaining-=applied;}}
+      const field=$("saleAdvancePaid");if(field){field.readOnly=true;field.value=((down-remaining)/100).toFixed(2);}
+    }
     const normalized=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
     function matchesDraftVehicle(){return !!draftMaster&&normalized($("vehicleModel").value)===normalized(draftMaster.model)&&normalized($("variant").value)===normalized(draftMaster.variant);}
-    function clearDraft(){clearTimeout(previewTimer);if(previewPopup&&!previewPopup.closed)previewPopup.close();previewPopup=null;draftHost.hidden=true;draftHost.replaceChildren();draftPicker=null;draftMaster=null;quoteForDraft=null;advanceSelections.clear();}
+    function clearDraft(){clearTimeout(previewTimer);if(previewPopup&&!previewPopup.closed)previewPopup.close();previewPopup=null;draftHost.hidden=true;draftHost.replaceChildren();draftPicker=null;draftMaster=null;quoteForDraft=null;bookingRows=[];advanceSelections.clear();if($("saleAdvancePaid"))$("saleAdvancePaid").value="0.00";}
     $("customerForm").addEventListener("reset",clearDraft);
     async function prepareDraft({selected=null}={}){
       if(!roles(profile()).sales)throw Error("Only authorized sales staff or managers can create drafts.");
@@ -268,12 +274,16 @@
       if(!$("customerDialog").open||normalized($("vehicleModel").value)!==normalized(model)||normalized($("variant").value)!==normalized(variant))throw Error("Vehicle details changed. Retry.");
       const matched=match.master;if(!matched)throw Error("No matching saved price master. Contact GM/MD.");
       prices=[...prices.filter(m=>m._id!==matched._id),matched];draftMaster=matched;
-      const quote=quoteForDraft;if(quote){$("paymentMode").value=quote.pricing.mode;$("paymentMode").dispatchEvent(new Event("change",{bubbles:true}));if(quote.pricing.mode==="Finance")$("financerName").value=quote.pricing.financier;if($("saleAdvancePaid"))$("saleAdvancePaid").value=((quote.pricing.advance||0)/100).toFixed(2);for(const [id,value] of Object.entries({saleDiscount:quote.pricing.discount,financedAmount:quote.pricing.dd,saleFinanceCharges:quote.pricing.financeCharges||0}))if($(id))$(id).value=(value/100).toFixed(2);}draftHost.hidden=true;draftHost.replaceChildren(el("h3","Sale docket pricing"));
+      const quote=quoteForDraft;if(quote){$("paymentMode").value=quote.pricing.mode;$("paymentMode").dispatchEvent(new Event("change",{bubbles:true}));if(quote.pricing.mode==="Finance")$("financerName").value=quote.pricing.financier;for(const [id,value] of Object.entries({saleDiscount:quote.pricing.discount,financedAmount:quote.pricing.dd,saleFinanceCharges:quote.pricing.financeCharges||0}))if($(id))$(id).value=(value/100).toFixed(2);}draftHost.hidden=true;draftHost.replaceChildren(el("h3","Sale docket pricing"));
+      bookingRows=[];advanceSelections.clear();if($("saleAdvancePaid")){$("saleAdvancePaid").readOnly=true;$("saleAdvancePaid").value="0.00";}
       function fill(r){
+        if(fillingDraft)return;fillingDraft=true;
+        try{syncBookingAmount(r.down);
         const amount=k=>((r.master.charges.find(c=>c.id===k&&(includedCharge(c,r.payload.selected,r.payload.mode)))?.amount||0)/100).toFixed(2);
-        for(const [id,v] of Object.entries({exShowroomPrice:amount("ex-showroom"),invoiceAmount:amount("ex-showroom"),onRoadPrice:(r.orp/100).toFixed(2),roadTax:amount("life-tax"),insuranceAmount:amount("insurance"),registrationCharges:amount("rta")})){const n=$(id);if(n){n.value=v;n.dispatchEvent(new Event("change",{bubbles:true}));n.dispatchEvent(new Event("input",{bubbles:true}));}}
+        for(const [id,v] of Object.entries({exShowroomPrice:amount("ex-showroom"),invoiceAmount:amount("ex-showroom"),onRoadPrice:(r.orp/100).toFixed(2),roadTax:amount("life-tax"),insuranceAmount:amount("insurance"),registrationCharges:amount("rta")})){const n=$(id);if(n){n.value=v;}}
         $("customerForm").dispatchEvent(new CustomEvent("ndc-sale-pricing",{detail:{master:r.master,selected:r.payload.selected}}));
         schedulePreview();
+        }finally{fillingDraft=false;}
       }
       draftPicker=listPicker(draftHost,{master:matched,initialMode:$("paymentMode").value,financier:$("financerName").value,quotation:quote,lockModel:true,initialSelected:selected,onChange:fill});
       // The advance itself was already received by Accounts: selecting it does not collect money.
@@ -281,13 +291,11 @@
       const existingAdvances=el("section",null,"sale-filter-panel"),matches=el("div",null,"sale-results");
       if(quoteForDraft?._id){
         const response=await api("/entries/advances?"+new URLSearchParams({q:quoteForDraft.quotationNumber,quotationId:quoteForDraft._id}));
-        const rows=(response.rows||[]).filter(e=>e.quotationId===quoteForDraft._id);
-        let remaining=draftPicker.read().down;
-        for(const entry of rows){
-          const applied=Math.min(remaining,entry.availableAmount);if(applied<=0)continue;
-          remaining-=applied;const allocation=input("number",String(applied/100));advanceSelections.set(entry._id,allocation);
-          matches.append(el("p",entry.receiptNumber+" · "+money(applied)+" automatically applied"));
-        }
+        if(quoteForDraft!==quote||!draftPicker)return;
+        bookingRows=(response.rows||[]).filter(e=>e.quotationId===quoteForDraft._id);
+        syncBookingAmount(draftPicker.read().down);
+        for(const entry of bookingRows){if(entry.availableAmount>0)matches.append(el("p",entry.receiptNumber+" · "+money(entry.availableAmount)+" available"));}
+        schedulePreview();
         if(!matches.childNodes.length)matches.append(el("p","No available advance linked to this quotation."));
         existingAdvances.append(el("h3","Existing Advance Booking Receipts"),matches);draftHost.append(existingAdvances);
       }
@@ -1188,7 +1196,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         if(mode==="masters")await mastersView(seq);else if(mode==="settings")await settingsView(seq);else if(mode==="pricelist")await currentPriceView(seq);else if(mode==="dashboard")await dashboardView(seq);else if(mode==="quotations")await quotesView(seq);else await docketList(mode,seq);
       }catch(e){if(seq===sequence)root.replaceChildren(el("p",e.message),button("Retry",()=>show(mode)));}
     }
-    return {root,show,hide(){++sequence;root.hidden=true;},dispose(){++sequence;clearDraft();$("customerForm").removeEventListener("reset",clearDraft);$("customerForm").removeEventListener("input",schedulePreview);$("customerForm").removeEventListener("change",schedulePreview);$("customerDialog")?.removeEventListener("close",clearDraft);$("customerPurpose").removeEventListener("change",syncDraftDetails);syncDraftFields(null);draftHost.remove();root.remove();},prepareDraft,getDraft,clearDraft,previewDraft,matchesDraftVehicle,setDraftSelection:(ids,mode)=>draftPicker?.setSelection(ids,mode),refreshDraftAmounts:()=>draftPicker?.update(),hasDraft:()=>!!draftPicker,syncDraftDetails,roles:()=>roles(profile())};
+    return {root,show,hide(){++sequence;root.hidden=true;},dispose(){++sequence;clearDraft();$("customerForm").removeEventListener("reset",clearDraft);$("customerForm").removeEventListener("input",schedulePreview);$("customerForm").removeEventListener("change",schedulePreview);$("customerDialog")?.removeEventListener("close",clearDraft);$("customerPurpose").removeEventListener("change",syncDraftDetails);syncDraftFields(null);draftHost.remove();root.remove();},prepareDraft,getDraft,clearDraft,previewDraft,matchesDraftVehicle,setDraftSelection:(ids,mode)=>draftPicker?.setSelection(ids,mode),refreshDraftAmounts:()=>{if(!fillingDraft)draftPicker?.update();},hasDraft:()=>!!draftPicker,syncDraftDetails,roles:()=>roles(profile())};
   }
   async function printCustomerDocuments(request,customerId,receiptIndex=null){
     if(document.body.classList.contains("ndc-deny-printDocuments"))throw Error("Printing documents is not permitted.");
