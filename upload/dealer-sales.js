@@ -260,7 +260,7 @@
       // The advance itself was already received by Accounts: selecting it does not collect money.
       advanceSelections.clear();
       const existingAdvances=el("section",null,"sale-filter-panel"),matches=el("div",null,"sale-results");
-      const findAdvances=button("Find existing advance receipts",async()=>{
+      const loadAdvances=async()=>{
         const mobile=String($("mobileNumber")?.value||"").trim();
         if(!/^\d{10}$/.test(mobile))throw Error("Enter the customer's 10-digit mobile number first.");
         const response=await api("/entries/advances?"+new URLSearchParams({q:mobile}));
@@ -271,14 +271,15 @@
           const checked=input("checkbox"),allocation=input("number",String(entry.availableAmount/100));
           allocation.min="0.01";allocation.max=String(entry.availableAmount/100);allocation.step="0.01";allocation.disabled=true;
           checked.onchange=()=>{allocation.disabled=!checked.checked;if(checked.checked)advanceSelections.set(entry._id,allocation);else advanceSelections.delete(entry._id);schedulePreview();};
-          allocation.oninput=schedulePreview;
+          if(quoteForDraft?._id&&entry.quotationId===quoteForDraft._id){const remaining=Math.max(0,draftPicker.read().down-[...advanceSelections.values()].reduce((n,a)=>n+Math.round(Number(a.value)*100),0));const applied=Math.min(remaining,entry.availableAmount);if(applied>0){checked.checked=true;allocation.disabled=false;allocation.value=String(applied/100);advanceSelections.set(entry._id,allocation);}}allocation.oninput=schedulePreview;
           const row=el("div",null,"sale-actions");row.append(field(entry.receiptNumber+" · "+entry.customer.customerName+" · available "+money(entry.availableAmount),checked),field("Apply ₹",allocation));matches.append(row);
         }
-      });
+        schedulePreview();
+      };const findAdvances=button("Find existing advance receipts",loadAdvances);
       existingAdvances.append(el("h3","Existing Advance Booking Receipts"),
         el("p","Match by mobile number. A selected advance reduces customer payable when the docket is saved; its original receipt and ledger are not recreated."),
         findAdvances,matches);
-      draftHost.append(existingAdvances);
+      draftHost.append(existingAdvances);if(quoteForDraft)await loadAdvances();
       // All registration inputs are visible in the original customer form, never added after saving.
     }
     function getDraft(){if(!draftPicker||!matchesDraftVehicle())throw Error("Load and confirm matching sale docket pricing first.");const r=draftPicker.read();return {...r.payload,financier:r.payload.mode==="Finance"?$("financerName").value:"",nominee:nominee.value,nomineeRelation:relation.value,nomineeAge:age.value,registerAt:registerAt.value,quotationId:quoteForDraft?._id||"",advanceAllocations:[...advanceSelections].map(([entryId,amount])=>({entryId,amount:amount.value}))};}
@@ -296,7 +297,7 @@
         customer.districtName=$("districtCode")?.selectedOptions?.[0]?.textContent||"";customer.talukaName=$("talukaCode")?.selectedOptions?.[0]?.textContent||"";
         const aadhaar=String($("aadhaarNumber")?.value||"").replace(/\D/g,"");customer.aadhaarLast4=aadhaar.length===12?aadhaar.slice(-4):"";
         const pricing={model:master.model,variant:master.variant,charges:chosen,masterCharges:master.charges,orp:r.orp,net:r.net,discount:r.orp-r.net,mode:draft.mode,financier:draft.financier,dd:r.net-r.down,downPayment:r.down,financeCharges:r.financeCharges,advance:r.advance,balanceDownPayment:r.down-r.advance};
-        print({customerId:"preview",customerCode:"Not assigned",status:"sold",createdAt:new Date(),createdBy:profile()?.username||profile()?.name||"",customer,pricing,dealer,nominee:draft.nominee,nomineeRelation:draft.nomineeRelation,nomineeAge:draft.nomineeAge,registerAt:draft.registerAt,paid:0,payments:[]},null,{popup:previewPopup,preview:true,focus,canPrint:profile()?.permissions?.printDocuments!==false});
+        print({customerId:"preview",customerCode:"Not assigned",status:"sold",createdAt:new Date(),createdBy:profile()?.username||profile()?.name||"",customer,pricing,dealer,nominee:draft.nominee,nomineeRelation:draft.nomineeRelation,nomineeAge:draft.nomineeAge,registerAt:draft.registerAt,paid:[...advanceSelections.values()].reduce((n,a)=>n+Math.round(Number(a.value)*100),0),payments:[]},null,{popup:previewPopup,preview:true,focus,canPrint:profile()?.permissions?.printDocuments!==false});
       }catch(e){if(previewPopup&&!previewPopup.closed)previewPopup.document.body.textContent="PREVIEW ONLY — "+e.message;}
     }
     function schedulePreview(){if(!previewPopup||previewPopup.closed)return;clearTimeout(previewTimer);previewTimer=setTimeout(()=>renderPreview(),150);}
@@ -739,7 +740,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
 
     // Cloud-only accounting dashboard; no VaultSphere iframe or shared database.
     async function entriesView(host,seq){
-      const [masterData,priceData]=await Promise.all([api("/master-options"),api("/prices")]);
+      const [masterData,priceData,books,meta]=await Promise.all([api("/master-options"),api("/prices"),request("/api/upload-portal/business-accounts",{cache:"no-store"}),request("/api/upload-portal/inventory/meta",{cache:"no-store"})]);
       const business=priceData.dealer||{};
       const ledgers=(masterData.rows||[]).filter(r=>r.kind==="payment"&&r.active!==false);
       const panel=el("div",null,"ndc-vault-entries"),heading=el("div",null,"filter-section"),
@@ -825,17 +826,15 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         });
       }
       const account=select([["Advance Booking","Advance Booking"],["Customer Payment","Customer Payment"],["Miscellaneous Income","Miscellaneous Income"],["Dealership Expenses","Dealership Expenses"],["Other","Other"]]),
-        branch=input("text","HO"),payment=select(ledgers.map(r=>[r._id,r.name])),
+        branch=select([...new Set(["HO",...(meta.branches||[]).map(b=>b.name)])].map(n=>[n,n])),payment=ledger,
         amount=input("number"),date=input("date"),description=input(),reference=input(),remarks=input(),
         type=select([["Credit","Credit / Money in"],["Debit","Debit / Money out"]]),customerName=input(),mobile=input("tel"),
         model=input(),variant=input(),customerId=input(),enquiry=input(),quotation=input();
       date.value=new Date().toISOString().slice(0,10);amount.required=true;amount.step="0.01";amount.min="0.01";
-      const bookingFields=el("div",null,"booking-grid");
-      bookingFields.append(el("h3","Advance booking customer details"),field("Customer name",customerName),field("Mobile number",mobile),
-        field("Customer ID (optional)",customerId),field("Enquiry number (optional)",enquiry),field("Quotation number (optional)",quotation),
-        field("Interested model",model),field("Variant",variant));
+      const posting=select([]),postingField=field("Account",posting);const chart=new Map(Object.entries({"Cash":"Cash & bank","Bank":"Cash & bank","Accounts receivable":"Receivables","Inventory":"Current assets","Fixed assets":"Fixed assets","Accounts payable":"Payables","Loans payable":"Loans","Owner capital":"Capital & equity","Sales":"Operating income","Other income":"Other income","Purchases / direct costs":"Direct costs","Operating expenses":"Operating expenses","Discounts Allowed":"Operating expenses","Other expenses":"Other expenses"}).map(([n,g])=>[n,{name:n,group:g}]));for(const row of books.records||[])if(row.type==="ledger"&&!row.voidedAt)chart.set(row.description,{name:row.displayName||row.description,group:row.ledgerGroup});const bookingFields=el("div",null,"booking-grid");
+      bookingFields.append(el("h3","Link advance to quotation"),field("Quotation ID (required)",quotation));quotation.placeholder="QUOT0000001";
       const syncBooking=()=>{
-        bookingFields.hidden=account.value!=="Advance Booking";
+        bookingFields.hidden=account.value!=="Advance Booking";postingField.hidden=["Advance Booking","Customer Payment"].includes(account.value);posting.replaceChildren(...[["","Choose account"],...[...chart].filter(([n,r])=>r.group!=="Cash & bank"&&(account.value==="Other"||account.value==="Dealership Expenses"&&["Direct costs","Operating expenses","Other expenses"].includes(r.group)||account.value==="Miscellaneous Income"&&["Operating income","Other income"].includes(r.group))).map(([n,r])=>[n,r.group+" · "+r.name])].map(([v,l])=>{const o=el("option",l);o.value=v;return o;}));
         if(account.value==="Advance Booking"||["Customer Payment","Miscellaneous Income"].includes(account.value))type.value="Credit";
         if(account.value==="Dealership Expenses")type.value="Debit";
         type.disabled=account.value!=="Other";
@@ -844,10 +843,10 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
       const clear=()=>{pendingEntryRequestId=null;for(const inputNode of [amount,description,reference,remarks,customerName,mobile,model,variant,customerId,enquiry,quotation])inputNode.value="";entryStatus.textContent="";};
       let pendingEntryRequestId=null;
       const save=button("Add entry",async()=>{
-        if(!payment.value)throw Error("Create a Payment Receivables Ledger in Masters first.");
+        if(!payment.value)throw Error("Create a Payment Receivables Ledger in Masters first.");if(account.value==="Advance Booking"&&!/^QUOT\d+$/i.test(quotation.value.trim()))throw Error("Enter a valid quotation ID.");if(!postingField.hidden&&!posting.value)throw Error("Choose an account from Masters.");
         const data=await api("/entries","POST",{requestId:pendingEntryRequestId||(pendingEntryRequestId=crypto.randomUUID()),category:account.value,type:type.value,
           date:date.value,description:description.value,amount:amount.value,reference:reference.value,remarks:remarks.value,
-          branchName:branch.value,receivingAccountId:payment.value,customerName:customerName.value,mobileNumber:mobile.value,
+          branchName:branch.value,receivingAccountId:payment.value,postingAccount:postingField.hidden?"":posting.value,customerName:customerName.value,mobileNumber:mobile.value,
           model:model.value,variant:variant.value,customerId:customerId.value,enquiryNumber:enquiry.value,quotationNumber:quotation.value});
         pendingEntryRequestId=null;
         entryStatus.textContent="Saved "+data.entry.transactionId+(data.entry.receiptNumber?" · "+data.entry.receiptNumber:"");
@@ -855,7 +854,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         await refresh(0);
       });save.classList.replace("secondary","primary");
       const inputs=el("div",null,"inputs-container");inputs.append(field("Branch",branch),field("Account category",account),
-        field("Payment Receivables Ledger",payment),field("Transaction date",date),field("Description",description),
+        postingField,field("Transaction date",date),field("Description",description),
         field("Amount (₹)",amount),field("Transaction type",type),field("Reference / UTR",reference),
         field("Remarks",remarks));form.append(el("h2","Add transaction"),inputs,bookingFields,el("div",null,"form-actions"),entryStatus);
       form.lastElementChild.previousElementSibling.append(save,button("Clear entry",clear));
@@ -956,7 +955,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
           if(e.category==="Advance Booking"&&e.availableAmount>0){
             actions.append(button("Allocate",()=>allocateAction(e)),button("Link quotation",()=>linkAction(e)),button("Refund",()=>refundAction(e)));
           }
-          return [displayEntryId(e),e.date,e.category,e.branchName,e.description,e.type,
+          return [displayEntryId(e),e.date,e.postingAccount||e.category,e.branchName,e.description,e.type,
             e.type==="Debit"?money(e.amount):"—",e.type==="Credit"?money(e.amount):"—",money(e.balance),
             e.bookingStatus||"—",[e.customer?.customerId||e.customer?.customerName,e.quotationNumber||e.customer?.quotationNumber].filter(Boolean).join(" / ")||"—",e.createdBy,actions];
         });
