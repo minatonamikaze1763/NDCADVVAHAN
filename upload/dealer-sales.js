@@ -860,7 +860,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
       const bookingFields=el("div",null,"booking-grid");
       bookingFields.append(el("h3","Link advance to quotation"),field("Quotation ID (required)",quotation));quotation.placeholder="QUOT0000001";
       const renderAccounts=()=>{
-        const terms=accountSearch.value.trim().toLowerCase().split(/\\s+/).filter(Boolean);
+        const terms=accountSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
         const matched=choices.filter(c=>terms.every(term=>(c.path+" "+c.label+" "+c.name).toLowerCase().includes(term)));
         const previous=account.value;account.replaceChildren(new Option("Advance Booking","Advance Booking"));
         const byGroup=new Map();
@@ -874,14 +874,12 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         accountStatus.textContent=matched.length+" of "+choices.length+" dealership accounts"+(terms.length?" matched":"");
         syncBooking();
       };
-      accountSearch.oninput=renderAccounts;
-      renderAccounts();
       const syncBooking=()=>{
         const booking=account.value==="Advance Booking";
         bookingFields.hidden=!booking;postingField.hidden=true;
         if(booking)type.value="Credit";
         type.disabled=booking;
-      };account.onchange=syncBooking;syncBooking();
+      };account.onchange=syncBooking;accountSearch.oninput=renderAccounts;renderAccounts();
       const entryStatus=el("p");
       const clear=()=>{pendingEntryRequestId=null;for(const inputNode of [amount,description,reference,remarks,customerName,mobile,model,variant,customerId,enquiry,quotation])inputNode.value="";entryStatus.textContent="";};
       let pendingEntryRequestId=null;
