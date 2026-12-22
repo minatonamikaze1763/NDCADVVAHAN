@@ -742,7 +742,8 @@
           const group=doc.createElement("div"),dt=doc.createElement("dt"),dd=doc.createElement("dd");dt.textContent=label;dd.textContent=value||"—";group.append(dt,dd);details.append(group);
         }
         const signatures=doc.createElement("div");signatures.className="sign";for(const label of ["Cashier signature","Customer signature"]){const n=doc.createElement("div");n.textContent=label;signatures.append(n);}content.append(signatures);
-        const printButton=doc.createElement("button");printButton.className="no-print";printButton.textContent="Print receipt";printButton.onclick=()=>popup.print();content.append(printButton);
+        const printButton=doc.createElement("button");printButton.className="no-print";printButton.textContent="Print receipt";
+        printButton.onclick=()=>popup.print();content.append(printButton);
       };
       const dlg=(title,fields,onSave)=>{
         const dialog=el("dialog",null,"sale-payment"),footer=el("div",null,"sale-dialog-actions"),message=el("p");
@@ -767,6 +768,32 @@
           await api("/entries/"+entry._id+"/allocate","POST",{docketId:picker.value,amount:amount.value,requestId:crypto.randomUUID()});
         });
       }
+      function editAction(entry){
+        const description=input("text",entry.description||""),remarks=input("text",entry.remarks||""),reason=input("text");
+        dlg("Edit transaction notes · "+entry.transactionId,[field("Description",description),field("Remarks",remarks),
+          field("Reason for correction",reason)],async()=>{
+          await api("/entries/"+entry._id,"PATCH",{description:description.value,remarks:remarks.value,reason:reason.value});
+        });
+      }
+      function reverseAction(entry){
+        const reason=input("text"),date=input("date");date.value=new Date().toISOString().slice(0,10);
+        const requestId=crypto.randomUUID();
+        dlg("Reverse transaction · "+entry.transactionId,[el("p","An equal-and-opposite journal will be recorded. The original receipt remains unchanged."),
+          field("Reversal date",date),field("Reason (required)",reason)],async()=>{
+          if(!confirm("Reverse "+entry.transactionId+" for "+money(entry.amount)+"?"))return;
+          await api("/entries/"+entry._id+"/reverse","POST",{requestId,date:date.value,reason:reason.value});
+        });
+      }
+      async function historyAction(entry){
+        const data=await api("/entries/"+entry._id+"/history"),dialog=el("dialog",null,"sale-payment");
+        const content=el("div",null,"sale-results");
+        for(const event of data.events||[])content.append(el("p",
+          new Date(event.at).toLocaleString("en-IN")+" · "+event.action+" · "+event.actor+
+          " · "+JSON.stringify(event.changes||{})));
+        if(!data.events?.length)content.append(el("p","No activity recorded."));
+        dialog.append(el("h3","Audit history · "+entry.transactionId),content,button("Close",()=>dialog.close()));
+        document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+      }
       function refundAction(entry){
         const amount=input("number",String(entry.availableAmount/100)),reference=input(),remarks=input();
         dlg("Refund booking "+entry.receiptNumber,[field("Refund amount (₹)",amount),field("Reference / UTR",reference),field("Remarks",remarks)],async()=>{
@@ -790,13 +817,15 @@
         type.disabled=account.value!=="Other";
       };account.onchange=syncBooking;syncBooking();
       const entryStatus=el("p");
-      const clear=()=>{for(const inputNode of [amount,description,reference,remarks,customerName,mobile,model,variant,customerId,enquiry,quotation])inputNode.value="";entryStatus.textContent="";};
+      const clear=()=>{pendingEntryRequestId=null;for(const inputNode of [amount,description,reference,remarks,customerName,mobile,model,variant,customerId,enquiry,quotation])inputNode.value="";entryStatus.textContent="";};
+      let pendingEntryRequestId=null;
       const save=button("Add entry",async()=>{
         if(!payment.value)throw Error("Create a Payment Receivables Ledger in Masters first.");
-        const data=await api("/entries","POST",{requestId:crypto.randomUUID(),category:account.value,type:type.value,
+        const data=await api("/entries","POST",{requestId:pendingEntryRequestId||(pendingEntryRequestId=crypto.randomUUID()),category:account.value,type:type.value,
           date:date.value,description:description.value,amount:amount.value,reference:reference.value,remarks:remarks.value,
           branchName:branch.value,receivingAccountId:payment.value,customerName:customerName.value,mobileNumber:mobile.value,
           model:model.value,variant:variant.value,customerId:customerId.value,enquiryNumber:enquiry.value,quotationNumber:quotation.value});
+        pendingEntryRequestId=null;
         entryStatus.textContent="Saved "+data.entry.transactionId+(data.entry.receiptNumber?" · "+data.entry.receiptNumber:"");
         if(data.entry.receiptNumber&&profile()?.permissions?.printDocuments!==false)receipt(data.entry);
         await refresh(0);
@@ -870,6 +899,7 @@
         const columns=["Transaction ID","Receipt No.","Date","Account","Branch","Description","Type","Debit (INR)","Credit (INR)","Closing balance","Booking status","Linked customer / quotation","Created by","Actions"];
         const rows=data.rows.map(e=>{
           const actions=el("div",null,"sale-actions");
+          actions.append(button("Audit history",()=>historyAction(e)));
           actions.append(button("View details",()=>{
             const dialog=el("dialog",null,"sale-payment"),body=el("div",null,"sale-results");
             for(const [key,val] of [["Transaction ID",e.transactionId],["Receipt number",e.receiptNumber],
@@ -897,6 +927,9 @@
             if(!payment)throw Error("Original sale receipt not found.");
             print(response.docket,payment);
           }));
+          if(!e.originalEntryId&&!e.reversedAt&&!e.reconciledAt&&!e.allocations?.length&&!e.refundedAmount&&!e.quotationId){
+            actions.append(button("Edit notes",()=>editAction(e)),button("Reverse transaction",()=>reverseAction(e)));
+          }
           if(e.category==="Advance Booking"&&e.availableAmount>0){
             actions.append(button("Allocate",()=>allocateAction(e)),button("Link quotation",()=>linkAction(e)),button("Refund",()=>refundAction(e)));
           }
@@ -906,6 +939,8 @@
         });
         results.dataset.ndcDateFilters="off";
         results.replaceChildren(el("h3","Transactions · "+data.total+" records"),table(columns,rows));
+        const activeTable=results.querySelector("table");if(activeTable)activeTable.dataset.exportName="NDC-Entries";
+        window.NdcTable?.refresh();
         const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>refresh(p-1)),next=button("Next",()=>refresh(p+1));
         prev.disabled=p===0;next.disabled=(p+1)*data.pageSize>=data.total;pager.append(prev,el("span","Page "+(p+1)+" / "+Math.max(1,Math.ceil(data.total/data.pageSize))),next);results.append(pager);
       }
