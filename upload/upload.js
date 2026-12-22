@@ -56,10 +56,10 @@
     ["dealer-invoice", "Dealers Invoice"], ["form20", "Form 20 (Finance)"],
     ["inspection", "Inspection"], ["form22", "Form 22"],
     ["form21", "Form 21"], ["owner-signature", "Owners Signature"],
-    ["pan-card", "PAN Card"], ["sale-card", "Sale Card"], ["owner-photo", "Owners Photo"]
+    ["pan-card", "PAN Card"], ["owner-photo", "Owners Photo"]
   ];
   const addressTypes = ["Aadhaar", "Bank Passbook", "Electricity Bill", "Gas Bill", "Water Bill", "Passport", "Voter ID", "Ration Card", "Telephone Bill", "GST Certificate"];
-  const documentDisplayOrder = ["address-proof", "insurance", "dealer-invoice", "inspection", "form22", "form21", "frontphoto", "owner-photo", "owner-signature", "pan-card", "sale-card", "chassis-photo", "form20"];
+  const documentDisplayOrder = ["address-proof", "insurance", "dealer-invoice", "inspection", "form22", "form21", "frontphoto", "owner-photo", "owner-signature", "pan-card", "chassis-photo", "form20"];
   const sessionDevice = localStorage.getItem("ndcCloudWorkspaceDeviceId") || crypto.randomUUID();
   localStorage.setItem("ndcCloudWorkspaceDeviceId", sessionDevice);
   function getDocumentRetentionInfo(user) {
@@ -3052,7 +3052,7 @@
     const form20SectionTitle = document.createElement("h2"); form20SectionTitle.id = "form20SectionTitle"; form20SectionTitle.className = "form20-section-title"; form20SectionTitle.textContent = "Form 20 document";
     form20Section.append(form20SectionTitle, form20);
     host.append(list, form20Section);
-    const bar = document.createElement("div"); bar.className = "save-bar"; const result = document.createElement("p"); result.id = "saveStatus"; result.className = "status save-description"; result.textContent = "Select files to save (up to 12)."; const save = document.createElement("button"); save.type = "button"; save.className = "primary"; save.textContent = "Save selected"; save.disabled = true; save.addEventListener("click", () => saveDocuments(customer, host, save)); bar.append(result, save); host.append(bar); updateDocumentSaveButton(host);
+    const bar = document.createElement("div"); bar.className = "save-bar"; const result = document.createElement("p"); result.id = "saveStatus"; result.className = "status save-description"; result.textContent = "Select files to save (up to 11)."; const save = document.createElement("button"); save.type = "button"; save.className = "primary"; save.textContent = "Save selected"; save.disabled = true; save.addEventListener("click", () => saveDocuments(customer, host, save)); bar.append(result, save); host.append(bar); updateDocumentSaveButton(host);
   }
   function scrollToMobileAddressProof(host) {
     if (!window.matchMedia("(max-width:680px)").matches) return;
