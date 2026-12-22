@@ -684,20 +684,159 @@
       }
       applyPreset();void load(0,true);
     }
+
+    // Cloud-only accounting dashboard; no VaultSphere iframe or shared database.
+    async function entriesView(host,seq){
+      const masterData=await api("/master-options");
+      const ledgers=(masterData.rows||[]).filter(r=>r.kind==="payment"&&r.active!==false);
+      const panel=el("div",null,"sale-results"),heading=el("div",null,"sale-actions sale-toolbar"),
+        ledger=select([["","All payment ledgers"],...ledgers.map(r=>[r._id,r.name])]),
+        from=input("date"),to=input("date"),category=select([["","All categories"],...["Advance Booking","Customer Payment","Booking Refund","Miscellaneous Income","Dealership Expenses","Other"].map(x=>[x,x])]),
+        typeFilter=select([["","All types"],["Credit","Credit / Money in"],["Debit","Debit / Money out"]]),
+        metrics=el("div",null,"sale-totals"),health=el("div",null,"sale-filter-panel"),
+        form=el("div",null,"sale-filter-panel"),results=el("div",null,"sale-results");
+      const receipt=(e)=>{
+        const popup=openSalePrintPreview();if(!popup)throw Error("Unable to open receipt preview.");
+        const doc=popup.document;doc.title="Advance Booking Receipt "+e.receiptNumber;
+        doc.body.replaceChildren();
+        const style=doc.createElement("style");
+        style.textContent="@page{size:A4;margin:14mm}body{font:14px Arial;color:#252525;background:#eee;padding:16px}.receipt{background:white;max-width:760px;margin:auto;padding:36px;border-top:5px solid #b58e36}h1{font-size:22px}h2{font-size:17px}dl{display:grid;grid-template-columns:1fr 1fr;gap:10px}dt{color:#666;font-size:12px}dd{margin:4px 0 8px;font-weight:bold}.sign{display:flex;justify-content:space-between;margin-top:100px;gap:60px}.sign div{width:45%;border-top:1px solid #222;padding-top:10px}button{background:#b58e36;border:0;padding:10px;cursor:pointer}@media print{body{background:white;padding:0}.no-print{display:none}}";
+        doc.head.append(style);
+        const content=doc.createElement("main");content.className="receipt";doc.body.append(content);
+        const add=(tag,value)=>{const node=doc.createElement(tag);node.textContent=value;content.append(node);return node;};
+        add("h1","NDC · ADVANCE BOOKING RECEIPT");add("h2",e.receiptNumber);
+        const details=doc.createElement("dl");content.append(details);
+        for(const [label,value] of [["Customer",e.customer?.customerName],["Mobile",e.customer?.mobileNumber],["Receipt number",e.receiptNumber],["Transaction",e.transactionId],["Date",e.date],["Interested model",e.customer?.model],["Variant",e.customer?.variant],["Branch",e.branchName],["Payment ledger",e.receivingAccountName],["Payment mode",e.paymentMode],["Reference / UTR",e.reference],["Received by",e.createdBy],["Booking amount",money(e.amount)]]){
+          const group=doc.createElement("div"),dt=doc.createElement("dt"),dd=doc.createElement("dd");dt.textContent=label;dd.textContent=value||"—";group.append(dt,dd);details.append(group);
+        }
+        const signatures=doc.createElement("div");signatures.className="sign";for(const label of ["Cashier signature","Customer signature"]){const n=doc.createElement("div");n.textContent=label;signatures.append(n);}content.append(signatures);
+        const printButton=doc.createElement("button");printButton.className="no-print";printButton.textContent="Print receipt";printButton.onclick=()=>popup.print();content.append(printButton);
+      };
+      const dlg=(title,fields,onSave)=>{
+        const dialog=el("dialog",null,"sale-payment"),footer=el("div",null,"sale-dialog-actions"),message=el("p");
+        const close=button("Cancel",()=>dialog.close()),save=button("Confirm",async()=>{try{await onSave();dialog.close();await refresh(0);}catch(e){message.textContent=e.message;}});
+        save.classList.replace("secondary","primary");footer.append(close,save);dialog.append(el("h3",title),...fields,message,footer);
+        document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+      };
+      async function linkAction(entry){
+        const data=await api("/quotations?"+new URLSearchParams({q:entry.customer.mobileNumber}));
+        const options=(data.quotations||[]).filter(q=>q.customer.mobileNumber===entry.customer.mobileNumber&&q.status==="pending");
+        if(!options.length)throw Error("No matching pending quotation.");
+        const picker=select(options.map(q=>[q._id,(q.quotationNumber||"Quotation")+" · "+q.customer.customerName]));
+        dlg("Link existing booking "+entry.receiptNumber,[field("Quotation",picker)],async()=>{await api("/entries/"+entry._id+"/quotation","POST",{quotationId:picker.value});});
+      }
+      async function allocateAction(entry){
+        const data=await api("/dockets?"+new URLSearchParams({status:"pending",q:entry.customer.mobileNumber}));
+        const options=(data.dockets||[]).filter(d=>d.customer.mobileNumber===entry.customer.mobileNumber&&(d.settlement?.customer||0)>0);
+        if(!options.length)throw Error("No matching unsettled sale dockets.");
+        const picker=select(options.map(d=>[d._id,d.customerCode+" · "+d.customer.customerName+" · due "+money(d.settlement.customer)])),
+          amount=input("number",String(entry.availableAmount/100));amount.min="0.01";amount.step="0.01";
+        dlg("Apply booking "+entry.receiptNumber,[field("Sale docket",picker),field("Allocate amount (₹)",amount)],async()=>{
+          await api("/entries/"+entry._id+"/allocate","POST",{docketId:picker.value,amount:amount.value,requestId:crypto.randomUUID()});
+        });
+      }
+      function refundAction(entry){
+        const amount=input("number",String(entry.availableAmount/100)),reference=input(),remarks=input();
+        dlg("Refund booking "+entry.receiptNumber,[field("Refund amount (₹)",amount),field("Reference / UTR",reference),field("Remarks",remarks)],async()=>{
+          await api("/entries/"+entry._id+"/refund","POST",{amount:amount.value,reference:reference.value,remarks:remarks.value,requestId:crypto.randomUUID()});
+        });
+      }
+      const account=select([["Advance Booking","Advance Booking"],["Customer Payment","Customer Payment"],["Miscellaneous Income","Miscellaneous Income"],["Dealership Expenses","Dealership Expenses"],["Other","Other"]]),
+        branch=input("text","HO"),payment=select(ledgers.map(r=>[r._id,r.name])),
+        amount=input("number"),date=input("date"),description=input(),reference=input(),remarks=input(),
+        type=select([["Credit","Credit / Money in"],["Debit","Debit / Money out"]]),customerName=input(),mobile=input("tel"),
+        model=input(),variant=input(),customerId=input(),enquiry=input(),quotation=input();
+      date.value=new Date().toISOString().slice(0,10);amount.required=true;amount.step="0.01";amount.min="0.01";
+      const bookingFields=el("div",null,"sale-filter-panel");
+      bookingFields.append(el("h3","Advance booking customer details"),field("Customer name",customerName),field("Mobile number",mobile),
+        field("Customer ID (optional)",customerId),field("Enquiry number (optional)",enquiry),field("Quotation number (optional)",quotation),
+        field("Interested model",model),field("Variant",variant));
+      const syncBooking=()=>{
+        bookingFields.hidden=account.value!=="Advance Booking";
+        if(account.value==="Advance Booking"||["Customer Payment","Miscellaneous Income"].includes(account.value))type.value="Credit";
+        if(account.value==="Dealership Expenses")type.value="Debit";
+        type.disabled=account.value!=="Other";
+      };account.onchange=syncBooking;syncBooking();
+      const entryStatus=el("p");
+      const clear=()=>{for(const inputNode of [amount,description,reference,remarks,customerName,mobile,model,variant,customerId,enquiry,quotation])inputNode.value="";entryStatus.textContent="";};
+      const save=button("Add entry",async()=>{
+        if(!payment.value)throw Error("Create a Payment Receivables Ledger in Masters first.");
+        const data=await api("/entries","POST",{requestId:crypto.randomUUID(),category:account.value,type:type.value,
+          date:date.value,description:description.value,amount:amount.value,reference:reference.value,remarks:remarks.value,
+          branchName:branch.value,receivingAccountId:payment.value,customerName:customerName.value,mobileNumber:mobile.value,
+          model:model.value,variant:variant.value,customerId:customerId.value,enquiryNumber:enquiry.value,quotationNumber:quotation.value});
+        entryStatus.textContent="Saved "+data.entry.transactionId+(data.entry.receiptNumber?" · "+data.entry.receiptNumber:"");
+        if(data.entry.receiptNumber&&profile()?.permissions?.printDocuments!==false)receipt(data.entry);
+        await refresh(0);
+      });save.classList.replace("secondary","primary");
+      form.append(el("h3","Add transaction"),field("Branch",branch),field("Account category",account),
+        field("Payment Receivables Ledger",payment),field("Transaction date",date),field("Description",description),
+        field("Amount (₹)",amount),field("Transaction type",type),field("Reference / UTR",reference),
+        field("Remarks",remarks),bookingFields,el("div",null,"sale-actions"),entryStatus);
+      form.lastElementChild.previousElementSibling.append(save,button("Clear entry",clear));
+      heading.append(el("h2","Entries · Dealership accounting"),field("Selected ledger",ledger),
+        field("From",from),field("To",to),field("Category",category),field("Type",typeFilter),
+        button("Apply filters",()=>refresh(0)),button("Clear filters",()=>{ledger.value=from.value=to.value=category.value=typeFilter.value="";refresh(0);}));
+      const summaryTitle=el("div",null,"sale-actions sale-toolbar");
+      const pngButton=button("Download balance PNG",()=>{
+        const canvas=document.createElement("canvas");canvas.width=1120;canvas.height=375;
+        const ctx=canvas.getContext("2d");if(!ctx)throw Error("PNG export unavailable.");
+        ctx.fillStyle="#16191b";ctx.fillRect(0,0,1120,375);ctx.fillStyle="#d9af53";ctx.font="bold 30px Arial";ctx.fillText("NDC CLOUD · BALANCE SUMMARY",36,55);
+        ctx.fillStyle="#fff";ctx.font="20px Arial";
+        for(const [i,item] of [[0,["Opening balance",lastSummary?.opening]],[1,["Credits / Money in",lastSummary?.credit]],[2,["Debits / Money out",lastSummary?.debit]],[3,["Closing balance",lastSummary?.closing]]]){
+          const x=38+(i%2)*550,y=114+Math.floor(i/2)*105;
+          ctx.fillText(item[0],x,y);ctx.font="bold 27px Arial";ctx.fillText(money(item[1]),x,y+39);ctx.font="20px Arial";
+        }
+        ctx.fillStyle="#d9af53";ctx.fillText("Financial health: "+(lastSummary?.closing>=0?"Positive / balanced":"Negative balance"),38,350);
+        const a=document.createElement("a");a.download="ndc-balance-summary.png";a.href=canvas.toDataURL("image/png");document.body.append(a);a.click();a.remove();
+      });summaryTitle.append(el("h3","Balance Summary & Financial Health"),pngButton);
+      let lastSummary=null,latest=0;
+      async function refresh(p=0){
+        const request=++latest;results.replaceChildren(el("p","Loading accounting entries…"));
+        const data=await api("/entries?"+new URLSearchParams({ledgerId:ledger.value,from:from.value,to:to.value,category:category.value,type:typeFilter.value,page:p}));
+        if(request!==latest||seq!==sequence)return;lastSummary=data.summary;
+        metrics.replaceChildren(...[["Opening balance",data.summary.opening],["Total credits / money in",data.summary.credit],["Total debits / money out",data.summary.debit],["Closing balance",data.summary.closing]].map(([k,v])=>{
+          const card=el("div",null,"sale-filter-panel");card.append(el("strong",k),el("h3",money(v)));return card;
+        }));
+        health.replaceChildren(el("h3","Financial Health"),
+          el("p","Current balance: "+money(data.summary.closing)),
+          el("p",data.summary.closing<0?"Negative balance — review cash flow.":"Balance is non-negative."),
+          el("p","Unallocated booking advances: "+money(data.summary.unallocated)+" · "+data.summary.pendingBookings+" pending bookings"));
+        const columns=["Transaction ID","Receipt No.","Date","Account","Branch","Description","Type","Debit (INR)","Credit (INR)","Closing balance","Booking status","Created by","Actions"];
+        const rows=data.rows.map(e=>{
+          const actions=el("div",null,"sale-actions");
+          if(e.receiptNumber&&profile()?.permissions?.printDocuments!==false)actions.append(button("Print receipt",()=>receipt(e)));
+          if(e.category==="Advance Booking"&&e.availableAmount>0){
+            actions.append(button("Allocate",()=>allocateAction(e)),button("Link quotation",()=>linkAction(e)),button("Refund",()=>refundAction(e)));
+          }
+          return [e.transactionId,e.receiptNumber||"—",e.date,e.category,e.branchName,e.description,e.type,
+            e.type==="Debit"?money(e.amount):"—",e.type==="Credit"?money(e.amount):"—",money(e.balance),
+            e.bookingStatus||"—",e.createdBy,actions];
+        });
+        results.dataset.ndcDateFilters="off";
+        results.replaceChildren(el("h3","Transactions · "+data.total+" records"),table(columns,rows));
+        const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>refresh(p-1)),next=button("Next",()=>refresh(p+1));
+        prev.disabled=p===0;next.disabled=(p+1)*data.pageSize>=data.total;pager.append(prev,el("span","Page "+(p+1)+" / "+Math.max(1,Math.ceil(data.total/data.pageSize))),next);results.append(pager);
+      }
+      host.replaceChildren(panel);panel.append(heading,summaryTitle,metrics,health,form,results);
+      await refresh();
+    }
+
     async function docketList(mode,seq){
       const rs=roles(profile()),accountsView=mode==="accounts";
-      const filter=select(accountsView?[["pending","Pending settlement"],["disbursements","Finance Disbursement Pendings"],["report","Ledger Reports"],["sold","Completed dockets"]]:[["","All dockets"],["pending","Pending settlement"],["sold","Sold"]]);
+      const filter=select(accountsView?[["pending","Pending settlement"],["entries","Entries"],["disbursements","Finance Disbursement Pendings"],["sold","Completed Reports"],["report","Ledger Reports"]]:[["","All dockets"],["pending","Pending settlement"],["sold","Sold"]]);
       filter.value=accountsView?"pending":"";
       const search=input("search"),from=input("date"),to=input("date"),host=el("div",null,"sale-results"),bar=el("div",null,"sale-actions sale-toolbar"),sections=el("div",null,"sale-actions sale-section-tabs"),dateFields=el("div",null,"sale-actions sale-date-fields");
       search.placeholder="CX ID, customer, phone or model";search.setAttribute("aria-label","Search dockets");
       let latest=0;
       function renderSections(){
-        sections.replaceChildren(...(accountsView?[["pending","Pending settlement"],["disbursements","Finance Disbursement Pendings"],["report","Ledger Reports"],["sold","Completed reports"]]:[["","All dockets"],["pending","Pending dockets"],["sold","Sold dockets"]]).map(([value,label])=>selectedButton(label,filter.value===value,async()=>{filter.value=value;renderSections();await loadRows(0);})));
-        dateFields.hidden=accountsView&&filter.value!=="sold";bar.hidden=accountsView&&filter.value==="report";
+        sections.replaceChildren(...(accountsView?[["pending","Pending Settlements"],["entries","Entries"],["disbursements","Finance Disbursement Pendings"],["sold","Completed Reports"],["report","Ledger Reports"]]:[["","All dockets"],["pending","Pending dockets"],["sold","Sold dockets"]]).map(([value,label])=>selectedButton(label,filter.value===value,async()=>{filter.value=value;renderSections();await loadRows(0);})));
+        dateFields.hidden=accountsView&&filter.value!=="sold";bar.hidden=accountsView&&["report","entries"].includes(filter.value);
       }
       async function loadRows(p=0,recover=false){
         const requestId=++latest;
         if(accountsView&&filter.value==="report"){host.replaceChildren();paymentLedgerReports(host,seq);return;}
+        if(accountsView&&filter.value==="entries"){host.replaceChildren();await entriesView(host,seq);return;}
         host.replaceChildren(el("p","Loading dockets…"));
         try{
           const completed=accountsView&&filter.value==="sold",financeQueue=accountsView&&filter.value==="disbursements";
