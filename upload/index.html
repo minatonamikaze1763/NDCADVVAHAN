@@ -886,9 +886,9 @@ body:not(.ndc-apk-shell) header.topbar nav.topbar-actions{flex:1 1 0;min-width:0
         <input id="saleNetPrice" type="number" readonly aria-live="polite">
       </label>
       <label class="customer-field">
-        <span class="customer-field-heading"><span>Advance declared (₹)</span><span class="optional">Optional</span></span>
-        <input id="saleAdvancePaid" type="number" min="0" max="999999999.99" step="0.01" value="0" placeholder="0.00">
-        <small>Recorded as a declared advance only. It is not a received payment until Accounts records a receipt.</small>
+        <span class="customer-field-heading"><span>Booking advance applied (₹)</span><span class="optional">Calculated</span></span>
+        <input id="saleAdvancePaid" readonly type="number" min="0" max="999999999.99" step="0.01" value="0" placeholder="0.00">
+        <small>Automatically calculated from available booking receipts linked to the quotation.</small>
       </label>
       <label class="customer-field">
         <span class="customer-field-heading"><span>Finance DD amount (₹)</span><span class="optional">Optional</span></span>
@@ -974,7 +974,7 @@ body:not(.ndc-apk-shell) header.topbar nav.topbar-actions{flex:1 1 0;min-width:0
   <script src="inventory-workspace.js?v=20261221-finance-filter-hotfix" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-  <script src="dealer-sales.js?v=20261221-ledger-credit-report" defer></script>
+  <script src="dealer-sales.js?v=20261222-booking-advance-fix" defer></script>
   <script src="upload.js?v=20261221-apk-sales-nav" defer></script>
   <script src="button-icons.js?v=20261212" defer></script>
   <script src="global-table.js?v=20261221-ledger-wise" defer></script>
