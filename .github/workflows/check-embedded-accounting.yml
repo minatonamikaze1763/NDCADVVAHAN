@@ -4,6 +4,7 @@ on:
     paths:
       - 'upload/business-accounts.js'
       - 'upload/dealer-sales.js'
+      - 'upload/global-table.js'
       - 'tests/advance-ui.test.cjs'
       - 'upload/business-accounts.css'
       - 'upload/upload.js'
@@ -15,6 +16,7 @@ on:
     paths:
       - 'upload/business-accounts.js'
       - 'upload/dealer-sales.js'
+      - 'upload/global-table.js'
       - 'tests/advance-ui.test.cjs'
       - 'upload/business-accounts.css'
       - 'upload/upload.js'
@@ -32,6 +34,7 @@ jobs:
           node-version: '22'
       - run: node --check upload/business-accounts.js
       - run: node --check upload/dealer-sales.js
+      - run: node --check upload/global-table.js
       - run: node --check upload/upload.js
       - run: node --test tests/accounts-navigation.test.cjs tests/accounts-ui.test.cjs
       - run: node --test tests/advance-ui.test.cjs
