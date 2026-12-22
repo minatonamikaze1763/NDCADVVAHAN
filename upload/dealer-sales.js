@@ -24,6 +24,7 @@
   function saleAmounts(orp,mode,{discount="",dd="",financeCharges="",advance=""}={}){
     const amounts=[discount,mode==="Finance"?dd:"0",mode==="Finance"?financeCharges:"0",advance].map(v=>{if(v!==""&&!/^\d{1,9}(?:\.\d{1,2})?$/.test(String(v)))throw Error("Enter valid non-negative amounts (up to two decimals).");return Math.round(Number(v||0)*100);});
     const [discountPaise,ddPaise,chargesPaise,advancePaise]=amounts,net=orp-discountPaise,down=net-ddPaise;
+    if(discountPaise>orp)throw Error("Discount cannot exceed the on-road price.");
     if(net<=0||down<0||advancePaise>down)throw Error("Discount, finance DD and advance exceed the applicable total.");
     return {net,down,discount:discountPaise,dd:ddPaise,financeCharges:chargesPaise,advance:advancePaise};
   }
@@ -261,7 +262,7 @@
     function syncBookingAmount(down){
       advanceSelections.clear();let remaining=Math.max(0,down);
       for(const entry of bookingRows){const applied=Math.min(remaining,Math.max(0,Number(entry.availableAmount)||0));if(applied>0){advanceSelections.set(entry._id,{value:(applied/100).toFixed(2)});remaining-=applied;}}
-      const field=$("saleAdvancePaid");if(field){field.readOnly=true;field.value=((down-remaining)/100).toFixed(2);}
+      const field=$("saleAdvancePaid");if(field){field.readOnly=true;field.value=((down-remaining)/100).toFixed(2);$("customerForm").dispatchEvent(new CustomEvent("ndc-booking-amount"));}
     }
     const normalized=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
     function matchesDraftVehicle(){return !!draftMaster&&normalized($("vehicleModel").value)===normalized(draftMaster.model)&&normalized($("variant").value)===normalized(draftMaster.variant);}
