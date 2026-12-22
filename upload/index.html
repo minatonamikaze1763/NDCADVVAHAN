@@ -891,6 +891,10 @@ body:not(.ndc-apk-shell) header.topbar nav.topbar-actions{flex:1 1 0;min-width:0
         <small>Automatically calculated from available booking receipts linked to the quotation.</small>
       </label>
       <label class="customer-field">
+        <span class="customer-field-heading"><span>Outstanding balance (₹)</span><span class="required">Calculated</span></span>
+        <input id="balancePayable" readonly type="number" min="0" max="999999999999.99" step="0.01">
+      </label>
+      <label class="customer-field">
         <span class="customer-field-heading"><span>Finance DD amount (₹)</span><span class="optional">Optional</span></span>
         <input id="financedAmount" data-finance-field type="number" min="0" max="999999999.99" step="0.01">
       </label>
@@ -926,10 +930,6 @@ body:not(.ndc-apk-shell) header.topbar nav.topbar-actions{flex:1 1 0;min-width:0
       <label class="customer-field">
         <span class="customer-field-heading"><span>Interest rate (%)</span><span class="optional">Optional</span></span>
         <input id="interestRate" data-finance-field type="number" min="0" max="100" step="0.01">
-      </label>
-      <label class="customer-field">
-        <span class="customer-field-heading"><span>Balance payable (₹)</span><span class="optional">Optional</span></span>
-        <input id="balancePayable" data-finance-field type="number" min="0" max="999999999999.99" step="0.01">
       </label>
       <label class="customer-field full">
         <span class="customer-field-heading"><span>Payment remarks</span><span class="optional">Optional</span></span>
@@ -974,8 +974,8 @@ body:not(.ndc-apk-shell) header.topbar nav.topbar-actions{flex:1 1 0;min-width:0
   <script src="inventory-workspace.js?v=20261221-finance-filter-hotfix" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-  <script src="dealer-sales.js?v=20261222-booking-only" defer></script>
-  <script src="upload.js?v=20261222-booking-only" defer></script>
+  <script src="dealer-sales.js?v=20261222-shared-balance" defer></script>
+  <script src="upload.js?v=20261222-shared-balance" defer></script>
   <script src="button-icons.js?v=20261212" defer></script>
   <script src="global-table.js?v=20261221-ledger-wise" defer></script>
   <script src="row-action-menu.js?v=20261220-history-menu" defer></script>
