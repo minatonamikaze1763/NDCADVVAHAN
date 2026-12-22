@@ -716,13 +716,14 @@
 
     // Cloud-only accounting dashboard; no VaultSphere iframe or shared database.
     async function entriesView(host,seq){
-      const masterData=await api("/master-options");
+      const [masterData,priceData]=await Promise.all([api("/master-options"),api("/prices")]);
+      const business=priceData.dealer||{};
       const ledgers=(masterData.rows||[]).filter(r=>r.kind==="payment"&&r.active!==false);
       const panel=el("div",null,"sale-results"),heading=el("div",null,"sale-actions sale-toolbar"),
         ledger=select([["","All payment ledgers"],...ledgers.map(r=>[r._id,r.name])]),
         from=input("date"),to=input("date"),category=select([["","All categories"],...["Advance Booking","Customer Payment","Booking Refund","Miscellaneous Income","Dealership Expenses","Other"].map(x=>[x,x])]),
         typeFilter=select([["","All types"],["Credit","Credit / Money in"],["Debit","Debit / Money out"]]),
-        metrics=el("div",null,"sale-totals"),health=el("div",null,"sale-filter-panel"),
+        metrics=el("div",null,"sale-totals"),health=el("div",null,"sale-filter-panel"),insights=el("div",null,"sale-filter-panel"),
         form=el("div",null,"sale-filter-panel"),results=el("div",null,"sale-results");
       const receipt=(e)=>{
         const popup=openSalePrintPreview();if(!popup)throw Error("Unable to open receipt preview.");
@@ -733,7 +734,7 @@
         doc.head.append(style);
         const content=doc.createElement("main");content.className="receipt";doc.body.append(content);
         const add=(tag,value)=>{const node=doc.createElement(tag);node.textContent=value;content.append(node);return node;};
-        add("h1","NDC · ADVANCE BOOKING RECEIPT");add("h2",e.receiptNumber);
+        add("h1",business.name||"DEALERSHIP");add("p",business.address||"");add("p",business.phone||"");add("h2","ADVANCE BOOKING RECEIPT · "+e.receiptNumber);
         const details=doc.createElement("dl");content.append(details);
         for(const [label,value] of [["Customer",e.customer?.customerName],["Mobile",e.customer?.mobileNumber],["Receipt number",e.receiptNumber],["Transaction",e.transactionId],["Date",e.date],["Interested model",e.customer?.model],["Variant",e.customer?.variant],["Branch",e.branchName],["Payment ledger",e.receivingAccountName],["Payment mode",e.paymentMode],["Reference / UTR",e.reference],["Received by",e.createdBy],["Booking amount",money(e.amount)]]){
           const group=doc.createElement("div"),dt=doc.createElement("dt"),dd=doc.createElement("dd");dt.textContent=label;dd.textContent=value||"—";group.append(dt,dd);details.append(group);
@@ -803,9 +804,27 @@
         field("Amount (₹)",amount),field("Transaction type",type),field("Reference / UTR",reference),
         field("Remarks",remarks),bookingFields,el("div",null,"sale-actions"),entryStatus);
       form.lastElementChild.previousElementSibling.append(save,button("Clear entry",clear));
+      const presets=select([["all","All Time"],["today","Today"],["yesterday","Yesterday"],["week","This Week"],["month","This Month"],["lastMonth","Last Month"],["financialYear","This Financial Year"],["custom","Custom Range"]]);
+      const localDay=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+      presets.onchange=()=>{
+        const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(start);
+        if(presets.value==="all"){from.value=to.value="";}
+        else if(presets.value!=="custom"){
+          if(presets.value==="yesterday")start.setDate(start.getDate()-1);
+          if(presets.value==="week")start.setDate(start.getDate()-(start.getDay()+6)%7);
+          if(presets.value==="month")start.setDate(1);
+          if(presets.value==="lastMonth"){start.setMonth(start.getMonth()-1,1);end.setDate(0);}
+          if(presets.value==="financialYear"){start.setMonth(now.getMonth()<3?3:3,1);start.setFullYear(now.getMonth()<3?now.getFullYear()-1:now.getFullYear());}
+          if(presets.value==="today"||presets.value==="yesterday"||presets.value==="week"||presets.value==="month"||presets.value==="lastMonth"||presets.value==="financialYear"){
+            from.value=localDay(start);to.value=localDay(presets.value==="yesterday"?start:end);
+          }
+        }
+        void refresh(0);
+      };
+      from.onchange=to.onchange=()=>presets.value="custom";
       heading.append(el("h2","Entries · Dealership accounting"),field("Selected ledger",ledger),
-        field("From",from),field("To",to),field("Category",category),field("Type",typeFilter),
-        button("Apply filters",()=>refresh(0)),button("Clear filters",()=>{ledger.value=from.value=to.value=category.value=typeFilter.value="";refresh(0);}));
+        field("Date period",presets),field("From",from),field("To",to),field("Category",category),field("Type",typeFilter),
+        button("Apply filters",()=>refresh(0)),button("Clear filters",()=>{ledger.value=from.value=to.value=category.value=typeFilter.value="";presets.value="all";refresh(0);}));
       const summaryTitle=el("div",null,"sale-actions sale-toolbar");
       const pngButton=button("Download balance PNG",()=>{
         const canvas=document.createElement("canvas");canvas.width=1120;canvas.height=375;
@@ -831,6 +850,20 @@
           el("p","Current balance: "+money(data.summary.closing)),
           el("p",data.summary.closing<0?"Negative balance — review cash flow.":"Balance is non-negative."),
           el("p","Unallocated booking advances: "+money(data.summary.unallocated)+" · "+data.summary.pendingBookings+" pending bookings"));
+        insights.replaceChildren(el("h3","Selected ledger insights"));
+        const detail=el("div",null,"sale-totals");
+        for(const [label,value] of [["Transactions",data.summary.count],["Net movement",money(data.summary.netMovement)],
+          ["Average credit",money(data.summary.averageCredit)],["Largest debit",money(data.summary.largestDebit)],
+          ["Credits",data.summary.creditCount],["Debits",data.summary.debitCount],
+          ["Latest entry",data.summary.latestTransaction?(data.summary.latestTransaction.date+" · "+data.summary.latestTransaction.description):"No transactions"]]){
+          const card=el("div");card.append(el("span",label),el("strong",String(value)));detail.append(card);
+        }
+        insights.append(detail);
+        const count=Math.max(1,data.summary.creditCount+data.summary.debitCount),distribution=el("div");
+        distribution.style.cssText="height:10px;border-radius:8px;overflow:hidden;display:flex;background:#444;margin:12px 0";
+        const credits=el("span"),debits=el("span");credits.style.cssText="display:block;background:#298a6b;width:"+(100*data.summary.creditCount/count)+"%";
+        debits.style.cssText="display:block;background:#c47759;width:"+(100*data.summary.debitCount/count)+"%";
+        distribution.append(credits,debits);insights.append(el("p","Credit / debit transaction distribution"),distribution);
         const columns=["Transaction ID","Receipt No.","Date","Account","Branch","Description","Type","Debit (INR)","Credit (INR)","Closing balance","Booking status","Created by","Actions"];
         const rows=data.rows.map(e=>{
           const actions=el("div",null,"sale-actions");
@@ -847,7 +880,7 @@
         const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>refresh(p-1)),next=button("Next",()=>refresh(p+1));
         prev.disabled=p===0;next.disabled=(p+1)*data.pageSize>=data.total;pager.append(prev,el("span","Page "+(p+1)+" / "+Math.max(1,Math.ceil(data.total/data.pageSize))),next);results.append(pager);
       }
-      host.replaceChildren(panel);panel.append(heading,summaryTitle,metrics,health,form,results);
+      host.replaceChildren(panel);panel.append(heading,summaryTitle,metrics,health,insights,form,results);
       await refresh();
     }
 
