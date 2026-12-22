@@ -864,7 +864,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
       };
       const syncBooking=()=>{
         const booking=account.value==="Advance Booking";
-        bookingFields.hidden=!booking;postingField.hidden=true;
+        bookingFields.hidden=!booking;
         if(booking)type.value="Credit";
         type.disabled=booking;
       };account.onchange=syncBooking;accountSearch.oninput=renderAccounts;renderAccounts();
