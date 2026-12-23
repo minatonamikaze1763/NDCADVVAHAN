@@ -25,7 +25,8 @@
     const filters=el("div",null,"wings-filters");const selected=new Map();const count=el("strong","0 customers selected","wings-count");
     const table=el("table",null,"sale-data-table");table.dataset.exportName="Wings customer selection";table.setAttribute("data-ndc-remote-controls","");table.setAttribute("data-ndc-date-filters","off");const head=el("thead"),hr=el("tr"),body=el("tbody");
     const all=el("input");all.type="checkbox";all.setAttribute("aria-label","Select all loaded customers");
-    for(const label of ["Select","Customer ID","Customer","Vehicle","Fuel type","Branch","Created date"]){const h=el("th",label);h.scope="col";if(label==="Select"){h.replaceChildren(all);h.setAttribute("data-no-export","");}hr.append(h);}
+    const columns=[["Customer ID","customerCode"],["Customer","customerName"],["Branch","branchName"],["Mobile","mobileNumber"],["Alternate mobile","alternateMobileNumber"],["Email","email"],["Customer purpose","customerPurpose"],["Care of","careOfName"],["Relationship","relationshipType"],["Ownership type","ownershipType"],["Owner category","ownerCategory"],["House number","houseNumber"],["Building","buildingName"],["Street","street"],["Locality","locality"],["Colony","colony"],["Landmark","landmark"],["Village / town","villageTown"],["Taluka","talukaName"],["District","districtName"],["District code","districtCode"],["Post office","postOffice"],["State","stateName"],["PIN code","pincode"],["Manufacturer","manufacturer"],["Vehicle model","vehicleModel"],["Variant","variant"],["Colour","vehicleColor"],["Fuel type","fuelType"],["Chassis number","chassisNumber"],["Engine number","engineNumber"],["Registration number","registrationNumber"],["Application number","applicationNumber"],["Manufactured","manufacturingMonthYear"],["HSN code","hsnCode"],["Invoice number","invoiceNumber"],["Invoice date","invoiceDate"],["Sale date","saleDate"],["Payment mode","paymentMode"],["Financier","financerName"],["Created date","createdAt"],["Updated date","updatedAt"]];
+    for(const label of ["Select",...columns.map(([label])=>label)]){const h=el("th",label);h.scope="col";if(label==="Select"){h.replaceChildren(all);h.setAttribute("data-no-export","");}hr.append(h);}
     head.append(hr);table.append(head,body);
     const wrap=el("div",null,"sale-table-wrap");wrap.append(table);
     const pager=el("div",null,"sale-pager");pager.dataset.ndcSourcePager="";
@@ -67,8 +68,15 @@
         const tr=el("tr"),check=el("input");check.type="checkbox";check.checked=selected.has(row._id);check.disabled=!!row.storageUnavailable;check.setAttribute("aria-label","Select "+String(row.customerName||row.customerCode||"customer"));
         check.onchange=()=>{if(check.checked){if(selected.size>=100){check.checked=false;status.textContent="Select up to 100 customers per export.";return;}selected.set(row._id,row);}else selected.delete(row._id);clearFiles();update();};
         const cell=el("td");cell.append(check);tr.append(cell);
-        for(const [i,v] of [row.customerCode,row.customerName,row.vehicleModel,row.fuelType,row.branchName||row.branchId,row.createdAt?new Date(row.createdAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):""].entries()){
-          const td=el("td",v||"—");if(i===0)td.className="wings-customer-id";if(i===4&&v){td.className="wings-branch";td.title=String(v);}tr.append(td);
+        for(const [,key] of columns){
+          let v=row[key];
+          if(key==="branchName"){v=typeof v==="string"&&v.trim()&&!/^[a-f0-9]{24}$/i.test(v.trim())?v:"Unresolved branch";}
+          if(["createdAt","updatedAt"].includes(key)&&v){const date=new Date(v);v=Number.isFinite(date.getTime())?date.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"";}
+          const td=el("td",v==null||v===""?"—":String(v));
+          if(key==="customerCode")td.className="wings-customer-id";
+          if(key==="branchName")td.className="wings-branch";
+          if(v!=null&&v!=="")td.title=String(v);
+          tr.append(td);
         }
         body.append(tr);
       }

@@ -58,7 +58,10 @@
 #ndcWingsSync .sale-data-table tbody tr:has(input:checked){background:#d9a91d12}
 #ndcWingsSync .sale-data-table input[type=checkbox]{appearance:auto!important;accent-color:var(--wing-gold);width:17px!important;height:17px!important;min-width:17px!important;min-height:17px!important;max-width:17px!important;padding:0!important;margin:0!important;vertical-align:middle;cursor:pointer}
 #ndcWingsSync .sale-data-table td.wings-customer-id{color:var(--wing-gold);font-weight:650;font-variant-numeric:tabular-nums}
-#ndcWingsSync .sale-data-table td.wings-branch{max-width:175px;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+#ndcWingsSync .sale-data-table td.wings-branch{color:var(--text);font-weight:600;min-width:110px}
+#ndcWingsSync .sale-table-wrap{max-width:100%;overscroll-behavior-x:contain}
+#ndcWingsSync .sale-data-table :is(th,td){white-space:nowrap;min-width:96px}
+#ndcWingsSync .sale-data-table :is(th,td):has(input[type=checkbox]),#ndcWingsSync .sale-data-table .ndc-table-serial{min-width:0}
 #ndcWingsSync .ndc-table-toolbar{margin:0;gap:8px}
 #ndcWingsSync .sale-pager{display:flex;align-items:center;justify-content:flex-end;gap:10px;color:var(--muted);font-size:12px;margin:0}
 @media(max-width:1050px){#ndcWingsSync .wings-mapping-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
