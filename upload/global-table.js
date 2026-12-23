@@ -39,7 +39,7 @@
   const size=el("select");size.setAttribute("aria-label","Rows per page");for(const n of ["10","25","50","All"])size.add(new Option(n,n));const count=el("span","ndc-table-count");let page=1,sort=-1,dir=1;const filters=new Map();
   const from=el("input"),to=el("input"),dateCol=el("select");from.type=to.type="date";from.setAttribute("aria-label","From date");to.setAttribute("aria-label","To date");dateCol.setAttribute("aria-label","Date column");for(const i of dateCols)dateCol.add(new Option(names[i],String(i)));
   const label=(txt,node)=>{const l=el("label","ndc-table-field",txt);l.append(node);return l;};
-  size.classList.add("ndc-table-page-size");const sizeField=label("Rows per page",size);sizeField.classList.add("ndc-table-size-field");toolbar.append(search,sizeField);if(remoteControls)search.hidden=true;if(dateFilters&&dateCols.length)toolbar.append(label("Date field",dateCol),label("From",from),label("To",to));
+  size.classList.add("ndc-table-page-size");const sizeField=label("Rows per page",size);sizeField.classList.add("ndc-table-size-field");if(!remoteControls)toolbar.append(search);toolbar.append(sizeField);if(dateFilters&&dateCols.length)toolbar.append(label("Date field",dateCol),label("From",from),label("To",to));
   const resetLocal=()=>{search.value=from.value=to.value="";filters.clear();sort=-1;page=1;apply();};
    const reset=button(remoteControls?"Reset column filters":"Reset filters",resetLocal);toolbar.append(reset);
   let exportRows=[];
