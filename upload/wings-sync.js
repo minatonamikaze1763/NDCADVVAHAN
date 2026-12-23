@@ -1,16 +1,28 @@
 (() => {
   "use strict";
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
-  const button=(text,fn,cls="secondary")=>{const b=el("button",text,cls);b.type="button";b.onclick=fn;return b;};
+  const paths={
+    sync:'<path d="M20 7h-7V0M20 7a9 9 0 0 0-15-2M4 17h7v7M4 17a9 9 0 0 0 15 2"/>',
+    wings:'<path d="M2 5l10 4 10-4-4 8-6 6-6-6zM12 9v10M6 13l6-4 6 4"/>',
+    users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-4M16 4a4 4 0 0 1 0 8"/><circle cx="9" cy="8" r="4"/>',
+    settings:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/>',
+    search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
+    clear:'<path d="m6 6 12 12M18 6 6 18"/>',
+    file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8"/>',
+    download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+    left:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',
+    info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7h.01"/>'
+  };
+  const icon=(name)=>{const i=el("span",null,"wings-icon");i.setAttribute("aria-hidden","true");i.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths[name]+'</svg>';return i;};
+  const button=(text,fn,cls="secondary",glyph)=>{const b=el("button",null,cls);b.type="button";b.onclick=fn;if(glyph)b.append(icon(glyph));b.append(el("span",text));return b;};
+  const heading=(tag,text,glyph)=>{const h=el(tag,null,"wings-heading");h.append(icon(glyph),el("span",text));return h;};
   function create({request,downloadBlob,host}){
     const root=el("section",null,"sale-workspace");root.id="ndcWingsSync";root.hidden=true;host.append(root);
-    const tabs=el("nav",null,"sale-actions");tabs.setAttribute("aria-label","Sync providers");
-    const wing=button("Wings",()=>{});wing.setAttribute("aria-current","page");tabs.append(wing);
-    const subtabs=el("nav",null,"sale-actions");subtabs.setAttribute("aria-label","Wings modules");
-    const customerTab=button("Customers",()=>{});customerTab.setAttribute("aria-current","page");subtabs.append(customerTab);
-    const status=el("p");status.setAttribute("role","status");const result=el("p");result.setAttribute("role","status");
+    const tabs=el("nav",null,"wings-navigation");tabs.setAttribute("aria-label","Sync navigation");
+    const wing=el("span",null,"wings-provider");wing.append(icon("wings"),el("span","Wings"));const customerTab=el("span",null,"wings-current");customerTab.setAttribute("aria-current","page");customerTab.append(icon("users"),el("span","Customers"));tabs.append(wing,icon("right"),customerTab);
+    const status=el("p",null,"wings-status");status.setAttribute("role","status");const result=el("p",null,"wings-result");result.setAttribute("role","status");
     const search=el("input");search.type="search";search.placeholder="Customer name, CX ID or chassis";search.setAttribute("aria-label","Search dealership customers");
-    const filters=el("div",null,"sale-actions");const selected=new Map();const count=el("strong","0 customers selected");
+    const filters=el("div",null,"wings-filters");const selected=new Map();const count=el("strong","0 customers selected","wings-count");
     const table=el("table",null,"sale-data-table");table.dataset.exportName="Wings customer selection";const head=el("thead"),hr=el("tr"),body=el("tbody");
     const all=el("input");all.type="checkbox";all.setAttribute("aria-label","Select all loaded customers");
     for(const label of ["Select","Customer ID","Customer","Vehicle","Fuel type","Branch"]){const h=el("th",label);h.scope="col";if(label==="Select"){h.replaceChildren(all);h.setAttribute("data-no-export","");}hr.append(h);}
@@ -18,20 +30,24 @@
     const wrap=el("div",null,"sale-table-wrap");wrap.append(table);
     const pager=el("div",null,"sale-pager");pager.dataset.ndcSourcePager="";
     let page=1,hasMore=false,rows=[],sequence=0,active=false,files=null,busy=false,revision=0;
-    const previous=button("Previous",()=>load(page-1)),next=button("Next",()=>load(page+1)),pageLabel=el("span");pager.append(previous,pageLabel,next);
-    const inputs={};const mapping=el("div",null,"sale-form-grid");
+    const previous=button("Previous",()=>load(page-1),"secondary","left"),next=button("Next",()=>load(page+1),"secondary","right"),pageLabel=el("span");pager.append(previous,pageLabel,next);
+    const inputs={};const mapping=el("div",null,"wings-mapping-grid");
     for(const [key,label,initial] of [["group","Master group","Customers"],["iceNode","ICE node","ICE VEHICLE CUSTOMER"],["evNode","EV node","EV VEHICLE CUSTOMER"],["country","Country ID","India"]]){
       const l=el("label",label),input=el("input");input.value=initial;input.maxLength=100;input.oninput=clearFiles;l.append(input);mapping.append(l);inputs[key]=input;
     }
-    const generate=button("Prepare both CSV files",prepare,"primary");
-    const master=button("Download Customer Masters CSV",()=>download(0));
-    const address=button("Download Address & Contact CSV",()=>download(1));
-    const clear=button("Clear selection",()=>{selected.clear();render();});
-    filters.append(search,button("Search",()=>load(1)),clear,count);
+    const generate=button("Prepare both CSV files",prepare,"primary","file");
+    const master=button("Customer Masters CSV",()=>download(0),"secondary","download");
+    const address=button("Address & Contact CSV",()=>download(1),"secondary","download");
+    const clear=button("Clear selection",()=>{selected.clear();render();},"secondary","clear");
+    const searchGroup=el("div",null,"wings-search-group");searchGroup.append(search,button("Search",()=>load(1),"secondary","search"));filters.append(searchGroup,clear);
     search.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();load(1);}});
-    const actions=el("div",null,"sale-actions");actions.append(generate,master,address);
-    const instructions=el("p","Import Customer Masters first, close the import session, then import Address and Contact Details To Masters. Verify both in Wings. State mapping, EV node and bulk behavior still need live verification.");
-    root.append(el("h2","Sync"),tabs,subtabs,el("h3","Wings customer exports"),instructions,mapping,filters,status,wrap,pager,actions,result);
+    const hero=el("header",null,"wings-hero");const intro=el("div");intro.append(heading("h2","Wings customer sync","sync"),el("p","Select dealership customers and prepare Wings-compatible import files."));hero.append(intro,tabs);
+    const config=el("section",null,"wings-panel wings-config");config.append(heading("h3","Import configuration","settings"),mapping);
+    const exportPanel=el("section",null,"wings-panel wings-export");const exportHeading=el("div",null,"wings-section-title");exportHeading.append(heading("h3","Export customers","file"),count);
+    const actions=el("div",null,"wings-export-actions");actions.append(generate,master,address);exportPanel.append(exportHeading,actions,result);
+    const instructions=el("div",null,"wings-instructions");instructions.append(icon("info"),el("p","Import Customer Masters first. Close the import session, then import Address & Contact Details. Verify both in Wings; State mapping, EV node and bulk imports still need live verification."));
+    const listing=el("section",null,"wings-panel wings-list");listing.append(heading("h3","Dealership customers","users"),filters,status,wrap,pager);
+    root.append(hero,config,exportPanel,instructions,listing);
     function clearFiles(){revision++;files=null;master.disabled=address.disabled=true;result.textContent="";}
     function update(){count.textContent=selected.size+" customers selected";generate.disabled=busy||!selected.size;all.checked=rows.length>0&&rows.every(row=>selected.has(row._id));all.indeterminate=rows.some(row=>selected.has(row._id))&&!all.checked;previous.disabled=busy||page<=1;next.disabled=busy||!hasMore;pageLabel.textContent="Page "+page;}
     function render(){
@@ -40,7 +56,9 @@
         const tr=el("tr"),check=el("input");check.type="checkbox";check.checked=selected.has(row._id);check.disabled=!!row.storageUnavailable;check.setAttribute("aria-label","Select "+String(row.customerName||row.customerCode||"customer"));
         check.onchange=()=>{if(check.checked){if(selected.size>=100){check.checked=false;status.textContent="Select up to 100 customers per export.";return;}selected.set(row._id,row);}else selected.delete(row._id);clearFiles();update();};
         const cell=el("td");cell.append(check);tr.append(cell);
-        for(const v of [row.customerCode,row.customerName,row.vehicleModel,row.fuelType,row.branchName||row.branchId])tr.append(el("td",v||"—"));
+        for(const [i,v] of [row.customerCode,row.customerName,row.vehicleModel,row.fuelType,row.branchName||row.branchId].entries()){
+          const td=el("td",v||"—");if(i===0)td.className="wings-customer-id";if(i===4&&v){td.className="wings-branch";td.title=String(v);}tr.append(td);
+        }
         body.append(tr);
       }
       update();window.NdcTable?.refresh();

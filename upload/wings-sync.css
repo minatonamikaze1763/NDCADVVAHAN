@@ -1,0 +1,61 @@
+/* Scoped to Sync so the existing workspace modules retain their appearance. */
+#ndcWingsSync {
+  --wing-border:var(--line,#34312a);
+  --wing-panel:var(--panel,#11110f);
+  --wing-card:var(--panel2,#171714);
+  --wing-gold:var(--gold2,#f0cb55);
+  font-family:"DM Sans",system-ui,sans-serif;
+  padding:clamp(14px,2vw,28px);
+  display:grid;gap:16px;min-width:0;
+}
+#ndcWingsSync[hidden]{display:none!important}
+#ndcWingsSync .wings-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px}
+#ndcWingsSync .wings-icon svg{display:block;width:100%;height:100%}
+#ndcWingsSync .wings-heading{display:flex;align-items:center;gap:10px;margin:0;color:var(--text,#f6f3eb);letter-spacing:-.02em}
+#ndcWingsSync .wings-heading>.wings-icon{color:var(--wing-gold)}
+#ndcWingsSync h2.wings-heading{font-family:"Space Grotesk","DM Sans",system-ui,sans-serif;font-size:clamp(24px,2.5vw,34px);font-weight:700;line-height:1.15}
+#ndcWingsSync h2 .wings-icon{width:34px;height:34px;padding:6px;border-radius:9px;background:#d9a91d16;border:1px solid #d9a91d38}
+#ndcWingsSync h3.wings-heading{font-size:15px;font-weight:700;line-height:1.3}
+#ndcWingsSync .wings-hero{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:0 0 4px}
+#ndcWingsSync .wings-hero p{margin:8px 0 0;color:var(--muted,#aaa69c);font-size:13px;line-height:1.5}
+#ndcWingsSync .wings-navigation{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px;font-weight:650}
+#ndcWingsSync .wings-navigation>.wings-icon{width:14px;height:14px}
+#ndcWingsSync .wings-provider,#ndcWingsSync .wings-current{display:inline-flex;align-items:center;gap:7px;padding:9px 12px;border-radius:8px;white-space:nowrap}
+#ndcWingsSync .wings-provider{background:var(--wing-card);border:1px solid var(--wing-border);color:var(--text)}
+#ndcWingsSync .wings-current{background:#d9a91d14;border:1px solid #d9a91d55;color:var(--wing-gold)}
+#ndcWingsSync .wings-navigation span>.wings-icon{width:17px;height:17px}
+#ndcWingsSync .wings-panel{background:var(--wing-panel);border:1px solid var(--wing-border);border-radius:12px;padding:16px;min-width:0;display:grid;gap:14px}
+#ndcWingsSync .wings-mapping-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#ndcWingsSync .wings-mapping-grid label{color:var(--muted);font-size:12px;font-weight:650;min-width:0;gap:6px}
+#ndcWingsSync .wings-mapping-grid input,#ndcWingsSync .wings-search-group input{min-height:38px;width:100%;min-width:0;padding:9px 11px;font-size:13px;background:var(--wing-card);border:1px solid var(--wing-border);border-radius:8px;color:var(--text)}
+#ndcWingsSync .wings-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#ndcWingsSync .wings-count{font-size:12px;font-weight:700;color:var(--wing-gold);border:1px solid #d9a91d40;background:#d9a91d12;border-radius:7px;padding:7px 11px;font-variant-numeric:tabular-nums}
+#ndcWingsSync .wings-export-actions{display:flex;flex-wrap:wrap;gap:9px}
+#ndcWingsSync :is(.wings-export-actions,.wings-filters,.sale-pager) button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:9px 12px;border-radius:8px;font-size:12px;font-weight:700;white-space:normal;line-height:1.4}
+#ndcWingsSync :is(.wings-export-actions,.wings-filters,.sale-pager) button .wings-icon{width:17px;height:17px}
+#ndcWingsSync .wings-export-actions button:not(.primary),#ndcWingsSync .wings-filters button,#ndcWingsSync .sale-pager button{background:var(--wing-card);border:1px solid var(--wing-border);color:var(--text)}
+#ndcWingsSync button:not(:disabled):hover{filter:brightness(1.08)}
+#ndcWingsSync button:disabled{opacity:.48;cursor:not-allowed}
+#ndcWingsSync .wings-result,#ndcWingsSync .wings-status{margin:0;color:var(--muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+#ndcWingsSync .wings-result:not(:empty){padding:10px 12px;background:var(--wing-card);border-radius:8px}
+#ndcWingsSync .wings-result:empty,#ndcWingsSync .wings-status:empty{display:none}
+#ndcWingsSync .wings-instructions{display:flex;gap:9px;align-items:flex-start;padding:11px 13px;background:#d9a91d0a;border:1px solid #d9a91d25;border-radius:9px;color:var(--muted);font-size:12px}
+#ndcWingsSync .wings-instructions>.wings-icon{width:17px;height:17px;color:var(--wing-gold)}
+#ndcWingsSync .wings-instructions p{margin:0;line-height:1.6}
+#ndcWingsSync .wings-filters{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#ndcWingsSync .wings-search-group{display:flex;align-items:center;gap:8px;flex:1 1 280px;min-width:0}
+#ndcWingsSync .wings-search-group button{flex:none}
+#ndcWingsSync .sale-table-wrap{min-width:0;overflow-x:auto;border:1px solid var(--wing-border);border-radius:9px}
+#ndcWingsSync .ndc-global-table,#ndcWingsSync .sale-data-table{width:100%;font-family:inherit;font-size:13px;border-collapse:collapse;white-space:nowrap}
+#ndcWingsSync .sale-data-table :is(th,td){padding:11px 12px;text-align:left;border-bottom:1px solid var(--wing-border);vertical-align:middle}
+#ndcWingsSync .sale-data-table thead th{background:var(--wing-card);color:var(--muted);font-size:12px;font-weight:650}
+#ndcWingsSync .sale-data-table tbody tr:last-child td{border-bottom:0}
+#ndcWingsSync .sale-data-table tbody tr:hover{background:#d9a91d08}
+#ndcWingsSync .sale-data-table tbody tr:has(input:checked){background:#d9a91d12}
+#ndcWingsSync .sale-data-table input[type=checkbox]{appearance:auto!important;accent-color:var(--wing-gold);width:17px!important;height:17px!important;min-width:17px!important;min-height:17px!important;max-width:17px!important;padding:0!important;margin:0!important;vertical-align:middle;cursor:pointer}
+#ndcWingsSync .sale-data-table td.wings-customer-id{color:var(--wing-gold);font-weight:650;font-variant-numeric:tabular-nums}
+#ndcWingsSync .sale-data-table td.wings-branch{max-width:175px;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+#ndcWingsSync .ndc-table-toolbar{margin:0;gap:8px}
+#ndcWingsSync .sale-pager{display:flex;align-items:center;justify-content:flex-end;gap:10px;color:var(--muted);font-size:12px;margin:0}
+@media(max-width:1050px){#ndcWingsSync .wings-mapping-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#ndcWingsSync{gap:12px;padding:12px}#ndcWingsSync .wings-panel{padding:12px;gap:12px}#ndcWingsSync .wings-mapping-grid{grid-template-columns:1fr}#ndcWingsSync .wings-export-actions button{flex:1 1 100%}#ndcWingsSync .wings-search-group{flex-basis:100%}#ndcWingsSync .wings-navigation{font-size:12px}#ndcWingsSync .sale-data-table :is(th,td){padding:9px 10px}}
