@@ -29,11 +29,16 @@
     head.append(hr);table.append(head,body);
     const wrap=el("div",null,"sale-table-wrap");wrap.append(table);
     const pager=el("div",null,"sale-pager");pager.dataset.ndcSourcePager="";
-    let page=1,hasMore=false,rows=[],sequence=0,active=false,files=null,busy=false,revision=0;
+    let page=1,hasMore=false,rows=[],sequence=0,active=false,files=null,busy=false,revision=0,mappingReady=false;
     const previous=button("Previous",()=>load(page-1),"secondary","left"),next=button("Next",()=>load(page+1),"secondary","right"),pageLabel=el("span");pager.append(previous,pageLabel,next);
     const inputs={};const mapping=el("div",null,"wings-mapping-grid");
-    for(const [key,label,initial] of [["group","Master group","Customers"],["iceNode","ICE node","ICE VEHICLE CUSTOMER"],["evNode","EV node","EV VEHICLE CUSTOMER"],["country","Country ID","India"]]){
-      const l=el("label",label),input=el("input");input.value=initial;input.maxLength=100;input.oninput=clearFiles;l.append(input);mapping.append(l);inputs[key]=input;
+    for(const [key,label] of [["group","Master group"],["iceNode","ICE node"],["evNode","EV node"],["country","Country ID"]]){
+      const l=el("label",label),input=el("input");input.readOnly=true;input.setAttribute("aria-readonly","true");input.placeholder="Loading…";l.append(input);mapping.append(l);inputs[key]=input;
+    }
+    function applyMapping(values){
+      for(const key of Object.keys(inputs))if(typeof values?.[key]!=="string"||!values[key].trim())throw Error("Wings settings are unavailable. Reload and try again.");
+      for(const [key,input] of Object.entries(inputs))input.value=values[key];
+      mappingReady=true;
     }
     const generate=button("Prepare both CSV files",prepare,"primary","file");
     const master=button("Customer Masters CSV",()=>download(0),"secondary","download");
@@ -42,14 +47,14 @@
     const searchGroup=el("div",null,"wings-search-group");searchGroup.append(search,button("Search",()=>load(1),"secondary","search"));filters.append(searchGroup,clear);
     search.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();load(1);}});
     const hero=el("header",null,"wings-hero");const intro=el("div");intro.append(heading("h2","Wings customer sync","sync"),el("p","Select dealership customers and prepare Wings-compatible import files."));hero.append(intro,tabs);
-    const config=el("section",null,"wings-panel wings-config");config.append(heading("h3","Import configuration","settings"),mapping);
+    const config=el("section",null,"wings-panel wings-config");config.append(heading("h3","Import configuration","settings"),el("p","Read-only dealership settings. GM/MD or the dealership administrator can edit these in Settings → Wings Sync."),mapping);
     const exportPanel=el("section",null,"wings-panel wings-export");const exportHeading=el("div",null,"wings-section-title");exportHeading.append(heading("h3","Export customers","file"),count);
     const actions=el("div",null,"wings-export-actions");actions.append(generate,master,address);exportPanel.append(exportHeading,actions,result);
     const instructions=el("div",null,"wings-instructions");instructions.append(icon("info"),el("p","Import Customer Masters first. Close the import session, then import Address & Contact Details. Verify both in Wings; State mapping, EV node and bulk imports still need live verification."));
     const listing=el("section",null,"wings-panel wings-list");listing.append(heading("h3","Dealership customers","users"),filters,status,wrap,pager);
     root.append(hero,config,exportPanel,instructions,listing);
     function clearFiles(){revision++;files=null;master.disabled=address.disabled=true;result.textContent="";}
-    function update(){count.textContent=selected.size+" customers selected";generate.disabled=busy||!selected.size;all.checked=rows.length>0&&rows.every(row=>selected.has(row._id));all.indeterminate=rows.some(row=>selected.has(row._id))&&!all.checked;previous.disabled=busy||page<=1;next.disabled=busy||!hasMore;pageLabel.textContent="Page "+page;}
+    function update(){count.textContent=selected.size+" customers selected";generate.disabled=busy||!mappingReady||!selected.size;all.checked=rows.length>0&&rows.every(row=>selected.has(row._id));all.indeterminate=rows.some(row=>selected.has(row._id))&&!all.checked;previous.disabled=busy||page<=1;next.disabled=busy||!hasMore;pageLabel.textContent="Page "+page;}
     function render(){
       clearFiles();body.replaceChildren();
       for(const row of rows){
@@ -65,22 +70,22 @@
     }
     all.onchange=()=>{for(const row of rows){if(row.storageUnavailable)continue;if(all.checked){if(selected.size<100)selected.set(row._id,row);}else selected.delete(row._id);}render();};
     async function load(target){
-      if(target<1||!active)return;const seq=++sequence;busy=true;clearFiles();rows=[];render();status.textContent="Loading customers…";
-      try{const data=await request("/api/upload-portal/customers?"+new URLSearchParams({q:search.value.trim(),page:String(target)}),{cache:"no-store"});if(seq!==sequence||!active)return;page=target;hasMore=!!data.hasMore;rows=data.customers||[];status.textContent=rows.length?"":"No customers found.";render();}
+      if(target<1||!active)return;const seq=++sequence;busy=true;mappingReady=false;for(const input of Object.values(inputs))input.value="";clearFiles();rows=[];render();status.textContent="Loading customers and Wings settings…";
+      try{const [data,settings]=await Promise.all([request("/api/upload-portal/customers?"+new URLSearchParams({q:search.value.trim(),page:String(target)}),{cache:"no-store"}),request("/api/upload-portal/sync/wings/settings",{cache:"no-store"})]);if(seq!==sequence||!active)return;applyMapping(settings.mapping);page=target;hasMore=!!data.hasMore;rows=data.customers||[];status.textContent=rows.length?"":"No customers found.";render();}
       catch(error){if(seq===sequence&&active)status.textContent=error.message;}
       finally{if(seq===sequence){busy=false;update();}}
     }
     async function prepare(){
-      if(!active||busy||!selected.size)return;const seq=++sequence;busy=true;clearFiles();const expectedRevision=revision;update();result.textContent="Preparing files on NDC Server…";
+      if(!active||busy||!mappingReady||!selected.size)return;const seq=++sequence;busy=true;clearFiles();const expectedRevision=revision;update();result.textContent="Preparing files on NDC Server…";
       try{
-        const data=await request("/api/upload-portal/sync/wings/customers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customerIds:[...selected.keys()],mapping:Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]))}),cache:"no-store"});
-        if(!active||seq!==sequence||revision!==expectedRevision)return;files=data.files;master.disabled=address.disabled=false;
+        const data=await request("/api/upload-portal/sync/wings/customers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customerIds:[...selected.keys()]}),cache:"no-store"});
+        if(!active||seq!==sequence||revision!==expectedRevision)return;applyMapping(data.mapping);files=data.files;master.disabled=address.disabled=false;
         result.textContent=data.count+" customer(s) prepared. "+(data.warnings.length?data.warnings.length+" record(s) have blank address/contact columns. Review Wings validation; missing data is not fabricated. ":"")+"Download both files. Export does not confirm import.";
       }catch(error){if(active&&seq===sequence)result.textContent=error.message;}
       finally{if(seq===sequence){busy=false;update();}}
     }
     function download(index){if(!active||!files?.[index])return;const f=files[index];downloadBlob(new Blob([f.content],{type:"text/csv;charset=utf-8"}),f.filename);}
-    function hide(){active=false;sequence++;busy=false;root.hidden=true;selected.clear();rows=[];clearFiles();body.replaceChildren();}
+    function hide(){active=false;sequence++;busy=false;mappingReady=false;root.hidden=true;selected.clear();rows=[];clearFiles();body.replaceChildren();}
     return {root,show:async()=>{active=true;root.hidden=false;await load(1);},hide,dispose:()=>{hide();root.remove();}};
   }
   window.NdcWingsSync={create};

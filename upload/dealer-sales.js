@@ -589,12 +589,34 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
       for(const [kind,label] of groups){const b=button(label,()=>open(kind));b.className="sale-settings-card";b.dataset.kind=kind;nav.append(b);}
       await open("all");
     }
+    async function wingsSettings(host){
+      if(!roles(profile()).manager)throw Error("Management access is required.");
+      const path="/api/upload-portal/sync/wings/settings";
+      const {mapping}=await request(path,{cache:"no-store"});
+      const box=el("div",null,"sale-editor"),grid=el("div",null,"sale-form-grid"),inputs={},status=el("p");
+      status.setAttribute("role","status");
+      for(const [key,label] of [["group","Master group"],["iceNode","ICE node"],["evNode","EV node"],["country","Country ID"]]){
+        const control=input("text",mapping[key]);control.maxLength=100;control.required=true;inputs[key]=control;grid.append(field(label,control));
+      }
+      const save=button("Save Wings settings",async()=>{
+        const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]));
+        if(Object.values(values).some(v=>!v))throw Error("Complete all four Wings mapping fields.");
+        status.textContent="Saving…";
+        try{
+          const saved=await request(path,{method:"PUT",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({mapping:values})});
+          for(const [key,control] of Object.entries(inputs))control.value=saved.mapping[key];
+          status.textContent="Wings settings saved for this dealership.";
+        }catch(error){status.textContent=error.message;}
+      });
+      save.classList.replace("secondary","primary");
+      box.append(el("h3","Wings Sync"),el("p","These mappings apply to all Wings customer CSV exports for this dealership."),grid,save,status);host.append(box);
+    }
     async function settingsView(seq){
       const nav=el("div",null,"sale-settings-nav"),host=el("div",null,"sale-settings-content");
-      const sections=[["Price masters","Models, variants and charges",priceView],["User management","Create and manage employee IDs",employees],["Price list reports","History, reconciliation and PDF",priceReport],["Dealer preferences","Bank details and quotation terms",preferences]];
+      const sections=[["Price masters","Models, variants and charges",priceView],["User management","Create and manage employee IDs",employees],["Price list reports","History, reconciliation and PDF",priceReport],["Dealer preferences","Bank details and quotation terms",preferences],["Wings Sync","Customer master and node mappings",wingsSettings]];
       let current=0,selection=0;
       async function open(i){current=i;const ticket=++selection;render();host.replaceChildren(el("p","Loading…"));const content=el("div");try{await sections[i][2](content);if(ticket===selection&&seq===sequence)host.replaceChildren(content);}catch(e){if(ticket===selection&&seq===sequence)host.replaceChildren(el("p",e.message),button("Retry",()=>open(i)));}}
-      function render(){nav.replaceChildren(...sections.map(([title,description],i)=>{const b=button(title,()=>open(i));b.className="sale-settings-card";b.setAttribute("data-sale-icon",["box","users","report","settings"][i]);b.setAttribute("data-no-action-icon","");b.setAttribute("aria-pressed",String(i===current));b.append(el("small",description));return b;}));}
+      function render(){nav.replaceChildren(...sections.map(([title,description],i)=>{const b=button(title,()=>open(i));b.className="sale-settings-card";b.setAttribute("data-sale-icon",["box","users","report","settings","settings"][i]);b.setAttribute("data-no-action-icon","");b.setAttribute("aria-pressed",String(i===current));b.append(el("small",description));return b;}));}
       root.append(nav,host);await open(0);
     }
     const dateTime=value=>value?new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"}):"—";
