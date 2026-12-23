@@ -45,6 +45,10 @@
 #ndcWingsSync .wings-filters{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 #ndcWingsSync .wings-search-group{display:flex;align-items:center;gap:8px;flex:1 1 280px;min-width:0}
 #ndcWingsSync .wings-search-group button{flex:none}
+#ndcWingsSync .wings-filters{align-items:flex-end}
+#ndcWingsSync .wings-filter-field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);min-width:114px}
+#ndcWingsSync .wings-filter-field :is(input,select){min-height:38px;padding:8px 10px;border-radius:8px;background:var(--wing-card);border:1px solid var(--wing-border);color:var(--text);font-size:13px}
+#ndcWingsSync .ndc-table-search[hidden]{display:none!important}
 #ndcWingsSync .sale-table-wrap{min-width:0;overflow-x:auto;border:1px solid var(--wing-border);border-radius:9px}
 #ndcWingsSync .ndc-global-table,#ndcWingsSync .sale-data-table{width:100%;font-family:inherit;font-size:13px;border-collapse:collapse;white-space:nowrap}
 #ndcWingsSync .sale-data-table :is(th,td){padding:11px 12px;text-align:left;border-bottom:1px solid var(--wing-border);vertical-align:middle}

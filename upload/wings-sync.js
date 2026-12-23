@@ -23,13 +23,13 @@
     const status=el("p",null,"wings-status");status.setAttribute("role","status");const result=el("p",null,"wings-result");result.setAttribute("role","status");
     const search=el("input");search.type="search";search.placeholder="Customer name, CX ID or chassis";search.setAttribute("aria-label","Search dealership customers");
     const filters=el("div",null,"wings-filters");const selected=new Map();const count=el("strong","0 customers selected","wings-count");
-    const table=el("table",null,"sale-data-table");table.dataset.exportName="Wings customer selection";const head=el("thead"),hr=el("tr"),body=el("tbody");
+    const table=el("table",null,"sale-data-table");table.dataset.exportName="Wings customer selection";table.setAttribute("data-ndc-remote-controls","");table.setAttribute("data-ndc-date-filters","off");const head=el("thead"),hr=el("tr"),body=el("tbody");
     const all=el("input");all.type="checkbox";all.setAttribute("aria-label","Select all loaded customers");
-    for(const label of ["Select","Customer ID","Customer","Vehicle","Fuel type","Branch"]){const h=el("th",label);h.scope="col";if(label==="Select"){h.replaceChildren(all);h.setAttribute("data-no-export","");}hr.append(h);}
+    for(const label of ["Select","Customer ID","Customer","Vehicle","Fuel type","Branch","Created date"]){const h=el("th",label);h.scope="col";if(label==="Select"){h.replaceChildren(all);h.setAttribute("data-no-export","");}hr.append(h);}
     head.append(hr);table.append(head,body);
     const wrap=el("div",null,"sale-table-wrap");wrap.append(table);
     const pager=el("div",null,"sale-pager");pager.dataset.ndcSourcePager="";
-    let page=1,hasMore=false,rows=[],sequence=0,active=false,files=null,busy=false,revision=0,mappingReady=false;
+    let page=1,total=0,totalPages=1,hasMore=false,rows=[],sequence=0,active=false,files=null,busy=false,revision=0,mappingReady=false,offset=0,criteria={q:"",from:"",to:"",rows:"10"};
     const previous=button("Previous",()=>load(page-1),"secondary","left"),next=button("Next",()=>load(page+1),"secondary","right"),pageLabel=el("span");pager.append(previous,pageLabel,next);
     const inputs={};const mapping=el("div",null,"wings-mapping-grid");
     for(const [key,label] of [["group","Master group"],["iceNode","ICE node"],["evNode","EV node"],["country","Country ID"]]){
@@ -44,8 +44,14 @@
     const master=button("Customer Masters CSV",()=>download(0),"secondary","download");
     const address=button("Address & Contact CSV",()=>download(1),"secondary","download");
     const clear=button("Clear selection",()=>{selected.clear();render();},"secondary","clear");
-    const searchGroup=el("div",null,"wings-search-group");searchGroup.append(search,button("Search",()=>load(1),"secondary","search"));filters.append(searchGroup,clear);
-    search.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();load(1);}});
+    const from=el("input"),to=el("input"),size=el("select");from.type=to.type="date";size.setAttribute("aria-label","Rows per page");
+    for(const value of ["10","25","50","100","All"]){const option=el("option",value);option.value=value;size.append(option);}size.value="10";
+    const field=(label,control)=>{const l=el("label",label,"wings-filter-field");l.append(control);return l;};
+    const apply=()=>{if((from.value&&!to.value)||(!from.value&&to.value)||from.value>to.value){status.textContent="Choose a valid From and To date range.";return;}criteria={q:search.value.trim(),from:from.value,to:to.value,rows:size.value};load(1);};
+    const reset=button("Reset search",()=>{search.value=from.value=to.value="";size.value="10";apply();},"secondary","clear");
+    const searchGroup=el("div",null,"wings-search-group");searchGroup.append(search,button("Search",apply,"secondary","search"));filters.append(searchGroup,field("From date",from),field("To date",to),field("Rows per page",size),reset,clear);
+    size.onchange=apply;
+    search.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();apply();}});
     const hero=el("header",null,"wings-hero");const intro=el("div");intro.append(heading("h2","Wings customer sync","sync"),el("p","Select dealership customers and prepare Wings-compatible import files."));hero.append(intro,tabs);
     const config=el("section",null,"wings-panel wings-config");config.append(heading("h3","Import configuration","settings"),el("p","Read-only dealership settings. GM/MD or the dealership administrator can edit these in Settings → Wings Sync."),mapping);
     const exportPanel=el("section",null,"wings-panel wings-export");const exportHeading=el("div",null,"wings-section-title");exportHeading.append(heading("h3","Export customers","file"),count);
@@ -54,14 +60,14 @@
     const listing=el("section",null,"wings-panel wings-list");listing.append(heading("h3","Dealership customers","users"),filters,status,wrap,pager);
     root.append(hero,config,exportPanel,instructions,listing);
     function clearFiles(){revision++;files=null;master.disabled=address.disabled=true;result.textContent="";}
-    function update(){count.textContent=selected.size+" customers selected";generate.disabled=busy||!mappingReady||!selected.size;all.checked=rows.length>0&&rows.every(row=>selected.has(row._id));all.indeterminate=rows.some(row=>selected.has(row._id))&&!all.checked;previous.disabled=busy||page<=1;next.disabled=busy||!hasMore;pageLabel.textContent="Page "+page;}
+    function update(){count.textContent=selected.size+" customers selected";generate.disabled=busy||!mappingReady||!selected.size;all.checked=rows.length>0&&rows.every(row=>selected.has(row._id));all.indeterminate=rows.some(row=>selected.has(row._id))&&!all.checked;previous.disabled=busy||page<=1;next.disabled=busy||!hasMore;pageLabel.textContent=(rows.length?offset+1:0)+"–"+(offset+rows.length)+" of "+total+" · Page "+page+" / "+totalPages;}
     function render(){
       clearFiles();body.replaceChildren();
       for(const row of rows){
         const tr=el("tr"),check=el("input");check.type="checkbox";check.checked=selected.has(row._id);check.disabled=!!row.storageUnavailable;check.setAttribute("aria-label","Select "+String(row.customerName||row.customerCode||"customer"));
         check.onchange=()=>{if(check.checked){if(selected.size>=100){check.checked=false;status.textContent="Select up to 100 customers per export.";return;}selected.set(row._id,row);}else selected.delete(row._id);clearFiles();update();};
         const cell=el("td");cell.append(check);tr.append(cell);
-        for(const [i,v] of [row.customerCode,row.customerName,row.vehicleModel,row.fuelType,row.branchName||row.branchId].entries()){
+        for(const [i,v] of [row.customerCode,row.customerName,row.vehicleModel,row.fuelType,row.branchName||row.branchId,row.createdAt?new Date(row.createdAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):""].entries()){
           const td=el("td",v||"—");if(i===0)td.className="wings-customer-id";if(i===4&&v){td.className="wings-branch";td.title=String(v);}tr.append(td);
         }
         body.append(tr);
@@ -70,9 +76,9 @@
     }
     all.onchange=()=>{for(const row of rows){if(row.storageUnavailable)continue;if(all.checked){if(selected.size<100)selected.set(row._id,row);}else selected.delete(row._id);}render();};
     async function load(target){
-      if(target<1||!active)return;const seq=++sequence;busy=true;mappingReady=false;for(const input of Object.values(inputs))input.value="";clearFiles();rows=[];render();status.textContent="Loading customers and Wings settings…";
-      try{const [data,settings]=await Promise.all([request("/api/upload-portal/customers?"+new URLSearchParams({q:search.value.trim(),page:String(target)}),{cache:"no-store"}),request("/api/upload-portal/sync/wings/settings",{cache:"no-store"})]);if(seq!==sequence||!active)return;applyMapping(settings.mapping);page=target;hasMore=!!data.hasMore;rows=data.customers||[];status.textContent=rows.length?"":"No customers found.";render();}
-      catch(error){if(seq===sequence&&active)status.textContent=error.message;}
+      if(target<1||!active)return;const seq=++sequence;busy=true;mappingReady=false;clearFiles();update();status.textContent="Loading customers and Wings settings…";
+      try{const [data,settings]=await Promise.all([request("/api/upload-portal/customers?"+new URLSearchParams({...criteria,view:"wings",page:String(target)}),{cache:"no-store"}),request("/api/upload-portal/sync/wings/settings",{cache:"no-store"})]);if(seq!==sequence||!active)return;if(!Number.isInteger(data.totalPages)||!Number.isInteger(data.total))throw Error("Customer pagination is unavailable. Update NDC Server and retry.");applyMapping(settings.mapping);page=data.page;total=data.total;totalPages=data.totalPages;offset=data.offset;table.dataset.ndcRowOffset=String(offset);hasMore=!!data.hasMore;rows=data.customers||[];window.NdcTable?.resetLocal?.(table);status.textContent=rows.length?"":"No customers found.";render();}
+      catch(error){if(seq===sequence&&active){status.textContent=error.message;rows=[];page=1;total=offset=0;totalPages=1;hasMore=false;table.dataset.ndcRowOffset="0";render();}}
       finally{if(seq===sequence){busy=false;update();}}
     }
     async function prepare(){
@@ -85,7 +91,7 @@
       finally{if(seq===sequence){busy=false;update();}}
     }
     function download(index){if(!active||!files?.[index])return;const f=files[index];downloadBlob(new Blob([f.content],{type:"text/csv;charset=utf-8"}),f.filename);}
-    function hide(){active=false;sequence++;busy=false;mappingReady=false;root.hidden=true;selected.clear();rows=[];clearFiles();body.replaceChildren();}
+    function hide(){active=false;sequence++;busy=false;mappingReady=false;root.hidden=true;selected.clear();rows=[];page=1;total=offset=0;totalPages=1;hasMore=false;clearFiles();body.replaceChildren();}
     return {root,show:async()=>{active=true;root.hidden=false;await load(1);},hide,dispose:()=>{hide();root.remove();}};
   }
   window.NdcWingsSync={create};
