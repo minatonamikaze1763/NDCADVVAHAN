@@ -1084,3 +1084,15 @@ body.ndc-deny-printDocuments .ndc-inventory .inv-sale-print-action{display:none!
 .inv-vehicle-history .inv-history-event .inv-history-transfer-print:hover{background:#29525b;border-color:#79d1da}
 body.ndc-deny-printDocuments .inv-vehicle-history .inv-history-transfer-print,
 body.ndc-deny-printDocuments #ndcInventoryView .inv-transfer-print{display:none!important}
+
+/* Keep the transfer receipt action on the right, below event metadata. */
+.inv-vehicle-history .inv-history-event .inv-history-transfer-print{
+  display:flex;
+  width:fit-content;
+  margin:10px 0 0 auto;
+  float:none;
+}
+.inv-vehicle-history .inv-history-event > small{display:block;}
+@media(max-width:550px){
+  .inv-vehicle-history .inv-history-event .inv-history-transfer-print{max-width:100%;}
+}
