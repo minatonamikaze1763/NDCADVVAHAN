@@ -1071,3 +1071,16 @@ body:not(.ndc-apk-shell) #ndcInventoryView .inv-document-button:is(.inv-document
 /* Saved sales documents use the existing print permission on both stock/report rows. */
 body.ndc-deny-printDocuments .ndc-inventory .inv-sale-print-action{display:none!important}
 .inv-vehicle-history .inv-history-action-buttons .inv-sale-print-action{background:#28251e;color:#d6b866;border-color:#655638}
+
+/* Historical transfers: every event has its own permanent numbered print action. */
+.inv-vehicle-history .inv-history-event .inv-history-transfer-print{
+  display:inline-flex;align-items:center;justify-content:center;
+  margin-top:10px;min-height:36px;padding:8px 13px;
+  font:600 12px/1.35 "DM Sans",sans-serif;
+  border:1px solid #4a9aa5;border-radius:8px;
+  background:#203a40;color:#b4eff3;cursor:pointer;
+  max-width:100%;white-space:normal;text-align:center;
+}
+.inv-vehicle-history .inv-history-event .inv-history-transfer-print:hover{background:#29525b;border-color:#79d1da}
+body.ndc-deny-printDocuments .inv-vehicle-history .inv-history-transfer-print,
+body.ndc-deny-printDocuments #ndcInventoryView .inv-transfer-print{display:none!important}
