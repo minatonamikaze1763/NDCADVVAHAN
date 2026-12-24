@@ -19,10 +19,11 @@
     edit: '<svg class="inv-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>',
     delete: '<svg class="inv-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>',
     reverse: '<svg class="inv-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v5h5"/><path d="M4.6 15a8 8 0 1 0 1-8L3 12"/></svg>',
-    history: '<svg class="inv-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>'
+    history: '<svg class="inv-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>',
+    transferPrint: '<svg class="inv-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5h-2"/><path d="M6 14h12v7H6zM17 12h1"/></svg>'
   };
   function setInventoryActionIcon(button, type) {
-    const labels = {edit:"Edit vehicle", delete:"Delete vehicle", reverse:"Reverse sale", history:"View history"};
+    const labels = {edit:"Edit vehicle", delete:"Delete vehicle", reverse:"Reverse sale", history:"View history", transferPrint:"Print latest transfer receipt"};
     const label = labels[type];
     if (!label || !inventoryActionIcons[type]) return;
     button.innerHTML = inventoryActionIcons[type] + "<span>" + label + "</span>";
@@ -54,8 +55,10 @@
   function create({ request, canManageGrn = () => false, canManageAccessories = () => false, withLoadingBarrier }) {
     const root = node("section", null, "ndc-inventory");
     root.id = "ndcInventoryView"; root.hidden = true;
-    root.innerHTML = '<header class="inv-heading"><div><p class="eyebrow">DEALERSHIP VEHICLE STOCK</p><h1>Inventory</h1><p class="muted">Goods Receipt Notes, branches and live available stock.</p></div><button id="invReload" type="button" class="secondary">Refresh stock</button></header><div class="inv-stats"><div class="inv-stat-available"><small>Available vehicles</small><strong id="invAvailable">—</strong></div><div class="inv-stat-sold"><small>Sold vehicles</small><strong id="invSold">—</strong></div></div><section class="inv-panel inv-grn-panel"><div class="inv-section-title"><h2>Goods Receipt Note (GRN)</h2><p class="muted">Complete all required vehicle details. Invoice amount and ex-showroom price are optional.</p></div><div class="inv-branch-bar"><label>Receiving branch<select id="invBranch"></select></label><button id="invAddBranch" type="button" class="secondary">+ New branch</button></div><div class="inv-switch"><button id="invManualTab" type="button" aria-pressed="true">+ Manual GRN</button><button id="invCsvTab" type="button" aria-pressed="false">Import CSV</button></div><form id="invManualForm"><div id="invManualRequired" class="inv-fields"></div><details class="inv-optional"><summary>Pricing details (optional)</summary><div id="invManualOptional" class="inv-fields"></div></details><button id="invManualSave" type="submit" class="primary">Save GRN</button></form><section id="invCsvPanel" hidden><p class="muted">Download the CSV template and complete all eight required vehicle fields. Invoice amount and ex-showroom price are optional.</p><div class="inv-file-actions"><button id="invTemplate" type="button" class="secondary">Download CSV template</button><label class="inv-file-picker">Choose CSV file<input id="invCsvFile" type="file" accept=".csv,text/csv"></label></div><p id="invCsvInfo" class="muted">No CSV selected.</p><button id="invCsvSave" type="button" class="primary" disabled>Import GRN</button></section><p id="invGrnStatus" role="status" class="inv-status"></p></section><section class="inv-panel inv-transfer-panel"><div class="inv-section-title"><h2>Interbranch Transfer</h2><p class="muted">Move available stock between branches. Customer-form cross-branch sales are recorded automatically without a physical stock transfer.</p></div><form id="invTransferForm" class="inv-transfer-form"><div class="inv-transfer-grid"><label>Chassis number<input id="invTransferChassis" maxlength="17" placeholder="17-character chassis" required autocomplete="off"></label><label>Current stock branch<input id="invTransferFrom" readonly placeholder="Auto-detected from chassis"></label><label>Receiving branch<select id="invTransferTo" required></select></label><label>Transfer reason<input id="invTransferReason" maxlength="300" minlength="3" placeholder="Reason for transfer" required></label></div><button type="submit" class="primary" id="invTransferSave">Transfer vehicle</button></form><p class="muted" id="invTransferStatus" role="status"></p><div class="inv-section-title"><h3>Transfer &amp; interbranch sales history</h3><p class="muted">Manual movements, automatic branch sale credits and reversals, newest first.</p></div><div class="inv-transfer-filters"><label>Search chassis or receipt<input type="search" id="invTransferSearch" placeholder="Chassis or TRF receipt number" autocomplete="off"></label><label>Event type<select id="invTransferType"><option value="">All movements</option><option value="manual_transfer">Manual transfers</option><option value="automatic_interbranch_sale">Automatic interbranch sales</option><option value="sale_reversal">Sale reversals</option></select></label></div><div class="inv-stock-date-filters inv-transfer-date-filters"><label>From date<input type="date" id="invTransferDateFrom"></label><label>To date<input type="date" id="invTransferDateTo"></label><button type="button" class="secondary" id="invTransferRefresh">Refresh</button><button type="button" class="secondary" id="invTransferExcel">Export Excel</button><label>Period<select id="invTransferPeriod"><option value="today" selected>Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option><option value="month">This month</option><option value="previous">Last month</option><option value="custom">Custom dates</option><option value="all">All time</option></select></label></div><div class="inv-scroll" data-ndc-date-filters="off"><table class="inv-table inv-transfer-table" data-ndc-remote-controls><thead><tr><th class="inv-serial">S.No.</th><th>Date</th><th>Receipt number</th><th>Chassis</th><th>Event</th><th>From</th><th>To</th><th>Employee</th><th>Reason</th><th>Actions</th></tr></thead><tbody id="invTransferRows"></tbody></table></div><div class="inv-pager"><button type="button" class="secondary" id="invTransferPrev">Previous</button><span id="invTransferPage">Page 1</span><button type="button" class="secondary" id="invTransferNext">Next</button></div><div class="inv-transfer-lookup"><label>Chassis full history<input id="invHistoryChassis" maxlength="17" placeholder="Enter 17-character chassis"></label><button type="button" class="secondary" id="invHistoryLookup">View chassis history</button></div></section><section class="inv-panel"><div class="inv-section-title"><h2>Vehicle stock register</h2><p class="muted">Stock automatically becomes sold when a matching customer is successfully created.</p></div><div class="inv-filters"><label>Stock status<select id="invStatus"><option value="">All vehicles</option><option value="available">Available stock</option><option value="sold">Sold vehicles</option></select></label><label>Branch<select id="invStockBranch"></select></label><label>Search<input id="invSearch" type="search" placeholder="Chassis, engine or model" autocomplete="off"></label></div><div class="inv-stock-date-filters"><label>From date<input type="date" id="invStockFrom"></label><label>To date<input type="date" id="invStockTo"></label><button type="button" class="secondary" id="invStockRefresh">Refresh</button><button type="button" class="secondary" id="invStockExcel">Export Excel</button><label hidden>Period<select id="invStockPeriod"><option value="today" selected>Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option><option value="month">This month</option><option value="previous">Last month</option><option value="custom">Custom dates</option><option value="all">All time</option></select></label></div><div class="inv-scroll" data-ndc-table-exclude><table class="inv-table"><thead><tr><th class="inv-serial">S.No.</th><th>Chassis</th><th>Engine</th><th>Vehicle model</th><th>Variant</th><th>Vehicle colour</th><th>Manufacturing month/year</th><th>Fuel type</th><th>Registration number</th><th>Branch</th><th>GRN branch</th><th>Stock branch</th><th>Sale branch</th><th>GRN date</th><th>Sale date</th><th>Status</th><th>Age (days)</th><th>Customer ID</th><th>Customer name</th><th>Sold by</th><th>Actions</th></tr></thead><tbody id="invRows"></tbody></table></div><p id="invStockInfo" class="muted" role="status"></p><div class="inv-pager"><button id="invPrev" class="secondary" type="button">Previous</button><span id="invPage">Page 1</span><button id="invNext" class="secondary" type="button">Next</button></div></section>';
+    root.innerHTML = '<header class="inv-heading"><div><p class="eyebrow">DEALERSHIP VEHICLE STOCK</p><h1>Inventory</h1><p class="muted">Goods Receipt Notes, branches and live available stock.</p></div><button id="invReload" type="button" class="secondary">Refresh stock</button></header><div class="inv-stats"><div class="inv-stat-available"><small>Available vehicles</small><strong id="invAvailable">—</strong></div><div class="inv-stat-sold"><small>Sold vehicles</small><strong id="invSold">—</strong></div></div><section class="inv-panel inv-grn-panel"><div class="inv-section-title"><h2>Goods Receipt Note (GRN)</h2><p class="muted">Complete all required vehicle details. Invoice amount and ex-showroom price are optional.</p></div><div class="inv-branch-bar"><label>Receiving branch<select id="invBranch"></select></label><button id="invAddBranch" type="button" class="secondary">+ New branch</button></div><div class="inv-switch"><button id="invManualTab" type="button" aria-pressed="true">+ Manual GRN</button><button id="invCsvTab" type="button" aria-pressed="false">Import CSV</button></div><form id="invManualForm"><div id="invManualRequired" class="inv-fields"></div><details class="inv-optional"><summary>Pricing details (optional)</summary><div id="invManualOptional" class="inv-fields"></div></details><button id="invManualSave" type="submit" class="primary">Save GRN</button></form><section id="invCsvPanel" hidden><p class="muted">Download the CSV template and complete all eight required vehicle fields. Invoice amount and ex-showroom price are optional.</p><div class="inv-file-actions"><button id="invTemplate" type="button" class="secondary">Download CSV template</button><label class="inv-file-picker">Choose CSV file<input id="invCsvFile" type="file" accept=".csv,text/csv"></label></div><p id="invCsvInfo" class="muted">No CSV selected.</p><button id="invCsvSave" type="button" class="primary" disabled>Import GRN</button></section><p id="invGrnStatus" role="status" class="inv-status"></p></section><section class="inv-panel inv-transfer-panel"><div class="inv-section-title"><h2>Interbranch Transfer</h2><p class="muted">Move available stock between branches. Customer-form cross-branch sales are recorded automatically without a physical stock transfer.</p></div><form id="invTransferForm" class="inv-transfer-form"><div class="inv-transfer-grid"><label>Chassis number<input id="invTransferChassis" maxlength="17" placeholder="17-character chassis" required autocomplete="off"></label><label>Current stock branch<input id="invTransferFrom" readonly placeholder="Auto-detected from chassis"></label><label>Receiving branch<select id="invTransferTo" required></select></label><label>Transfer reason<input id="invTransferReason" maxlength="300" minlength="3" placeholder="Reason for transfer" required></label></div><button type="submit" class="primary" id="invTransferSave">Transfer vehicle</button></form><p class="muted" id="invTransferStatus" role="status"></p><div class="inv-section-title"><h3>Transfer &amp; interbranch sales history</h3><p class="muted">Manual movements, automatic branch sale credits and reversals, newest first.</p></div><div class="inv-transfer-filters"><label>Search chassis or receipt<input type="search" id="invTransferSearch" placeholder="Chassis or TRF receipt number" autocomplete="off"></label><label>Event type<select id="invTransferType"><option value="">All movements</option><option value="manual_transfer">Manual transfers</option><option value="automatic_interbranch_sale">Automatic interbranch sales</option><option value="sale_reversal">Sale reversals</option></select></label></div><div class="inv-stock-date-filters inv-transfer-date-filters"><label>From date<input type="date" id="invTransferDateFrom"></label><label>To date<input type="date" id="invTransferDateTo"></label><button type="button" class="secondary" id="invTransferRefresh">Refresh</button><button type="button" class="secondary" id="invTransferExcel">Export Excel</button><label>Period<select id="invTransferPeriod"><option value="today" selected>Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option><option value="month">This month</option><option value="previous">Last month</option><option value="custom">Custom dates</option><option value="all">All time</option></select></label></div><div class="inv-scroll" data-ndc-date-filters="off"><table class="inv-table inv-transfer-table" data-ndc-remote-controls><thead><tr><th class="inv-serial">S.No.</th><th>Date</th><th>Receipt number</th><th>Chassis</th><th>Event</th><th>From</th><th>To</th><th>Employee</th><th>Reason</th><th>Actions</th></tr></thead><tbody id="invTransferRows"></tbody></table></div><div class="inv-pager"><button type="button" class="secondary" id="invTransferPrev">Previous</button><span id="invTransferPage">Page 1</span><button type="button" class="secondary" id="invTransferNext">Next</button></div><div class="inv-transfer-lookup"><label>Chassis full history<input id="invHistoryChassis" maxlength="17" placeholder="Enter 17-character chassis"></label><button type="button" class="secondary" id="invHistoryLookup">View chassis history</button></div></section><section class="inv-panel"><div class="inv-section-title"><h2>Vehicle stock register</h2><p class="muted">Stock automatically becomes sold when a matching customer is successfully created.</p></div><div class="inv-filters"><label>Stock status<select id="invStatus"><option value="">All vehicles</option><option value="available">Available stock</option><option value="sold">Sold vehicles</option></select></label><label>Branch<select id="invStockBranch"></select></label><label>Search<input id="invSearch" type="search" placeholder="Chassis, engine or model" autocomplete="off"></label></div><div class="inv-stock-date-filters"><label>From date<input type="date" id="invStockFrom"></label><label>To date<input type="date" id="invStockTo"></label><button type="button" class="secondary" id="invStockRefresh">Refresh</button><button type="button" class="secondary" id="invStockExcel">Export Excel</button><label hidden>Period<select id="invStockPeriod"><option value="today" selected>Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option><option value="month">This month</option><option value="previous">Last month</option><option value="custom">Custom dates</option><option value="all">All time</option></select></label></div><div class="inv-scroll" data-ndc-date-filters="off"><table class="inv-table" data-export-name="Vehicle-Stock-Register"><thead><tr><th class="inv-serial">S.No.</th><th>Chassis</th><th>Engine</th><th>Vehicle model</th><th>Variant</th><th>Vehicle colour</th><th>Manufacturing month/year</th><th>Fuel type</th><th>Registration number</th><th>Branch</th><th>GRN branch</th><th>Stock branch</th><th>Sale branch</th><th>GRN date</th><th>Sale date</th><th>Status</th><th>Age (days)</th><th>Customer ID</th><th>Customer name</th><th>Sold by</th><th>Actions</th></tr></thead><tbody id="invRows"></tbody></table></div><p id="invStockInfo" class="muted" role="status"></p><div class="inv-pager"><button id="invPrev" class="secondary" type="button">Previous</button><span id="invPage">Page 1</span><button id="invNext" class="secondary" type="button">Next</button></div></section>';
     $("appView").append(root);
+    const stockPager=$("invPage").closest(".inv-pager");stockPager.dataset.ndcRetiredPager="";stockPager.hidden=true;stockPager.style.display="none";
+    $("invSearch").closest("label").hidden=true;$("invSearch").closest("label").style.display="none";
     const topbar=document.querySelector("header.topbar");
     const syncWidth=()=>{if(topbar){const w=topbar.getBoundingClientRect().width;if(w>0)document.documentElement.style.setProperty("--inventory-nav-width",w+"px");}};
     syncWidth();if(topbar&&window.ResizeObserver){const observer=new ResizeObserver(()=>{if(!root.isConnected){observer.disconnect();return;}syncWidth();});observer.observe(topbar);}
@@ -548,6 +551,7 @@
             const remove=node("button",null,"inv-document-button inv-delete-vehicle");setInventoryActionIcon(remove,"delete");remove.type="button";remove.onclick=()=>deleteVehicle(v);actions.append(remove);
           }
           let historyActions=docs.querySelector(".inv-document-actions");if(!historyActions){historyActions=node("div",null,"inv-document-actions");docs.append(historyActions);}historyActions.dataset.ndcForceMenu="";docs.classList.remove("inv-empty-field");const historyButton=node("button",null,"inv-document-button inv-history-button");setInventoryActionIcon(historyButton,"history");historyButton.type="button";historyButton.onclick=()=>showHistory(v.id);historyActions.append(historyButton);
+          const transferPrint=node("button",null,"inv-document-button inv-transfer-print");setInventoryActionIcon(transferPrint,"transferPrint");transferPrint.type="button";transferPrint.onclick=()=>printLatestTransferReceipt(v);historyActions.append(transferPrint);
           tr.append(docs);tbody.append(tr);
         }
         void refreshDDPrintActions(tbody);
@@ -555,6 +559,19 @@
 
     const branchLabel=id=>branches.find(b=>b.id===String(id))?.name||(id?"Unknown branch":"Not assigned");
     const dateTime=x=>x?new Date(x).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"}):"—";
+    function printLatestTransferReceipt(v){
+      if(document.body.classList.contains("ndc-deny-printDocuments"))return;
+      const popup=window.open("","_blank");
+      if(!popup){toast("Enable pop-ups to print the transfer receipt.");return;}
+      popup.document.title="Latest stock transfer receipt";
+      popup.document.body.textContent="Locating latest transfer for this vehicle…";
+      void request(API_BASE+"/vehicles/"+encodeURIComponent(v.id||v.chassisNumber)+"/history",{cache:"no-store"}).then(data=>{
+        if(popup.closed)return;
+        const events=(data.history||[]).filter(e=>e.type==="manual_transfer"&&e.receiptNumber).sort((a,b)=>new Date(b.at||0)-new Date(a.at||0)||String(b.id).localeCompare(String(a.id)));
+        if(!events.length){popup.close();toast("No manual stock transfer receipt exists for this vehicle.");return;}
+        return printTransferReceipt(events[0],id=>data.branchNames?.[id]||branchLabel(id),popup);
+      }).catch(error=>{if(!popup.closed)popup.close();toast(error.message||"Unable to find the latest transfer receipt.");});
+    }
     async function showHistory(id){
       const dialog=node("dialog",null,"inv-dialog inv-history-dialog inv-vehicle-history"),content=node("div",null,"inv-history-content"),close=node("button","Close","secondary");
       close.type="button";close.onclick=()=>dialog.close();
@@ -650,6 +667,11 @@
           if(e.customerName)item.append(node("p","Customer: "+e.customerName));
           if(e.reason)item.append(node("p",e.reason,"muted"));
           item.append(node("small","Performed by: "+(e.actor||"Historical record")));
+          if(type==="manual_transfer"){
+            const print=node("button","Print receipt"+(e.receiptNumber?" · "+e.receiptNumber:""),"secondary inv-history-transfer-print");
+            print.type="button";print.setAttribute("aria-label","Print transfer receipt "+(e.receiptNumber||e.id));
+            print.onclick=()=>void printTransferReceipt(e,b);item.append(print);
+          }
           line.append(item);
         }
         if(!line.children.length)line.append(node("li","No recorded events for this chassis."));
@@ -715,28 +737,10 @@
     $("invTransferDateFrom").onchange=$("invTransferDateTo").onchange=()=>{if($("invTransferPeriod").value!=="custom")$("invTransferPeriod").value="custom";$("invTransferDateFrom").disabled=$("invTransferDateTo").disabled=false;transferPage=1;void loadTransfers();};
     $("invTransferRefresh").onclick=()=>{transferPage=1;void loadTransfers(true);};
     $("invTransferExcel").onclick=()=>void exportTransferHistory();
-    async function loadTransfers(force=false){
-      if(!canCreateGrn)return;
-      const rows=$("invTransferRows");rows.replaceChildren();$("invTransferStatus").textContent=transferCache?"Filtering cached transfers…":"Loading transfer history…";
-      const seq=++transferRequest,period=$("invTransferPeriod").value,from=$("invTransferDateFrom").value,to=$("invTransferDateTo").value;
-      if(period!=="all"&&(!from||!to||from>to)){$("invTransferStatus").textContent="Select a valid date range.";return;}
-      try{
-        const cache=await getTransferCache(force);
-        if(seq!==transferRequest||root.hidden||root.dataset.mode!=="inventory")return;
-        const events=filteredTransferEvents(cache),totalPages=Math.max(1,Math.ceil(events.length/10));
-        if(transferPage>totalPages)transferPage=totalPages;
-        const start=(transferPage-1)*10,visible=events.slice(start,start+10);
-        for(const [index,e] of visible.entries()){
-          const tr=node("tr"),label=({manual_transfer:"Stock transferred",automatic_interbranch_sale:"Interbranch sale",sale_reversal:"Sale reversed"})[e.type]||e.type;
-          tr.append(node("td",String(start+index+1),"inv-serial"));
-          for(const value of [dateTime(e.at),e.receiptNumber||"—",e.chassisNumber,label,branchLabel(e.fromBranchId),branchLabel(e.toBranchId),e.actor||"—",e.reason||"—"])tr.append(node("td",value));
-          const cell=node("td"),button=node("button",null,"inv-document-button inv-history-button");cell.dataset.ndcForceMenu="";
-          setInventoryActionIcon(button,"history");button.type="button";button.onclick=()=>showHistory(e.chassisNumber);cell.append(button);
-          if(e.type==="manual_transfer"){
-            const print=node("button","Print receipt","secondary");print.type="button";
-            print.onclick=async()=>{
+    async function printTransferReceipt(e,branchFormatter=branchLabel,popup=null){
+
               if(document.body.classList.contains("ndc-deny-printDocuments"))return;
-              const win=window.open("","_blank");
+              const win=popup||window.open("","_blank");
               if(!win){toast("Enable pop-ups to print the transfer receipt.");return;}
               const doc=win.document;doc.title="Vehicle transfer receipt";
               doc.body.textContent="Preparing transfer receipt…";
@@ -812,11 +816,32 @@
               add(content,"h2","VEHICLE TRANSFER RECEIPT","docket-title");
               add(content,"div","Interbranch stock movement","docket-meta");
               const fields=(title,pairs)=>{const section=add(content,"section",null,"docket-section");add(section,"h3",title);const grid=add(section,"div",null,"docket-fields transfer-fields");for(const [key,value,wide] of pairs){const field=add(grid,"div",null,"docket-field"+(wide?" docket-field-wide":""));add(field,"span",key,"docket-label");add(field,"div",value||"—","docket-value");}};
-              fields("Vehicle & transfer details",[["Chassis number",e.chassisNumber],["Transferred by",e.actor],["Dispatch branch",branchLabel(e.fromBranchId)],["Receiving branch",branchLabel(e.toBranchId)],["Transfer reason",e.reason,true]]);
+              fields("Vehicle & transfer details",[["Chassis number",e.chassisNumber],["Transferred by",e.actor],["Dispatch branch",branchFormatter(e.fromBranchId)],["Receiving branch",branchFormatter(e.toBranchId)],["Transfer reason",e.reason,true]]);
               const signatures=add(content,"div",null,"docket-signatures docket-receipt-signature");
               add(signatures,"div","Dispatch signature");add(signatures,"div","Receiving signature");
               win.focus();
-            };cell.append(print);
+
+    }
+    async function loadTransfers(force=false){
+      if(!canCreateGrn)return;
+      const rows=$("invTransferRows");rows.replaceChildren();$("invTransferStatus").textContent=transferCache?"Filtering cached transfers…":"Loading transfer history…";
+      const seq=++transferRequest,period=$("invTransferPeriod").value,from=$("invTransferDateFrom").value,to=$("invTransferDateTo").value;
+      if(period!=="all"&&(!from||!to||from>to)){$("invTransferStatus").textContent="Select a valid date range.";return;}
+      try{
+        const cache=await getTransferCache(force);
+        if(seq!==transferRequest||root.hidden||root.dataset.mode!=="inventory")return;
+        const events=filteredTransferEvents(cache),totalPages=Math.max(1,Math.ceil(events.length/10));
+        if(transferPage>totalPages)transferPage=totalPages;
+        const start=(transferPage-1)*10,visible=events.slice(start,start+10);
+        for(const [index,e] of visible.entries()){
+          const tr=node("tr"),label=({manual_transfer:"Stock transferred",automatic_interbranch_sale:"Interbranch sale",sale_reversal:"Sale reversed"})[e.type]||e.type;
+          tr.append(node("td",String(start+index+1),"inv-serial"));
+          for(const value of [dateTime(e.at),e.receiptNumber||"—",e.chassisNumber,label,branchLabel(e.fromBranchId),branchLabel(e.toBranchId),e.actor||"—",e.reason||"—"])tr.append(node("td",value));
+          const cell=node("td"),button=node("button",null,"inv-document-button inv-history-button");cell.dataset.ndcForceMenu="";
+          setInventoryActionIcon(button,"history");button.type="button";button.onclick=()=>showHistory(e.chassisNumber);cell.append(button);
+          if(e.type==="manual_transfer"){
+            const print=node("button","Print receipt","secondary");print.type="button";
+            print.onclick=()=>void printTransferReceipt(e);cell.append(print);
           }
           tr.append(cell);rows.append(tr);
         }
@@ -979,10 +1004,10 @@
         if(root.hidden||root.dataset.mode!=="inventory"||seq!==stockRequest)return;
         const matches=filteredStockVehicles(cache);
         lastPage=Math.max(1,Math.ceil(matches.length/10));if(page>lastPage)page=lastPage;
-        const offset=(page-1)*10,data={vehicles:matches.slice(offset,offset+10),total:matches.length,limit:10,counts:cache.counts};
+        const data={vehicles:matches,total:matches.length,limit:Math.max(1,matches.length),counts:cache.counts};
         $("invAvailable").textContent=cache.counts.available;
         $("invSold").textContent=cache.counts.sold;
-        renderRows($("invRows"),data,page);
+        renderRows($("invRows"),data,1);window.NdcTable?.refresh?.();
         $("invStockInfo").textContent=matches.length+" matching vehicles · "+cache.counts.available+" available, "+cache.counts.sold+" sold";
         $("invPage").textContent="Page "+page+" of "+lastPage;
         $("invPrev").disabled=page<=1;$("invNext").disabled=page>=lastPage;
