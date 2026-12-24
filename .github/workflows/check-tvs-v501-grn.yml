@@ -1,0 +1,29 @@
+name: TVS V501 GRN Import
+on:
+  pull_request:
+    paths:
+      - "upload/tvs-dms-grn.js"
+      - "upload/inventory-workspace.js"
+      - "upload/index.html"
+      - "tests/tvs-v501-grn.test.cjs"
+      - ".github/workflows/check-tvs-v501-grn.yml"
+  push:
+    branches: [main]
+    paths:
+      - "upload/tvs-dms-grn.js"
+      - "upload/inventory-workspace.js"
+      - "upload/index.html"
+      - "tests/tvs-v501-grn.test.cjs"
+      - ".github/workflows/check-tvs-v501-grn.yml"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --check upload/tvs-dms-grn.js
+      - run: node --check upload/inventory-workspace.js
+      - run: node --test tests/tvs-v501-grn.test.cjs
