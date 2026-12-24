@@ -209,7 +209,7 @@
     $("irPdf").onclick=()=>exportInventory("pdf");$("irExcel").onclick=()=>exportInventory("xlsx");
 
     let fields = [], branches = [], canCreateGrn = true, canCreateBranch = false, canReverseSale = false, canDeleteVehicles = false, csvRows = [], page = 1, lastPage = 1, searchTimer, editingVehicle = null;
-    let dmsSummary = null, dmsMappedRows = [], csvImportBusy = false;
+    let dmsSummary = null, csvImportBusy = false;
     let stockCache=null,stockCachePromise=null,stockCacheVersion=0,stockRequest=0;
     const message = (copy, error = false) => {
       $("invGrnStatus").textContent = copy;
@@ -325,23 +325,10 @@
     };
     // V501 can be text/TSV with an .xls extension, or a real Excel workbook.
     // Imported rows use the existing authenticated /grn endpoint, schema and atomic duplicate checks.
-    const csvPicker = $("invCsvFile"), mappedCsvDownload = node("button", "Download mapped GRN CSV", "secondary");
+    const csvPicker = $("invCsvFile");
     csvPicker.accept = ".csv,.tsv,.txt,.xls,.xlsx,text/csv,application/vnd.ms-excel";
     const csvInstructions = $("invCsvPanel").querySelector("p.muted");
     csvInstructions.textContent = "Upload a TVS DMS V501 export (.xls/.xlsx/CSV): columns, manufacturing month/year, fuel type and HSN will be mapped automatically and unique vehicles will be imported. Standard NDC GRN CSV templates still work.";
-    mappedCsvDownload.id = "invMappedGrnCsv";
-    mappedCsvDownload.type = "button";
-    mappedCsvDownload.hidden = true;
-    $("invTemplate").after(mappedCsvDownload);
-    mappedCsvDownload.onclick = () => {
-      if (!dmsMappedRows.length) return;
-      const schema = fields.filter(f => ["chassisNumber","engineNumber","vehicleModel","variant","vehicleColor","manufacturingMonthYear","hsnCode","fuelType","invoiceAmount","exShowroomPrice"].includes(f.key));
-      const csv = window.NDCTvsDmsGrn.toCanonicalCsv(dmsMappedRows, schema);
-      const url = URL.createObjectURL(new Blob([csv], { type:"text/csv;charset=utf-8" }));
-      const link = node("a"); link.href = url; link.download = "TVS_V501_NDC_GRN_Mapped.csv";
-      document.body.append(link); link.click(); link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-    };
     async function importCsvGrn() {
       if (csvImportBusy || !csvRows.length) return;
       if (!canCreateGrn || !canManageGrn()) { message("GRN management permission required.", true); return; }
@@ -398,8 +385,8 @@
     }
     csvPicker.onchange = async event => {
       if (csvImportBusy) return;
-      csvRows = []; dmsMappedRows = []; dmsSummary = null;
-      mappedCsvDownload.hidden = true;
+      csvRows = []; dmsSummary = null;
+     
       $("invCsvSave").disabled = true;
       const file = event.target.files?.[0];
       if (!file) { $("invCsvInfo").textContent = "No CSV selected."; return; }
@@ -411,10 +398,8 @@
         if (dms.recognized) {
           dmsSummary = dms;
           csvRows = dms.rows;
-          dmsMappedRows = dms.rows.slice();
-          mappedCsvDownload.hidden = !dmsMappedRows.length;
           const examples = dms.invalid.slice(0, 3).map(x => "Row " + x.row + (x.chassis ? " (" + x.chassis + ")" : "") + ": " + x.reason).join("; ");
-          $("invCsvInfo").textContent = "TVS V501 detected: " + csvRows.length + " valid vehicles (" + dms.electric + " EV, " + dms.petrol + " petrol), " + dms.duplicateInFile + " repeated VIN/engine rows, " + dms.invalid.length + " invalid rows. " + (examples ? "Issues: " + examples + ". " : "") + "Mapped CSV is available for download.";
+          $("invCsvInfo").textContent = "TVS V501 detected: " + csvRows.length + " valid vehicles (" + dms.electric + " EV, " + dms.petrol + " petrol), " + dms.duplicateInFile + " repeated VIN/engine rows, " + dms.invalid.length + " invalid rows. " + (examples ? "Issues: " + examples + ". " : "");
           $("invCsvSave").disabled = !csvRows.length;
           if (!csvRows.length) { message("No valid vehicles to import from TVS V501.", true); return; }
           message("TVS V501 mapped successfully. Importing unique vehicles automatically...");
@@ -445,7 +430,7 @@
         });
         $("invCsvInfo").textContent = csvRows.length + " vehicle rows ready. Duplicate chassis or engine numbers will be skipped by the server.";
         $("invCsvSave").disabled = !canCreateGrn;
-      } catch (error) { csvRows = []; dmsMappedRows = []; dmsSummary = null; mappedCsvDownload.hidden = true; $("invCsvInfo").textContent = error.message; message(error.message, true); }
+      } catch (error) { csvRows = []; dmsSummary = null; $("invCsvInfo").textContent = error.message; message(error.message, true); }
     };
     $("invCsvSave").onclick = () => void importCsvGrn();
     $("invAddBranch").onclick = () => {
