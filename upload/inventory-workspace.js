@@ -209,6 +209,7 @@
     $("irPdf").onclick=()=>exportInventory("pdf");$("irExcel").onclick=()=>exportInventory("xlsx");
 
     let fields = [], branches = [], canCreateGrn = true, canCreateBranch = false, canReverseSale = false, canDeleteVehicles = false, csvRows = [], page = 1, lastPage = 1, searchTimer, editingVehicle = null;
+    let dmsSummary = null, dmsMappedRows = [], csvImportBusy = false;
     let stockCache=null,stockCachePromise=null,stockCacheVersion=0,stockRequest=0;
     const message = (copy, error = false) => {
       $("invGrnStatus").textContent = copy;
@@ -322,13 +323,107 @@
       link.href = url; link.download = "NDC_Vehicle_GRN_Template.csv"; document.body.append(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     };
-    $("invCsvFile").onchange = async event => {
-      csvRows = []; $("invCsvSave").disabled = true;
+    // V501 can be text/TSV with an .xls extension, or a real Excel workbook.
+    // Imported rows use the existing authenticated /grn endpoint, schema and atomic duplicate checks.
+    const csvPicker = $("invCsvFile"), mappedCsvDownload = node("button", "Download mapped GRN CSV", "secondary");
+    csvPicker.accept = ".csv,.tsv,.txt,.xls,.xlsx,text/csv,application/vnd.ms-excel";
+    const csvInstructions = $("invCsvPanel").querySelector("p.muted");
+    csvInstructions.textContent = "Upload a TVS DMS V501 export (.xls/.xlsx/CSV): columns, manufacturing month/year, fuel type and HSN will be mapped automatically and unique vehicles will be imported. Standard NDC GRN CSV templates still work.";
+    mappedCsvDownload.id = "invMappedGrnCsv";
+    mappedCsvDownload.type = "button";
+    mappedCsvDownload.hidden = true;
+    $("invTemplate").after(mappedCsvDownload);
+    mappedCsvDownload.onclick = () => {
+      if (!dmsMappedRows.length) return;
+      const schema = fields.filter(f => ["chassisNumber","engineNumber","vehicleModel","variant","vehicleColor","manufacturingMonthYear","hsnCode","fuelType","invoiceAmount","exShowroomPrice"].includes(f.key));
+      const csv = window.NDCTvsDmsGrn.toCanonicalCsv(dmsMappedRows, schema);
+      const url = URL.createObjectURL(new Blob([csv], { type:"text/csv;charset=utf-8" }));
+      const link = node("a"); link.href = url; link.download = "TVS_V501_NDC_GRN_Mapped.csv";
+      document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    };
+    async function importCsvGrn() {
+      if (csvImportBusy || !csvRows.length) return;
+      if (!canCreateGrn || !canManageGrn()) { message("GRN management permission required.", true); return; }
+      const branchId = $("invBranch").value;
+      if (!branchId) { message("Select a receiving branch before importing.", true); return; }
+      csvImportBusy = true;
+      const button = $("invCsvSave");
+      button.disabled = true;
+      csvPicker.disabled = true;
+      let imported = 0, skipped = 0;
+      const total = csvRows.length, localDuplicates = dmsSummary?.duplicateInFile || 0, invalid = dmsSummary?.invalid?.length || 0;
+      try {
+        for (let i = 0; i < total;) {
+          // Keep requests under the existing 256 KB server JSON limit.
+          let count = Math.min(100, total - i), body;
+          do {
+            body = JSON.stringify({ branchId, rows: csvRows.slice(i, i + count) });
+            if (new Blob([body]).size <= 190000) break;
+            count = Math.floor(count / 2);
+          } while (count > 0);
+          if (!count) throw new Error("One vehicle row exceeds the safe GRN request size.");
+          message("Receiving vehicles " + (i + 1) + "–" + (i + count) + " of " + total + "...");
+          const result = await request(API_BASE + "/grn", { method:"POST", headers:{ "Content-Type":"application/json" }, body });
+          imported += Number(result.imported || 0);
+          skipped += Number(result.skipped || 0);
+          i += count;
+        }
+        const skippedTotal = skipped + localDuplicates;
+        const suffix = invalid ? " " + invalid + " invalid DMS rows excluded; see mapping details below." : "";
+        message("GRN completed: " + imported + " unique vehicles received, " + skippedTotal + " duplicates skipped." + suffix, invalid > 0);
+        csvRows = [];
+        csvPicker.value = "";
+        if (!dmsSummary) $("invCsvInfo").textContent = "Import completed.";
+        await loadStock(true);
+      } catch (error) {
+        message((error.message || "GRN import failed.") + (imported ? " (" + imported + " earlier vehicles saved; retry remaining file rows after checking existing stock.)" : " No rows saved from the rejected batch."), true);
+      } finally {
+        csvImportBusy = false;
+        csvPicker.disabled = false;
+        button.disabled = csvRows.length === 0;
+      }
+    }
+    async function readDmsWorkbook(file, text) {
+      const looksBinary = file.name.toLowerCase().endsWith(".xlsx") || text.includes("\u0000") || text.slice(0, 256).includes("\uFFFD");
+      if (!looksBinary) return window.NDCTvsDmsGrn.parse(text);
+      if (!window.XLSX?.read || !window.XLSX?.utils?.sheet_to_json) throw new Error("Excel reader unavailable. Export TVS V501 as tab-separated text (.xls) or CSV.");
+      const workbook = window.XLSX.read(await file.arrayBuffer(), { type:"array", cellDates:false });
+      for (const name of workbook.SheetNames) {
+        const rows = window.XLSX.utils.sheet_to_json(workbook.Sheets[name], { header:1,defval:"",raw:false,blankrows:false });
+        const result = window.NDCTvsDmsGrn.mapRows(rows);
+        if (result.recognized) return result;
+      }
+      return { recognized:false };
+    }
+    csvPicker.onchange = async event => {
+      if (csvImportBusy) return;
+      csvRows = []; dmsMappedRows = []; dmsSummary = null;
+      mappedCsvDownload.hidden = true;
+      $("invCsvSave").disabled = true;
       const file = event.target.files?.[0];
       if (!file) { $("invCsvInfo").textContent = "No CSV selected."; return; }
-      if (file.size > 3000000) { $("invCsvInfo").textContent = "Maximum CSV file size is 3 MB."; return; }
+      if (file.size > 3000000) { $("invCsvInfo").textContent = "Maximum file size is 3 MB."; return; }
       try {
-        const parsed = parseCsv(await file.text());
+        const contents = await file.text();
+        if (!window.NDCTvsDmsGrn) throw new Error("TVS V501 mapper not loaded. Refresh the page and try again.");
+        const dms = await readDmsWorkbook(file, contents);
+        if (dms.recognized) {
+          dmsSummary = dms;
+          csvRows = dms.rows;
+          dmsMappedRows = dms.rows.slice();
+          mappedCsvDownload.hidden = !dmsMappedRows.length;
+          const examples = dms.invalid.slice(0, 3).map(x => "Row " + x.row + (x.chassis ? " (" + x.chassis + ")" : "") + ": " + x.reason).join("; ");
+          $("invCsvInfo").textContent = "TVS V501 detected: " + csvRows.length + " valid vehicles (" + dms.electric + " EV, " + dms.petrol + " petrol), " + dms.duplicateInFile + " repeated VIN/engine rows, " + dms.invalid.length + " invalid rows. " + (examples ? "Issues: " + examples + ". " : "") + "Mapped CSV is available for download.";
+          $("invCsvSave").disabled = !csvRows.length;
+          if (!csvRows.length) { message("No valid vehicles to import from TVS V501.", true); return; }
+          message("TVS V501 mapped successfully. Importing unique vehicles automatically...");
+          await importCsvGrn();
+          return;
+        }
+        // Keep the original, explicit import flow for ordinary NDC CSV templates.
+        if (!/\.(csv|txt)$/i.test(file.name)) throw new Error("TVS V501 columns not detected. Select a TVS V501 export or the standard NDC CSV template.");
+        const parsed = parseCsv(contents);
         if (parsed.length < 2) throw new Error("CSV must contain a header and at least one vehicle.");
         const header = parsed[0].map(x => x.trim().toLowerCase());
         if (new Set(header).size !== header.length) throw new Error("CSV has duplicate column headings.");
@@ -350,35 +445,9 @@
         });
         $("invCsvInfo").textContent = csvRows.length + " vehicle rows ready. Duplicate chassis or engine numbers will be skipped by the server.";
         $("invCsvSave").disabled = !canCreateGrn;
-      } catch (error) { csvRows = []; $("invCsvInfo").textContent = error.message; message(error.message, true); }
+      } catch (error) { csvRows = []; dmsMappedRows = []; dmsSummary = null; mappedCsvDownload.hidden = true; $("invCsvInfo").textContent = error.message; message(error.message, true); }
     };
-    $("invCsvSave").onclick = async () => {
-      if (!canCreateGrn || !canManageGrn()) { message("GRN management permission required.", true); return; }
-      if (!csvRows.length) return;
-      const button = $("invCsvSave"); button.disabled = true;
-      let imported = 0, skipped = 0;
-      try {
-        for (let i = 0; i < csvRows.length;) {
-          // Server JSON requests are limited to 256 KB; keep even fully populated CSV batches below that.
-          let count = Math.min(100, csvRows.length - i), body;
-          do {
-            body = JSON.stringify({ branchId: $("invBranch").value, rows: csvRows.slice(i, i + count) });
-            if (new Blob([body]).size <= 190000) break;
-            count = Math.floor(count / 2);
-          } while (count > 0);
-          if (!count) throw new Error("One vehicle row exceeds the safe GRN request size.");
-          message("Receiving vehicles " + (i + 1) + "–" + (i + count) + " of " + csvRows.length + "...");
-          const result = await request(API_BASE + "/grn", { method: "POST", headers: { "Content-Type": "application/json" }, body });
-          imported += result.imported;
-          skipped += Number(result.skipped || 0);
-          i += count;
-        }
-        message("GRN completed: " + imported + " vehicles received, " + skipped + " duplicates skipped.");
-        csvRows = []; $("invCsvFile").value = ""; $("invCsvInfo").textContent = "Import completed.";
-        await loadStock(true);
-      } catch (error) { message(error.message + (imported ? " (" + imported + " earlier rows were saved.)" : " No rows saved from the rejected batch."), true); }
-      finally { button.disabled = csvRows.length === 0; }
-    };
+    $("invCsvSave").onclick = () => void importCsvGrn();
     $("invAddBranch").onclick = () => {
       if (!canCreateBranch) return;
       const dialog = node("dialog", null, "inv-dialog");
