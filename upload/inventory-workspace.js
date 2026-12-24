@@ -734,16 +734,88 @@
           setInventoryActionIcon(button,"history");button.type="button";button.onclick=()=>showHistory(e.chassisNumber);cell.append(button);
           if(e.type==="manual_transfer"){
             const print=node("button","Print receipt","secondary");print.type="button";
-            print.onclick=()=>{
+            print.onclick=async()=>{
+              if(document.body.classList.contains("ndc-deny-printDocuments"))return;
               const win=window.open("","_blank");
               if(!win){toast("Enable pop-ups to print the transfer receipt.");return;}
               const doc=win.document;doc.title="Vehicle transfer receipt";
-              const add=(tag,value)=>{const el=doc.createElement(tag);el.textContent=value;doc.body.append(el);};
-              add("h1","Vehicle transfer receipt");
-              for(const [key,value] of [["Receipt reference",e.id],["Date",dateTime(e.at)],["Chassis",e.chassisNumber],["From",branchLabel(e.fromBranchId)],["To",branchLabel(e.toBranchId)],["Transferred by",e.actor],["Reason",e.reason]])add("p",key+": "+(value||"—"));
-              add("p","Dispatch signature: ____________________");
-              add("p","Receiving signature: ____________________");
-              win.focus();win.print();
+              doc.body.textContent="Preparing transfer receipt…";
+              let dealer={};
+              try{dealer=(await request("/api/upload-portal/sales/prices",{cache:"no-store"})).dealer||{};}catch(error){console.warn("Dealer print header unavailable:",error.message);}
+              if(win.closed)return;
+              doc.body.replaceChildren();
+              const style=doc.createElement("style");
+              style.textContent=`
+      @page { size: A4 portrait; margin: 9mm; }
+      * { box-sizing: border-box; }
+      body { font-family: Arial, Helvetica, sans-serif; color: #252525; background: #e9e9eb; margin: 0; padding: 16px; font-size: 11px; line-height: 1.3; }
+      .docket-content { --docket-density: 1; position: relative; z-index: 1; background: #fff; width: 190mm; max-width: 100%; margin: 0 auto; padding: calc(4mm + 1mm * var(--docket-density)); font-size: calc(11px + 1px * var(--docket-density)); line-height: calc(1.3 + .08 * var(--docket-density)); box-shadow: 0 5px 24px #0002; }
+      .docket-content.docket-measuring { width: 190mm; max-width: none; }
+      .docket-measuring .docket-print-action { display: none !important; }
+      .docket-header { display: flex; justify-content: space-between; align-items: start; gap: 20px; border-bottom: 2px solid #b58e36; padding-bottom: calc(7px + 5px * var(--docket-density)); }
+      .dealer-name { font-size: calc(20px + 2px * var(--docket-density)); line-height: 1.15; font-weight: 800; margin: 0 0 4px; overflow-wrap: anywhere; }
+      .dealer-meta, .docket-note { color: #505050; white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(10px + 1px * var(--docket-density)); }
+      .document-kind { text-transform: uppercase; letter-spacing: .6px; font-weight: 800; color: #87651d; font-size: calc(11px + 1px * var(--docket-density)); text-align: right; }
+      .document-number { font-size: calc(11px + .5px * var(--docket-density)); font-weight: 800; text-align: right; margin-top: 3px; overflow-wrap: anywhere; }
+      .document-date { text-align: right; color: #555; font-size: calc(10px + 1px * var(--docket-density)); }
+      .docket-header > div { min-width: 0; }
+      .docket-header > div:first-child { flex: 1 1 65%; }
+      .docket-header > div:last-child { flex: 0 1 32%; }
+      .docket-title { font-size: calc(15px + 2px * var(--docket-density)); line-height: 1.2; font-weight: 800; margin: calc(9px + 5px * var(--docket-density)) 0 4px; }
+      .docket-meta { color: #555; margin-bottom: calc(3px + 2px * var(--docket-density)); font-size: calc(10px + 1px * var(--docket-density)); }
+      .docket-section { margin-top: calc(8px + 6px * var(--docket-density)); }
+      .docket-section h3 { margin: 0 0 calc(4px + 3px * var(--docket-density)); font-size: calc(10px + 1px * var(--docket-density)); font-weight: 800; text-transform: uppercase; letter-spacing: .65px; color: #82621c; border-bottom: 1px solid #baa87c; padding-bottom: calc(3px + 2px * var(--docket-density)); break-after: avoid; }
+      .docket-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: calc(3px + 4px * var(--docket-density)) calc(10px + 5px * var(--docket-density)); }
+      .docket-field { min-width: 0; }
+      .docket-field-wide { grid-column: 1 / -1; }
+      .docket-label { display: block; color: #595959; font-size: calc(9px + 1px * var(--docket-density)); text-transform: uppercase; letter-spacing: .2px; margin-bottom: calc(1px * var(--docket-density)); }
+      .docket-value { font-size: calc(11px + 1px * var(--docket-density)); font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
+      .docket-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: calc(10.5px + 1px * var(--docket-density)); }
+      .docket-table th, .docket-table td { text-align: left; padding: calc(3px + 2px * var(--docket-density)) calc(6px + 2px * var(--docket-density)); border: 1px solid #d8d3c7; vertical-align: top; overflow-wrap: anywhere; }
+      .docket-table th { font-size: calc(9.5px + 1px * var(--docket-density)); background: #f5f1e6; font-weight: 700; color: #594319; }
+      .docket-price-table th:nth-child(odd) { width: 31%; }
+      .docket-price-table th:nth-child(even) { width: 19%; }
+      .docket-table .docket-amount { text-align: right; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .docket-receipt-table th:first-child { width: 17%; }
+      .docket-receipt-table th:nth-child(2) { width: 61%; }
+      .docket-receipt-table th:last-child { width: 22%; }
+      .docket-total { margin-top: calc(5px + 3px * var(--docket-density)); padding: calc(5px + 4px * var(--docket-density)) 10px; background: #f5f1e6; border: 1px solid #c1ab74; border-left: 3px solid #b58e36; display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: calc(13px + 2px * var(--docket-density)); font-weight: 800; }
+      .docket-amount-words { margin: 4px 0 0; padding: 3px 10px; font-weight: 600; font-size: calc(10px + 1px * var(--docket-density)); overflow-wrap: anywhere; break-inside: avoid; }
+      .docket-badges { display: flex; gap: 6px; flex-wrap: wrap; margin: calc(3px + 2px * var(--docket-density)) 0; }
+      .docket-badge { border: 1px solid #c1ab74; color: #77571a; padding: calc(1px + 1px * var(--docket-density)) 7px; border-radius: 4px; font-weight: 700; font-size: calc(9px + .5px * var(--docket-density)); }
+      .docket-note { margin: calc(4px + 3px * var(--docket-density)) 0 0; }
+      .docket-signatures { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin-top: calc(24px + 14px * var(--docket-density)); text-align: center; }
+      .docket-signatures div { border-top: 1px solid #666; padding-top: calc(3px + 2px * var(--docket-density)); font-size: calc(10px + 1px * var(--docket-density)); }
+      .docket-receipt-signature { grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; margin-left: 0; gap: 24%; }
+      .docket-print-action { display: block; margin: 0 auto 9px; padding: 7px 16px; font-weight: 700; border: 0; border-radius: 6px; background: #b89445; color: #151515; cursor: pointer; }
+      .docket-watermark { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; transform: rotate(-35deg); font: bold 62px Arial; letter-spacing: 3px; color: rgba(120,120,120,.16); z-index: 2; pointer-events: none; white-space: nowrap; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      @media print {
+        body { background: #fff; padding: 0; }
+        .docket-content { width: 190mm; max-width: none; box-shadow: none; zoom: var(--docket-print-scale,1); }
+        .docket-print-action { display: none !important; }
+        .docket-header, .docket-total, .docket-signatures, .docket-table tr { break-inside: avoid; }
+      }
+    
+                .transfer-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+                .transfer-receipt .docket-section { break-inside: avoid; }
+              `;
+              doc.head.append(style);
+              const add=(parent,tag,value,cls)=>{const el=doc.createElement(tag);if(value!=null)el.textContent=String(value);if(cls)el.className=cls;parent.append(el);return el;};
+              const action=add(doc.body,"button","Print / Save as PDF","docket-print-action");action.type="button";action.onclick=()=>win.print();
+              const content=add(doc.body,"main",null,"docket-content transfer-receipt");
+              const header=add(content,"header",null,"docket-header"),identity=add(header,"div"),meta=add(header,"div");
+              add(identity,"h1",dealer.name||"Dealership","dealer-name");
+              add(identity,"div",[dealer.address,dealer.phone].filter(Boolean).join("\n"),"dealer-meta");
+              add(meta,"div","Stock transfer receipt","document-kind");
+              add(meta,"div",e.id||"—","document-number");
+              add(meta,"div",dateTime(e.at),"document-date");
+              add(content,"h2","VEHICLE TRANSFER RECEIPT","docket-title");
+              add(content,"div","Interbranch stock movement","docket-meta");
+              const fields=(title,pairs)=>{const section=add(content,"section",null,"docket-section");add(section,"h3",title);const grid=add(section,"div",null,"docket-fields transfer-fields");for(const [key,value,wide] of pairs){const field=add(grid,"div",null,"docket-field"+(wide?" docket-field-wide":""));add(field,"span",key,"docket-label");add(field,"div",value||"—","docket-value");}};
+              fields("Vehicle & transfer details",[["Chassis number",e.chassisNumber],["Transferred by",e.actor],["Dispatch branch",branchLabel(e.fromBranchId)],["Receiving branch",branchLabel(e.toBranchId)],["Transfer reason",e.reason,true]]);
+              const signatures=add(content,"div",null,"docket-signatures docket-receipt-signature");
+              add(signatures,"div","Dispatch signature");add(signatures,"div","Receiving signature");
+              win.focus();
             };cell.append(print);
           }
           tr.append(cell);rows.append(tr);
