@@ -23,7 +23,7 @@ test("Inventory and Reports render permitted linked sale actions in paired order
    const {context,node,calls}=makeContext(),tbody=node("tbody");tbody.id=name;
    context.renderRows(tbody,{vehicles:[vehicle],limit:10},1);
    const docs=tbody.children[0].querySelector(".inv-document-cell"),actions=docs.querySelector(".inv-document-actions");
-   assert.deepEqual(actions.children.map(b=>[...b.classes].find(c=>c.startsWith("inv-document-")&&c!=="inv-document-button")||"reverse"),["inv-document-challan","inv-document-invoice","inv-document-zip","reverse","inv-document-edit"]);
+   assert.deepEqual(actions.children.map(b=>[...b.classes].find(c=>c.startsWith("inv-document-")&&c!=="inv-document-button")||"reverse"),["inv-document-challan","inv-document-invoice","inv-document-zip","reverse","inv-document-edit","inv-transfer-print"]);
    actions.querySelector(".inv-reverse-sale").onclick();assert.deepEqual(calls,[vehicle.id]);
  }
 });
@@ -85,4 +85,19 @@ test("history popup uses paired ZIP and Reverse sale, full-width Edit and an acc
  assert.match(history,/@media\(max-width:300px\)/);
  assert.match(history,/min-height:44px/);
  assert.match(history,/body\.ndc-deny-printDocuments \.inv-vehicle-history \.inv-history-action-buttons :is\(\.inv-document-challan,\.inv-document-invoice\)/);
+});
+
+test("stock register uses global table for complete-dataset column filters and pagination",()=>{
+ assert.match(source,/data-ndc-date-filters="off"><table class="inv-table" data-export-name="Vehicle-Stock-Register"/);
+ assert.match(source,/stockPager\.dataset\.ndcRetiredPager/);
+ assert.match(source,/const data=\{vehicles:matches,total:matches\.length,limit:Math\.max\(1,matches\.length\)/);
+ assert.match(source,/renderRows\(\$\("invRows"\),data,1\);window\.NdcTable\?\.refresh\?\.\(\)/);
+});
+test("individual transfer receipts and latest event actions are both exposed",()=>{
+ assert.match(source,/printLatestTransferReceipt\(v\)/);
+ assert.match(source,/filter\(e=>e\.type==="manual_transfer"&&e\.receiptNumber\)/);
+ assert.match(source,/if\(type==="manual_transfer"\)\{\s*const print=node\("button","Print receipt"/);
+ assert.match(source,/printTransferReceipt\(e,b\)/);
+ assert.match(source,/printTransferReceipt\(events\[0\],id=>data\.branchNames/);
+ assert.match(source,/print\.onclick=\(\)=>void printTransferReceipt\(e\);cell\.append\(print\)/);
 });
