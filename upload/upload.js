@@ -1539,6 +1539,13 @@
         vehicle=selectedVehicle;
       }
       if (!vehicle || stockChassis.value.trim().toUpperCase() !== last5 || !$("customerDialog").open) return;
+      const stockBranch=String(vehicle.stockBranchId||vehicle.branchId||"");
+      const option=[...branchSelect.options].find(o=>o.value===stockBranch);
+      const assigned=String(apkProfile?.branch||apkProfile?.profile?.branch||"").trim().toLowerCase();
+      if(!option)throw Error("Vehicle stock branch is unavailable. Refresh branches and retry.");
+      if(assigned&&option.textContent.trim().toLowerCase()!==assigned)throw Error("Vehicle is stocked at "+option.textContent+". Transfer it to your assigned branch before creating a customer.");
+      branchSelect.value=stockBranch;
+      branchSelect.dispatchEvent(new Event("change",{bubbles:true}));
       clearTimeout(masterPriceTimer);masterPriceSequence++;masterPricePending=null;releaseMasterPricing(true);
       if (vehicle.engineNumber) $("engineNumber").value = vehicle.engineNumber;
       const values = vehicle.fields || {};
@@ -1575,7 +1582,7 @@
       }
       updateVehicleTaxPreview();
       $("chassisNumber").value = vehicle.chassisNumber;
-      stockLookupChoices.replaceChildren(); stockLookupFeedback.textContent = "Vehicle found. Stock details filled.";
+      stockLookupChoices.replaceChildren(); stockLookupFeedback.textContent = "Vehicle found. Stock details filled · "+option.textContent;
       clearTimeout(masterPriceTimer);
       await autofillCustomerPrice();
     } catch (error) {
