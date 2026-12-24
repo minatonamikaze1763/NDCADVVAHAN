@@ -785,6 +785,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
     async function entriesView(host,seq){
       const [masterData,priceData,books,meta]=await Promise.all([api("/master-options"),api("/prices"),request("/api/upload-portal/business-accounts",{cache:"no-store"}),request("/api/upload-portal/inventory/meta",{cache:"no-store"})]);
       const customerAccounts=await api("/entries/customer-accounts");
+      const postingPolicy=await api("/entries?page=0");const vaultLinked=postingPolicy.vaultLinked===true;
       const business=priceData.dealer||{};
       const ledgers=(masterData.rows||[]).filter(r=>r.kind==="payment"&&r.active!==false);
       const panel=el("div",null,"ndc-vault-entries"),heading=el("div",null,"filter-section"),
@@ -878,7 +879,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         chart.set(row.description,{name:row.description,label:row.displayName||row.description,
           group:row.ledgerGroup,parent:row.parentMaster||row.ledgerGroup});
       }
-      const choices=[...chart.values()].filter(r=>r.group!=="Cash & bank"&&r.name!=="Advance Booking")
+      const choices=(vaultLinked?[]:[...chart.values()]).filter(r=>r.group!=="Cash & bank"&&r.name!=="Advance Booking")
         .map(r=>({...r,path:masterPath(r.parent||r.group)}))
         .sort((a,b)=>a.path.localeCompare(b.path)||a.label.localeCompare(b.label,undefined,{sensitivity:"base"})||a.name.localeCompare(b.name));
       const accountSearch=input("search"),accountStatus=el("small",null,"ledger-selection-hint");
@@ -910,7 +911,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         if([...account.options].some(o=>o.value===previous))account.value=previous;
         else if(terms.length)account.value="";
         else account.value="Advance Booking";
-        accountStatus.textContent=matched.length+" of "+choices.length+" dealership accounts"+(terms.length?" matched":"");
+        accountStatus.textContent=vaultLinked?"VaultSphere linked · Only advance booking is available here. Post other transactions in VaultSphere.":matched.length+" of "+choices.length+" dealership accounts"+(terms.length?" matched":"");
         syncBooking();
       };
       const syncBooking=()=>{
@@ -918,7 +919,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         bookingFields.hidden=!booking;
         if(booking)type.value="Credit";
         type.disabled=booking;
-      };account.onchange=syncBooking;accountSearch.oninput=renderAccounts;renderAccounts();
+      };account.onchange=syncBooking;accountSearch.oninput=renderAccounts;accountSearch.disabled=vaultLinked;renderAccounts();
       const entryStatus=el("p");
       const clear=()=>{pendingEntryRequestId=null;for(const inputNode of [amount,description,reference,remarks,customerName,mobile,model,variant,customerId,enquiry,quotation])inputNode.value="";entryStatus.textContent="";};
       let pendingEntryRequestId=null;
