@@ -673,7 +673,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
       bar.append(field("From date",from),field("To date",to),button("Apply dates",refresh));root.append(bar,host);await refresh();
     }
     const dateText=value=>value?new Date(value).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"—";
-    const statusLabel=value=>({pending:"Pending settlement",sold:"Sold",enquiry:"Enquiry",converted:"Sale draft created"}[value]||value);
+    const statusLabel=value=>({pending:"Pending settlement",sold:"Sold",enquiry:"Enquiry",converted:"Sale Draft Created"}[value]||value);
     function selectedButton(name,selected,fn){
       const b=button(name,fn);b.classList.add("sale-filter-tab");b.setAttribute("aria-pressed",String(selected));b.setAttribute("data-no-action-icon","");b.removeAttribute("data-sale-icon");if(selected)b.classList.add("sale-selected");return b;
     }
@@ -1242,7 +1242,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
             if(rs.sales&&q.status==="enquiry")a.append(button("Generate quotation",()=>quoteEditor(q)));
             if(rs.sales&&q.status==="pending"&&q.pricing)a.append(button("Convert to sale draft",async()=>{await onNewCustomer();quoteForDraft=q;$("customerName").value=q.customer.customerName;$("mobileNumber").value=q.customer.mobileNumber;$("vehicleModel").value=q.pricing.model;$("variant").value=q.pricing.variant;await prepareDraft();}));
             if(!a.childNodes.length)a.append(el("span","View only"));
-            const label=q.status==="pending"?(q.advanceReceipts||[]).some(e=>e.amount>(e.refundedAmount||0))?"Pending for Sale + Advance Booked":"Pending for Sale":statusLabel(q.status);
+            const label=q.status==="pending"?((q.advanceReceipts||[]).some(e=>e.amount>(e.refundedAmount||0))?"Pending for Sale + Advance Booked":"Pending for Sale"):statusLabel(q.status);
             return [q.enquiryNumber||(q.status==="enquiry"||q.interest?"Pending assignment":"—"),q.pricing?(q.quotationNumber||"Pending assignment"):"—",dateText(q.createdAt),q.customer.customerName,q.customer.mobileNumber,[q.pricing?.model||q.interest?.model,q.pricing?.variant||q.interest?.variant].filter(Boolean).join(" / ")||"—",q.interest?.notes||"—",label,q.customerCode||"—",q.pricing?money(q.pricing.net):"—",
               (q.advanceReceipts||[]).length?((q.advanceReceipts||[]).every(e=>(e.refundedAmount||0)>=e.amount)?"Refunded":"Advance booked"):q.pricing?"Not booked":"—",
               (q.advanceReceipts||[]).map(e=>e.transactionId||"—").join(", ")||"—",
