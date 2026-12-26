@@ -1541,10 +1541,10 @@
         </section>
         <section class="ndc-panel-card ndc-dealersphere-billing"><h2>DealerSphere annual subscription</h2>
           <p>Optional DealerSphere subscription: <strong>₹20,000 per year + 18% GST</strong> (₹23,600 total). AMC, routine software updates and technical support included. VAHAN subscription expiry remains independent.</p>
-          <p>${dashboardData?.dealerSphere?.active ? "Active until " + esc(date(dashboardData.dealerSphere.expiresAt)) : dashboardData?.dealerSphere?.legacyWorkspaceCustomer ? "Existing workspace setup preserved." : "No active annual DealerSphere subscription."}</p>
-          <p>${dashboardData?.dealerSphere?.canPurchase === false ? "You cannot renew now. AMC payments open " + esc(date(dashboardData.dealerSphere.renewalOpensAt)) + "." : dashboardData?.dealerSphere?.active ? "AMC payment is available in the final 30 days before expiry." : "Purchase DealerSphere to activate your annual license."}</p>
+          <p>${dashboardData?.dealerSphere?.active ? "Active until " + esc(date(dashboardData.dealerSphere.expiresAt)) : dashboardData?.dealerSphere?.legacyWorkspaceCustomer ? "Existing workspace setup preserved." : dashboardData?.dealerSphere?.expiresAt ? "DealerSphere AMC expired. Renew to restore employee access. Your VAHAN subscription is independent." : "No active annual DealerSphere subscription."}</p>
+          <p>${dashboardData?.dealerSphere?.canPurchase === false ? "You cannot renew now. AMC payments open " + esc(date(dashboardData.dealerSphere.renewalOpensAt)) + "." : dashboardData?.dealerSphere?.active ? "AMC payment is available in the final 30 days before expiry." : dashboardData?.dealerSphere?.expiresAt ? "Renew AMC to restore DealerSphere access. Renewal adds 12 months and retains any remaining validity." : "Purchase DealerSphere to activate your annual license."}</p>
           <div id="ndcDealerSphereTotal" class="ndc-checkout-payment-summary" aria-live="polite"></div>
-          <button type="button" class="ndc-home-button" id="ndcDealerSphereSubmit" ${dashboardData?.dealerSphere?.canPurchase === false ? "disabled" : ""}>${dashboardData?.dealerSphere?.canPurchase === false ? "Renewal not available yet" : dashboardData?.dealerSphere?.active ? "Pay annual AMC · ₹23,600" : "Get DealerSphere · ₹23,600"}</button>
+          <button type="button" class="ndc-home-button" id="ndcDealerSphereSubmit" ${dashboardData?.dealerSphere?.canPurchase === false ? "disabled" : ""}>${dashboardData?.dealerSphere?.canPurchase === false ? "Renewal not available yet" : (dashboardData?.dealerSphere?.active || dashboardData?.dealerSphere?.expiresAt) ? "Pay annual AMC · ₹23,600" : "Get DealerSphere · ₹23,600"}</button>
           ${razorpaySecurityPanel()}
           <p id="ndcDealerSphereStatus" role="status" aria-live="polite"></p>
         </section>
@@ -1575,13 +1575,13 @@
     else if (activeSection === "cloud-storage") {
       const cloud = account.cloudAddon || {}, usage = cloud.usage || {};
       const dealerSphere = data.dealerSphere || {};
-      const dealerSphereOwned = dealerSphere.active || dealerSphere.legacyWorkspaceCustomer;
+      const dealerSphereOwned = dealerSphere.accessAllowed === true;
       const workspaceDevices = data.cloudWorkspaceDevices || {};
       const workspaceActive = Number(workspaceDevices.activeCount) || 0;
       const workspaceMax = Number(workspaceDevices.maxDevices) || 0;
       const workspaceAvailable = Number(workspaceDevices.availableSlots) || 0;
-      const workspaceDedicated = Number(account.cloudLoginLimit) || 0;
-      const workspaceBorrowable = Math.max(0, workspaceMax - workspaceDedicated);
+      const workspaceDedicated = Math.max(50, Number(account.cloudLoginLimit) || 0);
+      const workspaceBorrowable = 0;
       const workspaceProgress = workspaceMax > 0 ? Math.min(100, Math.round(workspaceActive / workspaceMax * 100)) : 0;
       const history = Array.isArray(cloud.limitHistory) ? [...cloud.limitHistory].reverse() : [];
       const cloudPayments = payments.filter(payment => payment.cloudAddonSnapshot || payment.purpose === "cloud_addon");
@@ -1593,7 +1593,7 @@
       sectionHTML = `
         <div id="ndcCloudDashboardSections">
         <div class="ndc-page-heading"><span class="ndc-eyebrow">DEALERSHIP MANAGEMENT</span><h1>DealerSphere</h1><p>${dealerSphereOwned ? "Manage your dealership employees, branding, permissions and allowed Google Drive integrations. Existing allowances and documents remain unchanged." : "DealerSphere is a separate annual dealership management product."}</p></div>
-        ${dealerSphereOwned ? "" : `<section class="ndc-panel-card"><h2>Get DealerSphere</h2><p>₹20,000/year + 18% GST (₹23,600). AMC, routine updates and support included. 50 logins for new DealerSphere subscriptions.</p><button type="button" class="ndc-home-button" data-go-section="subscription">Get DealerSphere</button></section>`}
+        ${dealerSphereOwned ? "" : `<section class="ndc-panel-card"><h2>Get DealerSphere</h2><p>₹20,000/year + 18% GST (₹23,600). AMC, routine updates and support included. 50 dedicated employee accounts, with one active login per employee.</p><button type="button" class="ndc-home-button" data-go-section="subscription">Get DealerSphere</button></section>`}
         <div ${dealerSphereOwned ? "" : "hidden"}>
         <section class="ndc-panel-card" id="ndcCloudSubUserSettings" style="padding:clamp(16px,4vw,28px)">
           <span class="ndc-eyebrow">DEALERSHIP EMPLOYEES</span><h2 style="margin:8px 0">DealerSphere Employee IDs</h2>
@@ -1665,7 +1665,7 @@
           <article class="ndc-stat"><span>Extension device allowance</span><strong>${Number(account.maxDevices) || 1}</strong></article>
         </div>
         
-        <section class="ndc-panel-card"><h2>Cloud device login policy</h2><p>Standard accounts include one dedicated cloud login. 12-month custom-made offer packs include a higher dedicated DealerSphere device login allowance. Additional cloud sessions can use unused extension slots only. Extension logins take priority and may revoke the oldest excess cloud session.</p><div class="ndc-stat-grid"><article class="ndc-stat"><span>Dedicated cloud allowance</span><strong>${workspaceDedicated}</strong></article><article class="ndc-stat"><span>Borrowable extension slots</span><strong>${workspaceBorrowable}</strong></article><article class="ndc-stat"><span>Current cloud capacity</span><strong>${workspaceMax}</strong></article><article class="ndc-stat"><span>Active cloud sessions</span><strong>${workspaceActive}</strong></article><article class="ndc-stat"><span>Available cloud slots</span><strong>${workspaceAvailable}</strong></article></div><p>Capacity reflects the latest dashboard data. <a href="https://nextdimensioncustoms.in/dealersphere/policy/#permissions">Read the device login policy</a>.</p></section>
+        <section class="ndc-panel-card"><h2>Cloud device login policy</h2><p>Each dealership includes 50 dedicated DealerSphere employee accounts. Higher custom allocations are preserved. Each employee has one active DealerSphere login. VAHAN device slots and TR Operator entitlements remain separate.</p><div class="ndc-stat-grid"><article class="ndc-stat"><span>Dedicated cloud allowance</span><strong>${workspaceDedicated}</strong></article><article class="ndc-stat"><span>Borrowable extension slots</span><strong>${workspaceBorrowable}</strong></article><article class="ndc-stat"><span>Current cloud capacity</span><strong>${workspaceMax}</strong></article><article class="ndc-stat"><span>Active cloud sessions</span><strong>${workspaceActive}</strong></article><article class="ndc-stat"><span>Available cloud slots</span><strong>${workspaceAvailable}</strong></article></div><p>Capacity reflects the latest dashboard data. <a href="https://nextdimensioncustoms.in/dealersphere/policy/#permissions">Read the device login policy</a>.</p></section>
         <section class="ndc-panel-card"><h2>Cloud usage</h2><p>Used: ${recordsUsed.toLocaleString("en-IN")} · Remaining: ${recordsLeft.toLocaleString("en-IN")} · Total purchased allowance: ${recordLimit.toLocaleString("en-IN")}. The record balance does not reset monthly. Documents can be deleted individually. Customer records cannot be deleted and remain as usage and billing evidence.</p></section>
         <section class="ndc-panel-card"><h2>Cloud limit history</h2><p>Each completed cloud purchase adds its customer record allowance to your account. Purchases remain available through paid-plan renewals.</p><div class="ndc-table-wrap"><table class="ndc-table"><thead><tr><th>Cloud plan</th><th>Records added</th><th>Total allowance</th><th>Amount paid</th><th>Purchased</th></tr></thead><tbody>${historyRows}</tbody></table></div></section>
         <section class="ndc-panel-card"><h2>Cloud add-on payments</h2><p>This history contains transactions that included a cloud add-on. The main Payments tab continues to show every paid plan and cloud transaction.</p><div class="ndc-table-wrap"><table class="ndc-table"><thead><tr><th>Date</th><th>Purchase</th><th>Cloud amount</th><th>Status</th><th>Reference</th></tr></thead><tbody>${cloudPaymentRows}</tbody></table></div></section>
@@ -1904,8 +1904,8 @@
     if (activeSection === 'security') sectionHTML += '<aside class="ndc-security-note" aria-label="Security information"><span class="ndc-security-icon" aria-hidden="true">🔒</span><div><h2>Security information</h2><p><strong>DealerSphere:</strong> Documents you upload are sent over HTTPS and stored encrypted at rest in the configured MongoDB Atlas storage. Signed-in users in your registered dealership account can retrieve them. Cloud document files are normally deleted after 30 days unless an extended or unlimited retention entitlement applies; associated customer records and usage history may remain.</p><p><strong>Desktop extension workflow:</strong> When you select local customer folders directly in the extension, matching and preparation happen on your device. Account and subscription checks do not send those local document files to NDC. The extension submits selected files to the official VAHAN portal as part of your workflow.</p><p class="ndc-security-foot">Manage Cloud retention in workspace settings. Account, subscription and login security records are maintained separately. <a href="privacy-policy.html">Read our privacy policy ↗</a></p></div></aside>';
     content.innerHTML = sectionHTML;
     if (activeSection === "auto-sign-stamp") void mountAutoSignStamp();
-    if (activeSection === "cloud-storage" && (data.dealerSphere?.active || data.dealerSphere?.legacyWorkspaceCustomer)) { void mountCloudSubUsers(); void mountDealerLogo(); }
-    if (activeSection === "cloud-storage" && (data.dealerSphere?.active || data.dealerSphere?.legacyWorkspaceCustomer) && account.isGoogleDriveAllowed === true) {
+    if (activeSection === "cloud-storage" && (data.dealerSphere?.accessAllowed === true)) { void mountCloudSubUsers(); void mountDealerLogo(); }
+    if (activeSection === "cloud-storage" && (data.dealerSphere?.accessAllowed === true) && account.isGoogleDriveAllowed === true) {
       applyGoogleDriveDashboardVisibility();
       void mountGoogleDriveIntegration();
     }

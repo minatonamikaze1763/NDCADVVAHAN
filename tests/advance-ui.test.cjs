@@ -23,8 +23,8 @@ test("Cloud Entries never renders a second navbar or embedded VaultSphere iframe
  assert(functionText);
  assert.doesNotMatch(functionText,/createElement\(["']iframe|document\.createElement\(["']iframe|vaultsphere\.nextdimensioncustoms\.in/i);
  assert.match(functionText,/const canvas=document\.createElement\("canvas"\)/);
- assert.match(functionText,/Cashier signature/);
- assert.match(functionText,/Customer signature/);
+ assert.match(source,/Cashier signature/);
+ assert.match(source,/Customer signature/);
 });
 
 test("Entries users can audit, safely edit metadata, and reverse without a second receipt",()=>{

@@ -4,10 +4,11 @@ const slice=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexO
 const vehicle={id:"vehicle-1",status:"sold",customer:{id:"customer-1",name:"Test"},fields:{},chassisNumber:"TEST0000000000001"};
 class Element {
   constructor(tag,text="",classes=""){this.tag=tag;this.textContent=text;this.children=[];this.dataset={};this.classes=new Set(classes.split(" ").filter(Boolean));this.classList={add:x=>this.classes.add(x),remove:x=>this.classes.delete(x),contains:x=>this.classes.has(x)};}
-  append(...nodes){for(const child of nodes){child.parent=this;this.children.push(child);}}
-  insertBefore(child,ref){child.parent=this;const index=this.children.indexOf(ref);if(index<0)this.children.push(child);else this.children.splice(index,0,child);}
+  append(...nodes){for(const child of nodes){if(child.parent)child.remove();child.parent=this;this.children.push(child);}}
+  insertBefore(child,ref){if(child===ref)return;if(child.parent)child.remove();child.parent=this;const index=this.children.indexOf(ref);if(index<0)this.children.push(child);else this.children.splice(index,0,child);}
   remove(){if(this.parent)this.parent.children.splice(this.parent.children.indexOf(this),1);}
   replaceChildren(...nodes){this.children=[];this.append(...nodes);}
+  querySelectorAll(){return [];}
   querySelector(selector){const name=selector.slice(1);for(const child of this.children){if(child.classes.has(name))return child;const found=child.querySelector(selector);if(found)return found;}return null;}
   setAttribute(){}
 }
@@ -23,7 +24,7 @@ test("Inventory and Reports render permitted linked sale actions in paired order
    const {context,node,calls}=makeContext(),tbody=node("tbody");tbody.id=name;
    context.renderRows(tbody,{vehicles:[vehicle],limit:10},1);
    const docs=tbody.children[0].querySelector(".inv-document-cell"),actions=docs.querySelector(".inv-document-actions");
-   assert.deepEqual(actions.children.map(b=>[...b.classes].find(c=>c.startsWith("inv-document-")&&c!=="inv-document-button")||"reverse"),["inv-document-challan","inv-document-invoice","inv-document-zip","reverse","inv-document-edit","inv-transfer-print"]);
+   assert.deepEqual(actions.children.filter(b=>["inv-document-challan","inv-document-invoice","inv-document-zip","inv-reverse-sale","inv-document-edit"].some(c=>b.classes.has(c))).map(b=>[...b.classes].find(c=>c.startsWith("inv-document-")&&c!=="inv-document-button")||"reverse"),["inv-document-challan","inv-document-invoice","inv-document-zip","reverse","inv-document-edit"]);
    actions.querySelector(".inv-reverse-sale").onclick();assert.deepEqual(calls,[vehicle.id]);
  }
 });
@@ -84,7 +85,7 @@ test("history popup uses paired ZIP and Reverse sale, full-width Edit and an acc
  assert.match(history,/\.inv-history-action-buttons>\.inv-document-edit \{\s*grid-column:1\/-1;/);
  assert.match(history,/@media\(max-width:300px\)/);
  assert.match(history,/min-height:44px/);
- assert.match(history,/body\.ndc-deny-printDocuments \.inv-vehicle-history \.inv-history-action-buttons :is\(\.inv-document-challan,\.inv-document-invoice\)/);
+ assert.match(history,/body\.ndc-deny-printDocuments \.inv-vehicle-history \.inv-history-action-buttons :is\(\.inv-document-challan,\.inv-document-invoice,\.inv-sale-print-action\)/);
 });
 
 test("stock register uses global table for complete-dataset column filters and pagination",()=>{

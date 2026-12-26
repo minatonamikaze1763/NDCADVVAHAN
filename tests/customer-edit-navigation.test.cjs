@@ -6,12 +6,12 @@ for(const file of ["upload/upload.js","Apk/app/src/main/assets/experimental-uplo
   const source=read(file);
   function setup(options={}){
     const fields=new Map(),calls=[],messages=[],barrierEvents=[],listeners=new Map(),classes=new Set(),branchSelect={options:[{value:"HO"}],value:"HO"};
-    const $=key=>{if(!fields.has(key))fields.set(key,{value:"",textContent:"",open:false,hidden:key==="saveBarrier",reset(){calls.push("reset");branchSelect.value="HO";},
+    const $=key=>{if(key==="saleAdvancePaid")return null;if(!fields.has(key))fields.set(key,{dataset:{},value:"",textContent:"",open:false,hidden:key==="saveBarrier",reset(){calls.push("reset");branchSelect.value="HO";},
       showModal(){this.open=true;if(key==="saveBarrier")barrierEvents.push("open");else{assert.equal($("saveBarrier").open,false);assert.equal($("saveBarrier").hidden,true);assert.equal(classes.has("save-active"),false);calls.push("modal");}},
       close(){this.open=false;if(key==="saveBarrier")barrierEvents.push("close");},focus(){},querySelector:()=>null,
       addEventListener(type,fn){listeners.set(key+type,fn);},removeEventListener(type,fn){if(listeners.get(key+type)===fn)listeners.delete(key+type);}
     });return fields.get(key);};
-    const context={window:{},document:{body:{classList:{contains:key=>key==="ndc-deny-editCustomers"?!!options.denied:classes.has(key),toggle(key,on){if(on)classes.add(key);else classes.delete(key);}}}},$,offlineNoticePending:false,
+    const context={window:{},document:{body:{classList:{contains:key=>key==="ndc-deny-editCustomers"?!!options.denied:classes.has(key),toggle(key,on){if(on)classes.add(key);else classes.delete(key);}}}},$,offlineNoticePending:false,customerAccessories:null,dealerSales:null,apkProfile:{},
       token:"tenant",navSequence:5,branchSelect,configuredManufacturer:"TVS",editingCustomerId:null,editingCustomerPurpose:null,financeFields:[],
       ensureActiveSession:async()=>{calls.push("auth");if(options.revoke)options.denied=true;return options.session!==false;},
       request:async url=>{calls.push(url);if(options.wait)await options.wait;if(options.failure)throw Error("Server unavailable");if(options.navigate)context.navSequence++;if(options.logout)context.token="";return {customer:options.record===undefined?customer:options.record};},
