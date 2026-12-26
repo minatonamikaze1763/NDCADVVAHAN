@@ -246,7 +246,7 @@
         const orp=m.charges.filter(c=>includedCharge(c,payload.selected,mode.value)).reduce((s,c)=>s+c.amount,0);
         return {payload,master:m,orp,...saleAmounts(orp,mode.value,payload)};
       }
-      function update(){const finance=mode.value==="Finance";if(!lockModel){for(const wrapper of financeFields){wrapper.hidden=!finance;wrapper.style.display=finance?"":"none";}if(!finance){dd.value="";charges.value="";fin.value="";}}dd.disabled=lockModel||!finance;charges.disabled=dd.disabled;fin.disabled=lockModel||dd.disabled;try{const r=read();summary.textContent=r.payload.mode==="Finance"?"ORP "+money(r.orp)+" · Final "+money(r.net)+" · Down payment "+money(r.down)+" · After advance "+money(r.down-r.advance):"Cash ORP "+money(r.orp)+" · Final sale price "+money(r.net)+(r.advance?" · Declared advance "+money(r.advance)+" · After declared advance "+money(r.net-r.advance):"");onChange(r);}catch(e){summary.textContent=e.message;}}
+      function update(){const finance=mode.value==="Finance";if(!lockModel){for(const wrapper of financeFields){wrapper.hidden=!finance;wrapper.style.display=finance?"":"none";}if(!finance){dd.value="";charges.value="";fin.value="";}}dd.disabled=lockModel||!finance;charges.disabled=dd.disabled;fin.disabled=lockModel||dd.disabled;try{const r=read();summary.textContent=r.payload.mode==="Finance"?"ORP "+money(r.orp)+" · Final "+money(r.net)+" · Down payment "+money(r.down)+" · After advance "+money(r.down-r.advance):"Cash ORP "+money(r.orp)+" · Final sale price "+money(r.net)+(r.advance?" · Declared advance "+money(r.advance)+" · After declared advance "+money(r.net-r.advance):"");if(r.discount>(r.master.maxDiscountBeforeApproval||0))summary.textContent+=" · GM/MD approval required (limit "+money(r.master.maxDiscountBeforeApproval||0)+")";onChange(r);}catch(e){summary.textContent=e.message;}}
       function render(){checks.replaceChildren();selected=[];for(const c of current()?.charges||[]){const required=mandatoryCharge(c)||financeOnlyCharge(c),control=input("checkbox");control.checked=required||(initialSelected?initialSelected.includes(c.id):!quotation||quotation.pricing.charges.some(x=>x.id===c.id));control.disabled=required;selected.push({id:c.id,control,required});const label=required?el("div",c.label+" — "+money(c.amount)+(financeOnlyCharge(c)?" (finance only)":" (required)"),"sale-check"):field(c.label+" — "+money(c.amount),control);label.className="sale-check";checks.append(label);control.onchange=update;}update();}
       function setSelection(ids,paymentMode){if(paymentMode)mode.value=paymentMode;for(const x of selected)x.control.checked=x.required||ids.includes(x.id);update();}
       for(const n of [mode,dd,discount,charges,fin])n.oninput=update;mode.onchange=update;
@@ -330,7 +330,7 @@
     async function priceView(host){
       await syncVehicleMasters();
       const {models}=await api("/models");
-      const listing=el("div"),edit=el("div",null,"sale-editor sale-master-editor"),model=input(),variant=input(),rows=el("div",null,"sale-master-sections"),fields=[],total=el("div",null,"sale-master-totals");
+      const listing=el("div"),edit=el("div",null,"sale-editor sale-master-editor"),model=input(),variant=input(),discountLimit=input("number","0"),rows=el("div",null,"sale-master-sections"),fields=[],total=el("div",null,"sale-master-totals");
       let editingMasterId=null;
       const pair=m=>JSON.stringify([m.model,m.variant]);
       const picker=select([["","Choose stock or saved model / variant"],...models.map(m=>[pair(m),m.model+(m.variant?" / "+m.variant:"")]),["__new","＋ Add new model / variant"]]);
@@ -340,14 +340,14 @@
       function update(){const charges=fields.map(f=>({id:f.id,label:f.name.value,amount:Math.round((Number(f.value.value)||0)*100)}));total.replaceChildren(...["Cash","Finance"].map(mode=>{const card=el("div",null,"sale-master-total");card.append(el("span",mode+" on-road price"),el("strong",money(charges.filter(c=>includedCharge(c,null,mode)).reduce((n,c)=>n+c.amount,0))));return card;}));}
       function buildGroups(){rows.replaceChildren();groupBodies.clear();for(const [title,description,ids] of groups){const section=el("section",null,"sale-master-section"),body=el("div",null,"sale-master-fields");section.append(el("h3",title),el("p",description),body);rows.append(section);for(const id of ids)groupBodies.set(id,body);if(!ids.length)groupBodies.set("custom",body);}}
       const createRow=(id,label,amount=0,builtIn=false)=>{const name=input("text",label),value=input("number",amount/100);const row=el("div",null,"sale-master-charge");const amountField=el("label",null,"sale-master-amount"),control=el("span",null,"sale-master-currency");control.append(el("span","₹"),value);amountField.append(el("span",builtIn?label:"Amount"),control);if(!builtIn){row.append(field("Charge name",name));name.oninput=update;}row.append(amountField);const entry={id,name,value};if(!builtIn)row.append(button("Remove",()=>{row.remove();fields.splice(fields.indexOf(entry),1);update();}));fields.push(entry);value.oninput=update;(groupBodies.get(id)||groupBodies.get("custom")).append(row);};
-      function reset(m){editingMasterId=m?._id||null;model.value=m?.model||"";variant.value=m?.variant||"";buildGroups();fields.length=0;for(const [id,label] of labels)createRow(id,label,m?.charges?.find(x=>x.id===id)?.amount||0,true);for(const c of m?.charges||[])if(!labels.some(x=>x[0]===c.id))createRow(c.id,c.label,c.amount);update();}
+      function reset(m){editingMasterId=m?._id||null;model.value=m?.model||"";variant.value=m?.variant||"";discountLimit.value=((m?.maxDiscountBeforeApproval||0)/100).toFixed(2);buildGroups();fields.length=0;for(const [id,label] of labels)createRow(id,label,m?.charges?.find(x=>x.id===id)?.amount||0,true);for(const c of m?.charges||[])if(!labels.some(x=>x[0]===c.id))createRow(c.id,c.label,c.amount);update();}
       const form=el("div",null,"sale-settings-price-form");form.hidden=true;
       function choose(m){picker.value=pair(m);names.hidden=false;form.hidden=false;reset(prices.find(x=>pair(x)===pair(m))||m);}
       picker.onchange=()=>{if(!picker.value){form.hidden=true;return;}form.hidden=false;if(picker.value==="__new"){names.hidden=false;reset();}else{const [m,v]=JSON.parse(picker.value);choose({model:m,variant:v});}};
-      const actions=el("div",null,"sale-actions");actions.append(button("Add custom charge",()=>{createRow("custom-"+crypto.randomUUID().slice(0,12),"",0);update();}),button("Save price master",async()=>{if(!model.value.trim())throw Error("Enter the model name.");await api("/prices","POST",{masterId:editingMasterId,model:model.value,variant:variant.value,charges:fields.map(x=>({id:x.id,label:x.name.value,amount:x.value.value}))});await load();await show("settings");}));
-      form.append(names,rows,total,actions);actions.lastElementChild.classList.replace("secondary","primary");
+      const actions=el("div",null,"sale-actions");actions.append(button("Add custom charge",()=>{createRow("custom-"+crypto.randomUUID().slice(0,12),"",0);update();}),button("Save price master",async()=>{if(!model.value.trim())throw Error("Enter the model name.");await api("/prices","POST",{masterId:editingMasterId,model:model.value,variant:variant.value,maxDiscountBeforeApproval:discountLimit.value,charges:fields.map(x=>({id:x.id,label:x.name.value,amount:x.value.value}))});await load();await show("settings");}));
+      form.append(names,field("Max discount before GM/MD approval required (₹)",discountLimit),el("p","Sales above this discount remain pending until a GM or MD approves.","sale-muted"),rows,total,actions);actions.lastElementChild.classList.replace("secondary","primary");
       edit.append(el("h3","Configure pricing"),field("Select model / variant",picker),form);
-      listing.append(el("h3","Current price masters"),table(["Model","Variant","Ex-showroom","Cash ORP","Finance ORP","Updated","Action"],prices.map(m=>[m.model,m.variant,money(m.charges.find(c=>c.id==="ex-showroom")?.amount),money(totalPrice(m,"Cash")),money(totalPrice(m)),dateText(m.updatedAt),button("Edit",()=>{choose(m);edit.scrollIntoView({block:"nearest"});})])));
+      listing.append(el("h3","Current price masters"),table(["Model","Variant","Ex-showroom","Cash ORP","Finance ORP","Approval limit","Updated","Action"],prices.map(m=>[m.model,m.variant,money(m.charges.find(c=>c.id==="ex-showroom")?.amount),money(totalPrice(m,"Cash")),money(totalPrice(m)),money(m.maxDiscountBeforeApproval||0),dateText(m.updatedAt),button("Edit",()=>{choose(m);edit.scrollIntoView({block:"nearest"});})])));
       if(!prices.length)listing.append(el("p","No prices configured yet."));
       const modelKey=v=>String(v||"").trim().toLowerCase().replace(/\s+/g," ");
       const priced=new Set(prices.map(m=>JSON.stringify([modelKey(m.model),modelKey(m.variant)])));
@@ -652,11 +652,50 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
     }
     const dateTime=value=>value?new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"}):"—";
     async function dashboardView(seq){
-      const from=input("date"),to=input("date"),bar=el("div",null,"sale-actions"),host=el("div");
+      const from=input("date"),to=input("date"),bar=el("div",null,"sale-actions"),host=el("div"),discountSection=el("section",null,"sale-filter-panel");
       const today=new Date(),first=new Date(today.getTime()-29*86400000),day=d=>new Date(d.getTime()+330*60000).toISOString().slice(0,10);
       from.value=day(first);to.value=day(today);let ticket=0;
-      async function refresh(){const n=++ticket;host.replaceChildren(el("p","Loading management metrics…"));try{const {employees,totals:t}=await api("/dashboard?"+new URLSearchParams({from:from.value,to:to.value}));if(n!==ticket||seq!==sequence)return;const cards=el("div",null,"sale-totals sale-management-metrics");for(const [label,value] of [["Completed dockets",t.sold],["Sales revenue",money(t.revenue)],["Active employees",t.activeEmployees+" / "+t.employees],["Pending dockets",t.pending],["Outstanding",money(t.outstanding)],["Quotations",t.quotes],["Draft conversion",t.quotes?(100*t.converted/t.quotes).toFixed(1)+"%":"—"]]){const c=el("div");c.append(el("span",label),el("strong",value));cards.append(c);}host.replaceChildren(cards,el("h3","Employee performance"),el("p","Active duration estimates count distinct minutes with visible workspace interaction (up to 366 days of activity history)."),table(["Employee ID","Name","Role / branch","Status","Sales","Revenue","Pending","Quotes","Converted","Settled","Active duration","Last interaction"],employees.map(e=>[e.username,e.name,e.profession+" / "+(e.branch||"—"),e.disabled?"Disabled":"Enabled",e.sold,money(e.revenue),e.pending,e.quotes,e.converted,e.settled,Math.floor(e.minutes/60)+"h "+e.minutes%60+"m",dateTime(e.lastActivity)])));}catch(e){if(n===ticket&&seq===sequence)host.replaceChildren(el("p",e.message),button("Retry",refresh));}}
-      bar.append(field("From date",from),field("To date",to),button("Apply dates",refresh));root.append(bar,host);await refresh();
+      async function refreshDiscounts(){
+        discountSection.replaceChildren(el("h3","Discounts"),el("p","Loading approval requests…"));
+        try{
+          const data=await api("/discount-approvals?status=pending"),rows=data.rows||[];
+          if(seq!==sequence)return;
+          const details=rows.map(d=>{
+            const p=d.pricing||{},c=d.customer||{},approval=d.discountApproval||{},a=el("div",null,"sale-actions");
+            async function decide(decision){
+              let approvedDiscount,reason="";
+              if(decision==="reduce"){
+                const value=prompt("Approved discount (₹), lower than "+money(approval.requestedDiscount||0),String(((approval.requestedDiscount||0)/100).toFixed(2)));
+                if(value===null)return;
+                if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(value)||Number(value)*100>=approval.requestedDiscount)throw Error("Enter a smaller, valid discount.");
+                approvedDiscount=value;
+              }
+              if(decision==="reject"){const answer=prompt("Reason for rejection (optional)","");if(answer===null)return;reason=answer;if(!confirm("Reject this discount request?"))return;}
+              if(decision==="approve"&&!confirm("Approve discount "+money(approval.requestedDiscount)+"?"))return;
+              await api("/discount-approvals/"+encodeURIComponent(d._id),"POST",{decision,approvedDiscount,reason});
+              await refreshDiscounts();
+            }
+            a.append(button("Approve",()=>decide("approve")),button("Reject",()=>decide("reject")),button("Approve less",()=>decide("reduce")));
+            return [d.customerCode||"—",c.customerName||"—",c.mobileNumber||"—",c.branch||"—",c.chassisNumber||"—",c.engineNumber||"—",(p.model||"")+" / "+(p.variant||""),money(p.orp),money(approval.limit||0),money(approval.requestedDiscount||0),money(p.net),d.createdBy||"—",dateTime(d.createdAt),a];
+          });
+          discountSection.replaceChildren(el("h3","Discounts · Pending approvals ("+data.total+")"),el("p","Review customer, vehicle, on-road price, discount and proposed selling price. Works on mobile or desktop."),table(["CX ID","Customer","Mobile","Branch","Chassis","Engine","Model / variant","Full ORP","Auto limit","Requested discount","Final price","Sales executive","Created","Decision"],details));
+          if(!rows.length)discountSection.append(el("p","No discount approvals pending."));
+        }catch(e){discountSection.replaceChildren(el("h3","Discounts"),el("p",e.message),button("Retry",refreshDiscounts));}
+      }
+      async function refresh(){
+        const n=++ticket;host.replaceChildren(el("p","Loading management metrics…"));
+        try{
+          const {employees,totals:t}=await api("/dashboard?"+new URLSearchParams({from:from.value,to:to.value}));
+          if(n!==ticket||seq!==sequence)return;
+          const cards=el("div",null,"sale-totals sale-management-metrics");
+          for(const [label,value] of [["Completed dockets",t.sold],["Sales revenue",money(t.revenue)],["Active employees",t.activeEmployees+" / "+t.employees],["Pending dockets",t.pending],["Outstanding",money(t.outstanding)],["Quotations",t.quotes],["Draft conversion",t.quotes?(100*t.converted/t.quotes).toFixed(1)+"%":"—"]]){
+            const c=el("div");c.append(el("span",label),el("strong",value));cards.append(c);
+          }
+          host.replaceChildren(cards,el("h3","Employee performance"),el("p","Active duration estimates count distinct minutes with visible workspace interaction (up to 366 days of activity history)."),table(["Employee ID","Name","Role / branch","Status","Sales","Revenue","Pending","Quotes","Converted","Settled","Active duration","Last interaction"],employees.map(e=>[e.username,e.name,e.profession+" / "+(e.branch||"—"),e.disabled?"Disabled":"Enabled",e.sold,money(e.revenue),e.pending,e.quotes,e.converted,e.settled,Math.floor(e.minutes/60)+"h "+e.minutes%60+"m",dateTime(e.lastActivity)])));
+        }catch(e){if(n===ticket&&seq===sequence)host.replaceChildren(el("p",e.message),button("Retry",refresh));}
+      }
+      bar.append(field("From date",from),field("To date",to),button("Apply dates",refresh),button("Refresh discounts",refreshDiscounts));
+      root.append(discountSection,bar,host);await Promise.all([refresh(),refreshDiscounts()]);
     }
     const dateText=value=>value?new Date(value).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"—";
     const statusLabel=value=>({pending:"Pending settlement",sold:"Sold",enquiry:"Enquiry",converted:"Sale draft created"}[value]||value);
