@@ -181,11 +181,12 @@
         }));
         const totalAdvanceReceived=advanceRows.reduce((sum,x)=>sum+x.netReceived,0);
         const customerPayable=Math.max(0,p.net-(p.mode==="Finance"?p.dd||0:0));
-        printTable(advanceSection,["Receipt number","Booking date","Amount received"],advanceRows.map(x=>[
+        printTable(advanceSection,["Receipt number","Booking date","Receiving ledger","Amount received"],advanceRows.map(x=>[
           x.receiptNumber||x.transactionId||"—",
           x.date?new Date(x.date).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"—",
+          x.receivingAccountName||"—",
           money(x.netReceived)
-        ]),"docket-receipt-table",[2]);
+        ]),"docket-receipt-table",[3]);
         fields(advanceSection,[
           ["Total advance received",money(totalAdvanceReceived)],
           ["Remaining customer payable (after received advance)",money(Math.max(0,customerPayable-totalAdvanceReceived))]
