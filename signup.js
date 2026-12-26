@@ -41,7 +41,7 @@
         const cloudSelect = $('signupCloudAddon');
         if (!choices || !cloudSelect) return;
         choices.replaceChildren();
-        const options = [].map(plan => ({
+        const options = Object.values(cloudAddonPlans).map(plan => ({
             id: plan.id,
             name: plan.name,
             price: plan.structure === 'flex' ? money(plan.perCustomerPrice) + ' / record · one time' : money(plan.price) + ' · one time',
@@ -303,8 +303,8 @@
             if (gstResponse.ok) { const gstData = await gstResponse.json(); checkoutGst = { enabled: gstData.enabled === true, gstRate: Number(gstData.gstRate) || 18 }; }
         } catch { /* Server validates the GST setting at order creation. */ }
         try {
-            const cloudResponse = await fetch(API + '/api/public/cloud-addon-plans', { cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
-            if (false && cloudResponse.ok) {
+            const cloudResponse = { ok: false }; // Legacy plans are no longer offered at VAHAN signup.
+            if (cloudResponse.ok) {
                 const cloudData = await cloudResponse.json();
                 for (const rawPlan of cloudData.plans || []) {
                     const plan = normalizeCloudPlan(rawPlan);
@@ -400,14 +400,7 @@
             onApply: offer => {
                 if (!plans[offer.planId]) throw Error('This offer plan is unavailable. Refresh and try again.');
                 if (offer.cloudAddonPlanId) throw Error("Legacy cloud storage offers are temporarily unavailable. Please contact NDC about DealerSphere.");
-                if (false && offer.cloudAddonPlanId) {
-                    const cloudPlan = cloudAddonPlans[offer.cloudAddonPlanId];
-                    if (!cloudPlan) throw Error('The cloud plan required by this offer is unavailable.');
-                    $('signupCloudEnabled').checked = true;
-                    $('signupCloudAddon').value = cloudPlan.id;
-                    if (cloudPlan.structure === 'flex' && Number(offer.cloudAddonQuantity) > 0) $('signupCloudAddonQuantity').value = String(offer.cloudAddonQuantity);
-                }
-                appliedOffer = offer;
+                                appliedOffer = offer;
                 selected = offer.planId;
                 $('signupMonths').value = offer.months;
                 update();
