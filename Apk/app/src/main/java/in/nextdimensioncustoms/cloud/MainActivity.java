@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
  private int requestedPages=1;
  private int requestedScanBytes=400000;
  private class DownloadBridge {
-  // Calls below are available only to the trusted NDC Cloud workspace WebView.
+  // Calls below are available only to the trusted NDC DealerSphere WebView.
   @JavascriptInterface public String saveOfflineUpload(String metadata, String base64) {
    if (!trustedPage()) return "{\"error\":\"Untrusted page\"}";
    try {
@@ -408,7 +408,7 @@ public class MainActivity extends Activity {
   Intent launch=new Intent(this,MainActivity.class).setAction(Intent.ACTION_MAIN)
    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
   android.content.pm.ShortcutInfo.Builder builder=new android.content.pm.ShortcutInfo.Builder(this,DEALER_SHORTCUT_ID)
-   .setShortLabel(name).setLongLabel(name+" - VAHAN Cloud").setIntent(launch);
+   .setShortLabel(name).setLongLabel(name+" - DealerSphere").setIntent(launch);
   android.graphics.Bitmap icon=shortcutBitmap(logo);
   if(icon!=null)builder.setIcon(android.graphics.drawable.Icon.createWithBitmap(icon));
   else builder.setIcon(android.graphics.drawable.Icon.createWithResource(this,R.drawable.ndc_logo));
