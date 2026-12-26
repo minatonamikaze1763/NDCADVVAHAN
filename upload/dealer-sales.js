@@ -53,7 +53,7 @@
       const r=el("tr");row.forEach((v,i)=>{
         const cell=decorate(el("td"),headers[i]);
         if(v instanceof Node)cell.append(v);
-        else if(["Sold","Pending settlement","Quotation pending","Enquiry","Sale draft created","Disabled","Enabled"].includes(v))cell.append(el("span",v,"sale-status "+(v==="Sold"||v==="Enabled"?"is-good":v==="Disabled"?"is-bad":"is-pending")));
+        else if(["Sold","Pending settlement","Pending for Sale","Pending for Sale + Advance Booked","Enquiry","Sale draft created","Disabled","Enabled"].includes(v))cell.append(el("span",v,"sale-status "+(v==="Sold"||v==="Enabled"?"is-good":v==="Disabled"?"is-bad":"is-pending")));
         else cell.textContent=v??"";
         r.append(cell);
       });body.append(r);
@@ -148,7 +148,7 @@
     add(meta,"div",payment?.receiptNumber||(record.customerId?record.customerCode:record.quotationNumber)||"Not assigned","document-number");
     add(meta,"div",new Date(payment?.receivedAt||record.createdAt||Date.now()).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}),"document-date");
     add(content,"h2",payment?.booking?"ADVANCE BOOKING RECEIPT":payment?.mode==="Finance DD"?"FINANCE DISBURSEMENT RECEIPT":payment?"PAYMENT RECEIPT":record.customerId?(record.status==="sold"?"CUSTOMER SALE DOCKET":"SALE DOCKET — DRAFT"):"CUSTOMER QUOTATION","docket-title");
-    add(content,"div",payment?"Payment confirmation":preview?"Draft values · Customer ID assigned after saving":record.status==="sold"?"Finalized customer sale record":"Pending settlement","docket-meta");
+    add(content,"div",payment?"Payment confirmation":preview?"Draft values · Customer ID assigned after saving":record.status==="sold"?"Finalized customer sale record":!record.customerId?"Pending for Sale":"Pending settlement","docket-meta");
     const badges=add(content,"div",null,"docket-badges");
     add(badges,"span",payment?.booking?"Advance booking":p.mode==="Finance"?"Finance sale":"Cash sale","docket-badge");
     if(record.status==="sold"&&!preview)add(badges,"span",p.mode==="Finance"&&(p.dd||0)>(record.payments||[]).filter(x=>x.mode==="Finance DD").reduce((n,x)=>n+x.amount,0)?"Sold · DD pending":"Sold / settled","docket-badge");
@@ -173,9 +173,22 @@
       }
       if(!record.customerId&&record.advanceReceipts?.length){
         const advanceSection=section("Linked advance booking receipts");
-        printTable(advanceSection,["Receipt number","Booking date","Amount available"],record.advanceReceipts.map(x=>[x.receiptNumber,x.date,money(x.availableAmount)]));
-        fields(advanceSection,[["Estimated remaining customer payable",money(record.estimatedCustomerPayable)]]);
-        add(advanceSection,"p","Advance association does not consume the receipt. Allocation occurs upon sale docket creation.","docket-note");
+        const advanceRows=record.advanceReceipts.map(x=>({
+          ...x,
+          netReceived:Math.max(0,(x.amount||0)-(x.refundedAmount||0))
+        }));
+        const totalAdvanceReceived=advanceRows.reduce((sum,x)=>sum+x.netReceived,0);
+        const customerPayable=Math.max(0,p.net-(p.mode==="Finance"?p.dd||0:0));
+        printTable(advanceSection,["Receipt number","Booking date","Amount received"],advanceRows.map(x=>[
+          x.receiptNumber||x.transactionId||"—",
+          x.date?new Date(x.date).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"—",
+          money(x.netReceived)
+        ]),"docket-receipt-table",[2]);
+        fields(advanceSection,[
+          ["Total advance received",money(totalAdvanceReceived)],
+          ["Remaining customer payable (after received advance)",money(Math.max(0,customerPayable-totalAdvanceReceived))]
+        ]);
+        add(advanceSection,"p","Declared advance is not a payment. Recorded receipts are counted separately; final allocation occurs when creating the sale docket.","docket-note");
       }
       const settlement=section("Payment status"),received=record.paid||0,financeReceived=(record.payments||[]).filter(x=>x.mode==="Finance DD").reduce((n,x)=>n+x.amount,0),customerDue=Math.max(0,p.net-(p.mode==="Finance"?p.dd||0:0)-(received-financeReceived)),financeDue=Math.max(0,(p.mode==="Finance"?p.dd||0:0)-financeReceived),outstanding=customerDue,settlementFields=[];
       if(p.mode!=="Finance"&&p.advance>0)settlementFields.push(["Declared advance (subject to receipt)",money(p.advance)]);
@@ -1228,7 +1241,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
             if(rs.sales&&q.status==="enquiry")a.append(button("Generate quotation",()=>quoteEditor(q)));
             if(rs.sales&&q.status==="pending"&&q.pricing)a.append(button("Convert to sale draft",async()=>{await onNewCustomer();quoteForDraft=q;$("customerName").value=q.customer.customerName;$("mobileNumber").value=q.customer.mobileNumber;$("vehicleModel").value=q.pricing.model;$("variant").value=q.pricing.variant;await prepareDraft();}));
             if(!a.childNodes.length)a.append(el("span","View only"));
-            const label=q.status==="pending"?"Quotation pending":statusLabel(q.status);
+            const label=q.status==="pending"?(q.advanceReceipts||[]).some(e=>e.amount>(e.refundedAmount||0))?"Pending for Sale + Advance Booked":"Pending for Sale":statusLabel(q.status);
             return [q.enquiryNumber||(q.status==="enquiry"||q.interest?"Pending assignment":"—"),q.pricing?(q.quotationNumber||"Pending assignment"):"—",dateText(q.createdAt),q.customer.customerName,q.customer.mobileNumber,[q.pricing?.model||q.interest?.model,q.pricing?.variant||q.interest?.variant].filter(Boolean).join(" / ")||"—",q.interest?.notes||"—",label,q.customerCode||"—",q.pricing?money(q.pricing.net):"—",
               (q.advanceReceipts||[]).length?((q.advanceReceipts||[]).every(e=>(e.refundedAmount||0)>=e.amount)?"Refunded":"Advance booked"):q.pricing?"Not booked":"—",
               (q.advanceReceipts||[]).map(e=>e.transactionId||"—").join(", ")||"—",
