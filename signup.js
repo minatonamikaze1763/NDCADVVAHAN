@@ -86,7 +86,7 @@
     }
     function update() {
         const p = plans[selected], m = Number($('signupMonths').value) || 1;
-        const cloudEnabled = false; // Legacy storage purchases disabled during DealerSphere transition.
+        const cloudEnabled = false; // DealerSphere selection is an enquiry, never a storage checkout.
         const cloudSelect = $('signupCloudAddon');
         if (!cloudEnabled && cloudSelect) cloudSelect.value = '';
         const cloudAddonPlanId = null;
@@ -137,13 +137,6 @@
         }
         const cloudPrice = $('signupCloudPrice');
         if (cloudPrice) cloudPrice.textContent = $('signupCloudEnabled')?.checked ? 'DealerSphere annual subscription enquiry selected. No DealerSphere amount will be charged in this VAHAN checkout; NDC will contact you about annual activation.' : 'DealerSphere is optional and not charged in this VAHAN checkout.';
-        /* Legacy display retained only for migration compatibility. */
-        if (false && cloudPrice) cloudPrice.textContent = !cloudEnabled
-            ? 'No cloud add-on selected. Cloud record allowance starts at 0.'
-            : !cloudAddon ? 'Choose a cloud plan to add cloud records.'
-            : cloudAddon.structure === 'flex'
-                ? money(cloudAddon.perCustomerPrice) + ' × ' + (cloudQuantity || 1) + ' records · one-time charge · 12 document slots each'
-                : money(cloudAddon.price) + ' one-time charge · ' + Number(cloudAddon.recordLimit).toLocaleString('en-IN') + ' records · 12 document slots each';
         $('paymentProceed').disabled = !p || state !== 'idle' || (cloudEnabled && !cloudAddon); $('paymentProceed').textContent = ['complete', 'review'].includes(state) ? 'Payment received' : state !== 'idle' ? 'Processing…' : p ? 'Pay securely · ' + money(payable) : 'Select a Plan to Continue';
         $('ndcSignupForm').querySelectorAll('input,select').forEach(n => n.disabled = state !== 'idle');
         offerWidget?.setBusy(state !== 'idle');
@@ -303,14 +296,8 @@
             if (gstResponse.ok) { const gstData = await gstResponse.json(); checkoutGst = { enabled: gstData.enabled === true, gstRate: Number(gstData.gstRate) || 18 }; }
         } catch { /* Server validates the GST setting at order creation. */ }
         try {
-            const cloudResponse = { ok: false }; // Legacy plans are no longer offered at VAHAN signup.
-            if (cloudResponse.ok) {
-                const cloudData = await cloudResponse.json();
-                for (const rawPlan of cloudData.plans || []) {
-                    const plan = normalizeCloudPlan(rawPlan);
-                    if (plan) cloudAddonPlans[plan.id] = plan;
-                }
-            }
+            // Legacy storage catalog is deliberately not loaded in VAHAN checkout.
+            
             const cloudSelect = $('signupCloudAddon');
             for (const plan of Object.values(cloudAddonPlans)) {
                 const option = document.createElement('option');
