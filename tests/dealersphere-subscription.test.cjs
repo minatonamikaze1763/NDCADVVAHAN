@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const source=fs.readFileSync(require.resolve('../customer-panel.js'),'utf8');
 test('workspace visibility follows server entitlement and cannot fall back to an expired legacy flag',()=>{
  const expression=source.match(/const dealerSphereOwned = ([^;]+);/)[1];
- for(const [state,expected] of [[{active:true,accessAllowed:true},true],[{legacyWorkspaceCustomer:true,accessAllowed:true},true],[{active:false,legacyWorkspaceCustomer:true,accessAllowed:false},false],[{active:true},false]])assert.equal(vm.runInNewContext(expression,{dealerSphere:state}),expected);
+ for(const [state,expected] of [[{active:true,accessAllowed:true},true],[{legacyWorkspaceCustomer:true,accessAllowed:true},true],[{active:false,legacyWorkspaceCustomer:true,accessAllowed:false},false],[{active:true},false]])assert.equal(vm.runInNewContext(expression,{dealerSphere:state,data:{workspace:{limited:false}}}),expected);
 });
 test('renewal control honors server window, offers expired renewal and preserves annual GST total',()=>{
  const template=source.match(/<button type="button" class="ndc-home-button" id="ndcDealerSphereSubmit"[\s\S]*?<\/button>/)[0];

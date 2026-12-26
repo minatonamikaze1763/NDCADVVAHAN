@@ -1,6 +1,6 @@
 (() => {
     'use strict';
-    const API = 'https://server.nextdimensioncustoms.in', KEY = 'ndcSignupCompletionV2', plans = {}, $ = id => document.getElementById(id);
+    const API = 'https://server.nextdimensioncustoms.in', KEY = 'ndcSignupCompletionV2', plans = {"cloud-workspace":{id:"cloud-workspace",name:"NDC Cloud Workspace",monthlyPrice:2000,maxDevices:1},"dealersphere-erp":{id:"dealersphere-erp",name:"DealerSphere ERP",monthlyPrice:0,maxDevices:50}}, $ = id => document.getElementById(id);
     const money = (n, c = 'INR') => {
         const value = Number(n);
         return new Intl.NumberFormat('en-IN', { style: 'currency', currency: c }).format(Number.isFinite(value) ? value : 0);
@@ -85,7 +85,15 @@
         syncCloudChoices();
     }
     function update() {
+        const workspaceProduct=['cloud-workspace','dealersphere-erp'].includes(selected);
+        if($('signupMonths').options[0])$('signupMonths').options[0].textContent=selected==='dealersphere-erp'?'12 months — annual DealerSphere':'1 month';
+        if(selected==='dealersphere-erp'){$('signupMonths').value='1';$('signupCloudEnabled').checked=true;}
+        if(selected==='cloud-workspace')$('signupCloudEnabled').checked=false;
         const p = plans[selected], m = Number($('signupMonths').value) || 1;
+        if($('signupWorkspaceProduct')&&workspaceProduct)$('signupWorkspaceProduct').value=selected;
+        $('signupMonths').disabled=state!=='idle'||selected==='dealersphere-erp';
+        if($('signupCloudEnabled'))$('signupCloudEnabled').disabled=workspaceProduct||state!=='idle';
+        if($('signupWorkspaceDescription'))$('signupWorkspaceDescription').textContent=selected==='cloud-workspace'?'One user; customer forms, TR updates and document uploads. Documents automatically expire 30 days after each upload. No employee IDs, sales, accounts, quotations, inventory, branches or ERP dashboards. Extension integration requires a separate active VAHAN entitlement.':selected==='dealersphere-erp'?'Full ERP, 50 dedicated employee accounts with one active login each (existing TR Operator platform entitlements preserved), sales, accounts, quotations, inventory, GRN, branches, permissions and reports. ₹23,600/year including GST. VAHAN integration is optional.':'VAHAN extension validity is independent of Cloud Workspace and DealerSphere.';
         const cloudEnabled = false; // Legacy cloud storage add-ons remain unavailable.
         const cloudSelect = $('signupCloudAddon');
         if (!cloudEnabled && cloudSelect) cloudSelect.value = '';
@@ -123,7 +131,7 @@
             taxBox.hidden = !p;
             taxBox.replaceChildren();
             if (p) {
-                const totalGstRate = Number(orderQuote?.gstRate || gstRate) || 18; const splitGstRate = totalGstRate / 2; const cgstAmount = gstActive ? Math.round(displayTax * 50) / 100 : 0; const sgstAmount = gstActive ? Number((displayTax - cgstAmount).toFixed(2)) : 0; const rows = [["VAHAN plan amount", planListAmount], ["DealerSphere annual subscription + AMC", dealerSphereAmount], ["Total", displayList], ...(displayDiscount > 0 ? [["Discount / offer applied", displayDiscount]] : []), ["Taxable amount", displayBase], ["CGST (" + splitGstRate + "%)", cgstAmount], ["SGST (" + splitGstRate + "%)", sgstAmount], ["Total GST (" + totalGstRate + "%)", gstActive ? displayTax : 0], ["Total payable", payable]];
+                const totalGstRate = Number(orderQuote?.gstRate || gstRate) || 18; const splitGstRate = totalGstRate / 2; const cgstAmount = gstActive ? Math.round(displayTax * 50) / 100 : 0; const sgstAmount = gstActive ? Number((displayTax - cgstAmount).toFixed(2)) : 0; const rows = [[selected==='cloud-workspace'?"Cloud Workspace subscription":"VAHAN plan amount", planListAmount], ["DealerSphere annual subscription + AMC", dealerSphereAmount], ["Total", displayList], ...(displayDiscount > 0 ? [["Discount / offer applied", displayDiscount]] : []), ["Taxable amount", displayBase], ["CGST (" + splitGstRate + "%)", cgstAmount], ["SGST (" + splitGstRate + "%)", sgstAmount], ["Total GST (" + totalGstRate + "%)", gstActive ? displayTax : 0], ["Total payable", payable]];
                 const heading = document.createElement("div"); heading.className = "ndc-checkout-summary-heading"; heading.textContent = "PAYMENT SUMMARY"; taxBox.append(heading);
                 const columns = document.createElement("div"); columns.className = "ndc-checkout-summary-columns"; const descCol = document.createElement("span"); descCol.textContent = "DESCRIPTION"; const amountCol = document.createElement("span"); amountCol.textContent = "AMOUNT"; columns.append(descCol, amountCol); taxBox.append(columns);
                 for (const [label, value] of rows) { const row = document.createElement("div"); row.className = "ndc-checkout-tax-row" + (label === "Total payable" ? " is-total" : ""); const name = document.createElement("span"); name.textContent = !gstActive && /^(CGST|SGST|Total GST)/.test(label) ? label + " · not charged" : label; const price = document.createElement("strong"); price.textContent = money(value); row.append(name, price); taxBox.append(row); }
@@ -131,7 +139,7 @@
             }
         }
         const gstFields = $('signupGstFields');
-        if (gstFields) { gstFields.hidden = false; for (const input of gstFields.querySelectorAll('input,textarea')) { input.disabled = state !== 'idle'; input.required = gstActive && input.id !== 'signupTradeName' && input.id !== 'signupBusinessPhone'; } } $('selectedPlanLogins').textContent = p ? `1 User · ${devices} devices · ${m} month(s)` : 'Choose a subscription plan to continue.';
+        if (gstFields) { gstFields.hidden = false; for (const input of gstFields.querySelectorAll('input,textarea')) { input.disabled = state !== 'idle'; input.required = gstActive && input.id !== 'signupTradeName' && input.id !== 'signupBusinessPhone'; } } $('selectedPlanLogins').textContent = p ? selected==='cloud-workspace'?`1 user · no employee IDs · ${m} month(s)`:selected==='dealersphere-erp'?'50 dedicated employee accounts · 12 months':`1 User · ${devices} devices · ${m} month(s)` : 'Choose a subscription plan to continue.';
         if (quantityInput) {
             quantityInput.hidden = !cloudEnabled || cloudAddon?.structure !== 'flex';
             quantityInput.required = cloudAddon?.structure === 'flex';
@@ -233,6 +241,12 @@
         }
     }
     document.addEventListener('DOMContentLoaded', async () => {
+        $('signupWorkspaceProduct')?.addEventListener('change',event=>{
+            if(state!=='idle')return;
+            appliedOffer=null;offerWidget?.clear();orderQuote=null;
+            if(event.target.value==='vahan'){selected=null;$('signupCloudEnabled').checked=false;update();return;}
+            selected=event.target.value;update();
+        });
         $('paymentProceed').disabled = true;
         const gstinField = $("signupGstin"), gstinStatus = $("signupGstinStatus");
         const gstinSearchButton = $("signupGstinSearch"), gstinClearButton = $("signupGstinClear");
@@ -322,6 +336,11 @@
                 update();
             });
             await NDCPlans.ready;
+            const workspaceCards=document.createElement('div');workspaceCards.className='pricing';workspaceCards.dataset.workspacePricing='true';
+            for(const [id,title,price,description] of [['cloud-workspace','NDC Cloud Workspace','₹2,000/month + applicable GST','One user; customer forms, TR and documents. Documents expire 30 days after upload. ERP and employee management are excluded.'],['dealersphere-erp','DealerSphere ERP','₹20,000/year + 18% GST = ₹23,600','Full ERP with 50 dedicated employees. Standalone subscription; optional VAHAN integration.']]){
+                const card=document.createElement('article');card.className='plan';const h=document.createElement('h3');h.textContent=title;const cost=document.createElement('strong');cost.textContent=price;const text=document.createElement('p');text.textContent=description;const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Choose '+title;button.onclick=()=>{selected=id;appliedOffer=null;offerWidget?.clear();update();$('payment').scrollIntoView({behavior:'smooth'});};card.append(h,cost,text,button);workspaceCards.append(card);
+            }
+            document.querySelector('.pricing:not([data-workspace-pricing])').before(workspaceCards);
             // Keep comparisons in sync with the live subscription catalog.
             // This shows the cost of purchasing the same number of one-device Basic subscriptions.
             const availablePlans = NDCPlans.visible;
@@ -329,7 +348,7 @@
             const basicPrice = basicPlan ? Number(basicPlan.monthlyPrice) : NaN;
             const basicDays = basicPlan ? Number(basicPlan.durationDays) : NaN;
             const formatPlanMoney = value => new Intl.NumberFormat('en-IN', {style:'currency',currency:'INR',maximumFractionDigits:2,minimumFractionDigits:0}).format(value);
-            const container = document.querySelector('.pricing');
+            const container = document.querySelector('.pricing:not([data-workspace-pricing])');
             const custom = container.querySelector('.plan');
             const iconMarkup = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
             const planIconPaths = {

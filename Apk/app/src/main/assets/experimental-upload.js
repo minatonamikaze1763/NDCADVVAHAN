@@ -177,7 +177,7 @@
       if (loadingBarrierDepth === 0) setSaveBarrier(false);
     }
   }
-  function hasCloudSubscription(user) { return user?.cloudAddon?.active === true; }
+  function hasCloudSubscription(user) { return user?.cloudAddon?.active === true && (!user?.workspace?.limited || user.workspace.active); }
   async function rejectCloudSubscription() {
     const message = "Cloud subscription not taken. Choose a Cloud Storage add-on in your customer panel to use /upload.";
     const oldToken = token;
@@ -768,6 +768,11 @@
     };
   }
   function applyEmployeeUiPermissions(user) {
+    document.body.classList.toggle("ndc-limited-workspace",user?.workspace?.limited===true);
+    if(!document.getElementById("ndcLimitedWorkspaceStyles")){
+      const style=document.createElement("style");style.id="ndcLimitedWorkspaceStyles";
+      style.textContent='body.ndc-limited-workspace :is([data-sale-nav],#desktopInventoryTab,#desktopReportsTab,#apkInventoryTab,#apkReportsTab,#settingsToggle,.ndc-customer-accessories,.inv-accessories,[data-sale-docket-field]){display:none!important}';document.head.append(style);
+    }
     const rights=user?.isSubUser?user.permissions:null;
     const keys=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments","grnManagement"];
     const deniedGrn=user?.isSubUser===true && user.permissions?.grnManagement!==true;
@@ -797,7 +802,7 @@
     if (!notice) return;
     // The account type comes from the authenticated server profile, never the typed login name.
     // Main accounts may omit isSubUser; only authenticated Sub IDs should be excluded.
-    notice.hidden = !user || user.isSubUser === true || apkTab !== "home";
+    notice.hidden = !user || user.workspace?.limited===true || user.isSubUser === true || apkTab !== "home";
   }
   function apkSetProfile(user) {
     applyEmployeeUiPermissions(user);
@@ -915,6 +920,7 @@
     brandHome.addEventListener("keydown",event=>{if(["Enter"," "].includes(event.key)){event.preventDefault();goHome();}});
   }
   async function showInventory(mode="inventory") {
+    if(apkProfile?.workspace?.limited)return workspaceDialog("Inventory and reports require DealerSphere ERP.");
     const sequence = ++navSequence;
     $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
     const tab = $(mode==="reports"?"apkReportsTab":"apkInventoryTab");
@@ -973,7 +979,7 @@
     const data = await request("/api/upload-portal/settings", { cache: "no-store" });
     if (token !== settingsToken) return;
     const priorBranch=branchSelect.value;branchSelect.replaceChildren();for(const b of (data.branches||[]).sort((a,b)=>Number(b.name.toUpperCase()==="HO")-Number(a.name.toUpperCase()==="HO"))){const opt=new Option(b.name,b.id);opt.defaultSelected=b.name.toUpperCase()==="HO";branchSelect.add(opt);}if(!branchSelect.options.length)branchSelect.add(new Option("HO",""));if([...branchSelect.options].some(o=>o.value===priorBranch))branchSelect.value=priorBranch;
-    configuredManufacturer = data.manufacturer || ""; if ($("manufacturer")) { $("manufacturer").readOnly = true; $("manufacturer").value = configuredManufacturer; }
+    configuredManufacturer = data.manufacturer || ""; if ($("manufacturer")) { $("manufacturer").readOnly = !apkProfile?.workspace?.limited; $("manufacturer").value = configuredManufacturer; }
     autoForm20AsInspection = data.autoForm20AsInspection === true;
     defaultCustomerPurpose = data.defaultCustomerPurpose === "document-upload" ? "document-upload" : "tr-and-documents-upload";
     smartScanEnabled = data.smartScanEnabled === true;
@@ -2489,7 +2495,7 @@
     if (!saved) { row.querySelector(".doc-modified")?.remove(); return; }
     let label = row.querySelector(".doc-modified");
     if (!label) { label = document.createElement("p"); label.className = "doc-modified"; label.setAttribute("aria-label", "Document modified time"); }
-    label.textContent = `Modified · ${formatModifiedDate(saved)}` + (saved.modifiedBy ? ` · By ${saved.modifiedBy}` : "");
+    label.textContent = `Modified · ${formatModifiedDate(saved)}` + (saved.expiresAt ? " · Expires "+new Date(saved.expiresAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}) : "") + (saved.modifiedBy ? ` · By ${saved.modifiedBy}` : "");
     row.querySelector(".doc-state")?.insertAdjacentElement("afterend", label);
   }
   function addFileDetails(row, saved) {

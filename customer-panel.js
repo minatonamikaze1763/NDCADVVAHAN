@@ -1575,7 +1575,7 @@
     else if (activeSection === "cloud-storage") {
       const cloud = account.cloudAddon || {}, usage = cloud.usage || {};
       const dealerSphere = data.dealerSphere || {};
-      const dealerSphereOwned = dealerSphere.accessAllowed === true;
+      const dealerSphereOwned = data.workspace?.limited ? false : dealerSphere.accessAllowed === true;
       const workspaceDevices = data.cloudWorkspaceDevices || {};
       const workspaceActive = Number(workspaceDevices.activeCount) || 0;
       const workspaceMax = Number(workspaceDevices.maxDevices) || 0;
@@ -1902,10 +1902,15 @@
 
     if (["profile", "security", "payments"].includes(activeSection)) sectionHTML += emailSettings(account);
     if (activeSection === 'security') sectionHTML += '<aside class="ndc-security-note" aria-label="Security information"><span class="ndc-security-icon" aria-hidden="true">🔒</span><div><h2>Security information</h2><p><strong>DealerSphere:</strong> Documents you upload are sent over HTTPS and stored encrypted at rest in the configured MongoDB Atlas storage. Signed-in users in your registered dealership account can retrieve them. Cloud document files are normally deleted after 30 days unless an extended or unlimited retention entitlement applies; associated customer records and usage history may remain.</p><p><strong>Desktop extension workflow:</strong> When you select local customer folders directly in the extension, matching and preparation happen on your device. Account and subscription checks do not send those local document files to NDC. The extension submits selected files to the official VAHAN portal as part of your workflow.</p><p class="ndc-security-foot">Manage Cloud retention in workspace settings. Account, subscription and login security records are maintained separately. <a href="privacy-policy.html">Read our privacy policy ↗</a></p></div></aside>';
+    if(activeSection==='cloud-storage'&&data.workspace&&!data.workspace.erp){
+      sectionHTML=`<section class="ndc-panel-card"><span class="ndc-eyebrow">NDC CLOUD WORKSPACE</span><h1>Customer, TR and document management</h1><p>₹2,000/month + applicable GST. One user; no employee or ERP management.</p><p>${data.workspace.active?'Active until '+esc(date(data.workspace.cloudExpiresAt)):data.workspace.cloudExpiresAt?'Your monthly Cloud Workspace subscription has expired. Renew to restore access.':'No monthly Cloud Workspace subscription. Subscribe to activate customer and document management.'}</p><p>Documents expire individually 30 days after upload. Customer records and TR information are retained. Customer record allowance: ${Number(account.cloudAddon?.recordLimit)||0}; renewal does not reset saved records.</p><a class="ndc-home-button" href="/upload/">Open Cloud Workspace</a><button class="ndc-home-button" id="ndcCloudWorkspaceRenew">Renew Cloud Workspace</button><p id="ndcCloudWorkspaceStatus" role="status"></p></section>`;
+    }
+    if(activeSection==='subscription')sectionHTML+=`<section class="ndc-panel-card"><h2>NDC Cloud Workspace</h2><p>₹2,000/month + applicable GST. One user, customer forms, TR and documents; each document expires 30 days after upload. No ERP features. Existing legacy entitlements and retention policies remain protected.</p><p>${data.cloudWorkspaceSubscription?.expiresAt?'Cloud Workspace expiry: '+esc(date(data.cloudWorkspaceSubscription.expiresAt)):'Monthly Cloud Workspace is independent of VAHAN and DealerSphere.'}</p><button class="ndc-home-button" id="ndcCloudWorkspaceRenew">${data.cloudWorkspaceSubscription?'Renew':'Subscribe to'} Cloud Workspace</button><p id="ndcCloudWorkspaceStatus" role="status"></p></section>`;
+    for(const node of document.querySelectorAll('[data-section="auto-sign-stamp"],[data-section="google-drive"]'))node.hidden=data.workspace?.limited===true;
     content.innerHTML = sectionHTML;
     if (activeSection === "auto-sign-stamp") void mountAutoSignStamp();
-    if (activeSection === "cloud-storage" && (data.dealerSphere?.accessAllowed === true)) { void mountCloudSubUsers(); void mountDealerLogo(); }
-    if (activeSection === "cloud-storage" && (data.dealerSphere?.accessAllowed === true) && account.isGoogleDriveAllowed === true) {
+    if (activeSection === "cloud-storage" && !data.workspace?.limited && (data.dealerSphere?.accessAllowed === true)) { void mountCloudSubUsers(); void mountDealerLogo(); }
+    if (activeSection === "cloud-storage" && !data.workspace?.limited && (data.dealerSphere?.accessAllowed === true) && account.isGoogleDriveAllowed === true) {
       applyGoogleDriveDashboardVisibility();
       void mountGoogleDriveIntegration();
     }
@@ -2516,6 +2521,7 @@
       else if (e.target?.matches('input[name="cloudPurchasePlan"], [data-cloud-purchase-quantity]')) cloudPurchaseTotal();
     });
     document.addEventListener("click", e => {
+      if(e.target?.closest("#ndcCloudWorkspaceRenew")){void startRenewalPayment("cloud-workspace",1,"ndcCloudWorkspaceStatus");return;}
       if (e.target?.closest("#ndcDealerSphereSubmit")) { if (dashboardData?.dealerSphere?.canPurchase === false) return; void startRenewalPayment(null, 1, "ndcDealerSphereStatus", null, false, 0, true); return; }
       if (e.target?.closest("#ndcExtraDevicePurchaseSubmit")) { void purchaseExtraDevices(); return; }
       const unlink = e.target?.closest("[data-unlink-extra-device]");

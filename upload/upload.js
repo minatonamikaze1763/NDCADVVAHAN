@@ -164,7 +164,7 @@
       if (loadingBarrierDepth === 0) setSaveBarrier(false);
     }
   }
-  function hasCloudSubscription(user) { return user?.cloudAddon?.active === true; }
+  function hasCloudSubscription(user) { return user?.cloudAddon?.active === true && (!user?.workspace?.limited || user.workspace.active); }
   async function rejectCloudSubscription() {
     const message = "Cloud subscription not taken. Choose a Cloud Storage add-on in your customer panel to use /upload.";
     const oldToken = token;
@@ -448,7 +448,7 @@
 
   function refreshSalesTabs(){
     const r=window.NdcDealerSales?.roles(apkProfile)||{};
-    for(const [tab,mode] of salesTabs)tab.hidden=!apkProfile
+    for(const [tab,mode] of salesTabs)tab.hidden=!apkProfile||apkProfile?.workspace?.limited===true
       ||(["settings","dashboard","masters"].includes(mode)&&!r.manager)
       ||(mode==="accounts"&&!canAccessAccounting(apkProfile))
       ||(mode==="sync"&&!canWingsExport(apkProfile));
@@ -493,6 +493,7 @@
     if($("saleDraftPreview"))$("saleDraftPreview").hidden=!r.sales;
   }
   async function showDealerSales(mode){
+    if(apkProfile?.workspace?.limited)return workspaceDialog("This feature requires DealerSphere ERP.");
     if(mode==="sync")return showWingsSync();
     const sequence=++navSequence;
     if(!await ensureActiveSession()||sequence!==navSequence)return;
@@ -732,6 +733,11 @@
     };
   }
   function applyEmployeeUiPermissions(user) {
+    document.body.classList.toggle("ndc-limited-workspace",user?.workspace?.limited===true);
+    if(!document.getElementById("ndcLimitedWorkspaceStyles")){
+      const style=document.createElement("style");style.id="ndcLimitedWorkspaceStyles";
+      style.textContent='body.ndc-limited-workspace :is([data-sale-nav],#desktopInventoryTab,#desktopReportsTab,#apkInventoryTab,#apkReportsTab,#settingsToggle,.ndc-customer-accessories,.inv-accessories,[data-sale-docket-field]){display:none!important}';document.head.append(style);
+    }
     const rights=user?.isSubUser?user.permissions:null;
     const keys=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments","grnManagement"];
     document.body.classList.toggle("ndc-deny-accessoriesManagement",!canManageAccessories(user));
@@ -769,6 +775,7 @@
     applyEmployeeUiPermissions(user);
     document.body.classList.toggle("ndc-accountant-workspace",accountantOnly(user));
     apkInit();apkProfile=user||null;refreshSalesTabs();
+    if(user?.workspace?.limited){const notice=document.createElement("p");notice.className="status";notice.textContent="NDC Cloud Workspace: one user; customer, TR and document management. Each document expires 30 days after upload. ERP and employee management are excluded.";$("appView").prepend(notice);}
     updateMainIdPolicyNotice(user);
     const addFinancier=document.getElementById("addFinancierName");if(addFinancier)addFinancier.hidden=!user||user.isSubUser===true;
     const u=apkProfile||{};
@@ -897,6 +904,7 @@
     if (card) card.hidden = !visible;
   }
   async function showInventory(mode="inventory") {
+    if(apkProfile?.workspace?.limited)return workspaceDialog("Inventory and reports require DealerSphere ERP.");
     const sequence = ++navSequence;
     wingsSync?.hide();dealerSales?.hide();businessAccounts?.hide();
     $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
@@ -964,7 +972,7 @@
     const data = await request("/api/upload-portal/settings", { cache: "no-store" });
     if (token !== settingsToken) return;
     const priorBranch=branchSelect.value;branchSelect.replaceChildren();for(const b of (data.branches||[]).sort((a,b)=>Number(b.name.toUpperCase()==="HO")-Number(a.name.toUpperCase()==="HO"))){const opt=new Option(b.name,b.id);opt.defaultSelected=b.name.toUpperCase()==="HO";branchSelect.add(opt);}if(!branchSelect.options.length)branchSelect.add(new Option("HO",""));if([...branchSelect.options].some(o=>o.value===priorBranch))branchSelect.value=priorBranch;
-    configuredManufacturer = data.manufacturer || ""; if ($("manufacturer")) { $("manufacturer").readOnly = true; $("manufacturer").value = configuredManufacturer; }
+    configuredManufacturer = data.manufacturer || ""; if ($("manufacturer")) { $("manufacturer").readOnly = !apkProfile?.workspace?.limited; $("manufacturer").value = configuredManufacturer; }
     autoForm20AsInspection = data.autoForm20AsInspection === true;
     defaultCustomerPurpose = data.defaultCustomerPurpose === "document-upload" ? "document-upload" : "tr-and-documents-upload";
     smartScanEnabled = data.smartScanEnabled === true;
@@ -1453,7 +1461,7 @@
   // The GRN lookup and manual model/variant entry both use the same exact master match.
   const masterPriceKeys=["exShowroomPrice","onRoadPrice","insuranceAmount","roadTax","registrationCharges"];
   const requiredSaleFields=["careOfName","dateOfBirth","gender","paymentMode","vehicleModel","variant","manufacturer","vehicleColor","manufacturingMonthYear","hsnCode","fuelType",...masterPriceKeys];
-  const strictSaleContext=()=>!editingCustomerId||editingCustomerPurpose==="document-upload";
+  const strictSaleContext=()=>!apkProfile?.workspace?.limited&&(!editingCustomerId||editingCustomerPurpose==="document-upload");
   let lockedSavedPricing=false,pendingDocketEdit=false;
   let masterPriceTimer,masterPriceSequence=0,masterPriceSignature="",masterPricePending=null,masterPriceFields=null,matchedPriceMaster=null;
   let selectedMasterCharges=[];
@@ -1521,6 +1529,7 @@
   }
   function resetMasterPricing(){lockedSavedPricing=false;pendingDocketEdit=false;clearTimeout(masterPriceTimer);masterPriceSequence++;masterPricePending=null;releaseMasterPricing(false);$("customerPriceMasterStatus").textContent="";}
   async function autofillCustomerPrice(){
+    if(apkProfile?.workspace?.limited){for(const id of masterPriceKeys)$(id).readOnly=false;return;}
     if(!strictSaleContext()||!$("customerDialog").open||$("customerPurpose").value==="document-upload"||dealerSales?.hasDraft())return;
     const signature=modelSignature(),model=$("vehicleModel").value.trim(),variant=$("variant").value.trim(),feedback=$("customerPriceMasterStatus");
     if(!model){releaseMasterPricing(true);feedback.textContent="";return;}
@@ -1740,7 +1749,7 @@
         customerAccessories?.reset();if(customerAccessories)customerAccessories.root.hidden=true;
         $("customerForm").reset(); if ($("manufacturer")) $("manufacturer").value = configuredManufacturer;
         $("customerPurpose").value = defaultCustomerPurpose;
-        if(window.NdcDealerSales?.roles(apkProfile).sales)ensureDealerSales();
+        if(!apkProfile?.workspace?.limited&&window.NdcDealerSales?.roles(apkProfile).sales)ensureDealerSales();
         await loadFinancierOptions();
         if (!token || token !== settingsToken) return;
         syncFinancerField();
@@ -1784,6 +1793,7 @@
   });
   const previewButton=document.createElement("button");previewButton.type="button";previewButton.id="saleDraftPreview";previewButton.className="secondary";previewButton.textContent="Preview sale docket draft";previewButton.hidden=true;$("customerFormSubmit").before(previewButton);
   function ensureDealerSales(){
+    if(apkProfile?.workspace?.limited)throw Error("This feature requires DealerSphere ERP.");
     if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,onEditCustomer:openCustomerEdit,validatePreview:()=>assertCustomerFields(false),onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();}});
     return dealerSales;
   }
@@ -1835,7 +1845,7 @@
   };
   // One submit action creates the customer and its draft.
   let pendingSaleCreation=null,customerCreationRequestId=crypto.randomUUID(),customerSubmitInProgress=false;
-  function saleCreationRequired(){return !editingCustomerId&&$("customerPurpose").value!=="document-upload"&&!!window.NdcDealerSales?.roles(apkProfile).sales;}
+  function saleCreationRequired(){return !apkProfile?.workspace?.limited&&!editingCustomerId&&$("customerPurpose").value!=="document-upload"&&!!window.NdcDealerSales?.roles(apkProfile).sales;}
   async function uploadSaleAttachments(pending){
     if(!customerSmartScan?.hasFiles())return;
     const outcome=customerSmartScan.pendingCustomerId
@@ -2625,7 +2635,7 @@
     if (!saved) { row.querySelector(".doc-modified")?.remove(); return; }
     let label = row.querySelector(".doc-modified");
     if (!label) { label = document.createElement("p"); label.className = "doc-modified"; label.setAttribute("aria-label", "Document modified time"); }
-    label.textContent = `Modified · ${formatModifiedDate(saved)}` + (saved.modifiedBy ? ` · By ${saved.modifiedBy}` : "");
+    label.textContent = `Modified · ${formatModifiedDate(saved)}` + (saved.expiresAt ? " · Expires "+new Date(saved.expiresAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}) : "") + (saved.modifiedBy ? ` · By ${saved.modifiedBy}` : "");
     row.querySelector(".doc-state")?.insertAdjacentElement("afterend", label);
   }
   function addFileDetails(row, saved) {

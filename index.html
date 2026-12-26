@@ -1655,6 +1655,9 @@
             </div>
           </div>
           <form id="ndcSignupForm" class="payment-credentials">
+              <label for="signupWorkspaceProduct">Subscription product</label>
+              <select id="signupWorkspaceProduct"><option value="vahan">VAHAN NDC TOOL — extension subscription</option><option value="cloud-workspace">NDC Cloud Workspace — ₹2,000/month + applicable GST</option><option value="dealersphere-erp">DealerSphere ERP — ₹20,000/year + 18% GST</option></select>
+              <p id="signupWorkspaceDescription">VAHAN extension validity is independent of Cloud Workspace and DealerSphere.</p>
             <span class="payment-label">SECURE ACCOUNT SIGNUP</span>
             <h3>Create your NDC account</h3>
             <p>
@@ -1678,7 +1681,7 @@
               <p>DealerSphere dealership management — ₹20,000 per year (base price, applicable GST additional). Annual maintenance, software updates and technical support included; no separate AMC charges.</p>
               <label class="ndc-cloud-addon-toggle" for="signupCloudEnabled">
                 <input type="checkbox" id="signupCloudEnabled">
-                <span><strong>Add DealerSphere — ₹20,000/year + GST</strong><em>Optional 12-month subscription · ₹20,000/year + applicable GST. This optional annual subscription is billed together with your VAHAN plan. AMC included; no extra AMC charges.</em></span>
+                <span><strong>Add DealerSphere — ₹20,000/year + GST</strong><em>Optional 12-month subscription · ₹20,000/year + applicable GST. Select DealerSphere ERP for standalone annual signup, or combine it with a separately entitled VAHAN plan. AMC included; no extra AMC charges.</em></span>
               </label>
               <div id="signupCloudOptions" hidden aria-hidden="true">
                 <span class="ndc-cloud-choice-label">Choose a cloud plan</span>
@@ -1986,7 +1989,7 @@
             </ul>
           </article>
         </div>
-        <h3 class="section-title" style="font-size:1.25rem;margin:2rem 0 1rem">DealerSphere Android App</h3>
+        <h3 class="section-title" style="font-size:1.25rem;margin:2rem 0 1rem">Cloud Workspace / DealerSphere Android App</h3>
         <div class="ndc-guidelines-grid">
           <article class="ndc-guidelines-card" aria-labelledby="ndcAndroidDosHeading">
             <h3 id="ndcAndroidDosHeading">Do’s — Recommended Practices</h3>
@@ -2338,7 +2341,7 @@
         </div>
       </div>
     </section>
-  </main>
+  <section class="section container" id="workspace-subscriptions"><h2>Independent workspace subscriptions</h2><p><strong>NDC Cloud Workspace:</strong> ₹2,000/month + applicable GST. One user account for customer forms, TR number updates, document upload and cloud storage. New limited subscriptions do not include employees, sales, accounts, quotations, price lists, inventory, GRN, transfers, advance bookings, settlements, branches, ERP reports, dashboards or VaultSphere integration.</p><p><strong>DealerSphere ERP:</strong> ₹20,000/year + 18% GST = ₹23,600. Full existing ERP functionality and 50 dedicated employee accounts; higher custom allocations are preserved. Each employee has one active general workspace login. Existing TR Operator platform entitlements are preserved.</p><p>VAHAN NDC TOOL, Cloud Workspace and DealerSphere have independent subscription validity. VAHAN extension integration requires its own entitlement and is optional for DealerSphere. Existing legitimate Cloud Workspace features, permissions, storage and retention policies are explicitly grandfathered; they are not subject to the new limited-product restrictions or forced AMC purchase.</p></section></main>
   <footer>
     <div class="container footer-inner">
       <span>© <span id="year"></span> NDC VAHAN TOOL · Next Dimension
