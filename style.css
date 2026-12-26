@@ -3363,6 +3363,7 @@ footer {
   min-width: 220px;
 }
 .ndc-portal-overlay .ndc-renewal-buttons .ndc-home-button,
+.ndc-portal-overlay #ndcDealerSphereSubmit,
 .ndc-portal-overlay #ndcRenewalSubmit {
   min-height: 46px;
   background: var(--cx-gold);
@@ -3375,6 +3376,7 @@ footer {
   white-space: normal;
 }
 .ndc-portal-overlay .ndc-renewal-buttons .ndc-home-button:hover,
+.ndc-portal-overlay #ndcDealerSphereSubmit:hover,
 .ndc-portal-overlay #ndcRenewalSubmit:hover {
   background: #f5d788;
   color: #1b170e;
@@ -4787,3 +4789,6 @@ footer {
 #access .ndc-extension-compatibility p:last-child{margin-bottom:0}
 #access .ndc-extension-compatibility strong{color:#f5f1e5}
 @media(max-width:600px){#access .ndc-extension-compatibility{padding:15px 16px;margin-top:18px}}
+
+.ndc-portal-overlay #ndcDealerSphereSubmit { width: 100%; margin-top: 12px; }
+.ndc-portal-overlay #ndcDealerSphereSubmit:disabled { opacity: .55; cursor: not-allowed; }
