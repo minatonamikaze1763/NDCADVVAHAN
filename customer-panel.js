@@ -197,8 +197,9 @@
     const switchAt = account.scheduledPlan?.startsAt || account.expiresAt;
 
     const extraDeviceAmount = renewedExtraCount * Number(extraDevicesData?.settings?.monthlyPrice || 0) * months;
-    const listAmount = Number(plan.monthlyPrice) * months + extraDeviceAmount;
-    const finalAmount = (appliedOffer ? Number(appliedOffer.amountPaise) / 100 : Number(plan.monthlyPrice) * months) + extraDeviceAmount;
+    const dealerSphereAmount = $("ndcRenewalDealerSphere")?.checked ? 20000 : 0;
+    const listAmount = Number(plan.monthlyPrice) * months + extraDeviceAmount + dealerSphereAmount;
+    const finalAmount = (appliedOffer ? Number(appliedOffer.amountPaise) / 100 : Number(plan.monthlyPrice) * months) + extraDeviceAmount + dealerSphereAmount;
     const priceBeforeOffer = appliedOffer && Number.isFinite(listAmount) &&
       Number.isFinite(finalAmount) && finalAmount < listAmount
       ? '<s class="ndc-preview-price-original">' + esc(money(listAmount)) + '</s>'
@@ -1510,6 +1511,7 @@
               <fieldset class="ndc-choice-group"><legend>02 · Add more time</legend><p>Each month adds 30 days. Choose 1–12 months.</p>
               <div class="ndc-month-options">${Array.from({ length: 12 }, (_, i) => `<label class="ndc-choice ndc-month-choice"><input type="radio" name="renewalMonths" value="${i + 1}" ${i === 0 ? 'checked' : ''}><span><strong>${i + 1}</strong><small>${i === 0 ? 'month' : 'months'}</small></span></label>`).join('')}</div></fieldset>
               <fieldset class="ndc-choice-group ndc-extra-device-renewal"><legend>03 · Optional Extra Device Renewal</legend><p>Choose how many currently paid extra devices to carry into this subscription period. Existing access remains active through its current expiry.</p><label for="ndcExtraDeviceRenewalQuantity">Extra devices to renew</label><select id="ndcExtraDeviceRenewalQuantity">${Array.from({ length: Number(extraDevicesData?.activeExtraDeviceCount || 0) + 1 }, (_, i) => `<option value="${i}" ${i === 0 ? "selected" : ""}>${i === 0 ? "None" : i + " device" + (i === 1 ? "" : "s")}</option>`).join("")}</select><small>${extraDevicesData?.activeExtraDeviceCount ? `${money(extraDevicesData.settings?.monthlyPrice)} per device per month` : "You have no currently active paid extra devices to renew."}</small></fieldset><fieldset class="ndc-choice-group ndc-cloud-addon-options" hidden><legend>04 · Optional Cloud Storage</legend><p>Cloud plans are one-time record allowances. The added records remain available through paid-plan renewals. Uploaded documents auto-delete after 30 days.</p><label class="ndc-cloud-addon-toggle"><input type="checkbox" id="ndcRenewalCloudEnabled"><span><strong>Add Cloud Storage</strong><em>Choose this only if you want cloud storage with this subscription.</em></span></label><div id="ndcRenewalCloudOptions" hidden><div class="ndc-plan-options">${(dashboardData.cloudAddonPlans || []).map(plan => '<div class="ndc-cloud-plan-card"><label class="ndc-choice ndc-cloud-addon-choice"><input type="radio" name="renewalCloudAddon" value="' + esc(plan.id) + '"><span><small>CLOUD STORAGE · ' + (plan.structure === "flex" ? "FLEX · ONE TIME" : "FIXED · ONE TIME") + '</small><strong>' + esc(plan.name) + '</strong><b>' + esc(money(plan.structure === "flex" ? plan.perCustomerPrice : plan.price)) + (plan.structure === "flex" ? '<small> / record · one time</small>' : '<small> one time</small>') + '</b><em>' + (plan.structure === "flex" ? "Choose additional records, up to " + Number(plan.recordLimit).toLocaleString("en-IN") : Number(plan.recordLimit).toLocaleString("en-IN") + " customer records") + ' · 12 document slots each; documents auto-delete after 30 days</em></span></label>' + (plan.structure === "flex" ? '<label class="ndc-cloud-flex-quantity" data-cloud-quantity-wrap="' + esc(plan.id) + '" hidden><span>Additional customer records</span><input type="number" min="1" max="' + Number(plan.recordLimit) + '" value="' + Math.min(100, Number(plan.recordLimit) || 100) + '" inputmode="numeric" data-cloud-quantity="' + esc(plan.id) + '" aria-label="Additional customer records"></label>' : "") + '</div>').join("")}</div></div></fieldset>
+              <fieldset class="ndc-choice-group ndc-dealersphere-addon"><legend>04 · Optional DealerSphere Annual Subscription</legend><label class="ndc-cloud-addon-toggle"><input type="checkbox" id="ndcRenewalDealerSphere"><span><strong>DealerSphere · ₹20,000/year + 18% GST</strong><em>Complete dealership management, 12 months, AMC and updates included; independent of VAHAN expiry. Existing active DealerSphere time is retained.</em></span></label></fieldset>
               <div id="ndcRenewalOffer"></div>
               <div id="ndcRenewalPreview" class="ndc-renewal-preview" aria-live="polite"></div>
               ${dashboardData.gstProfile?.gstin && dashboardData.gstProfile?.businessName && dashboardData.gstProfile?.businessAddress && dashboardData.gstProfile?.stateCode ? "" : `
@@ -2185,7 +2187,7 @@
   }
   function renewalTotal() {
     const plan = document.querySelector('input[name="renewalPlan"]:checked')?.value, months = Number(document.querySelector('input[name="renewalMonths"]:checked')?.value || 1);
-    const cloudEnabled = $("ndcRenewalCloudEnabled")?.checked === true;
+    const cloudEnabled = false; // Legacy storage add-ons cannot be purchased.
     const addonId = cloudEnabled ? document.querySelector('input[name="renewalCloudAddon"]:checked')?.value : null;
     const addonPlan = (dashboardData?.cloudAddonPlans || []).find(item => item.id === addonId);
     const extraDeviceQuantity = plan ? Number($("ndcExtraDeviceRenewalQuantity")?.value) || 0 : 0;
@@ -2193,12 +2195,13 @@
     syncCloudQuantityFields();
     const planAmount = (Number(RENEWAL_PRICES[plan]) || 0) * months;
     const cloudAmount = addonPlan ? (addonPlan.structure === "flex" ? Number(addonPlan.perCustomerPrice) * cloudQuantityFor(addonPlan) : Number(addonPlan.price)) : 0;
+    const dealerSphereAmount = $("ndcRenewalDealerSphere")?.checked ? 20000 : 0;
     if ($("ndcRenewalTotal") && planAmount >= 0) {
       const offerIncludesCloud = !!appliedOffer?.cloudAddonPlanId && cloudEnabled;
-      const list = planAmount + cloudAmount + extraDeviceAmount;
-      const taxable = (appliedOffer ? Number(appliedOffer.amountPaise) / 100 : planAmount) + (offerIncludesCloud ? 0 : cloudAmount) + extraDeviceAmount;
-      const gstRate = Number(dashboardData?.gstCheckout?.gstRate) || 18, gst = dashboardData?.gstCheckout?.enabled ? Math.round(taxable * gstRate) / 100 : 0;
-      renderRenewalSummary({ planAmount, cloudAmount, extraDeviceAmount, list, taxable, discount: Math.max(0, list - taxable), gst, gstRate, gstEnabled: dashboardData?.gstCheckout?.enabled === true, total: taxable + gst });
+      const list = planAmount + cloudAmount + extraDeviceAmount + dealerSphereAmount;
+      const taxable = (appliedOffer ? Number(appliedOffer.amountPaise) / 100 : planAmount) + (offerIncludesCloud ? 0 : cloudAmount) + extraDeviceAmount + dealerSphereAmount;
+      const gstRate = 18, gst = (dashboardData?.gstCheckout?.enabled || dealerSphereAmount > 0) ? Math.round(taxable * gstRate) / 100 : 0;
+      renderRenewalSummary({ planAmount, cloudAmount, dealerSphereAmount, extraDeviceAmount, list, taxable, discount: Math.max(0, list - taxable), gst, gstRate, gstEnabled: dashboardData?.gstCheckout?.enabled === true || dealerSphereAmount > 0, total: taxable + gst });
     }
     renewalPreview();
   }
@@ -2221,7 +2224,8 @@
     const sgst = Number(summary.sgst ?? (Number(summary.gst) - cgst)) || 0;
     const rows = [
       ["Plan amount", Number(summary.planAmount ?? summary.list) || 0],
-      ["Cloud plan amount", Number(summary.cloudAmount) || 0],
+      ...(Number(summary.dealerSphereAmount) > 0 ? [["DealerSphere annual subscription + AMC", Number(summary.dealerSphereAmount)]] : []),
+      ...(Number(summary.cloudAmount) > 0 ? [["Legacy storage amount", Number(summary.cloudAmount)]] : []),
       ...(Number(summary.extraDeviceAmount) > 0 ? [["Extra device renewal", Number(summary.extraDeviceAmount)]] : []),
       ...(Number(summary.extraDevicePurchaseAmount) > 0 ? [["Extra devices", Number(summary.extraDevicePurchaseAmount)]] : []),
       ["Total", Number(summary.list) || 0],
@@ -2255,7 +2259,7 @@
   function setPaymentBusy(busy) {
     paymentBusy = busy;
     offerWidget?.setBusy(busy); cloudOfferWidget?.setBusy(busy);
-    document.querySelectorAll('input[name="renewalPlan"], input[name="renewalMonths"], input[name="renewalCloudAddon"], #ndcRenewalCloudEnabled, #ndcExtraDeviceRenewalQuantity, [data-cloud-quantity], input[name="cloudPurchasePlan"], [data-cloud-purchase-quantity], #ndcCloudPurchaseSubmit, #ndcExtraDevicePurchaseQuantity, #ndcExtraDevicePurchaseSubmit').forEach(input => input.disabled = busy || (input.matches('[data-cloud-quantity]') && input.closest('[data-cloud-quantity-wrap]')?.hidden) || (input.matches('[data-cloud-purchase-quantity]') && input.closest('[data-cloud-purchase-quantity-wrap]')?.hidden));
+    document.querySelectorAll('input[name="renewalPlan"], input[name="renewalMonths"], input[name="renewalCloudAddon"], #ndcRenewalCloudEnabled, #ndcRenewalDealerSphere, #ndcExtraDeviceRenewalQuantity, [data-cloud-quantity], input[name="cloudPurchasePlan"], [data-cloud-purchase-quantity], #ndcCloudPurchaseSubmit, #ndcExtraDevicePurchaseQuantity, #ndcExtraDevicePurchaseSubmit').forEach(input => input.disabled = busy || (input.matches('[data-cloud-quantity]') && input.closest('[data-cloud-quantity-wrap]')?.hidden) || (input.matches('[data-cloud-purchase-quantity]') && input.closest('[data-cloud-purchase-quantity-wrap]')?.hidden));
     const quick = $("ndcQuickRenew");
     const account = dashboardData?.account || {};
     const paidExpiry = Date.parse(account.expiresAt);
@@ -2272,7 +2276,7 @@
   async function renewSubscription(event) {
     event.preventDefault();
     if (offerWidget?.isLoading() || offerWidget?.hasUnapplied()) { $("ndcRenewalStatus").textContent = 'Apply or remove your offer code before continuing.'; return; }
-    await startRenewalPayment(document.querySelector('input[name="renewalPlan"]:checked').value, Number(document.querySelector('input[name="renewalMonths"]:checked').value), "ndcRenewalStatus", document.querySelector('input[name="renewalCloudAddon"]:checked')?.value || null, false, Number($("ndcExtraDeviceRenewalQuantity")?.value) || 0);
+    await startRenewalPayment(document.querySelector('input[name="renewalPlan"]:checked').value, Number(document.querySelector('input[name="renewalMonths"]:checked').value), "ndcRenewalStatus", null, false, Number($("ndcExtraDeviceRenewalQuantity")?.value) || 0, $("ndcRenewalDealerSphere")?.checked === true);
   }
 
   async function purchaseCloudStorage() {
@@ -2334,7 +2338,7 @@
       button.disabled = false; button.textContent = "Unlink";
     }
   }
-    async function startRenewalPayment(planId, months, statusId, cloudAddonPlanId = null, standaloneCloud = false, extraDeviceRenewalQuantity = 0) {
+    async function startRenewalPayment(planId, months, statusId, cloudAddonPlanId = null, standaloneCloud = false, extraDeviceRenewalQuantity = 0, dealerSphere = false) {
     if (paymentBusy) return;
     const message = (text) => {
       const isRenewalVerification = !standaloneCloud && statusId === "ndcRenewalStatus" &&
@@ -2371,15 +2375,16 @@
     message("Creating secure payment order…");
     try {
       const result = await api("/api/panel/payments/orders", {
-        method: "POST", body: JSON.stringify({ ...(planId ? { planId } : {}), months, ...(extraDeviceRenewalQuantity > 0 && !standaloneCloud ? { extraDeviceRenewalQuantity } : {}), ...(cloudAddonPlanId ? { cloudAddonPlanId, ...(cloudAddonQuantity ? { cloudAddonQuantity } : {}) } : {}), ...renewalBillingPayload(), ...(standaloneCloud && cloudAppliedOffer?.cloudAddonPlanId === cloudAddonPlanId && cloudAppliedOffer?.months === months ? { offerCode: cloudAppliedOffer.code } : (!standaloneCloud && appliedOffer && appliedOffer.months === months && appliedOffer.planId === planId ? { offerCode: appliedOffer.code } : {})) })
+        method: "POST", body: JSON.stringify({ ...(planId ? { planId } : {}), months, ...(extraDeviceRenewalQuantity > 0 && !standaloneCloud ? { extraDeviceRenewalQuantity } : {}), ...(dealerSphere ? { dealerSphere: true } : {}), ...(cloudAddonPlanId ? { cloudAddonPlanId, ...(cloudAddonQuantity ? { cloudAddonQuantity } : {}) } : {}), ...renewalBillingPayload(), ...(standaloneCloud && cloudAppliedOffer?.cloudAddonPlanId === cloudAddonPlanId && cloudAppliedOffer?.months === months ? { offerCode: cloudAppliedOffer.code } : (!standaloneCloud && appliedOffer && appliedOffer.months === months && appliedOffer.planId === planId ? { offerCode: appliedOffer.code } : {})) })
       });
       const order = result.data || result;
       if (!order.keyId || !order.orderId || !Number.isFinite(Number(order.amount))) throw Error("Invalid payment order response.");
       const quoteGst = order.gst || {};
       const orderCloudAmount = cloudAddonPlan ? (cloudAddonPlan.structure === "flex" ? Number(cloudAddonPlan.perCustomerPrice) * Number(cloudAddonQuantity || 0) : Number(cloudAddonPlan.price)) : 0;
+      const orderDealerSphereAmount = order.dealerSphere ? Number(order.dealerSphere.pricePaise || 0) / 100 : 0;
       const orderPlanAmount = planId ? (Number(RENEWAL_PRICES[planId]) || 0) * Number(months || 1) : 0;
       const orderExtraDeviceAmount = Number(order.extraDevices?.taxableAmount) || 0;
-      renderRenewalSummary({ planAmount: standaloneCloud ? 0 : orderPlanAmount, cloudAmount: orderCloudAmount, extraDeviceAmount: orderExtraDeviceAmount, list: Number(quoteGst.listPrice || order.baseAmount || order.amount) / 100, discount: Number(quoteGst.discountAmount || 0) / 100, taxable: Number(quoteGst.taxableAmount || order.baseAmount || order.amount) / 100, gst: Number(quoteGst.amount || 0) / 100, gstRate: Number(quoteGst.rate || dashboardData?.gstCheckout?.gstRate || 18), gstEnabled: quoteGst.enabled === true, total: Number(order.amount) / 100, ...(standaloneCloud ? { recordsAdded: cloudAddonQuantity ?? cloudAddonPlan?.recordLimit ?? 0 } : {}) }, standaloneCloud ? "ndcCloudPurchaseTotal" : "ndcRenewalTotal");
+      renderRenewalSummary({ planAmount: standaloneCloud ? 0 : orderPlanAmount, cloudAmount: orderCloudAmount, dealerSphereAmount: orderDealerSphereAmount, extraDeviceAmount: orderExtraDeviceAmount, list: Number(quoteGst.listPrice || order.baseAmount || order.amount) / 100, discount: Number(quoteGst.discountAmount || 0) / 100, taxable: Number(quoteGst.taxableAmount || order.baseAmount || order.amount) / 100, gst: Number(quoteGst.amount || 0) / 100, gstRate: Number(quoteGst.rate || dashboardData?.gstCheckout?.gstRate || 18), gstEnabled: quoteGst.enabled === true, total: Number(order.amount) / 100, ...(standaloneCloud ? { recordsAdded: cloudAddonQuantity ?? cloudAddonPlan?.recordLimit ?? 0 } : {}) }, standaloneCloud ? "ndcCloudPurchaseTotal" : "ndcRenewalTotal");
       let verificationStarted = false;
       const checkout = new Razorpay({
         key: order.keyId, order_id: order.orderId, amount: order.amount,
