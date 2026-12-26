@@ -145,7 +145,7 @@
       $("saveBarrierTitle").textContent = title;
       $("saveBarrierDescription").textContent = description;
       const eyebrow = barrier.querySelector(".eyebrow");
-      if (eyebrow) eyebrow.textContent = title === "Preparing your documents" ? "VAHAN CLOUD · SAVE IN PROGRESS" : "VAHAN CLOUD · PLEASE WAIT";
+      if (eyebrow) eyebrow.textContent = title === "Preparing your documents" ? "DealerSphere · SAVE IN PROGRESS" : "DealerSphere · PLEASE WAIT";
       barrier.hidden = false;
       if (!barrier.open) barrier.showModal();
     } else {
@@ -276,8 +276,8 @@
       const data = type.includes("application/json") ? await response.json().catch(() => ({})) : null;
       if (data?.code === "CLOUD_ENTITLEMENT_REQUIRED" || data?.code === "CLOUD_SUBSCRIPTION_REQUIRED") {
         expireSession("Cloud subscription not taken. Choose a Cloud Storage add-on in your customer panel to use /upload.");
-      } else if (data?.code === "SESSION_REVOKED") expireSession("This Cloud Workspace session was signed out or revoked. Sign in again to continue.");
-      else if (data?.code === "SESSION_EXPIRED" || response.status === 401 || (response.status === 403 && (isAuthCheck || ["ACCOUNT_ACCESS_DENIED", "SESSION_SCOPE_MISMATCH", "SUB_USER_EXPIRED", "SUB_USER_DISABLED"].includes(data?.code)))) expireSession("Your Cloud Workspace session is no longer valid. Sign in again to continue.");
+      } else if (data?.code === "SESSION_REVOKED") expireSession("This DealerSphere session was signed out or revoked. Sign in again to continue.");
+      else if (data?.code === "SESSION_EXPIRED" || response.status === 401 || (response.status === 403 && (isAuthCheck || ["ACCOUNT_ACCESS_DENIED", "SESSION_SCOPE_MISMATCH", "SUB_USER_EXPIRED", "SUB_USER_DISABLED"].includes(data?.code)))) expireSession("Your DealerSphere session is no longer valid. Sign in again to continue.");
       else if (response.status === 403) {
         if (!document.querySelector(".ndc-workspace-message[data-access-denied]")) {
           void workspaceDialog("Your account is not authorized to perform this action. Please contact your dealership administrator if you require additional access permissions.", {title:"Access Denied",confirmLabel:"OK"});
@@ -674,11 +674,11 @@
       syncKeyboard();
     }
     const app=$("appView");
-    const brand=document.createElement("div");brand.id="apkBrand";brand.innerHTML='<img src="/logo.png" alt=""><div><strong>VAHAN CLOUD</strong><small>NEXT DIMENSION CUSTOMS</small></div>';if(apkShell)app.prepend(brand);
+    const brand=document.createElement("div");brand.id="apkBrand";brand.innerHTML='<img src="/logo.png" alt=""><div><strong>DealerSphere</strong><small>NEXT DIMENSION CUSTOMS</small></div>';if(apkShell)app.prepend(brand);
     const stats=document.createElement("div");stats.id="apkStats";stats.innerHTML='<div class="apk-stat"><small>Total customers</small><strong id="apkCustomerCount">—</strong></div><div class="apk-stat"><small>Saved documents</small><strong id="apkDocumentCount">—</strong></div><div class="apk-stat"><small>Cloud record limit</small><strong id="apkCloudLimit">—</strong></div>';app.querySelector(".workspace-dashboard").before(stats);
-    stats.insertAdjacentHTML("beforebegin", "<aside id=\"ndcMainIdNotice\" role=\"note\" aria-label=\"Important account login policy update\" hidden><span class=\"ndc-policy-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"M10.3 3.8 1.9 18.1A2 2 0 0 0 3.6 21h16.8a2 2 0 0 0 1.7-2.9L13.7 3.8a2 2 0 0 0-3.4 0Z\"/><path d=\"M12 9v5m0 3h.01\"/></svg></span><div class=\"ndc-policy-content\"><h2>Important: Account Login Policy Update</h2><p>You are currently using the dealership's main account credentials.</p><p>Starting <strong>8 December 2026</strong>, main account logins to the Cloud Workspace will be disabled.</p><p>Please contact your dealership administrator to create your unique <strong>Sales Executive or TR Operator ID</strong> at the earliest to ensure uninterrupted access to your workspace.</p><span class=\"ndc-policy-deadline\">Effective from 8 December 2026</span></div></aside>");
+    stats.insertAdjacentHTML("beforebegin", "<aside id=\"ndcMainIdNotice\" role=\"note\" aria-label=\"Important account login policy update\" hidden><span class=\"ndc-policy-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"M10.3 3.8 1.9 18.1A2 2 0 0 0 3.6 21h16.8a2 2 0 0 0 1.7-2.9L13.7 3.8a2 2 0 0 0-3.4 0Z\"/><path d=\"M12 9v5m0 3h.01\"/></svg></span><div class=\"ndc-policy-content\"><h2>Important: Account Login Policy Update</h2><p>You are currently using the dealership's main account credentials.</p><p>Starting <strong>8 December 2026</strong>, main account logins to the DealerSphere will be disabled.</p><p>Please contact your dealership administrator to create your unique <strong>Sales Executive or TR Operator ID</strong> at the earliest to ensure uninterrupted access to your workspace.</p><span class=\"ndc-policy-deadline\">Effective from 8 December 2026</span></div></aside>");
     stats.insertAdjacentHTML("afterend", "<section id=\"apkEmployeeStats\" hidden><h2>My activity</h2><div class=\"apk-employee-stats\"><div class=\"apk-stat\"><small>Customers created</small><strong id=\"apkMyCustomers\">—</strong></div><div class=\"apk-stat\"><small>Customers today</small><strong id=\"apkMyToday\">—</strong></div><div class=\"apk-stat\"><small>Saved documents attributed</small><strong id=\"apkMyDocuments\">—</strong></div><div class=\"apk-stat\"><small>Completed cases</small><strong id=\"apkMyCompleted\">—</strong></div></div><div id=\"apkActivityError\" class=\"apk-activity-error\" role=\"alert\" hidden></div></section>");
-    // Shared activity icons for desktop Cloud Workspace and Android APK.
+    // Shared activity icons for desktop DealerSphere and Android APK.
     const activityIconPaths=['<circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M19 8v6m-3-3h6"/>','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5h6"/>','<path d="M14 3H5v18h14V8zM14 3v5h5M8 13h8m-8 4h8"/>','<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'];
     const activityNotice=document.createElement("p");activityNotice.className="sale-activity-notice";activityNotice.textContent="Dealership management can review minutes with workspace interaction. No input content is recorded."; $("apkEmployeeStats").append(activityNotice);
     $("apkEmployeeStats").querySelectorAll(".apk-stat").forEach((card,i)=>{const icon=document.createElement("span");icon.className="desktop-activity-icon";icon.setAttribute("aria-hidden","true");icon.innerHTML='<svg viewBox="0 0 24 24">'+activityIconPaths[i]+'</svg>';card.append(icon);});
@@ -886,7 +886,7 @@
   const brandHome = document.querySelector("header.topbar .brand");
   if (brandHome) {
     brandHome.setAttribute("role","button"); brandHome.tabIndex = 0;
-    brandHome.setAttribute("aria-label","VAHAN Cloud Home");
+    brandHome.setAttribute("aria-label","DealerSphere Home");
     const goHome = () => { if (!$("appView").hidden) { showWorkspace(); window.scrollTo(0,0); } };
     brandHome.addEventListener("click",goHome);
     brandHome.addEventListener("keydown",event=>{if(["Enter"," "].includes(event.key)){event.preventDefault();goHome();}});
@@ -992,7 +992,7 @@
     updateToastVersion=version;dismissUpdateToast();
     const toast=document.createElement("div");toast.id="ndcUpdateToast";toast.setAttribute("role","status");
     toast.style.cssText="position:fixed;top:calc(env(safe-area-inset-top, 0px) + 12px);left:12px;right:12px;max-width:480px;margin:auto;z-index:10000;background:#191811;color:#f5e6b3;border:1px solid #d4af37;border-radius:12px;padding:12px;box-shadow:0 6px 24px #0009;display:flex;align-items:center;gap:12px";
-    const copy=document.createElement("div");copy.style.flex="1";const title=document.createElement("strong");title.textContent="Update available";const detail=document.createElement("div");detail.textContent="NDC Cloud v"+version;copy.append(title,detail);
+    const copy=document.createElement("div");copy.style.flex="1";const title=document.createElement("strong");title.textContent="Update available";const detail=document.createElement("div");detail.textContent="DealerSphere v"+version;copy.append(title,detail);
     const button=document.createElement("button");button.type="button";button.className="primary";button.textContent="Update";button.onclick=()=>{dismissUpdateToast();download();};
     toast.append(copy,button);document.body.append(toast);updateToastTimer=setTimeout(dismissUpdateToast,5000);
   }
@@ -1183,7 +1183,7 @@
     status($("loginStatus"), "Signing in…");
     const username = $("username").value.trim();
     try {
-      await withLoadingBarrier("Signing in", "Please wait while we sign in to your VAHAN Cloud workspace.", async () => {
+      await withLoadingBarrier("Signing in", "Please wait while we sign in to your DealerSphere.", async () => {
         const data = await request("/api/cloud/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password: $("password").value, deviceId: sessionDevice, platform: "website" }) });
         token = data.token;
         if (!hasCloudSubscription(data.user)) {
@@ -1211,7 +1211,7 @@
     return new Promise(resolve=>{
       const dialog=document.createElement("dialog");dialog.className="dialog logout-dialog ndc-workspace-message";dialog.setAttribute("aria-label",title);
       const content=document.createElement("div");content.className="logout-content";
-      const eyebrow=document.createElement("p");eyebrow.className="eyebrow";eyebrow.textContent="NDC CLOUD";
+      const eyebrow=document.createElement("p");eyebrow.className="eyebrow";eyebrow.textContent="DealerSphere";
       const heading=document.createElement("h2");heading.textContent=title;
       const copy=document.createElement("p");copy.textContent=String(message);
       const actions=document.createElement("div");actions.className="logout-actions";
@@ -1312,7 +1312,7 @@
     try{
       const saved=await request("/api/upload-portal/financiers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name})});
       await loadFinancierOptions(saved.name,saved.name);
-      financierStatus.textContent="Finance company added to the Cloud Workspace.";
+      financierStatus.textContent="Finance company added to the DealerSphere.";
     }catch(error){financierStatus.textContent=error.message||"Unable to add finance company.";}
     finally{addFinancierButton.disabled=false;}
   };

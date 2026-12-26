@@ -133,7 +133,7 @@
         '<div class="ndc-drive-actions"><button type="button" class="ndc-drive-button ndc-drive-button-primary" data-drive-connect ' + (!status.configured ? "disabled" : "") + '>' + icon(hasSavedConnection ? "reconnect" : "connect") + '<span>' + (hasSavedConnection ? "Reconnect" : "Connect Google Drive") + '</span></button>' +
         (hasSavedConnection ? '<button type="button" class="ndc-drive-button ndc-drive-button-danger" data-drive-disconnect>' + icon("disconnect") + '<span>Disconnect</span></button>' : "") + '</div>' +
         '<p class="ndc-drive-action-status" data-drive-action-status role="status" aria-live="polite"></p></section>' +
-        (connected ? '<aside class="ndc-drive-active-notice"><span class="ndc-drive-notice-icon" aria-hidden="true">' + icon("check") + '</span><div><strong>Google Drive Storage Active</strong><p>Your customer records and documents are managed through your dealership\'s connected Google Drive account. NDC Cloud storage metrics, cloud subscriptions and related payment options are unavailable while Google Drive integration is active.</p></div></aside>' : "");
+        (connected ? '<aside class="ndc-drive-active-notice"><span class="ndc-drive-notice-icon" aria-hidden="true">' + icon("check") + '</span><div><strong>Google Drive Storage Active</strong><p>Your customer records and documents are managed through your dealership\'s connected Google Drive account. DealerSphere storage metrics, cloud subscriptions and related payment options are unavailable while Google Drive integration is active.</p></div></aside>' : "");
       if (driveReturn) {
         const returnUrl = new URL(window.location.href);
         returnUrl.searchParams.delete("googleDrive");

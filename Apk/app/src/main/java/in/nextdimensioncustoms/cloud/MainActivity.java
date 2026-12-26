@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
   if(locked)return;
   android.app.KeyguardManager km=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);
   if(!km.isDeviceSecure()){Toast.makeText(this,"Set up a device screen lock first",Toast.LENGTH_LONG).show();return;}
-  Intent auth=km.createConfirmDeviceCredentialIntent("Unlock NDC Cloud","Confirm your device credentials");
+  Intent auth=km.createConfirmDeviceCredentialIntent("Unlock DealerSphere","Confirm your device credentials");
   if(auth!=null){locked=true;web.setVisibility(View.INVISIBLE);startActivityForResult(auth,104);}
  }
  private void checkUpdates(){
