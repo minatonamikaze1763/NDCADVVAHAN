@@ -1942,6 +1942,7 @@
     mountRenewalOffer();
     // Storage add-on purchase UI retired, history preserved.
     renewalTotal();
+    renderRenewalSummary({ planAmount: 0, dealerSphereAmount: 20000, list: 20000, taxable: 20000, discount: 0, gst: 3600, gstRate: 18, gstEnabled: true, total: 23600 }, "ndcDealerSphereTotal");
     cloudPurchaseTotal();
     $("ndcQuickRenew")?.addEventListener("click", () => {
       const planId = currentPlanId(dashboardData.account);
@@ -2231,13 +2232,13 @@
     const cgst = Number(summary.cgst ?? (Number(summary.gst) / 2)) || 0;
     const sgst = Number(summary.sgst ?? (Number(summary.gst) - cgst)) || 0;
     const rows = [
-      ["Plan amount", Number(summary.planAmount ?? summary.list) || 0],
+      ...(targetId === "ndcDealerSphereTotal" ? [] : [["Plan amount", Number(summary.planAmount ?? summary.list) || 0]]),
       ...(Number(summary.dealerSphereAmount) > 0 ? [["DealerSphere annual subscription + AMC", Number(summary.dealerSphereAmount)]] : []),
       ...(Number(summary.cloudAmount) > 0 ? [["Legacy storage amount", Number(summary.cloudAmount)]] : []),
       ...(Number(summary.extraDeviceAmount) > 0 ? [["Extra device renewal", Number(summary.extraDeviceAmount)]] : []),
       ...(Number(summary.extraDevicePurchaseAmount) > 0 ? [["Extra devices", Number(summary.extraDevicePurchaseAmount)]] : []),
       ["Total", Number(summary.list) || 0],
-      ["Discount / offer applied", Number(summary.discount) || 0],
+      ...(targetId === "ndcDealerSphereTotal" ? [] : [["Discount / offer applied", Number(summary.discount) || 0]]),
       ["Taxable amount", Number(summary.taxable) || 0],
       ...(Number.isFinite(Number(summary.recordsAdded)) ? [["Records added", Number(summary.recordsAdded).toLocaleString("en-IN"), true]] : []),
       [summary.gstEnabled ? "CGST (" + halfRate + "%)" : "CGST (" + halfRate + "%) · not charged", cgst],
