@@ -167,9 +167,11 @@
       printTable(charges,["Charge","Amount","Charge","Amount"],priceRows,"docket-price-table",[1,3]);
       const total=add(charges,"div",null,"docket-total");add(total,"span","Final sale price");add(total,"strong",money(p.net));
       add(charges,"p","Amount in words: "+amountInWords(p.net),"docket-amount-words");
+      const linkedAdvanceReceived=!record.customerId?(record.advanceReceipts||[]).reduce((sum,x)=>sum+Math.max(0,(x.amount||0)-(x.refundedAmount||0)),0):0;
+      const actualCustomerReceived=(record.customerId?(record.paid||0)-(record.payments||[]).filter(x=>x.mode==="Finance DD").reduce((n,x)=>n+x.amount,0):linkedAdvanceReceived);
       if(p.mode==="Finance"){
         const finance=section("Finance settlement");
-        fields(finance,[["Financier",p.financier],["Finance DD / loan",money(p.dd)],["Down payment",money(p.downPayment)],["Finance charges (information only)",p.financeCharges?money(p.financeCharges):null],["Declared advance",p.advance?money(p.advance):null],["Balance down payment after advance",money(p.balanceDownPayment)]]);
+        fields(finance,[["Financier",p.financier],["Finance DD / loan",money(p.dd)],["Down payment",money(p.downPayment)],["Finance charges (information only)",p.financeCharges?money(p.financeCharges):null],["Actual customer payments received",money(actualCustomerReceived)],["Remaining down payment",money(Math.max(0,p.net-(p.dd||0)-actualCustomerReceived))]]);
       }
       if(!record.customerId&&record.advanceReceipts?.length){
         const advanceSection=section("Linked advance booking receipts");
@@ -188,18 +190,11 @@
           ["Total advance received",money(totalAdvanceReceived)],
           ["Remaining customer payable (after received advance)",money(Math.max(0,customerPayable-totalAdvanceReceived))]
         ]);
-        add(advanceSection,"p","Declared advance is not a payment. Recorded receipts are counted separately; final allocation occurs when creating the sale docket.","docket-note");
+        add(advanceSection,"p","Booking receipts are recorded payments. Allocation occurs when creating the sale docket.","docket-note");
       }
-      const linkedAdvanceReceived=!record.customerId?(record.advanceReceipts||[]).reduce((sum,x)=>sum+Math.max(0,(x.amount||0)-(x.refundedAmount||0)),0):0;
-      const settlement=section("Payment status"),received=(record.paid||0)+linkedAdvanceReceived,financeReceived=(record.payments||[]).filter(x=>x.mode==="Finance DD").reduce((n,x)=>n+x.amount,0),customerDue=Math.max(0,p.net-(p.mode==="Finance"?p.dd||0:0)-(received-financeReceived)),financeDue=Math.max(0,(p.mode==="Finance"?p.dd||0:0)-financeReceived),outstanding=customerDue,settlementFields=[];
-      if(p.mode!=="Finance"&&p.advance>0)settlementFields.push(["Declared advance (subject to receipt)",money(p.advance)]);
-      // Declared advances are planning amounts until Accounts records a receipt.
-      // Once receipts exist, use the actual ledger only so the advance is never deducted twice.
-      if(record.customerId&&(preview||record.status==="pending")&&received===0&&p.advance>0){
-        settlementFields.push(["Expected outstanding after declared advance",money(Math.max(0,outstanding-p.advance))]);
-      }
+      const settlement=section("Payment status"),received=record.customerId?(record.paid||0):linkedAdvanceReceived,financeReceived=(record.payments||[]).filter(x=>x.mode==="Finance DD").reduce((n,x)=>n+x.amount,0),customerDue=Math.max(0,p.net-(p.mode==="Finance"?p.dd||0:0)-(received-financeReceived)),financeDue=Math.max(0,(p.mode==="Finance"?p.dd||0:0)-financeReceived),outstanding=customerDue,settlementFields=[];
       if(p.mode==="Finance")settlementFields.push(["Financier disbursement pending",money(financeDue)]);
-      settlementFields.push(["Actually received",money(received)],[record.customerId&&p.advance>0?"Accounts outstanding (receipts only)":"Outstanding",money(outstanding)]);
+      settlementFields.push(["Actually received",money(received)],[record.customerId?"Accounts outstanding (receipts only)":"Outstanding",money(outstanding)]);
       fields(settlement,settlementFields);
       if(record.payments?.length)printTable(section("Recorded receipts"),["Mode","Payment reference / remarks","Amount"],record.payments.map(entry=>[entry.mode||"Payment",String(entry.reference||"").trim()||"—",money(entry.amount)]),"docket-receipt-table",[2]);
       if(d.bankDetails)add(section("Dealer bank details"),"p",d.bankDetails,"docket-note");
@@ -246,9 +241,9 @@
     const load=async()=>{const data=await api("/prices");prices=data.prices;dealer=data.dealer;};
     function listPicker(host,{master=null,initialMode="Cash",financier="",quotation=null,lockModel=false,initialSelected=null,onChange=()=>{}}={}){
       const model=select([["","Choose model / variant"],...prices.map(m=>[m._id,m.model+(m.variant?" / "+m.variant:"")])]);
-      const checks=el("div",null,"sale-checks"),mode=select([["Cash","Cash"],["Finance","Finance"]]),dd=input("number"),discount=input("number"),charges=input("number"),advance=input("number"),fin=input("text",financier),summary=el("p",null,"sale-summary");
+      const checks=el("div",null,"sale-checks"),mode=select([["Cash","Cash"],["Finance","Finance"]]),dd=input("number"),discount=input("number"),charges=input("number"),fin=input("text",financier),summary=el("p",null,"sale-summary");
       mode.value=initialMode||"Cash";if(master)model.value=master._id;if(lockModel)model.disabled=true;if(quotation){mode.value=quotation.pricing.mode;dd.value=quotation.pricing.dd/100;discount.value=quotation.pricing.discount/100;charges.value=(quotation.pricing.financeCharges||0)/100;fin.value=quotation.pricing.financier;}
-      advance.readOnly=true;advance.value=((quotation?.advanceReceipts||[]).reduce((sum,e)=>sum+Math.max(0,e.amount-(e.refundedAmount||0)),0)/100).toFixed(2);
+      const bookingReceived=(quotation?.advanceReceipts||[]).reduce((sum,e)=>sum+Math.max(0,e.amount-(e.refundedAmount||0)),0);
       const financeFields=[field("Finance DD amount (₹)",dd),field("Financier",fin),field("Finance charges (display only, ₹)",charges)];
       let selected=[];
       const current=()=>prices.find(x=>x._id===model.value);
@@ -260,11 +255,11 @@
         const orp=m.charges.filter(c=>includedCharge(c,payload.selected,mode.value)).reduce((s,c)=>s+c.amount,0);
         return {payload,master:m,orp,...saleAmounts(orp,mode.value,payload)};
       }
-      function update(){const finance=mode.value==="Finance";if(!lockModel){for(const wrapper of financeFields){wrapper.hidden=!finance;wrapper.style.display=finance?"":"none";}if(!finance){dd.value="";charges.value="";fin.value="";}}dd.disabled=lockModel||!finance;charges.disabled=dd.disabled;fin.disabled=lockModel||dd.disabled;try{const r=read();summary.textContent=r.payload.mode==="Finance"?"ORP "+money(r.orp)+" · Final "+money(r.net)+" · Down payment "+money(r.down)+" · After advance "+money(r.down-r.advance):"Cash ORP "+money(r.orp)+" · Final sale price "+money(r.net)+(r.advance?" · Declared advance "+money(r.advance)+" · After declared advance "+money(r.net-r.advance):"");onChange(r);}catch(e){summary.textContent=e.message;}}
+      function update(){const finance=mode.value==="Finance";if(!lockModel){for(const wrapper of financeFields){wrapper.hidden=!finance;wrapper.style.display=finance?"":"none";}if(!finance){dd.value="";charges.value="";fin.value="";}}dd.disabled=lockModel||!finance;charges.disabled=dd.disabled;fin.disabled=lockModel||dd.disabled;try{const r=read();summary.textContent=r.payload.mode==="Finance"?"ORP "+money(r.orp)+" · Final "+money(r.net)+" · Down payment "+money(r.down)+" · Booking received "+money(bookingReceived)+" · Remaining DP "+money(Math.max(0,r.down-bookingReceived)):"Cash ORP "+money(r.orp)+" · Final sale price "+money(r.net)+" · Booking received "+money(bookingReceived)+" · Remaining payable "+money(Math.max(0,r.net-bookingReceived));onChange(r);}catch(e){summary.textContent=e.message;}}
       function render(){checks.replaceChildren();selected=[];for(const c of current()?.charges||[]){const required=mandatoryCharge(c)||financeOnlyCharge(c),control=input("checkbox");control.checked=required||(initialSelected?initialSelected.includes(c.id):!quotation||quotation.pricing.charges.some(x=>x.id===c.id));control.disabled=required;selected.push({id:c.id,control,required});const label=required?el("div",c.label+" — "+money(c.amount)+(financeOnlyCharge(c)?" (finance only)":" (required)"),"sale-check"):field(c.label+" — "+money(c.amount),control);label.className="sale-check";checks.append(label);control.onchange=update;}update();}
       function setSelection(ids,paymentMode){if(paymentMode)mode.value=paymentMode;for(const x of selected)x.control.checked=x.required||ids.includes(x.id);update();}
       for(const n of [mode,dd,discount,charges,fin])n.oninput=update;mode.onchange=update;
-      if(lockModel){checks.hidden=true;mode.disabled=true;fin.disabled=true;}model.onchange=render;host.append(field("Model / variant",model),checks,...(!lockModel?[field("Payment type",mode),financeFields[0],financeFields[1],field("Discount (₹)",discount),financeFields[2],field("Booking advance (₹) — calculated",advance)]:[]),summary);render();return {read,update,setSelection};
+      if(lockModel){checks.hidden=true;mode.disabled=true;fin.disabled=true;}model.onchange=render;host.append(field("Model / variant",model),checks,...(!lockModel?[field("Payment type",mode),financeFields[0],financeFields[1],field("Discount (₹)",discount),financeFields[2]]:[]),summary);render();return {read,update,setSelection};
     }
     const draftHost=el("div",null,"sale-editor");draftHost.hidden=true;$("customerForm").append(draftHost);
     const nominee=$("saleNominee"),relation=$("saleNomineeRelation"),age=$("saleNomineeAge"),registerAt=$("saleRegisterAt");
