@@ -4792,3 +4792,8 @@ footer {
 
 .ndc-portal-overlay #ndcDealerSphereSubmit { width: 100%; margin-top: 12px; }
 .ndc-portal-overlay #ndcDealerSphereSubmit:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Standalone checkout uses the same gold payment treatment outside renewal form. */
+.ndc-dealersphere-billing #ndcDealerSphereSubmit { display: block; width: 100%; min-height: 46px; margin: 12px 0; background: #e1bf62; border: 1px solid #e1bf62; color: #1b170e; font-size: 13px; font-weight: 700; border-radius: 9px; text-align: center; white-space: normal; }
+.ndc-dealersphere-billing #ndcDealerSphereSubmit:hover:not(:disabled) { background: #f5d788; color: #1b170e; }
+.ndc-dealersphere-billing #ndcDealerSphereSubmit:disabled { opacity: .55; cursor: not-allowed; }
