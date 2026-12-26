@@ -2500,7 +2500,7 @@
         if (!e.target.checked) document.querySelectorAll('input[name="renewalCloudAddon"]').forEach(input => input.checked = false);
         if (appliedOffer) offerWidget?.clear("Offer removed because your selection changed.");
         renewalTotal();
-      } else if (e.target?.name === "renewalPlan" || e.target?.name === "renewalMonths" || e.target?.name === "renewalCloudAddon" || e.target?.id === "ndcExtraDeviceRenewalQuantity") {
+      } else if (e.target?.name === "renewalPlan" || e.target?.name === "renewalMonths" || e.target?.name === "renewalCloudAddon" || e.target?.id === "ndcRenewalDealerSphere" || e.target?.id === "ndcExtraDeviceRenewalQuantity") {
         if (appliedOffer) offerWidget?.clear("Offer removed because your selection changed.");
         renewalTotal();
       } else if (e.target?.matches("[data-cloud-quantity]")) renewalTotal();
