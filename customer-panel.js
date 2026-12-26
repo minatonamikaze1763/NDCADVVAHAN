@@ -123,7 +123,7 @@
         '<p class="ndc-drive-description">Customer records and documents are stored in your dealership Google Drive.</p>' +
         '<div class="ndc-drive-details">' +
           row("account", "Connected account", esc(status.accountEmail || "Not connected")) +
-          row("folder", "Storage folder", esc(status.folderName || "NDC Cloud Workspace")) +
+          row("folder", "Storage folder", esc(status.folderName || "DealerSphere")) +
           row("calendar", "Connection date", dateValue(status.connectedAt)) +
           '<div class="ndc-drive-detail-row"><span class="ndc-drive-row-icon">' + icon("sync") + '</span><span>Synchronization</span><strong class="ndc-drive-sync ' + syncClass + '">' + esc(sync) + (status.lastSyncAt ? ' · ' + esc(date(status.lastSyncAt)) : '') + '</strong></div>' +
         '</div>' +
@@ -1096,7 +1096,7 @@
           : session.type === "extension"
             ? "VAHAN extension session"
             : session.type === "cloud_workspace"
-              ? "Cloud Workspace session"
+              ? "DealerSphere session"
               : "Customer portal session";
 
         return `
@@ -1587,7 +1587,7 @@
         <div class="ndc-page-heading"><span class="ndc-eyebrow">CUSTOMER CLOUD</span><h1>Cloud Dashboard</h1><p>Buy a cloud record allowance once. Upload access pauses if your paid subscription expires, but the allowance remains on your account and is available again after renewal. Uploaded documents auto-delete after 30 days; customer records remain as usage history.</p></div>
         <section class="ndc-panel-card" id="ndcCloudSubUserSettings" style="padding:clamp(16px,4vw,28px)">
           <span class="ndc-eyebrow">DEALERSHIP EMPLOYEES</span><h2 style="margin:8px 0">Cloud Sub-User Logins</h2>
-          <p>Create individual IDs for dealership staff. Other professions use Cloud Workspace sessions under the existing Cloud user allowance. TR Operators may use one website, one APK and one extension session (subject to available extension slots). Only your administrator can manage employee passwords.</p>
+          <p>Create individual IDs for dealership staff. Other professions use DealerSphere sessions under the existing Cloud user allowance. TR Operators may use one website, one APK and one extension session (subject to available extension slots). Only your administrator can manage employee passwords.</p>
           <div style="display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px"><strong data-sub-quota style="display:inline-block;padding:8px 14px;border:1px solid #a88b45;border-radius:999px;color:#e1bf62;background:#302719;max-width:100%;box-sizing:border-box">Loading other profession user limit…</strong><strong data-tr-quota style="display:inline-block;padding:8px 14px;border:1px solid #a88b45;border-radius:999px;color:#e1bf62;background:#302719;max-width:100%;box-sizing:border-box">Loading TR Operator limit…</strong></div>
           <details style="margin:12px 0;padding:12px;border:1px solid #49412c;border-radius:12px"><summary>Manage dealership branches / outlets</summary>
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><input data-branch-name maxlength="80" placeholder="Branch / Outlet name" style="flex:1;min-width:150px"><button type="button" data-branch-create class="ndc-text-button">Add branch</button></div>
@@ -1627,7 +1627,7 @@
           <div data-sub-list aria-live="polite"></div>
         </section>
         <section class="ndc-panel-card ndc-dealer-logo-card" id="ndcDealerLogoSettings">
-          <span class="ndc-eyebrow">DEALERSHIP BRANDING</span><h2 style="margin:8px 0">Custom Dealer Logo</h2><p>Personalize your VAHAN Cloud workspace across your devices.</p>
+          <span class="ndc-eyebrow">DEALERSHIP BRANDING</span><h2 style="margin:8px 0">Custom Dealer Logo</h2><p>Personalize your VAHAN DealerSphere across your devices.</p>
           <div style="display:flex;align-items:center;gap:16px;padding:16px;border:1px solid #39352a;border-radius:14px;background:#101010;margin:16px 0">
             <img data-dealer-logo-preview src="/logo.png" alt="Dealership logo preview" style="width:88px;height:88px;flex:none;object-fit:contain;border-radius:12px;background:#202020">
             <div style="min-width:0;overflow-wrap:anywhere"><small style="color:#d4b95f">LOGO PREVIEW</small><strong data-dealer-logo-name style="display:block;margin:6px 0">Default NDC logo</strong><small data-dealer-logo-meta style="color:#aaa">Original branding</small></div>
@@ -1640,7 +1640,7 @@
         <section class="ndc-panel-card ndc-tr-dashboard-card" aria-labelledby="ndcTrDashboardTitle">
           <div class="ndc-tr-dashboard-heading"><span class="ndc-tr-exclusive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.3 5.1 5.6.6-4.2 3.8 1.2 5.5-4.9-2.8-4.9 2.8 1.2-5.5-4.2-3.8 5.6-.6L12 3Z"/></svg>Cloud Exclusive</span><span class="ndc-tr-eyebrow">TR ENTRY AUTOFILLER</span></div>
           <h2 id="ndcTrDashboardTitle">A simpler way to complete TR entry</h2>
-          <p class="ndc-tr-dashboard-copy">Use saved customer details from the NDC Cloud Workspace to reduce repeated typing. Guided field selection, checks, and dependent dropdown handling help your dealership process TR entries with less effort, while live status keeps your team informed.</p>
+          <p class="ndc-tr-dashboard-copy">Use saved customer details from the DealerSphere to reduce repeated typing. Guided field selection, checks, and dependent dropdown handling help your dealership process TR entries with less effort, while live status keeps your team informed.</p>
           <div class="ndc-tr-dashboard-points"><span><b aria-hidden="true">✓</b> Fewer manual entries and typing errors</span><span><b aria-hidden="true">✓</b> Faster processing and improved productivity</span><span><b aria-hidden="true">✓</b> OTP entry and final confirmation stay under your control</span></div>
           <p class="ndc-tr-dashboard-requirement"><strong>Active Cloud subscription required</strong> to use the TR Entry Autofiller.</p>
         </section>
@@ -1655,7 +1655,7 @@
           <article class="ndc-stat"><span>Extension device allowance</span><strong>${Number(account.maxDevices) || 1}</strong></article>
         </div>
         
-        <section class="ndc-panel-card"><h2>Cloud device login policy</h2><p>Standard accounts include one dedicated cloud login. 12-month custom-made offer packs include a higher dedicated Cloud Workspace device login allowance. Additional cloud sessions can use unused extension slots only. Extension logins take priority and may revoke the oldest excess cloud session.</p><div class="ndc-stat-grid"><article class="ndc-stat"><span>Dedicated cloud allowance</span><strong>${workspaceDedicated}</strong></article><article class="ndc-stat"><span>Borrowable extension slots</span><strong>${workspaceBorrowable}</strong></article><article class="ndc-stat"><span>Current cloud capacity</span><strong>${workspaceMax}</strong></article><article class="ndc-stat"><span>Active cloud sessions</span><strong>${workspaceActive}</strong></article><article class="ndc-stat"><span>Available cloud slots</span><strong>${workspaceAvailable}</strong></article></div><p>Capacity reflects the latest dashboard data. <a href="privacy-policy.html#cloud-workspace-authentication">Read the device login policy</a>.</p></section>
+        <section class="ndc-panel-card"><h2>Cloud device login policy</h2><p>Standard accounts include one dedicated cloud login. 12-month custom-made offer packs include a higher dedicated DealerSphere device login allowance. Additional cloud sessions can use unused extension slots only. Extension logins take priority and may revoke the oldest excess cloud session.</p><div class="ndc-stat-grid"><article class="ndc-stat"><span>Dedicated cloud allowance</span><strong>${workspaceDedicated}</strong></article><article class="ndc-stat"><span>Borrowable extension slots</span><strong>${workspaceBorrowable}</strong></article><article class="ndc-stat"><span>Current cloud capacity</span><strong>${workspaceMax}</strong></article><article class="ndc-stat"><span>Active cloud sessions</span><strong>${workspaceActive}</strong></article><article class="ndc-stat"><span>Available cloud slots</span><strong>${workspaceAvailable}</strong></article></div><p>Capacity reflects the latest dashboard data. <a href="https://nextdimensioncustoms.in/dealersphere/policy/#permissions">Read the device login policy</a>.</p></section>
         <section class="ndc-panel-card"><h2>Cloud usage</h2><p>Used: ${recordsUsed.toLocaleString("en-IN")} · Remaining: ${recordsLeft.toLocaleString("en-IN")} · Total purchased allowance: ${recordLimit.toLocaleString("en-IN")}. The record balance does not reset monthly. Documents can be deleted individually. Customer records cannot be deleted and remain as usage and billing evidence.</p></section>
         <section class="ndc-panel-card"><h2>Cloud limit history</h2><p>Each completed cloud purchase adds its customer record allowance to your account. Purchases remain available through paid-plan renewals.</p><div class="ndc-table-wrap"><table class="ndc-table"><thead><tr><th>Cloud plan</th><th>Records added</th><th>Total allowance</th><th>Amount paid</th><th>Purchased</th></tr></thead><tbody>${historyRows}</tbody></table></div></section>
         <section class="ndc-panel-card"><h2>Cloud add-on payments</h2><p>This history contains transactions that included a cloud add-on. The main Payments tab continues to show every paid plan and cloud transaction.</p><div class="ndc-table-wrap"><table class="ndc-table"><thead><tr><th>Date</th><th>Purchase</th><th>Cloud amount</th><th>Status</th><th>Reference</th></tr></thead><tbody>${cloudPaymentRows}</tbody></table></div></section>
@@ -1891,7 +1891,7 @@
     if (!content) return;
 
     if (["profile", "security", "payments"].includes(activeSection)) sectionHTML += emailSettings(account);
-    if (activeSection === 'security') sectionHTML += '<aside class="ndc-security-note" aria-label="Security information"><span class="ndc-security-icon" aria-hidden="true">🔒</span><div><h2>Security information</h2><p><strong>VAHAN Cloud:</strong> Documents you upload are sent over HTTPS and stored encrypted at rest in the configured MongoDB Atlas storage. Signed-in users in your registered dealership account can retrieve them. Cloud records and files are retained for 30 days and then automatically deleted.</p><p><strong>Desktop extension workflow:</strong> When you select local customer folders directly in the extension, matching and preparation happen on your device. Account and subscription checks do not send those local document files to NDC. The extension submits selected files to the official VAHAN portal as part of your workflow.</p><p class="ndc-security-foot">Manage Cloud retention in workspace settings. Account, subscription and login security records are maintained separately. <a href="privacy-policy.html">Read our privacy policy ↗</a></p></div></aside>';
+    if (activeSection === 'security') sectionHTML += '<aside class="ndc-security-note" aria-label="Security information"><span class="ndc-security-icon" aria-hidden="true">🔒</span><div><h2>Security information</h2><p><strong>DealerSphere:</strong> Documents you upload are sent over HTTPS and stored encrypted at rest in the configured MongoDB Atlas storage. Signed-in users in your registered dealership account can retrieve them. Cloud records and files are retained for 30 days and then automatically deleted.</p><p><strong>Desktop extension workflow:</strong> When you select local customer folders directly in the extension, matching and preparation happen on your device. Account and subscription checks do not send those local document files to NDC. The extension submits selected files to the official VAHAN portal as part of your workflow.</p><p class="ndc-security-foot">Manage Cloud retention in workspace settings. Account, subscription and login security records are maintained separately. <a href="privacy-policy.html">Read our privacy policy ↗</a></p></div></aside>';
     content.innerHTML = sectionHTML;
     if (activeSection === "auto-sign-stamp") void mountAutoSignStamp();
     if (activeSection === "cloud-storage") { void mountCloudSubUsers(); void mountDealerLogo(); }
