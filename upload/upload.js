@@ -452,9 +452,43 @@
       ||(["settings","dashboard","masters"].includes(mode)&&!r.manager)
       ||(mode==="accounts"&&!canAccessAccounting(apkProfile))
       ||(mode==="sync"&&!canWingsExport(apkProfile));
+    const nav=$("apkBottomNav");
+    if(apkShell&&nav){
+      for(const [source,mode] of salesTabs){
+        if(!source.dataset.saleNav)continue;
+        let tab=nav.querySelector('[data-apk-sale-nav="'+mode+'"]');
+        if(!tab){
+          tab=document.createElement("button");tab.type="button";tab.dataset.apkSaleNav=mode;
+          tab.innerHTML=source.innerHTML;tab.onclick=()=>void showDealerSales(mode);
+          nav.insertBefore(tab,$("apkAccountTab"));
+        }
+      }
+    }
     for(const tab of $("apkBottomNav")?.querySelectorAll("[data-apk-sale-nav]")||[]){
       const source=salesTabs.find(([button,mode])=>button.dataset.saleNav&&mode===tab.dataset.apkSaleNav)?.[0];
       tab.hidden=!source||source.hidden;
+    }
+    if(apkShell&&nav){
+      let more=$("apkMoreTab");
+      if(!more){
+        more=document.createElement("button");more.id="apkMoreTab";more.type="button";
+        more.innerHTML='<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>More';
+        nav.append(more);
+        more.onclick=()=>{
+          const menu=$("apkMoreMenu");
+          if(menu){menu.remove();return;}
+          const panel=document.createElement("div");panel.id="apkMoreMenu";
+          for(const [source,mode] of salesTabs){
+            if(!source.dataset.saleNav||source.hidden)continue;
+            const item=document.createElement("button");item.type="button";item.innerHTML=source.innerHTML;
+            item.onclick=()=>{panel.remove();void showDealerSales(mode);};panel.append(item);
+          }
+          nav.before(panel);
+        };
+      }
+      $("apkMoreMenu")?.remove();
+      more.hidden=!apkProfile||!salesTabs.some(([source])=>source.dataset.saleNav&&!source.hidden);
+      for(const tab of nav.querySelectorAll("[data-apk-sale-nav]"))tab.hidden=true;
     }
     if($("saleDraftPreview"))$("saleDraftPreview").hidden=!r.sales;
   }
@@ -521,6 +555,10 @@
       body.ndc-apk-shell #apkBottomNav{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#655638 transparent}
       body.ndc-apk-shell #apkBottomNav button{flex:1 0 76px;min-width:76px;white-space:nowrap}
       #apkBottomNav button[hidden]{display:none!important}
+      #apkMoreMenu{position:fixed;bottom:calc(78px + env(safe-area-inset-bottom));left:12px;right:12px;z-index:91;background:#171614;border:1px solid #51452b;border-radius:14px;padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:55vh;overflow:auto}
+      #apkMoreMenu button{display:flex;align-items:center;gap:8px;padding:12px;color:#f5df9a;background:#211c12;border:1px solid #51452b;border-radius:8px;text-align:left}
+      #apkMoreMenu svg{width:20px;height:20px;flex:none}
+      body.ndc-apk-shell #apkBottomNav button{flex:1 1 0;min-width:0;font-size:11px}
       #apkBottomNav button[aria-current="page"]{color:#f2d477}
       #apkBottomNav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8}
       #apkBrand{display:flex;align-items:center;gap:12px;padding:16px 4px;color:#f5df9a;background:linear-gradient(155deg,#10100f 65%,#3b2c12)}
