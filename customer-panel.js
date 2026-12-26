@@ -2277,7 +2277,7 @@
       dashboardData?.account?.approved !== true || dashboardData?.account?.disabled || dashboardData?.account?.banned ||
       Date.now() + serverClockOffset >= panelExpiry;
     ["ndcRenewalSubmit", "ndcRenewalPlan", "ndcRenewalMonths", "ndcExtraDevicePurchaseSubmit", "ndcDealerSphereSubmit"].forEach(id => {
-      if ($(id)) $(id).disabled = busy;
+      if ($(id)) $(id).disabled = busy || (id === "ndcDealerSphereSubmit" && dashboardData?.dealerSphere?.canPurchase === false);
     });
   }
 
