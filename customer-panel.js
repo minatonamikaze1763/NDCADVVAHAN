@@ -1596,7 +1596,7 @@
         ${dealerSphereOwned ? "" : `<section class="ndc-panel-card"><h2>Get DealerSphere</h2><p>₹20,000/year + 18% GST (₹23,600). AMC, routine updates and support included. 50 logins for new DealerSphere subscriptions.</p><button type="button" class="ndc-home-button" data-go-section="subscription">Get DealerSphere</button></section>`}
         <div ${dealerSphereOwned ? "" : "hidden"}>
         <section class="ndc-panel-card" id="ndcCloudSubUserSettings" style="padding:clamp(16px,4vw,28px)">
-          <span class="ndc-eyebrow">DEALERSHIP EMPLOYEES</span><h2 style="margin:8px 0">Cloud Sub-User Logins</h2>
+          <span class="ndc-eyebrow">DEALERSHIP EMPLOYEES</span><h2 style="margin:8px 0">DealerSphere Employee IDs</h2>
           <p>Create individual IDs for dealership staff. Other professions use DealerSphere sessions under the existing Cloud user allowance. TR Operators may use one website, one APK and one extension session (subject to available extension slots). Only your administrator can manage employee passwords.</p>
           <div style="display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px"><strong data-sub-quota style="display:inline-block;padding:8px 14px;border:1px solid #a88b45;border-radius:999px;color:#e1bf62;background:#302719;max-width:100%;box-sizing:border-box">Loading other profession user limit…</strong><strong data-tr-quota style="display:inline-block;padding:8px 14px;border:1px solid #a88b45;border-radius:999px;color:#e1bf62;background:#302719;max-width:100%;box-sizing:border-box">Loading TR Operator limit…</strong></div>
           <details style="margin:12px 0;padding:12px;border:1px solid #49412c;border-radius:12px"><summary>Manage dealership branches / outlets</summary>
