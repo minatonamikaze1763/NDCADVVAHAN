@@ -909,7 +909,9 @@
   }
   function showLogin() {  ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy"); if ($("desktopHomeTab")) $("desktopHomeTab").hidden = true; desktopNav(""); wingsSync?.dispose();wingsSync=null;dealerSales?.dispose();dealerSales=null;accountantLandingRequested=false;businessAccounts?.reset();businessAccounts?.root.remove();businessAccounts=null;inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopReportsTab")) $("desktopReportsTab").hidden=true; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
   function showApp() { if ($("desktopHomeTab")) $("desktopHomeTab").hidden = false; desktopNav(apkTab); if ($("desktopReportsTab")) $("desktopReportsTab").hidden=false; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = false; apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate();
-    if(accountantOnly(apkProfile)){
+    if(window.NdcDealerSales?.roles(apkProfile)?.manager){
+      queueMicrotask(()=>{if(token&&window.NdcDealerSales?.roles(apkProfile)?.manager&&!$("appView").hidden)void showDealerSales("dashboard");});
+    }else if(accountantOnly(apkProfile)){
       if(!accountantLandingRequested){
         accountantLandingRequested=true;
         queueMicrotask(()=>{if(token&&accountantOnly(apkProfile)&&!$("appView").hidden)void showDealerSales("accounts");});
@@ -936,6 +938,7 @@
     status($("settingsStatus"), "");
   }
   function showWorkspace() {
+    if(window.NdcDealerSales?.roles(apkProfile)?.manager){void showDealerSales("dashboard");return;}
     if(accountantOnly(apkProfile)){void showDealerSales("accounts");return;}
     ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
     desktopNav("home");
