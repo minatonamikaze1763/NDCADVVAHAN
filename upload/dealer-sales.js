@@ -114,6 +114,11 @@
       .docket-receipt-table th:first-child { width: 17%; }
       .docket-receipt-table th:nth-child(2) { width: 61%; }
       .docket-receipt-table th:last-child { width: 22%; }
+      .docket-booking-table th:nth-child(1) { width: 25%; }
+      .docket-booking-table th:nth-child(2) { width: 21%; }
+      .docket-booking-table th:nth-child(3) { width: 32%; }
+      .docket-booking-table th:nth-child(4) { width: 22%; }
+      .docket-booking-table th, .docket-booking-table td { word-break: normal; overflow-wrap: break-word; }
       .docket-total { margin-top: calc(5px + 3px * var(--docket-density)); padding: calc(5px + 4px * var(--docket-density)) 10px; background: #f5f1e6; border: 1px solid #c1ab74; border-left: 3px solid #b58e36; display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: calc(13px + 2px * var(--docket-density)); font-weight: 800; }
       .docket-amount-words { margin: 4px 0 0; padding: 3px 10px; font-weight: 600; font-size: calc(10px + 1px * var(--docket-density)); overflow-wrap: anywhere; break-inside: avoid; }
       .docket-badges { display: flex; gap: 6px; flex-wrap: wrap; margin: calc(3px + 2px * var(--docket-density)) 0; }
@@ -186,7 +191,7 @@
           x.date?new Date(x.date).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"—",
           x.receivingAccountName||"—",
           money(x.netReceived)
-        ]),"docket-receipt-table",[3]);
+        ]),"docket-booking-table",[3]);
         fields(advanceSection,[
           ["Total advance received",money(totalAdvanceReceived)],
           ["Remaining customer payable (after received advance)",money(Math.max(0,customerPayable-totalAdvanceReceived))]
