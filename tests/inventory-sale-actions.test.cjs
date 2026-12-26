@@ -101,3 +101,22 @@ test("individual transfer receipts and latest event actions are both exposed",()
  assert.match(source,/printTransferReceipt\(events\[0\],id=>data\.branchNames/);
  assert.match(source,/print\.onclick=\(\)=>void printTransferReceipt\(e\);cell\.append\(print\)/);
 });
+
+test("transfer receipt prints all vehicle details and preserves receipt metadata and signatures",async()=>{
+  const elements=[];
+  const createElement=tag=>({tag,children:[],textContent:"",append(...children){this.children.push(...children);},replaceChildren(){this.children=[];}});
+  const doc={body:createElement("body"),head:createElement("head"),createElement:tag=>{const el=createElement(tag);elements.push(el);return el;}};
+  doc.body.classList={contains:()=>false};
+  const popup={document:doc,focus(){},closed:false};
+  const context={document:doc,window:{open:()=>popup},branchLabel:id=>id,request:async()=>({dealer:{name:"Test dealership"}}),dateTime:()=> "26 Dec 2026, 12:00",console};
+  vm.createContext(context);
+  vm.runInContext(slice("    async function printTransferReceipt(","    async function loadTransfers("),context);
+  const e={receiptNumber:"TRF0000001",chassisNumber:"ABC12345678901234",actor:"operator",fromBranchId:"HO",toBranchId:"Branch",reason:"Stock movement",vehicleDetails:{engineNumber:"ENGINE-1",vehicleModel:"Jupiter",variant:"ZX",vehicleColor:"Blue",fuelType:"electric",manufacturingMonthYear:"12/2026"},vehicleDetailsSource:"snapshot"};
+  await context.printTransferReceipt(e);
+  for(const text of ["TRF0000001","26 Dec 2026, 12:00","ABC12345678901234","ENGINE-1","Jupiter","ZX","Blue","Electric (EV)","12/2026","operator","HO","Branch","Stock movement","Dispatch signature","Receiving signature"])assert.ok(elements.some(el=>el.textContent===text),text);
+  elements.length=0;
+  await context.printTransferReceipt({...e,vehicleDetails:null,vehicleDetailsSource:"unavailable"});
+  assert.ok(elements.some(el=>el.textContent==="Vehicle details unavailable for this receipt."));
+  assert.ok(elements.some(el=>el.textContent==="ABC12345678901234"));
+  assert.ok(elements.some(el=>el.textContent==="—"));
+});

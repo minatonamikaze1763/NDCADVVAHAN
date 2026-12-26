@@ -816,7 +816,12 @@
               add(content,"h2","VEHICLE TRANSFER RECEIPT","docket-title");
               add(content,"div","Interbranch stock movement","docket-meta");
               const fields=(title,pairs)=>{const section=add(content,"section",null,"docket-section");add(section,"h3",title);const grid=add(section,"div",null,"docket-fields transfer-fields");for(const [key,value,wide] of pairs){const field=add(grid,"div",null,"docket-field"+(wide?" docket-field-wide":""));add(field,"span",key,"docket-label");add(field,"div",value||"—","docket-value");}};
-              fields("Vehicle & transfer details",[["Chassis number",e.chassisNumber],["Transferred by",e.actor],["Dispatch branch",branchFormatter(e.fromBranchId)],["Receiving branch",branchFormatter(e.toBranchId)],["Transfer reason",e.reason,true]]);
+              const vehicle=e.vehicleDetails||{};
+              const fuel=({petrol:"Petrol",ethanol:"Ethanol",electric:"Electric (EV)"})[vehicle.fuelType]||vehicle.fuelType;
+              fields("Vehicle details",[["Model",vehicle.vehicleModel],["Variant",vehicle.variant],["Colour",vehicle.vehicleColor],["Fuel type",fuel],["Chassis number",e.chassisNumber],["Engine number",vehicle.engineNumber],["Manufacturing month / year",vehicle.manufacturingMonthYear,true]]);
+              if(e.vehicleDetailsSource==="inventory")add(content,"p","Historical receipt: vehicle details retrieved from the available inventory record.","docket-note");
+              if(!e.vehicleDetails)add(content,"p","Vehicle details unavailable for this receipt.","docket-note");
+              fields("Transfer details",[["Dispatch branch",branchFormatter(e.fromBranchId)],["Receiving branch",branchFormatter(e.toBranchId)],["Transferred by",e.actor,true],["Transfer reason",e.reason,true]]);
               const signatures=add(content,"div",null,"docket-signatures docket-receipt-signature");
               add(signatures,"div","Dispatch signature");add(signatures,"div","Receiving signature");
               win.focus();
