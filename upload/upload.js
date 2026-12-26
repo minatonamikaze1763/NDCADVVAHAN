@@ -1522,23 +1522,28 @@
     if (editingCustomerId || stockLookupPending || !/^(?:[A-Z0-9]{5}|[A-Z0-9]{17})$/.test(last5)) return;
     stockLookupPending = true;
     try {
-      stockLookupFeedback.textContent = "Searching available stock…";
-      const data = selectedVehicle ? {matches:[selectedVehicle]} : await request("/api/upload-portal/inventory/lookup?"+(last5.length===17?"chassisNumber=":"last5=")+encodeURIComponent(last5),{cache:"no-store"});
+      stockLookupFeedback.textContent = "Searching vehicle inventory…";
+      const data = selectedVehicle ? {matches:[selectedVehicle]} : await request("/api/upload-portal/inventory/lookup?includeSold=1&"+(last5.length===17?"chassisNumber=":"last5=")+encodeURIComponent(last5),{cache:"no-store"});
       if(stockChassis.value.trim().toUpperCase()!==last5 || !$("customerDialog").open)return;
       if(data.truncated)throw Error("Too many matches. Enter the full chassis number.");
-      if(!data.matches?.length)throw Error("No available vehicle matches "+last5+".");
+      if(!data.matches?.length)throw Error("No vehicle found matching "+last5+".");
       let vehicle=data.matches[0];
       if(data.matches.length>1){
         stockLookupFeedback.textContent="Select matching vehicle:";
         stockLookupChoices.replaceChildren();
         for(const match of data.matches){
-          const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=match.chassisNumber+" · "+match.engineNumber;
+          const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=match.chassisNumber+" · "+(match.status==="sold"?"Already sold":match.engineNumber||"Available");
           button.onclick=()=>{stockLookupChoices.replaceChildren();void lookupStockSuffix(match);};stockLookupChoices.append(button);
         }
         if(!selectedVehicle)return;
         vehicle=selectedVehicle;
       }
       if (!vehicle || stockChassis.value.trim().toUpperCase() !== last5 || !$("customerDialog").open) return;
+      if(vehicle.status==="sold"){
+        stockLookupChoices.replaceChildren();
+        const soldDate=vehicle.soldAt&&Number.isFinite(Date.parse(vehicle.soldAt))?new Date(vehicle.soldAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"date unavailable";
+        throw Error("Vehicle already sold to "+(vehicle.customer?.name||"customer name unavailable")+" on "+soldDate+". Cannot create another sale for this vehicle.");
+      }
       const stockBranch=String(vehicle.stockBranchId||vehicle.branchId||"");
       const option=[...branchSelect.options].find(o=>o.value===stockBranch);
       const assigned=String(apkProfile?.branch||apkProfile?.profile?.branch||"").trim().toLowerCase();
