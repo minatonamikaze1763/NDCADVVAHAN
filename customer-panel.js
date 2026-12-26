@@ -1544,6 +1544,13 @@
             </form>
           </div>
         </section>
+        <section class="ndc-panel-card ndc-dealersphere-billing"><h2>DealerSphere annual subscription</h2>
+          <p>Optional DealerSphere subscription: <strong>₹20,000 per year + 18% GST</strong> (₹23,600 total). AMC, routine software updates and technical support included. VAHAN subscription expiry remains independent.</p>
+          <p>${dashboardData?.dealerSphere?.active ? "Active until " + esc(date(dashboardData.dealerSphere.expiresAt)) : "No active annual DealerSphere subscription on this account."}</p>
+          <div id="ndcDealerSphereTotal" class="ndc-checkout-payment-summary" aria-live="polite"></div>
+          <button type="button" class="ndc-home-button" id="ndcDealerSphereSubmit">${dashboardData?.dealerSphere?.active ? "Extend DealerSphere by 12 months" : "Buy DealerSphere — ₹23,600"}</button>
+          <p id="ndcDealerSphereStatus" role="status" aria-live="polite"></p>
+        </section>
       `;
     }
 
@@ -2238,7 +2245,7 @@
       ["Total payable", Number(summary.total) || 0]
     ];
     root.innerHTML = '<div class="ndc-checkout-summary-heading">PAYMENT SUMMARY</div><div class="ndc-checkout-summary-columns"><span>DESCRIPTION</span><span>AMOUNT</span></div>' + rows.map(([label, value, plain]) => '<div class="ndc-checkout-tax-row' + (label === "Total payable" ? ' is-total' : '') + '"><span>' + esc(label) + '</span><strong>' + esc(plain ? value : money(value)) + '</strong></div>').join('') + '<small class="ndc-checkout-summary-note">' + (summary.gstEnabled ? 'GST is calculated after any plan or offer discount.' : 'GST is currently not charged. The amount shown is the amount you will pay.') + '</small>';
-    const button = $(targetId === "ndcCloudPurchaseTotal" ? "ndcCloudPurchaseSubmit" : targetId === "ndcExtraDevicePurchaseSummary" ? "ndcExtraDevicePurchaseSubmit" : "ndcRenewalSubmit");
+    const button = $(targetId === "ndcDealerSphereTotal" ? "ndcDealerSphereSubmit" : targetId === "ndcCloudPurchaseTotal" ? "ndcCloudPurchaseSubmit" : targetId === "ndcExtraDevicePurchaseSummary" ? "ndcExtraDevicePurchaseSubmit" : "ndcRenewalSubmit");
     if (button && !paymentBusy) button.textContent = "Pay securely · " + money(summary.total);
   }
 
@@ -2268,7 +2275,7 @@
       !dashboardData?.account?.expiresAt || dashboardData?.account?.renewal?.canRenew === false ||
       dashboardData?.account?.approved !== true || dashboardData?.account?.disabled || dashboardData?.account?.banned ||
       Date.now() + serverClockOffset >= panelExpiry;
-    ["ndcRenewalSubmit", "ndcRenewalPlan", "ndcRenewalMonths", "ndcExtraDevicePurchaseSubmit"].forEach(id => {
+    ["ndcRenewalSubmit", "ndcRenewalPlan", "ndcRenewalMonths", "ndcExtraDevicePurchaseSubmit", "ndcDealerSphereSubmit"].forEach(id => {
       if ($(id)) $(id).disabled = busy;
     });
   }
@@ -2384,7 +2391,7 @@
       const orderDealerSphereAmount = order.dealerSphere ? Number(order.dealerSphere.pricePaise || 0) / 100 : 0;
       const orderPlanAmount = planId ? (Number(RENEWAL_PRICES[planId]) || 0) * Number(months || 1) : 0;
       const orderExtraDeviceAmount = Number(order.extraDevices?.taxableAmount) || 0;
-      renderRenewalSummary({ planAmount: standaloneCloud ? 0 : orderPlanAmount, cloudAmount: orderCloudAmount, dealerSphereAmount: orderDealerSphereAmount, extraDeviceAmount: orderExtraDeviceAmount, list: Number(quoteGst.listPrice || order.baseAmount || order.amount) / 100, discount: Number(quoteGst.discountAmount || 0) / 100, taxable: Number(quoteGst.taxableAmount || order.baseAmount || order.amount) / 100, gst: Number(quoteGst.amount || 0) / 100, gstRate: Number(quoteGst.rate || dashboardData?.gstCheckout?.gstRate || 18), gstEnabled: quoteGst.enabled === true, total: Number(order.amount) / 100, ...(standaloneCloud ? { recordsAdded: cloudAddonQuantity ?? cloudAddonPlan?.recordLimit ?? 0 } : {}) }, standaloneCloud ? "ndcCloudPurchaseTotal" : "ndcRenewalTotal");
+      renderRenewalSummary({ planAmount: standaloneCloud ? 0 : orderPlanAmount, cloudAmount: orderCloudAmount, dealerSphereAmount: orderDealerSphereAmount, extraDeviceAmount: orderExtraDeviceAmount, list: Number(quoteGst.listPrice || order.baseAmount || order.amount) / 100, discount: Number(quoteGst.discountAmount || 0) / 100, taxable: Number(quoteGst.taxableAmount || order.baseAmount || order.amount) / 100, gst: Number(quoteGst.amount || 0) / 100, gstRate: Number(quoteGst.rate || dashboardData?.gstCheckout?.gstRate || 18), gstEnabled: quoteGst.enabled === true, total: Number(order.amount) / 100, ...(standaloneCloud ? { recordsAdded: cloudAddonQuantity ?? cloudAddonPlan?.recordLimit ?? 0 } : {}) }, statusId === "ndcDealerSphereStatus" ? "ndcDealerSphereTotal" : standaloneCloud ? "ndcCloudPurchaseTotal" : "ndcRenewalTotal");
       let verificationStarted = false;
       const checkout = new Razorpay({
         key: order.keyId, order_id: order.orderId, amount: order.amount,
@@ -2507,6 +2514,7 @@
       else if (e.target?.matches('input[name="cloudPurchasePlan"], [data-cloud-purchase-quantity]')) cloudPurchaseTotal();
     });
     document.addEventListener("click", e => {
+      if (e.target?.closest("#ndcDealerSphereSubmit")) { void startRenewalPayment(null, 1, "ndcDealerSphereStatus", null, false, 0, true); return; }
       if (e.target?.closest("#ndcExtraDevicePurchaseSubmit")) { void purchaseExtraDevices(); return; }
       const unlink = e.target?.closest("[data-unlink-extra-device]");
       if (unlink) { void unlinkExtraDevice(unlink); return; }
