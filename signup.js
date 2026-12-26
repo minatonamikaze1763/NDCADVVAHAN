@@ -26,7 +26,7 @@
         if (!choices) return;
         const selectedId = $('signupCloudAddon')?.value || '';
         const options = $('signupCloudOptions');
-        if (options) options.hidden = $('signupCloudEnabled')?.checked !== true;
+        if (options) options.hidden = true; // Legacy storage choices remain hidden.
         choices.querySelectorAll('.ndc-cloud-choice').forEach(choice => {
             const isSelected = choice.dataset.planId === selectedId;
             choice.setAttribute('aria-pressed', String(isSelected));
@@ -86,11 +86,13 @@
     }
     function update() {
         const p = plans[selected], m = Number($('signupMonths').value) || 1;
-        const cloudEnabled = false; // DealerSphere selection is an enquiry, never a storage checkout.
+        const cloudEnabled = false; // Legacy cloud storage add-ons remain unavailable.
         const cloudSelect = $('signupCloudAddon');
         if (!cloudEnabled && cloudSelect) cloudSelect.value = '';
         const cloudAddonPlanId = null;
         const cloudAddon = null;
+        const dealerSphere = $('signupCloudEnabled')?.checked === true;
+        const dealerSphereAmount = dealerSphere ? 20000 : 0;
         const quantityInput = $('signupCloudAddonQuantity');
         const cloudMaximum = Number(cloudAddon?.recordLimit) || 0;
         const cloudQuantity = cloudAddon?.structure === 'flex'
@@ -99,16 +101,18 @@
         const cloudAmount = !cloudAddon ? 0 : cloudAddon.structure === 'flex'
             ? Number(cloudAddon.perCustomerPrice) * cloudQuantity : Number(cloudAddon.price);
         const paidListAmount = p ? Number(p.monthlyPrice) * m : 0;
-        const listAmount = paidListAmount + cloudAmount;
+        const listAmount = paidListAmount + cloudAmount + dealerSphereAmount;
         const offerAmount = appliedOffer ? Number(appliedOffer.amountPaise) / 100 : paidListAmount;
         const offerIncludesCloud = false;
-        const amount = appliedOffer ? offerAmount : listAmount;
-        const tax = checkoutGst.enabled && p ? Math.round(amount * checkoutGst.gstRate) / 100 : 0;
+        const amount = (appliedOffer ? offerAmount : paidListAmount) + dealerSphereAmount;
+        const gstActive = checkoutGst.enabled || dealerSphere;
+        const gstRate = dealerSphere ? 18 : checkoutGst.gstRate;
+        const tax = gstActive && p ? Math.round(amount * gstRate) / 100 : 0;
         const payable = orderQuote?.amount ?? amount + tax;
         const displayBase = orderQuote?.baseAmount ?? amount;
         const displayList = orderQuote?.listPrice ?? listAmount;
         const cloudListAmount = cloudAddon ? cloudAmount : 0;
-        const planListAmount = Math.max(0, displayList - cloudListAmount);
+        const planListAmount = Math.max(0, displayList - cloudListAmount - dealerSphereAmount);
         const displayDiscount = orderQuote?.discountAmount ?? Math.max(0, displayList - displayBase);
         const displayTax = orderQuote?.taxAmount ?? tax;
         const devices = appliedOffer ? appliedOffer.maxDevices : p?.maxDevices;
@@ -119,15 +123,15 @@
             taxBox.hidden = !p;
             taxBox.replaceChildren();
             if (p) {
-                const totalGstRate = Number(orderQuote?.gstRate || checkoutGst.gstRate) || 18; const splitGstRate = totalGstRate / 2; const cgstAmount = checkoutGst.enabled ? Math.round(displayTax * 50) / 100 : 0; const sgstAmount = checkoutGst.enabled ? Number((displayTax - cgstAmount).toFixed(2)) : 0; const rows = [["Plan amount", planListAmount], ["Total", displayList], ...(displayDiscount > 0 ? [["Discount / offer applied", displayDiscount]] : []), ["Taxable amount", displayBase], ["CGST (" + splitGstRate + "%)", cgstAmount], ["SGST (" + splitGstRate + "%)", sgstAmount], ["Total GST (" + totalGstRate + "%)", checkoutGst.enabled ? displayTax : 0], ["Total payable", payable]];
+                const totalGstRate = Number(orderQuote?.gstRate || gstRate) || 18; const splitGstRate = totalGstRate / 2; const cgstAmount = gstActive ? Math.round(displayTax * 50) / 100 : 0; const sgstAmount = gstActive ? Number((displayTax - cgstAmount).toFixed(2)) : 0; const rows = [["VAHAN plan amount", planListAmount], ["DealerSphere annual subscription + AMC", dealerSphereAmount], ["Total", displayList], ...(displayDiscount > 0 ? [["Discount / offer applied", displayDiscount]] : []), ["Taxable amount", displayBase], ["CGST (" + splitGstRate + "%)", cgstAmount], ["SGST (" + splitGstRate + "%)", sgstAmount], ["Total GST (" + totalGstRate + "%)", gstActive ? displayTax : 0], ["Total payable", payable]];
                 const heading = document.createElement("div"); heading.className = "ndc-checkout-summary-heading"; heading.textContent = "PAYMENT SUMMARY"; taxBox.append(heading);
                 const columns = document.createElement("div"); columns.className = "ndc-checkout-summary-columns"; const descCol = document.createElement("span"); descCol.textContent = "DESCRIPTION"; const amountCol = document.createElement("span"); amountCol.textContent = "AMOUNT"; columns.append(descCol, amountCol); taxBox.append(columns);
-                for (const [label, value] of rows) { const row = document.createElement("div"); row.className = "ndc-checkout-tax-row" + (label === "Total payable" ? " is-total" : ""); const name = document.createElement("span"); name.textContent = !checkoutGst.enabled && /^(CGST|SGST|Total GST)/.test(label) ? label + " · not charged" : label; const price = document.createElement("strong"); price.textContent = money(value); row.append(name, price); taxBox.append(row); }
-                const note = document.createElement("small"); note.className = "ndc-checkout-summary-note"; note.textContent = checkoutGst.enabled ? "GST is calculated after any plan or offer discount." : "GST is currently not charged. The amount shown is the amount you will pay."; taxBox.append(note);
+                for (const [label, value] of rows) { const row = document.createElement("div"); row.className = "ndc-checkout-tax-row" + (label === "Total payable" ? " is-total" : ""); const name = document.createElement("span"); name.textContent = !gstActive && /^(CGST|SGST|Total GST)/.test(label) ? label + " · not charged" : label; const price = document.createElement("strong"); price.textContent = money(value); row.append(name, price); taxBox.append(row); }
+                const note = document.createElement("small"); note.className = "ndc-checkout-summary-note"; note.textContent = gstActive ? "GST is calculated after any plan or offer discount." : "GST is currently not charged. The amount shown is the amount you will pay."; taxBox.append(note);
             }
         }
         const gstFields = $('signupGstFields');
-        if (gstFields) { gstFields.hidden = false; for (const input of gstFields.querySelectorAll('input,textarea')) { input.disabled = state !== 'idle'; input.required = checkoutGst.enabled && input.id !== 'signupTradeName' && input.id !== 'signupBusinessPhone'; } } $('selectedPlanLogins').textContent = p ? `1 User · ${devices} devices · ${m} month(s)` : 'Choose a subscription plan to continue.';
+        if (gstFields) { gstFields.hidden = false; for (const input of gstFields.querySelectorAll('input,textarea')) { input.disabled = state !== 'idle'; input.required = gstActive && input.id !== 'signupTradeName' && input.id !== 'signupBusinessPhone'; } } $('selectedPlanLogins').textContent = p ? `1 User · ${devices} devices · ${m} month(s)` : 'Choose a subscription plan to continue.';
         if (quantityInput) {
             quantityInput.hidden = !cloudEnabled || cloudAddon?.structure !== 'flex';
             quantityInput.required = cloudAddon?.structure === 'flex';
@@ -136,7 +140,7 @@
             if (cloudAddon?.structure === 'flex') { quantityInput.max = String(cloudAddon.recordLimit); quantityInput.value = String(Math.min(Number(quantityInput.value) || 100, Number(cloudAddon.recordLimit))); quantityInput.min = "1"; }
         }
         const cloudPrice = $('signupCloudPrice');
-        if (cloudPrice) cloudPrice.textContent = $('signupCloudEnabled')?.checked ? 'DealerSphere annual subscription enquiry selected. No DealerSphere amount will be charged in this VAHAN checkout; NDC will contact you about annual activation.' : 'DealerSphere is optional and not charged in this VAHAN checkout.';
+        if (cloudPrice) cloudPrice.textContent = dealerSphere ? 'DealerSphere annual subscription: ₹20,000 + 18% GST, 12 months, AMC included. Charged with your VAHAN plan.' : 'Optional DealerSphere annual subscription not selected.';
         $('paymentProceed').disabled = !p || state !== 'idle' || (cloudEnabled && !cloudAddon); $('paymentProceed').textContent = ['complete', 'review'].includes(state) ? 'Payment received' : state !== 'idle' ? 'Processing…' : p ? 'Pay securely · ' + money(payable) : 'Select a Plan to Continue';
         $('ndcSignupForm').querySelectorAll('input,select').forEach(n => n.disabled = state !== 'idle');
         offerWidget?.setBusy(state !== 'idle');
@@ -168,9 +172,9 @@
     window.selectCustomPlan = () => window.open('https://wa.me/919052691719?text=' + encodeURIComponent('Hi, I am interested in a Custom Plan for NDC VAHAN TOOL.'), '_blank', 'noopener');
     async function begin(e) {
         e.preventDefault(); if (state !== 'idle') return; if(offerWidget?.isLoading() || offerWidget?.hasUnapplied()) { status('Apply or remove your offer code before continuing.'); return; } if (!selected) { status('Choose a plan first.'); return; } if (!e.target.reportValidity()) return; if (typeof Razorpay !== 'function') { status('Unable to load Razorpay Checkout.'); return; }
-        const details = { referralCode: $('signupReferral').value.trim().toUpperCase(), cloudAddonPlanId: null, cloudAddonQuantity: null, name: $('signupName').value.trim(), username: $('accountUsername').value.trim().toLowerCase(), email: $('signupEmail').value.trim(), planId: selected, months: Number($('signupMonths').value), ...(appliedOffer ? {offerCode:appliedOffer.code} : {}), gstin: $('signupGstin').value.trim().toUpperCase(), tradeName: $('signupTradeName').value.trim(), businessName: $('signupBusinessName').value.trim(), businessAddress: $('signupBusinessAddress').value.trim(), stateCode: $('signupStateCode').value.trim(), phone: $('signupBusinessPhone').value.trim() }; orderQuote = null; state = 'creating'; update(); status('Creating your payment order…');
+        const details = { referralCode: $('signupReferral').value.trim().toUpperCase(), cloudAddonPlanId: null, cloudAddonQuantity: null, dealerSphere: $('signupCloudEnabled')?.checked === true, name: $('signupName').value.trim(), username: $('accountUsername').value.trim().toLowerCase(), email: $('signupEmail').value.trim(), planId: selected, months: Number($('signupMonths').value), ...(appliedOffer ? {offerCode:appliedOffer.code} : {}), gstin: $('signupGstin').value.trim().toUpperCase(), tradeName: $('signupTradeName').value.trim(), businessName: $('signupBusinessName').value.trim(), businessAddress: $('signupBusinessAddress').value.trim(), stateCode: $('signupStateCode').value.trim(), phone: $('signupBusinessPhone').value.trim() }; orderQuote = null; state = 'creating'; update(); status('Creating your payment order…');
         try {
-            const r = await post('/api/public/payments/orders', details), order = r.data || r; if (!order.keyId || !order.orderId || !Number.isFinite(Number(order.amount))) throw Error('Invalid payment order response.'); const p = plans[order.plan?.id || selected]; if (order.gst?.enabled) { checkoutGst = { enabled: true, gstRate: Number(order.gst.rate) || checkoutGst.gstRate }; orderQuote = { amount: Number(order.amount) / 100, listPrice: Number(order.gst.listPrice) / 100, discountAmount: Number(order.gst.discountAmount) / 100, baseAmount: Number(order.gst.taxableAmount) / 100, taxAmount: Number(order.gst.amount) / 100, gstRate: Number(order.gst.rate) || checkoutGst.gstRate }; } state = 'checkout'; update(); status('Complete payment in the secure checkout.');
+            const r = await post('/api/public/payments/orders', details), order = r.data || r; if (!order.keyId || !order.orderId || !Number.isFinite(Number(order.amount))) throw Error('Invalid payment order response.'); if (details.dealerSphere && (Number(order.dealerSphere?.pricePaise) !== 2000000 || Number(order.dealerSphere?.durationMonths) !== 12 || Number(order.gst?.rate) !== 18 || order.gst?.enabled !== true)) throw Error('DealerSphere is missing from the server payment quote. Please refresh or contact NDC before paying.'); if (!details.dealerSphere && order.dealerSphere) throw Error('Unexpected DealerSphere charge. Please refresh before paying.'); const p = plans[order.plan?.id || selected]; if (order.gst?.enabled) { checkoutGst = { enabled: true, gstRate: Number(order.gst.rate) || checkoutGst.gstRate }; orderQuote = { amount: Number(order.amount) / 100, listPrice: Number(order.gst.listPrice) / 100, discountAmount: Number(order.gst.discountAmount) / 100, baseAmount: Number(order.gst.taxableAmount) / 100, taxAmount: Number(order.gst.amount) / 100, gstRate: Number(order.gst.rate) || checkoutGst.gstRate }; } state = 'checkout'; update(); status('Complete payment in the secure checkout.');
             const checkout = new Razorpay({ key: order.keyId, order_id: order.orderId, amount: order.amount, currency: order.currency || 'INR', name: 'Next Dimension Customs', description: order.description || p.name + ' subscription', prefill: { name: details.name, email: details.email }, theme: { color: '#d7bd55' }, handler: proof => { if (state !== 'checkout') return; saved = { proof, details, purchase: { planName: order.plan?.name || p.name, months: order.months || details.months, offer: order.offer || null, maxDevices: order.plan?.maxDevices || p.maxDevices, amount: Number(order.amount) / 100, currency: order.currency || 'INR' }, state: 'pending', acknowledged: false }; persist(); state = 'pending'; void verify(); }, modal: { ondismiss: () => { if (state !== 'checkout') return; state = 'idle'; orderQuote = null; update(); status('Checkout closed. If money was deducted, check your email before retrying.'); } } });
             checkout.on('payment.failed', error => { if (state === 'checkout') status((error.error?.description || 'Payment failed.') + ' You can retry inside checkout or close it.'); }); checkout.open();
         } catch (error) { state = 'idle'; orderQuote = null; update(); status(error.message); }
