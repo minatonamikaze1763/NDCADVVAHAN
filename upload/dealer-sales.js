@@ -190,7 +190,8 @@
         ]);
         add(advanceSection,"p","Declared advance is not a payment. Recorded receipts are counted separately; final allocation occurs when creating the sale docket.","docket-note");
       }
-      const settlement=section("Payment status"),received=record.paid||0,financeReceived=(record.payments||[]).filter(x=>x.mode==="Finance DD").reduce((n,x)=>n+x.amount,0),customerDue=Math.max(0,p.net-(p.mode==="Finance"?p.dd||0:0)-(received-financeReceived)),financeDue=Math.max(0,(p.mode==="Finance"?p.dd||0:0)-financeReceived),outstanding=customerDue,settlementFields=[];
+      const linkedAdvanceReceived=!record.customerId?(record.advanceReceipts||[]).reduce((sum,x)=>sum+Math.max(0,(x.amount||0)-(x.refundedAmount||0)),0):0;
+      const settlement=section("Payment status"),received=(record.paid||0)+linkedAdvanceReceived,financeReceived=(record.payments||[]).filter(x=>x.mode==="Finance DD").reduce((n,x)=>n+x.amount,0),customerDue=Math.max(0,p.net-(p.mode==="Finance"?p.dd||0:0)-(received-financeReceived)),financeDue=Math.max(0,(p.mode==="Finance"?p.dd||0:0)-financeReceived),outstanding=customerDue,settlementFields=[];
       if(p.mode!=="Finance"&&p.advance>0)settlementFields.push(["Declared advance (subject to receipt)",money(p.advance)]);
       // Declared advances are planning amounts until Accounts records a receipt.
       // Once receipts exist, use the actual ledger only so the advance is never deducted twice.
