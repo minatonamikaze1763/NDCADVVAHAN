@@ -1144,6 +1144,31 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
           const canPrint=profile()?.permissions?.printDocuments!==false;
           const actions=d=>{
             const a=el("div",null,"sale-actions");
+            const approval=d.discountApproval||{},blocked=["pending","rejected"].includes(approval.status);
+            if(d.status==="pending"&&blocked){
+              a.append(el("span",approval.status==="rejected"?"Discount rejected — revise to continue":"Awaiting GM/MD discount approval","sale-status "+(approval.status==="rejected"?"is-bad":"is-pending")));
+            }
+            if(d.status==="pending"&&approval.status==="rejected"&&rs.sales&&(rs.manager||d.createdBy===profile()?.username)){
+              a.append(button("Edit & resubmit discount",()=>{
+                const dialog=el("dialog",null,"sale-payment"),amount=input("number",((approval.requestedDiscount??d.pricing.discount??0)/100).toFixed(2)),message=el("p",null,"status");
+                const note=el("p","Rejected by "+(approval.decidedBy||"GM/MD")+(approval.reason?" · Reason: "+approval.reason:"")+" · Requested: "+money(approval.requestedDiscount??d.pricing.discount)+" · Previous limit: "+money(approval.limit||0));
+                amount.min="0";amount.step="0.01";amount.required=true;
+                const cancel=button("Cancel",()=>dialog.close()),submit=button("Resubmit",async()=>{
+                  const discount=amount.value.trim();
+                  if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(discount)){message.textContent="Enter a valid non-negative discount.";return;}
+                  try{
+                    const result=await api("/discount-approvals/"+encodeURIComponent(d._id)+"/resubmit","POST",{discount});
+                    dialog.close();await loadRows(p);
+                    alert(result.docket.discountApproval?.status==="pending"?"Revised discount sent for GM/MD approval.":"Revised discount is within the current limit. Settlement can continue.");
+                  }catch(error){message.textContent=error.message;}
+                });
+                submit.classList.replace("secondary","primary");
+                const footer=el("div",null,"sale-dialog-actions");footer.append(cancel,submit);
+                dialog.append(el("h3","Revise rejected discount — "+d.customerCode),note,field("Revised discount (₹)",amount),
+                  el("p","The server checks the latest price-master approval limit. Amounts above the limit return to GM/MD for approval."),message,footer);
+                document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();amount.focus();
+              }));
+            }
             if(canPrint){a.append(button(d.status==="sold"?"Print docket":"Preview / print draft",()=>print(d)));for(const receipt of d.payments||[])a.append(button(receipt.mode==="Finance DD"?"Print DD":"Receipt "+money(receipt.amount),()=>print(d,receipt)));}
             if(financeQueue&&rs.accounts){
               a.append(button("Close Disbursement",async()=>{
@@ -1167,7 +1192,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
                 dialog.lastChild.append(cancel,submit);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
               }));
             }
-            if(accountsView&&rs.accounts&&d.status==="pending"&&!completed&&!financeQueue){
+            if(accountsView&&rs.accounts&&d.status==="pending"&&!completed&&!financeQueue&&!blocked){
               if((d.settlement?.customer??(d.pricing.net-d.paid))>0)a.append(button("Receive payment",async()=>{
                 const financeReceived=(d.payments||[]).filter(x=>x.mode==="Finance DD").reduce((n,x)=>n+x.amount,0),customerDue=d.settlement?.customer??Math.max(0,d.pricing.net-(d.pricing.mode==="Finance"?d.pricing.dd||0:0)-d.paid+financeReceived);
                 let outstanding=customerDue;
@@ -1195,7 +1220,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
               }));else if((d.settlement?.customer??(d.pricing.net-d.paid))===0&&Array.isArray(d.payments)&&d.payments.reduce((sum,p)=>sum+p.amount,0)===d.paid)a.append(button("Close sale",async()=>{if(confirm("Confirm fully settled sale?")){try{await api("/dockets/"+d._id+"/close","POST",{});await loadRows(p);}catch(e){alert(e.message);}}}));else a.append(el("span","Payment ledger mismatch — contact support."));
             }
             if(!accountsView&&rs.sales&&d.status==="pending"){
-              a.append(button("Apply existing advance",async()=>{
+              if(!blocked)a.append(button("Apply existing advance",async()=>{
                 const response=await api("/entries/advances?"+new URLSearchParams({q:d.customer.mobileNumber}));
                 const matches=(response.rows||[]).filter(e=>e.customer?.mobileNumber===d.customer.mobileNumber&&(!e.quotationId||e.quotationId===d.quotationId));
                 if(!matches.length)throw Error("No eligible booking advances found for this customer.");
@@ -1218,10 +1243,10 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
             }
             if(!a.childNodes.length)a.append(el("span","View only"));return a;
           };
-          const headers=["Customer ID","Customer","Model","Status",completed||financeQueue?"Sold on":"Created on","ORP","Discount","Final price","Finance DD",...(financeQueue?["DD outstanding"]:[]),"Down payment","Finance charges (info)","Paid","Customer balance",completed?"Closed by":"Sales executive","Actions"];
+          const headers=["Customer ID","Customer","Model","Status","Discount approval",completed||financeQueue?"Sold on":"Created on","ORP","Discount","Final price","Finance DD",...(financeQueue?["DD outstanding"]:[]),"Down payment","Finance charges (info)","Paid","Customer balance",completed?"Closed by":"Sales executive","Actions"];
           host.replaceChildren(financeQueue?el("div","Pending finance disbursements: "+data.total+" · DD outstanding: "+money(data.summary?.pending||0),"sale-totals"):totalsBlock(data.summary,data.total));
           if(completed&&canPrint)host.append(button("Print report page",()=>printReport(data.dockets,data.summary,data.total,(from.value||"All dates")+" — "+(to.value||"Present"))));
-          host.dataset.ndcDateFilters=dateFields.hidden?"on":"off";host.dataset.ndcRowOffset=String(p*50);host.append(table(headers,data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,statusLabel(d.status),dateText(completed||financeQueue?d.closedAt:d.createdAt),money(d.pricing.orp??d.pricing.net),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",...(financeQueue?[money(d.settlement?.finance||0)]:[]),d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),money(d.settlement?.customer??(d.pricing.net-d.paid)),completed?d.closedBy:d.createdBy,actions(d)])));
+          host.dataset.ndcDateFilters=dateFields.hidden?"on":"off";host.dataset.ndcRowOffset=String(p*50);host.append(table(headers,data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,statusLabel(d.status),({pending:"Awaiting GM/MD",rejected:"Rejected — revision required",approved:"Approved",not_required:"Within limit"})[d.discountApproval?.status]||"—",dateText(completed||financeQueue?d.closedAt:d.createdAt),money(d.pricing.orp??d.pricing.net),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",...(financeQueue?[money(d.settlement?.finance||0)]:[]),d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),money(d.settlement?.customer??(d.pricing.net-d.paid)),completed?d.closedBy:d.createdBy,actions(d)])));
           if(!data.dockets.length)host.append(el("p","No matching dockets."));
           const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>loadRows(p-1)),next=button("Next",()=>loadRows(p+1));prev.disabled=p===0;next.disabled=(p+1)*50>=data.total;pager.append(prev,el("span","Page "+(p+1)+" · "+data.total+" records"),next);host.append(pager);
         }catch(e){if(seq===sequence&&requestId===latest)host.replaceChildren(el("p",e.message),button("Retry",()=>loadRows(p,recover)));}
