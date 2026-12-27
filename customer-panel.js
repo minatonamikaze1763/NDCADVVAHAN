@@ -689,7 +689,7 @@
 
   async function loadDashboard() {
     const requestedSection = new URLSearchParams(window.location.search).get("section");
-    if (requestedSection === "cloud-storage") activeSection = requestedSection;
+    if (["cloud-storage","cloud"].includes(requestedSection)) activeSection = requestedSection;
     const content = $("ndcDashboardContent");
 
     if (content) {
@@ -979,12 +979,18 @@
     setBusy("Loading signature and stamp settings…");try{await refresh();}catch(error){setStatus(error.message);}finally{setBusy(null);}
   }
 
+  function limitedCloudUsageView(account) {
+    const cloud=account.cloudAddon||{},used=Math.max(0,Number(cloud.usage?.recordsCreated)||0);
+    return '<section class="ndc-panel-card"><h1>Cloud</h1><div class="ndc-detail-line"><span>This month’s limit</span><b>400</b></div><div class="ndc-detail-line"><span>Used this month</span><b>'+used.toLocaleString('en-IN')+'</b></div></section>';
+  }
   function renderDashboard() {
     const data = dashboardData;
 
     if (!data?.account) return;
 
     const account = data.account;
+    if(data.workspace?.limited&&activeSection==="cloud-storage")activeSection="cloud";
+    if(!data.workspace?.limited&&activeSection==="cloud")activeSection="cloud-storage";
     const greeting = $("ndcCustomerWelcome");
     if (greeting) greeting.textContent = `Welcome back, ${account.name || account.username}`;
 
@@ -1904,9 +1910,7 @@
 
     if (["profile", "security", "payments"].includes(activeSection)) sectionHTML += emailSettings(account);
     if (activeSection === 'security') sectionHTML += '<aside class="ndc-security-note" aria-label="Security information"><span class="ndc-security-icon" aria-hidden="true">🔒</span><div><h2>Security information</h2><p><strong>DealerSphere:</strong> Documents you upload are sent over HTTPS and stored encrypted at rest in the configured MongoDB Atlas storage. Signed-in users in your registered dealership account can retrieve them. Cloud document files are normally deleted after 30 days unless an extended or unlimited retention entitlement applies; associated customer records and usage history may remain.</p><p><strong>Desktop extension workflow:</strong> When you select local customer folders directly in the extension, matching and preparation happen on your device. Account and subscription checks do not send those local document files to NDC. The extension submits selected files to the official VAHAN portal as part of your workflow.</p><p class="ndc-security-foot">Manage Cloud retention in workspace settings. Account, subscription and login security records are maintained separately. <a href="privacy-policy.html">Read our privacy policy ↗</a></p></div></aside>';
-    if(activeSection==='cloud-storage'&&data.workspace&&!data.workspace.erp){
-      sectionHTML=`<section class="ndc-panel-card"><span class="ndc-eyebrow">NDC CLOUD WORKSPACE</span><h1>Customer, TR and document management</h1><p>₹2,000/month + applicable GST. One user; no employee or ERP management.</p><p>${data.workspace.active?'Active until '+esc(date(data.workspace.cloudExpiresAt)):data.workspace.cloudExpiresAt?'Your monthly Cloud Workspace subscription has expired. Renew to restore access.':'No monthly Cloud Workspace subscription. Subscribe to activate customer and document management.'}</p><p>Documents expire individually 30 days after upload. Customer records and TR information are retained. Creation limit: 400 new customer records per calendar month (India time), with no carry-forward. Existing customer records remain saved.</p><a class="ndc-home-button" href="/upload/">Open Cloud Workspace</a><button class="ndc-home-button" id="ndcCloudWorkspaceRenew" hidden>Renew Cloud Workspace</button><p id="ndcCloudWorkspaceStatus" role="status"></p></section>`;
-    }
+    if(activeSection==='cloud'&&data.workspace?.limited)sectionHTML=limitedCloudUsageView(account);
     if(activeSection==='subscription')sectionHTML+=`<section class="ndc-panel-card" hidden><h2>Monthly renewal - limited Cloud Workspace</h2><p>Monthly means limited Cloud Workspace only; it does not include full ERP. Existing grandfathered permissions remain protected.</p><p>₹2,000/month + applicable GST. One user; 400 new customer records per calendar month (India time), no carry-forward; customer forms, TR and documents; each document expires 30 days after upload. No ERP features. Existing legacy entitlements and retention policies remain protected.</p><p>${data.cloudWorkspaceSubscription?.expiresAt?'Cloud Workspace expiry: '+esc(date(data.cloudWorkspaceSubscription.expiresAt)):'Monthly Cloud Workspace is independent of VAHAN and DealerSphere.'}</p><button class="ndc-home-button" id="ndcCloudWorkspaceRenew" hidden>${data.cloudWorkspaceSubscription?'Renew':'Subscribe to'} Cloud Workspace</button><p id="ndcCloudWorkspaceStatus" role="status"></p></section>`;
     for(const node of document.querySelectorAll('[data-section="auto-sign-stamp"],[data-section="google-drive"]'))node.hidden=data.workspace?.limited===true;
     if(activeSection==='subscription')sectionHTML=sectionHTML.replace(/(<form[^>]*id="ndcRenewalForm"[^>]*>)/,'$1<fieldset hidden><legend>Optional DealerSphere Subscription</legend><label><input type="checkbox" name="renewalWorkspaceAddon" value="cloud"> Limited Cloud — ₹2,000/month + applicable GST</label><label><input type="checkbox" name="renewalWorkspaceAddon" value="erp" '+(data.dealerSphere?.canPurchase === false ? 'disabled' : '')+'> DealerSphere ERP — ₹20,000/year + GST</label><p>Both options are optional. Offers discount the extension plan only.</p><p>'+ (data.dealerSphere?.canPurchase === false ? 'Annual ERP renewal opens '+esc(date(data.dealerSphere.renewalOpensAt))+'. Your current ERP access remains active until its expiry. Monthly Cloud Workspace can be purchased independently.' : 'Annual ERP renewal adds 12 months and retains remaining validity. After renewal, the next annual payment opens only in the final 30 days of the new term.') +'</p></fieldset>');
@@ -1918,7 +1922,8 @@
       void mountGoogleDriveIntegration();
     }
     const cloudNav = $("ndcCloudStorageNav");
-    if (cloudNav) cloudNav.hidden = false;
+    if (cloudNav) cloudNav.hidden = data.workspace?.limited===true;
+    const limitedNav=$("ndcLimitedCloudNav");if(limitedNav)limitedNav.hidden=data.workspace?.limited!==true;
     content.querySelectorAll('.ndc-device-alias-form').forEach(form => form.addEventListener('submit', async event => {
       event.preventDefault(); const button = form.querySelector('button'), status = form.querySelector('[role="status"]');
       button.disabled = true;
@@ -2097,6 +2102,7 @@
       "subscription",
       "extra-devices",
       "cloud-storage",
+      "cloud",
       "payments",
       "gst-invoices",
       "sessions",
