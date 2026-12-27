@@ -736,7 +736,7 @@
     document.body.classList.toggle("ndc-limited-workspace",user?.workspace?.limited===true);
     if(!document.getElementById("ndcLimitedWorkspaceStyles")){
       const style=document.createElement("style");style.id="ndcLimitedWorkspaceStyles";
-      style.textContent='body.ndc-limited-workspace :is([data-sale-nav],#desktopInventoryTab,#desktopReportsTab,#apkInventoryTab,#apkReportsTab,#settingsToggle,#ndcStockLookup,#addFinancierName,.ndc-customer-accessories,.inv-accessories,[data-sale-docket-field]){display:none!important}';document.head.append(style);
+      style.textContent='body.ndc-limited-workspace :is([data-sale-nav],#desktopInventoryTab,#desktopReportsTab,#apkInventoryTab,#apkReportsTab,#settingsToggle,#ndcStockLookup,#addFinancierName,#apkStats,.workspace-use-section,.ndc-customer-accessories,.inv-accessories,[data-sale-docket-field]){display:none!important}';document.head.append(style);
     }
     const rights=user?.isSubUser?user.permissions:null;
     const keys=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments","grnManagement"];
@@ -773,6 +773,8 @@
     if(brand){const title=brand.querySelector("strong");if(title)title.textContent=limited?"CLOUD WORKSPACE":"DEALERSPHERE";brand.setAttribute("aria-label",limited?"Cloud Workspace Home":"DealerSphere Home");}
     const apkTitle=document.querySelector("#apkBrand strong");if(apkTitle)apkTitle.textContent=limited?"Cloud Workspace":"DealerSphere";
     const lookup=$("ndcStockLookup");if(lookup)lookup.hidden=limited;
+    const guide=document.querySelector(".workspace-use-section");if(guide)guide.hidden=limited;
+    const metrics=$("apkStats");if(metrics)metrics.hidden=limited||user?.isSubUser===true||apkTab!=="home";
   }
   function updateMainIdPolicyNotice(user) {
     updateWorkspaceProductUi(user);
@@ -806,7 +808,7 @@
     $("apkLastLogin").textContent=u.lastLoginAt?new Date(u.lastLoginAt).toLocaleString("en-IN"):"—";
     $("apkEmployeeSection").hidden=!u.isSubUser;
     $("apkEmployeeStats").hidden=!u.isSubUser || apkTab!=="home";
-    $("apkStats").hidden=u.isSubUser || apkTab!=="home";
+    $("apkStats").hidden=u.workspace?.limited===true || u.isSubUser || apkTab!=="home";
     const labels={createCustomers:"Create customers",editCustomers:"Edit customer details",uploadDocuments:"Upload documents",deleteDocuments:"Delete documents",exportExcel:"Export Excel",printDocuments:"Print invoice / delivery challan",grnManagement:"GRN MANAGEMENT",cancelSale:"Cancel Sale",deleteVehicles:"Delete vehicles",accessoriesManagement:"Accessories Management"};
     $("apkRights").replaceChildren(...Object.entries(labels).map(([key,label])=>{
       const denied=["grnManagement","cancelSale","deleteVehicles","accountsManagement","accessoriesManagement"].includes(key) ? (u.isSubUser===true && u.permissions?.[key]!==true) : u.permissions?.[key]===false;
@@ -853,7 +855,7 @@
   }
   let apkStatsSequence = 0;
   async function apkRefreshStatistics() {
-    if (apkProfile?.isSubUser) return;
+    if (apkProfile?.isSubUser || apkProfile?.workspace?.limited === true) return;
     const sequence = ++apkStatsSequence;
     try {
       const data = await request("/api/upload-portal/statistics");

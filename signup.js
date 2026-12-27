@@ -154,10 +154,11 @@
         const cloudPrice = $('signupCloudPrice');
         if (cloudPrice) cloudPrice.textContent = dealerSphere ? 'DealerSphere annual subscription: ₹20,000 + 18% GST, 12 months, AMC included. Charged with your VAHAN plan.' : 'Optional DealerSphere annual subscription not selected.';
         $('paymentProceed').disabled = !p || state !== 'idle' || (cloudEnabled && !cloudAddon); $('paymentProceed').textContent = ['complete', 'review'].includes(state) ? 'Payment received' : state !== 'idle' ? 'Processing…' : p ? 'Pay securely · ' + money(payable) : 'Select a Plan to Continue';
-        $('ndcSignupForm').querySelectorAll('input,select').forEach(n => n.disabled = state !== 'idle');
+        $('ndcSignupForm').querySelectorAll('input,select').forEach(n => n.disabled = state !== 'idle' || (n.id==='signupMonths'&&selected==='dealersphere-erp'));
         offerWidget?.setBusy(state !== 'idle');
         syncCloudChoices();
         syncCheckoutUI();
+        if(monthTiles)for(const tile of monthTiles.querySelectorAll("button")){tile.disabled=state!=="idle"||selected==="dealersphere-erp";tile.hidden=selected==="dealersphere-erp"&&tile.dataset.month!=="1";if(tile.dataset.month==="1"){tile.querySelector("strong").textContent=selected==="dealersphere-erp"?"12":"1";tile.querySelector("span").textContent=selected==="dealersphere-erp"?"months":"month";}}
     }
     async function post(path, body) { const r = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(45000) }); const d = await r.json().catch(() => ({})); if (!r.ok || d.success === false) throw Error(d.error || d.message || `Request failed (${r.status})`); return d; }
     function show(kind, message) {
@@ -215,7 +216,7 @@
         monthTiles.setAttribute('role', 'group'); monthTiles.setAttribute('aria-label', 'Subscription duration in months');
         for (const option of select.options) {
             const button = document.createElement('button'); button.type = 'button'; button.className = 'ndc-month-tile'; button.dataset.month = option.value;
-            const count = document.createElement('strong'); count.textContent = option.value;
+            const count = document.createElement('strong'); count.textContent = selected==='dealersphere-erp'?'12':option.value;
             const caption = document.createElement('span'); caption.textContent = Number(option.value) === 1 ? 'month' : 'months';
             button.append(count, caption);
             button.onclick = () => { if (state !== 'idle' || select.disabled) return; select.value = option.value; select.dispatchEvent(new Event('change', { bubbles: true })); };

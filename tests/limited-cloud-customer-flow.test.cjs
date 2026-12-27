@@ -32,3 +32,15 @@ for(const purpose of ['document-upload','tr-and-documents-upload'])test('limited
  vm.runInContext(source.slice(source.indexOf('  $("customerForm").addEventListener("submit",'),source.indexOf('  const defaultRecordDate')),context);
  await listeners.get('customerForm:submit')({preventDefault(){}});assert.equal(requests.length,1,JSON.stringify(messages));assert.equal(requests[0][0],'/api/upload-portal/customers');assert.equal(requests[0][1].customerPurpose,purpose);assert.equal(requests[0][1].saleDraft,undefined);assert.equal(context.customerSubmitInProgress,false);
 });
+test('limited home hides metrics and device guide while ERP restores both',()=>{
+ const fields=new Map([['appView',{prepend(node){fields.set(node.id,node);}}],['apkStats',{}],['ndcMainIdNotice',{}]]),guide={};
+ const context={$:id=>fields.get(id)||null,apkTab:'home',document:{createElement:()=>({}),querySelector:selector=>selector==='.workspace-use-section'?guide:null}};vm.createContext(context);vm.runInContext(source.slice(source.indexOf('  function updateWorkspaceProductUi('),source.indexOf('  function apkSetProfile(')),context);
+ context.updateWorkspaceProductUi(limited);assert.equal(fields.get('apkStats').hidden,true);assert.equal(guide.hidden,true);
+ context.updateWorkspaceProductUi({workspace:{erp:true},isSubUser:false});assert.equal(fields.get('apkStats').hidden,false);assert.equal(guide.hidden,false);
+});
+test('limited users do not request home statistics and disclosures agree on APK and metrics exclusions',async()=>{
+ const context={apkProfile:limited,request:()=>{throw Error('Statistics must not be requested');}};vm.createContext(context);vm.runInContext(source.slice(source.indexOf('  async function apkRefreshStatistics()'),source.indexOf('  function apkSelect(')),context);await context.apkRefreshStatistics();
+ const website=fs.readFileSync(require.resolve('../index.html'),'utf8'),privacy=fs.readFileSync(require.resolve('../privacy-policy.html'),'utf8');
+ for(const copy of [website,privacy]){assert.match(copy,/Android APK access/);assert.match(copy,/home summary metrics/i);assert.match(copy,/browser-only/i);}
+ assert.match(website,/<th scope="row">Android APK access<\/th><td>Not included/);assert.match(website,/<th scope="row">Home summary metrics<\/th><td>Not included<\/td><td>Included/);
+});
