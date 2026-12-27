@@ -29,7 +29,7 @@
     return {net,down,discount:discountPaise,dd:ddPaise,financeCharges:chargesPaise,advance:advancePaise};
   }
   const role=p=>String(p?.profession||"").trim().toLowerCase();
-  const roles=p=>({read:!!p,manager:!p?.isSubUser||["md","managing director","general manager","gm"].includes(role(p)),sales:!!p&&(role(p)==="sales executive"||!p.isSubUser||["md","managing director","general manager","gm"].includes(role(p)))&&p.permissions?.createCustomers!==false,accounts:!!p&&(!p.isSubUser||["accountant","accounts manager","cashier","general manager","gm","managing director","md"].includes(role(p)))});
+  const roles=p=>p?.workspace?.limited?{read:false,manager:false,sales:false,accounts:false}:({read:!!p,manager:!p?.isSubUser||["md","managing director","general manager","gm"].includes(role(p)),sales:!!p&&(role(p)==="sales executive"||!p.isSubUser||["md","managing director","general manager","gm"].includes(role(p)))&&p.permissions?.createCustomers!==false,accounts:!!p&&(!p.isSubUser||["accountant","accounts manager","cashier","general manager","gm","managing director","md"].includes(role(p)))});
   function syncDraftFields(profile){
     const form=$("customerForm");
     const visible=roles(profile).sales&&$("customerPurpose")?.value!=="document-upload"&&!form?.dataset?.editing;

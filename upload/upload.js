@@ -523,7 +523,7 @@
     await wingsSync.show();window.scrollTo(0,0);
   }
   const settingsPriceButton=document.createElement("button");settingsPriceButton.type="button";settingsPriceButton.className="secondary";settingsPriceButton.textContent="Price list master";settingsPriceButton.hidden=true;settingsPriceButton.onclick=()=>void showDealerSales("settings");$("settingsView").querySelector(".settings-heading").after(settingsPriceButton);salesTabs.push([settingsPriceButton,"settings"]);
-  const canManageAccessories = user => !!user && (!user.isSubUser || user.permissions?.accessoriesManagement === true);
+  const canManageAccessories = user => !!user && user.workspace?.limited!==true && (!user.isSubUser || user.permissions?.accessoriesManagement === true);
   if (!apkShell) {
     const desktopInventoryTab = document.createElement("button");
     desktopInventoryTab.id = "desktopInventoryTab";
@@ -736,7 +736,7 @@
     document.body.classList.toggle("ndc-limited-workspace",user?.workspace?.limited===true);
     if(!document.getElementById("ndcLimitedWorkspaceStyles")){
       const style=document.createElement("style");style.id="ndcLimitedWorkspaceStyles";
-      style.textContent='body.ndc-limited-workspace :is([data-sale-nav],#desktopInventoryTab,#desktopReportsTab,#apkInventoryTab,#apkReportsTab,#settingsToggle,.ndc-customer-accessories,.inv-accessories,[data-sale-docket-field]){display:none!important}';document.head.append(style);
+      style.textContent='body.ndc-limited-workspace :is([data-sale-nav],#desktopInventoryTab,#desktopReportsTab,#apkInventoryTab,#apkReportsTab,#settingsToggle,#ndcStockLookup,#addFinancierName,.ndc-customer-accessories,.inv-accessories,[data-sale-docket-field]){display:none!important}';document.head.append(style);
     }
     const rights=user?.isSubUser?user.permissions:null;
     const keys=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments","grnManagement"];
@@ -764,20 +764,30 @@
       `;document.head.append(style);
     }
   }
+  function updateWorkspaceProductUi(user) {
+    const limited=user?.workspace?.limited===true;
+    let notice=$("ndcLimitedWorkspaceNotice");
+    if(limited&&!notice){notice=document.createElement("p");notice.id="ndcLimitedWorkspaceNotice";notice.className="status";notice.textContent="NDC Cloud Workspace: one user; customer, TR and document management. Each document expires 30 days after upload. ERP and employee management are excluded.";$("appView").prepend(notice);}
+    if(notice)notice.hidden=!limited||apkTab!=="home";
+    const brand=document.querySelector("header.topbar .brand");
+    if(brand){const title=brand.querySelector("strong");if(title)title.textContent=limited?"CLOUD WORKSPACE":"DEALERSPHERE";brand.setAttribute("aria-label",limited?"Cloud Workspace Home":"DealerSphere Home");}
+    const apkTitle=document.querySelector("#apkBrand strong");if(apkTitle)apkTitle.textContent=limited?"Cloud Workspace":"DealerSphere";
+    const lookup=$("ndcStockLookup");if(lookup)lookup.hidden=limited;
+  }
   function updateMainIdPolicyNotice(user) {
+    updateWorkspaceProductUi(user);
     const notice = $("ndcMainIdNotice");
     if (!notice) return;
     // The account type comes from the authenticated server profile, never the typed login name.
     // Main accounts may omit isSubUser; only authenticated Sub IDs should be excluded.
-    notice.hidden = !user || user.isSubUser === true || apkTab !== "home";
+    notice.hidden = !user || user.workspace?.limited === true || user.isSubUser === true || apkTab !== "home";
   }
   function apkSetProfile(user) {
     applyEmployeeUiPermissions(user);
     document.body.classList.toggle("ndc-accountant-workspace",accountantOnly(user));
     apkInit();apkProfile=user||null;refreshSalesTabs();
-    if(user?.workspace?.limited){const notice=document.createElement("p");notice.className="status";notice.textContent="NDC Cloud Workspace: one user; customer, TR and document management. Each document expires 30 days after upload. ERP and employee management are excluded.";$("appView").prepend(notice);}
     updateMainIdPolicyNotice(user);
-    const addFinancier=document.getElementById("addFinancierName");if(addFinancier)addFinancier.hidden=!user||user.isSubUser===true;
+    const addFinancier=document.getElementById("addFinancierName");if(addFinancier)addFinancier.hidden=!user||user.workspace?.limited===true||user.isSubUser===true;
     const u=apkProfile||{};
     $("apkName").textContent=u.name||u.username||"—";
     const photo=typeof u.profilePhoto==="string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(u.profilePhoto)?u.profilePhoto:null;
@@ -1307,10 +1317,11 @@
   const addFinancierButton=document.createElement("button");
   addFinancierButton.type="button";addFinancierButton.id="addFinancierName";
   addFinancierButton.className="secondary";addFinancierButton.textContent="+ Add finance company";
-  addFinancierButton.hidden=!apkProfile||apkProfile.isSubUser===true;
+  addFinancierButton.hidden=!apkProfile||apkProfile.workspace?.limited===true||apkProfile.isSubUser===true;
   addFinancierButton.style.cssText="margin-top:7px;min-height:36px;width:auto;max-width:100%;font-weight:650";
   $("financerField").append(financierStatus,financierRetry,addFinancierButton);
   addFinancierButton.onclick=async()=>{
+    if(apkProfile?.workspace?.limited)return;
     if(!apkProfile||apkProfile.isSubUser===true)return;
     const value=await workspaceDialog("Enter a finance company name (2–100 characters).",{title:"Add finance company",confirmLabel:"Add company",cancelLabel:"Cancel",input:{label:"Finance company name",maxLength:100}});
     if(value===null)return;
@@ -1565,6 +1576,7 @@
   const stockChassis = $("chassisNumber");
   let stockLookupPending = false;
   async function lookupStockSuffix(selectedVehicle = null) {
+    if(apkProfile?.workspace?.limited){stockLookupFeedback.textContent="";stockLookupChoices.replaceChildren();return;}
     const last5 = stockChassis.value.trim().toUpperCase();
     if (editingCustomerId || stockLookupPending || !/^(?:[A-Z0-9]{5}|[A-Z0-9]{17})$/.test(last5)) return;
     stockLookupPending = true;
@@ -1642,16 +1654,17 @@
     } finally { stockLookupPending = false; }
   }
   const desktopChassisLookupEnabled = () =>
-    !document.body.classList.contains("ndc-apk-shell") &&
+    !apkProfile?.workspace?.limited && !document.body.classList.contains("ndc-apk-shell") &&
     window.matchMedia("(min-width:1100px) and (hover:hover) and (pointer:fine)").matches;
   const stockLookupButton = document.createElement("button");
-  stockLookupButton.type = "button";
+  stockLookupButton.type = "button"; stockLookupButton.id="ndcStockLookup";
   stockLookupButton.className = "secondary";
   stockLookupButton.setAttribute("aria-label","Search available stock");
   stockLookupButton.title="Search available stock";
   stockLookupButton.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>';
   stockLookupButton.style.cssText="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:calc(100% - 12px);min-height:0;padding:0;margin:0;display:grid;place-items:center;color:#f2d477;background:#302817;border:1px solid #8b712f;border-radius:8px;cursor:pointer;touch-action:manipulation";
   stockLookupButton.onclick = () => {
+    if(apkProfile?.workspace?.limited)return;
     if (!/^(?:[A-Z0-9]{5}|[A-Z0-9]{17})$/.test(stockChassis.value.trim().toUpperCase())) {stockLookupFeedback.textContent="Enter the last 5 or full 17 chassis characters to search.";return;}
     void lookupStockSuffix();
   };
