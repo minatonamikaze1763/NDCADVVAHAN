@@ -732,11 +732,15 @@
       }catch(error){void workspaceDialog("Unable to open profile photo.",{title:"Photo preview"});}
     };
   }
+  function customerDocumentTools(user) {
+    const erp=user?.workspace?.limited!==true;
+    return {bulk:erp,print:erp,shareZip:erp};
+  }
   function applyEmployeeUiPermissions(user) {
     document.body.classList.toggle("ndc-limited-workspace",user?.workspace?.limited===true);
     if(!document.getElementById("ndcLimitedWorkspaceStyles")){
       const style=document.createElement("style");style.id="ndcLimitedWorkspaceStyles";
-      style.textContent='body.ndc-limited-workspace :is([data-sale-nav],#desktopInventoryTab,#desktopReportsTab,#apkInventoryTab,#apkReportsTab,#settingsToggle,#desktopHomeTab,#ndcStockLookup,#addFinancierName,#apkStats,.workspace-use-section,.ndc-customer-accessories,.inv-accessories,[data-sale-docket-field]){display:none!important}';document.head.append(style);
+      style.textContent='body.ndc-limited-workspace :is([data-sale-nav],#desktopInventoryTab,#desktopReportsTab,#apkInventoryTab,#apkReportsTab,#settingsToggle,#desktopHomeTab,#ndcStockLookup,#addFinancierName,#apkStats,.workspace-use-section,.bulk-upload,.ndc-vehicle-print-actions-short,.zip-share,.ndc-customer-accessories,.inv-accessories,[data-sale-docket-field]){display:none!important}';document.head.append(style);
     }
     const rights=user?.isSubUser?user.permissions:null;
     const keys=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments","grnManagement"];
@@ -2840,6 +2844,7 @@
     return Boolean(category);
   }
   async function queueFiles(files, host) {
+    if(!customerDocumentTools(apkProfile).bulk)return;
     if (!(await ensureActiveSession())) return;
     const queue = host.querySelector(".bulk-queue");
     for (const file of files) {
@@ -3043,7 +3048,7 @@
     bulk.addEventListener("dragover", event => { event.preventDefault(); bulk.classList.add("dragging"); });
     bulk.addEventListener("dragleave", () => bulk.classList.remove("dragging"));
     bulk.addEventListener("drop", event => { event.preventDefault(); bulk.classList.remove("dragging"); void queueFiles([...event.dataTransfer.files], host).catch(error => status(bulkStatus, error.message, "error")); });
-    picker.addEventListener("change", () => { const files = [...picker.files]; picker.value = ""; void queueFiles(files, host).catch(error => status(bulkStatus, error.message, "error")); }); host.append(bulk);
+    picker.addEventListener("change", () => { const files = [...picker.files]; picker.value = ""; void queueFiles(files, host).catch(error => status(bulkStatus, error.message, "error")); }); if(customerDocumentTools(apkProfile).bulk)host.append(bulk);
     const toolbar = document.createElement("div"); toolbar.className = "doc-toolbar";
     const label = document.createElement("strong"); label.textContent = "VAHAN documents";
     const count = document.createElement("span"); count.className = "muted"; count.textContent = Object.keys(customer.documents || {}).length + " of 12 saved";
@@ -3062,6 +3067,7 @@
       finally { zip.textContent = "Download ZIP"; setZipBusy(false); }
     });
         shareZip.addEventListener("click", async () => {
+      if(!customerDocumentTools(apkProfile).shareZip)return;
       setZipBusy(true); shareZip.textContent = "Preparing ZIP…"; zipStatus.hidden = false; status(zipStatus, "Preparing customer ZIP…");
       let blob = null;
       const filename = safeFilenamePart(customer.customerName) + "_" + safeFilenamePart(customer.chassisNumber) + ".zip";
@@ -3094,8 +3100,8 @@
     });
     const missingLabel=document.createElement("label");missingLabel.style.cssText="display:flex;align-items:center;gap:6px";
     const missing=document.createElement("input");missing.type="checkbox";missing.className="ndc-missing-filter";missing.addEventListener("change",()=>applyMissingFilter(host));missingLabel.append(missing,document.createTextNode("Missing documents only"));
-    toolbar.append(label, count, missingLabel, shareZip, zip, zipStatus); host.append(toolbar);
-    window.NDCVehicleReports?.mountCustomer({ customer, toolbar, request, downloadBlob, onEdit: () => edit.click() });
+    toolbar.append(label, count, missingLabel);if(customerDocumentTools(apkProfile).shareZip)toolbar.append(shareZip);toolbar.append(zip,zipStatus); host.append(toolbar);
+    if(customerDocumentTools(apkProfile).print)window.NDCVehicleReports?.mountCustomer({ customer, toolbar, request, downloadBlob, onEdit: () => edit.click() });
     if(canManageAccessories(apkProfile))window.NdcAccessories?.mountCustomer({customer,toolbar,request,downloadBlob});
     const list = document.createElement("div"); list.className = "doc-list";
     documentDisplayOrder.filter(id => id !== "form20").forEach(id => {
