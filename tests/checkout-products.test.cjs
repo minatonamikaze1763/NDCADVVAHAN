@@ -35,3 +35,18 @@ test('user-panel annual ERP add-on follows eligibility while monthly Cloud remai
  assert.match(source,/input\.matches\('input\[name="renewalWorkspaceAddon"\]\[value="erp"\]'\) && dashboardData\?\.dealerSphere\?\.canPurchase === false/);
  assert.match(source,/Annual ERP renewal opens/);
 });
+test('customer-panel workspace renewal purchase controls are hidden, preserving VAHAN renewal form',()=>{
+ const source=fs.readFileSync(require.resolve('../customer-panel.js'),'utf8');
+ assert.match(source,/<section class="ndc-panel-card ndc-dealersphere-billing" hidden>/);
+ assert.match(source,/<section class="ndc-panel-card" hidden><h2>Monthly renewal/);
+ assert.match(source,/<fieldset hidden><legend>Optional DealerSphere Subscription/);
+ assert.match(source,/id="ndcCloudWorkspaceRenew" hidden/);
+ assert.doesNotMatch(source,/<form[^>]*id="ndcRenewalForm"[^>]*hidden/);
+});
+test('website explains limited Cloud before an accessible Cloud-versus-ERP comparison',()=>{
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ const intro=html.indexOf('id="workspace-subscriptions"'),comparison=html.indexOf('id="cloud-vs-erp"');
+ assert(intro>0&&comparison>intro&&comparison<html.indexOf('id="pricing"'));
+ const section=html.slice(intro,html.indexOf('id="pricing"'));
+ for(const text of ['One main user','30 days','customer records','₹2,000/month','₹20,000/year','50 dedicated employee','scope="col"','scope="row"','separately entitled'])assert(section.includes(text),text);
+});
