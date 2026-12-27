@@ -17,6 +17,15 @@
   const planDevices = (account, plan) => Math.min(20, plan.maxDevices + Math.max(0, ...(account?.offerBenefits || []).filter(b => b.planId === plan.id && (b.retainDevicesOnRenewal || Date.parse(b.expiresAt) > Date.now() + serverClockOffset)).map(b => Number(b.extraDevices) || 0)));
   let serverClockOffset = 0;
 
+  function workspaceRenewalChoices(data) {
+    if (!data.workspace?.limited || data.dealerSphere?.active) return "";
+    return '<fieldset class="ndc-choice-group"><legend>Optional DealerSphere Subscription</legend><div class="ndc-plan-options"><label class="ndc-choice"><input type="checkbox" name="renewalWorkspaceAddon" value="cloud"><span><strong>Limited Cloud Workspace</strong><b>₹2,000/month + applicable GST</b><em>One user; customer, TR and document management.</em></span></label><label class="ndc-choice"><input type="checkbox" name="renewalWorkspaceAddon" value="erp" '+(data.dealerSphere?.canPurchase === false ? 'disabled' : '')+'><span><strong>Full DealerSphere ERP</strong><b>₹20,000/year + 18% GST</b><em>12 months; AMC, 50 employee accounts and full ERP.</em></span></label></div><p>Both options are optional. Select either one or neither. Offers discount the VAHAN extension plan only. Cloud follows the selected month count; ERP always adds 12 months and retains remaining paid validity.</p><button type="button" class="ndc-home-button" id="ndcWorkspaceOnlyPurchase">Purchase selected workspace only</button><p>Use this button for Cloud or ERP without renewing VAHAN. Leave both unchecked to renew VAHAN only.</p></fieldset>';
+  }
+  function dealerSphereSubscriptionDetails(data) {
+    const sub = data.dealerSphere || {};
+    if (!sub.expiresAt && !sub.legacyWorkspaceCustomer) return "";
+    return '<section class="ndc-panel-card"><h2>DealerSphere ERP subscription</h2><dl><dt>Status</dt><dd>'+esc(sub.active ? 'Active' : sub.legacyWorkspaceCustomer ? 'Legacy entitlement preserved' : 'Expired')+'</dd><dt>Term</dt><dd>12 months</dd><dt>Subscription started</dt><dd>'+esc(date(sub.periodStart))+'</dd><dt>Expires</dt><dd>'+esc(date(sub.expiresAt))+'</dd><dt>Annual price</dt><dd>₹20,000 + 18% GST = ₹23,600</dd><dt>Employee accounts</dt><dd>'+Math.max(50,Number(data.account?.cloudLoginLimit)||0)+'</dd><dt>Included</dt><dd>AMC, routine updates and technical support</dd><dt>Renewal opens</dt><dd>'+esc(date(sub.renewalOpensAt))+'</dd></dl><p>VAHAN renewal remains independent. ERP renewal opens in the final 30 days, adds 12 months after the current expiry and retains unused validity. Renewing closes the next annual renewal window until the new term reaches its final 30 days.</p></section>';
+  }
   function availablePlans(account) {
     return NDCPlans.visible.filter(p => p.id !== "basic" || !(Number(account.minimumRenewalTier) >= 1));
   }
@@ -199,9 +208,11 @@
     const switchAt = account.scheduledPlan?.startsAt || account.expiresAt;
 
     const extraDeviceAmount = renewedExtraCount * Number(extraDevicesData?.settings?.monthlyPrice || 0) * months;
-    const dealerSphereAmount = 0; // DealerSphere is purchased separately in the customer portal.
-    const listAmount = Number(plan.monthlyPrice) * months + extraDeviceAmount + dealerSphereAmount;
-    const finalAmount = (appliedOffer ? Number(appliedOffer.amountPaise) / 100 : Number(plan.monthlyPrice) * months) + extraDeviceAmount + dealerSphereAmount;
+    const workspaceChoice = document.querySelector('input[name="renewalWorkspaceAddon"]:checked')?.value;
+    const dealerSphereAmount = workspaceChoice === "erp" ? 20000 : 0;
+    const cloudAmount = workspaceChoice === "cloud" ? 2000 * months : 0;
+    const listAmount = Number(plan.monthlyPrice) * months + extraDeviceAmount + dealerSphereAmount + cloudAmount;
+    const finalAmount = (appliedOffer ? Number(appliedOffer.amountPaise) / 100 : Number(plan.monthlyPrice) * months) + extraDeviceAmount + dealerSphereAmount + cloudAmount;
     const priceBeforeOffer = appliedOffer && Number.isFinite(listAmount) &&
       Number.isFinite(finalAmount) && finalAmount < listAmount
       ? '<s class="ndc-preview-price-original">' + esc(money(listAmount)) + '</s>'
@@ -1547,7 +1558,7 @@
             </form>
           </div>
         </section>
-        <section class="ndc-panel-card ndc-dealersphere-billing" hidden><h2>Annual renewal - full DealerSphere ERP</h2>
+        <section class="ndc-panel-card ndc-dealersphere-billing" ${data.dealerSphere?.expiresAt && data.dealerSphere?.canPurchase === true ? "" : "hidden"}><h2>Annual renewal - full DealerSphere ERP</h2>
           <p>Optional DealerSphere subscription: <strong>₹20,000 per year + 18% GST</strong> (₹23,600 total). AMC, routine software updates and technical support included. VAHAN subscription expiry remains independent.</p>
           <p>${dashboardData?.dealerSphere?.active ? "Active until " + esc(date(dashboardData.dealerSphere.expiresAt)) : dashboardData?.dealerSphere?.legacyWorkspaceCustomer ? "Existing workspace setup preserved." : dashboardData?.dealerSphere?.expiresAt ? "DealerSphere AMC expired. Renew to restore employee access. Your VAHAN subscription is independent." : "No active annual DealerSphere subscription."}</p>
           <p>${dashboardData?.dealerSphere?.canPurchase === false ? "You cannot renew now. AMC payments open " + esc(date(dashboardData.dealerSphere.renewalOpensAt)) + "." : dashboardData?.dealerSphere?.active ? "AMC payment is available in the final 30 days before expiry." : dashboardData?.dealerSphere?.expiresAt ? "Renew AMC to restore DealerSphere access. Renewal adds 12 months and retains any remaining validity." : "Purchase DealerSphere to activate your annual license."}</p>
@@ -1911,9 +1922,10 @@
     if (["profile", "security", "payments"].includes(activeSection)) sectionHTML += emailSettings(account);
     if (activeSection === 'security') sectionHTML += '<aside class="ndc-security-note" aria-label="Security information"><span class="ndc-security-icon" aria-hidden="true">🔒</span><div><h2>Security information</h2><p><strong>DealerSphere:</strong> Documents you upload are sent over HTTPS and stored encrypted at rest in the configured MongoDB Atlas storage. Signed-in users in your registered dealership account can retrieve them. Cloud document files are normally deleted after 30 days unless an extended or unlimited retention entitlement applies; associated customer records and usage history may remain.</p><p><strong>Desktop extension workflow:</strong> When you select local customer folders directly in the extension, matching and preparation happen on your device. Account and subscription checks do not send those local document files to NDC. The extension submits selected files to the official VAHAN portal as part of your workflow.</p><p class="ndc-security-foot">Manage Cloud retention in workspace settings. Account, subscription and login security records are maintained separately. <a href="privacy-policy.html">Read our privacy policy ↗</a></p></div></aside>';
     if(activeSection==='cloud'&&data.workspace?.limited)sectionHTML=limitedCloudUsageView(account);
+    if(activeSection==='subscription'||activeSection==='cloud-storage')sectionHTML+=dealerSphereSubscriptionDetails(data);
     if(activeSection==='subscription')sectionHTML+=`<section class="ndc-panel-card" hidden><h2>Monthly renewal - limited Cloud Workspace</h2><p>Monthly means limited Cloud Workspace only; it does not include full ERP. Existing grandfathered permissions remain protected.</p><p>₹2,000/month + applicable GST. One user; 400 new customer records per calendar month (India time), no carry-forward; customer forms, TR and documents; each document expires 30 days after upload. No ERP features. Existing legacy entitlements and retention policies remain protected.</p><p>${data.cloudWorkspaceSubscription?.expiresAt?'Cloud Workspace expiry: '+esc(date(data.cloudWorkspaceSubscription.expiresAt)):'Monthly Cloud Workspace is independent of VAHAN and DealerSphere.'}</p><button class="ndc-home-button" id="ndcCloudWorkspaceRenew" hidden>${data.cloudWorkspaceSubscription?'Renew':'Subscribe to'} Cloud Workspace</button><p id="ndcCloudWorkspaceStatus" role="status"></p></section>`;
     for(const node of document.querySelectorAll('[data-section="auto-sign-stamp"],[data-section="google-drive"]'))node.hidden=data.workspace?.limited===true;
-    if(activeSection==='subscription')sectionHTML=sectionHTML.replace(/(<form[^>]*id="ndcRenewalForm"[^>]*>)/,'$1<fieldset hidden><legend>Optional DealerSphere Subscription</legend><label><input type="checkbox" name="renewalWorkspaceAddon" value="cloud"> Limited Cloud — ₹2,000/month + applicable GST</label><label><input type="checkbox" name="renewalWorkspaceAddon" value="erp" '+(data.dealerSphere?.canPurchase === false ? 'disabled' : '')+'> DealerSphere ERP — ₹20,000/year + GST</label><p>Both options are optional. Offers discount the extension plan only.</p><p>'+ (data.dealerSphere?.canPurchase === false ? 'Annual ERP renewal opens '+esc(date(data.dealerSphere.renewalOpensAt))+'. Your current ERP access remains active until its expiry. Monthly Cloud Workspace can be purchased independently.' : 'Annual ERP renewal adds 12 months and retains remaining validity. After renewal, the next annual payment opens only in the final 30 days of the new term.') +'</p></fieldset>');
+    if(activeSection==='subscription')sectionHTML=sectionHTML.replace(/(<form[^>]*id="ndcRenewalForm"[^>]*>)/,'$1'+workspaceRenewalChoices(data));
     content.innerHTML = sectionHTML;
     if (activeSection === "auto-sign-stamp") void mountAutoSignStamp();
     if (activeSection === "cloud-storage" && !data.workspace?.limited && (data.dealerSphere?.accessAllowed === true)) { void mountCloudSubUsers(); void mountDealerLogo(); }
@@ -2248,7 +2260,7 @@
     const rows = [
       ...(targetId === "ndcDealerSphereTotal" ? [] : [["Plan amount", Number(summary.planAmount ?? summary.list) || 0]]),
       ...(Number(summary.dealerSphereAmount) > 0 ? [["DealerSphere annual subscription + AMC", Number(summary.dealerSphereAmount)]] : []),
-      ...(Number(summary.cloudAmount) > 0 ? [["Legacy storage amount", Number(summary.cloudAmount)]] : []),
+      ...(Number(summary.cloudAmount) > 0 ? [["Limited Cloud Workspace", Number(summary.cloudAmount)]] : []),
       ...(Number(summary.extraDeviceAmount) > 0 ? [["Extra device renewal", Number(summary.extraDeviceAmount)]] : []),
       ...(Number(summary.extraDevicePurchaseAmount) > 0 ? [["Extra devices", Number(summary.extraDevicePurchaseAmount)]] : []),
       ["Total", Number(summary.list) || 0],
@@ -2291,7 +2303,7 @@
       !dashboardData?.account?.expiresAt || dashboardData?.account?.renewal?.canRenew === false ||
       dashboardData?.account?.approved !== true || dashboardData?.account?.disabled || dashboardData?.account?.banned ||
       Date.now() + serverClockOffset >= panelExpiry;
-    ["ndcRenewalSubmit", "ndcRenewalPlan", "ndcRenewalMonths", "ndcExtraDevicePurchaseSubmit", "ndcDealerSphereSubmit"].forEach(id => {
+    ["ndcRenewalSubmit", "ndcRenewalPlan", "ndcRenewalMonths", "ndcExtraDevicePurchaseSubmit", "ndcDealerSphereSubmit", "ndcWorkspaceOnlyPurchase"].forEach(id => {
       if ($(id)) $(id).disabled = busy || (id === "ndcDealerSphereSubmit" && dashboardData?.dealerSphere?.canPurchase === false);
     });
   }
@@ -2404,7 +2416,7 @@
       const order = result.data || result;
       if (!order.keyId || !order.orderId || !Number.isFinite(Number(order.amount))) throw Error("Invalid payment order response.");
       const quoteGst = order.gst || {};
-      const orderCloudAmount = order.limitedCloud ? Number(order.limitedCloud.amountPaise)/100 : cloudAddonPlan ? (cloudAddonPlan.structure === "flex" ? Number(cloudAddonPlan.perCustomerPrice) * Number(cloudAddonQuantity || 0) : Number(cloudAddonPlan.price)) : 0;
+      const orderCloudAmount = planId === "cloud-workspace" ? 2000 * months : order.limitedCloud ? Number(order.limitedCloud.amountPaise)/100 : cloudAddonPlan ? (cloudAddonPlan.structure === "flex" ? Number(cloudAddonPlan.perCustomerPrice) * Number(cloudAddonQuantity || 0) : Number(cloudAddonPlan.price)) : 0;
       const orderDealerSphereAmount = order.dealerSphere ? Number(order.dealerSphere.pricePaise || 0) / 100 : 0;
       const orderPlanAmount = planId ? (Number(RENEWAL_PRICES[planId]) || 0) * Number(months || 1) : 0;
       const orderExtraDeviceAmount = Number(order.extraDevices?.taxableAmount) || 0;
@@ -2532,6 +2544,12 @@
       else if (e.target?.matches('input[name="cloudPurchasePlan"], [data-cloud-purchase-quantity]')) cloudPurchaseTotal();
     });
     document.addEventListener("click", e => {
+      if(e.target?.closest("#ndcWorkspaceOnlyPurchase")){
+        const product=document.querySelector('input[name="renewalWorkspaceAddon"]:checked')?.value;
+        if(!product){$("ndcRenewalStatus").textContent="Select optional Cloud Workspace or DealerSphere ERP first.";return;}
+        if(!$("ndcRenewalForm")?.reportValidity())return;
+        void startRenewalPayment(product==="erp"?"dealersphere-erp":"cloud-workspace",product==="erp"?1:Number(document.querySelector('input[name="renewalMonths"]:checked')?.value||1),"ndcRenewalStatus");return;
+      }
       if(e.target?.closest("#ndcCloudWorkspaceRenew")){void startRenewalPayment("cloud-workspace",1,"ndcCloudWorkspaceStatus");return;}
       if (e.target?.closest("#ndcDealerSphereSubmit")) { if (dashboardData?.dealerSphere?.canPurchase === false) return; void startRenewalPayment(null, 1, "ndcDealerSphereStatus", null, false, 0, true); return; }
       if (e.target?.closest("#ndcExtraDevicePurchaseSubmit")) { void purchaseExtraDevices(); return; }

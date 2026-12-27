@@ -37,14 +37,14 @@
   let sessionValidationPromise = null;
   let logoutInProgress = false;
 
-  const customerSmartScanVisibility = () => ({ enabled: customerOCREnabled, isNew: !editingCustomerId, purpose: $("customerPurpose").value });
+  const customerSmartScanVisibility = () => ({ enabled: customerOCREnabled && !apkProfile?.workspace?.limited, isNew: !editingCustomerId, purpose: $("customerPurpose").value });
   async function ensureCustomerSmartScan() {
     if (!customerSmartScanModulePromise) customerSmartScanModulePromise = import("./smart-scan/smart-scan.js").then(module => { customerSmartScan = module.mount($("ndcSmartScanCustomerHost"), { visibility: customerSmartScanVisibility(), bridge: { request, prepareUploadFile, withLoadingBarrier, previewDocument: showFullscreenPreview, captureAadhaarPair: captureSmartScanAadhaarPair } }); return customerSmartScan; });
     return customerSmartScanModulePromise;
   }
   async function syncNdcSmartScanCustomer() {
     const visibility = customerSmartScanVisibility();
-    if (!customerOCREnabled || !visibility.isNew || visibility.purpose !== "tr-and-documents-upload") { customerSmartScan?.setVisibility(visibility); return; }
+    if (!visibility.enabled || !visibility.isNew || visibility.purpose !== "tr-and-documents-upload") { customerSmartScan?.setVisibility(visibility); return; }
     const scan = await ensureCustomerSmartScan(); scan.setVisibility(customerSmartScanVisibility());
   }
 
@@ -1424,8 +1424,36 @@
     });
     purposeFieldStates = null;
   }
+  function limitedCustomerFieldIds() {
+    return ["customerName", "chassisNumber", "engineNumber", "careOfName", "aadhaarNumber", "panNumber", "mobileNumber", "specialNumberSelection", "addressFillType", "stateName", "houseNumber", "villageTown", "landmark", "districtCode", "talukaCode", "pincode"];
+  }
   function syncCustomerPurpose() {
     void syncNdcSmartScanCustomer();
+    if (apkProfile?.workspace?.limited) {
+      restorePurposeFieldStates();
+      if (!editingCustomerId) $("customerPurpose").value = "tr-and-documents-upload";
+      const allowed = new Set(limitedCustomerFieldIds());
+      purposeFieldStates = new Map();
+      for (const label of $("customerForm").querySelectorAll(".customer-field")) {
+        const controls = [...label.querySelectorAll("input, select, textarea")];
+        const visible = controls.some(control => allowed.has(control.id));
+        label.hidden = !visible;
+        for (const control of controls) {
+          purposeFieldStates.set(control, {disabled:control.disabled, required:control.required});
+          control.disabled = !visible;
+          control.required = visible;
+          control.setCustomValidity("");
+        }
+      }
+      $("ndcSmartScanCustomerHost").hidden = true;
+      $("onRoadPrice").setCustomValidity("");
+      $("exShowroomPrice").setCustomValidity("");
+      if (customerAccessories) customerAccessories.root.hidden = true;
+      syncAddressFields();
+      syncDistrictOptions($("districtCode").value, $("talukaCode").value);
+      return;
+    }
+    $("ndcSmartScanCustomerHost").hidden = false;
     const documentOnly = $("customerPurpose").value === "document-upload";
     if(customerAccessories){const show=canManageAccessories(apkProfile)&&!editingCustomerId&&!documentOnly;if(!show&&!customerAccessories.pending)customerAccessories.reset();customerAccessories.root.hidden=!show&&!customerAccessories.pending;}
     const exShowroomPrice = $("exShowroomPrice");
@@ -1738,11 +1766,11 @@
   function validateExShowroomPrice() {
     const field = $("exShowroomPrice");
     const value = field.value.trim();
-    const valid = $("customerPurpose").value === "document-upload" || (!strictSaleContext()&&value === "" && !field.validity.badInput) || (Number.isFinite(Number(value)) && Number(value) > 0);
+    const valid = apkProfile?.workspace?.limited || $("customerPurpose").value === "document-upload" || (!strictSaleContext()&&value === "" && !field.validity.badInput) || (Number.isFinite(Number(value)) && Number(value) > 0);
     field.setCustomValidity(valid ? "" : "Enter a valid Ex-showroom price greater than zero.");
     return valid;
   }
-  function validateOrp(){const f=$("onRoadPrice");const valid=$("customerPurpose").value==="document-upload"||Number(f.value)>0;f.setCustomValidity(valid?"":"Enter on-road price greater than zero.");return valid;}
+  function validateOrp(){const f=$("onRoadPrice");const valid=apkProfile?.workspace?.limited||$("customerPurpose").value==="document-upload"||Number(f.value)>0;f.setCustomValidity(valid?"":"Enter on-road price greater than zero.");return valid;}
   $("onRoadPrice").addEventListener("input",validateOrp);
   $("exShowroomPrice").addEventListener("input", validateExShowroomPrice);
   $("exShowroomPrice").addEventListener("invalid", () => {
@@ -1934,6 +1962,10 @@
       }
       const pendingAccessoryCustomer=!id?customerAccessories?.pending:null;
       const accessorySelection=canManageAccessories(apkProfile)&&!id&&!pendingAccessoryCustomer&&customerPurpose==="tr-and-documents-upload"?customerAccessories?.read():null;
+      if (apkProfile?.workspace?.limited) {
+        const allowed = new Set([...limitedCustomerFieldIds(), "customerPurpose", "clientRequestId", "talukaName"]);
+        for (const key of Object.keys(customerData)) if (!allowed.has(key)) delete customerData[key];
+      }
       const body = JSON.stringify(customerData);
       const data = pendingAccessoryCustomer?{customer:pendingAccessoryCustomer.customer}:await request(id ? `/api/upload-portal/customers/${id}` : "/api/upload-portal/customers", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body });
       if(!id&&customerAccessories&&!saleDraft){try{if(pendingAccessoryCustomer)await customerAccessories.retry();else if(accessorySelection)await customerAccessories.save(data.customer,accessorySelection);customerAccessories.clearPending();}catch(error){status($("createStatus"),"Customer saved, accessories not confirmed: "+error.message+". Retry the same sale, or continue and check View / Add Accessories before adding again.","error");customerAccessories.allowSkip(()=>$("customerForm").requestSubmit());return;}}
