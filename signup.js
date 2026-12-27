@@ -86,15 +86,15 @@
     }
     function update() {
         const standaloneERP=selected==='dealersphere-erp';
-        const addon=document.querySelector('input[name="signupWorkspaceAddon"]:checked')?.value||'cloud';
+        const addon=document.querySelector('input[name="signupWorkspaceAddon"]:checked')?.value||'';
         if($('signupWorkspaceAddons'))$('signupWorkspaceAddons').hidden=standaloneERP;
-        if($('signupCloudEnabled')){$('signupCloudEnabled').checked=standaloneERP||addon==='erp';$('signupCloudEnabled').closest('label').hidden=true;}
+        if($('signupCloudEnabled')){$('signupCloudEnabled').checked=standaloneERP||addon==='erp';}
         const workspaceProduct=['cloud-workspace','dealersphere-erp'].includes(selected);
         if($('signupMonths').options[0])$('signupMonths').options[0].textContent=selected==='dealersphere-erp'?'12 months — annual DealerSphere':'1 month';
         if(selected==='dealersphere-erp'){$('signupMonths').value='1';$('signupCloudEnabled').checked=true;}
         if(selected==='cloud-workspace')$('signupCloudEnabled').checked=false;
         const p = plans[selected], m = Number($('signupMonths').value) || 1;
-        if($('signupWorkspaceProduct')&&workspaceProduct)$('signupWorkspaceProduct').value=selected;
+        if($('signupWorkspaceProduct'))$('signupWorkspaceProduct').value=standaloneERP?'dealersphere-erp':'vahan';
         $('signupMonths').disabled=state!=='idle'||selected==='dealersphere-erp';
         if($('signupCloudEnabled'))$('signupCloudEnabled').disabled=workspaceProduct||state!=='idle';
         if($('signupWorkspaceDescription'))$('signupWorkspaceDescription').textContent=selected==='cloud-workspace'?'One user; customer forms, TR updates and document uploads. Documents automatically expire 30 days after each upload. No employee IDs, sales, accounts, quotations, inventory, branches or ERP dashboards. Extension integration requires a separate active VAHAN entitlement.':selected==='dealersphere-erp'?'Full ERP, 50 dedicated employee accounts with one active login each (existing TR Operator platform entitlements preserved), sales, accounts, quotations, inventory, GRN, branches, permissions and reports. ₹23,600/year including GST. VAHAN integration is optional.':'VAHAN extension validity is independent of Cloud Workspace and DealerSphere.';
@@ -245,12 +245,14 @@
         }
     }
     document.addEventListener('DOMContentLoaded', async () => {
-        $('signupWorkspaceAddons')?.addEventListener('change',()=>{orderQuote=null;update();});
+        $('signupWorkspaceAddons')?.addEventListener('change',event=>{if(event.target.checked)document.querySelectorAll('input[name="signupWorkspaceAddon"]').forEach(input=>{if(input!==event.target)input.checked=false;});orderQuote=null;update();});
         $('signupWorkspaceProduct')?.addEventListener('change',event=>{
             if(state!=='idle')return;
+            const product=event.target.value;
             appliedOffer=null;offerWidget?.clear();orderQuote=null;
-            if(event.target.value==='vahan'){selected=null;$('signupCloudEnabled').checked=false;update();return;}
-            selected=event.target.value;update();
+            document.querySelectorAll('input[name="signupWorkspaceAddon"]').forEach(input=>input.checked=false);
+            if(product==='vahan'){selected=null;$('signupCloudEnabled').checked=false;update();return;}
+            selected=product;update();
         });
         $('paymentProceed').disabled = true;
         const gstinField = $("signupGstin"), gstinStatus = $("signupGstinStatus");
@@ -330,11 +332,7 @@
             }
             renderCloudChoices();
             cloudSelect?.addEventListener('change', () => { orderQuote = null; update(); });
-            $('signupCloudEnabled')?.addEventListener('change', event => {
-                if (!event.currentTarget.checked && appliedOffer?.cloudAddonPlanId) offerWidget?.clear('Offer removed because the cloud add-on was turned off.');
-                orderQuote = null;
-                update();
-            });
+
             $('signupCloudAddonQuantity')?.addEventListener('input', () => {
                 if (appliedOffer?.cloudAddonPlanId && Number(appliedOffer.cloudAddonQuantity) !== Number($('signupCloudAddonQuantity').value)) offerWidget?.clear('Offer removed because the cloud record quantity changed.');
                 orderQuote = null;
