@@ -768,7 +768,7 @@
     const limited=user?.workspace?.limited===true;
     let notice=$("ndcLimitedWorkspaceNotice");
     if(notice)notice.hidden=true;
-    const home=$("desktopHomeTab");if(home)home.hidden=limited;
+    const home=$("desktopHomeTab");if(home)home.hidden=!user||limited;
     const brand=document.querySelector("header.topbar .brand");
     if(brand){const title=brand.querySelector("strong");if(title)title.textContent=limited?"CLOUD WORKSPACE":"DEALERSPHERE";brand.setAttribute("aria-label",limited?"Cloud Workspace Home":"DealerSphere Home");}
     const apkTitle=document.querySelector("#apkBrand strong");if(apkTitle)apkTitle.textContent=limited?"Cloud Workspace":"DealerSphere";
