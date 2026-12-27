@@ -145,7 +145,7 @@
       $("saveBarrierTitle").textContent = title;
       $("saveBarrierDescription").textContent = description;
       const eyebrow = barrier.querySelector(".eyebrow");
-      if (eyebrow) eyebrow.textContent = title === "Preparing your documents" ? "VAHAN CLOUD · SAVE IN PROGRESS" : "VAHAN CLOUD · PLEASE WAIT";
+      if (eyebrow) eyebrow.textContent = title === "Preparing your documents" ? "DealerSphere · SAVE IN PROGRESS" : "DealerSphere · PLEASE WAIT";
       barrier.hidden = false;
       if (!barrier.open) barrier.showModal();
     } else {
@@ -164,7 +164,7 @@
       if (loadingBarrierDepth === 0) setSaveBarrier(false);
     }
   }
-  function hasCloudSubscription(user) { return user?.cloudAddon?.active === true; }
+  function hasCloudSubscription(user) { return user?.cloudAddon?.active === true && (!user?.workspace?.limited || user.workspace.active); }
   async function rejectCloudSubscription() {
     const message = "Cloud subscription not taken. Choose a Cloud Storage add-on in your customer panel to use /upload.";
     const oldToken = token;
@@ -276,8 +276,8 @@
       const data = type.includes("application/json") ? await response.json().catch(() => ({})) : null;
       if (data?.code === "CLOUD_ENTITLEMENT_REQUIRED" || data?.code === "CLOUD_SUBSCRIPTION_REQUIRED") {
         expireSession("Cloud subscription not taken. Choose a Cloud Storage add-on in your customer panel to use /upload.");
-      } else if (data?.code === "SESSION_REVOKED") expireSession("This Cloud Workspace session was signed out or revoked. Sign in again to continue.");
-      else if (data?.code === "SESSION_EXPIRED" || response.status === 401 || (response.status === 403 && (isAuthCheck || ["ACCOUNT_ACCESS_DENIED", "SESSION_SCOPE_MISMATCH", "SUB_USER_EXPIRED", "SUB_USER_DISABLED"].includes(data?.code)))) expireSession("Your Cloud Workspace session is no longer valid. Sign in again to continue.");
+      } else if (data?.code === "SESSION_REVOKED") expireSession("This DealerSphere session was signed out or revoked. Sign in again to continue.");
+      else if (data?.code === "SESSION_EXPIRED" || response.status === 401 || (response.status === 403 && (isAuthCheck || ["ACCOUNT_ACCESS_DENIED", "SESSION_SCOPE_MISMATCH", "SUB_USER_EXPIRED", "SUB_USER_DISABLED"].includes(data?.code)))) expireSession("Your DealerSphere session is no longer valid. Sign in again to continue.");
       else if (response.status === 403) {
         if (!document.querySelector(".ndc-workspace-message[data-access-denied]")) {
           void workspaceDialog("Your account is not authorized to perform this action. Please contact your dealership administrator if you require additional access permissions.", {title:"Access Denied",confirmLabel:"OK"});
@@ -448,17 +448,52 @@
 
   function refreshSalesTabs(){
     const r=window.NdcDealerSales?.roles(apkProfile)||{};
-    for(const [tab,mode] of salesTabs)tab.hidden=!apkProfile
+    for(const [tab,mode] of salesTabs)tab.hidden=!apkProfile||apkProfile?.workspace?.limited===true
       ||(["settings","dashboard","masters"].includes(mode)&&!r.manager)
       ||(mode==="accounts"&&!canAccessAccounting(apkProfile))
       ||(mode==="sync"&&!canWingsExport(apkProfile));
+    const nav=$("apkBottomNav");
+    if(apkShell&&nav){
+      for(const [source,mode] of salesTabs){
+        if(!source.dataset.saleNav)continue;
+        let tab=nav.querySelector('[data-apk-sale-nav="'+mode+'"]');
+        if(!tab){
+          tab=document.createElement("button");tab.type="button";tab.dataset.apkSaleNav=mode;
+          tab.innerHTML=source.innerHTML;tab.onclick=()=>void showDealerSales(mode);
+          nav.insertBefore(tab,$("apkAccountTab"));
+        }
+      }
+    }
     for(const tab of $("apkBottomNav")?.querySelectorAll("[data-apk-sale-nav]")||[]){
       const source=salesTabs.find(([button,mode])=>button.dataset.saleNav&&mode===tab.dataset.apkSaleNav)?.[0];
       tab.hidden=!source||source.hidden;
     }
+    if(apkShell&&nav){
+      let more=$("apkMoreTab");
+      if(!more){
+        more=document.createElement("button");more.id="apkMoreTab";more.type="button";
+        more.innerHTML='<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>More';
+        nav.append(more);
+        more.onclick=()=>{
+          const menu=$("apkMoreMenu");
+          if(menu){menu.remove();return;}
+          const panel=document.createElement("div");panel.id="apkMoreMenu";
+          for(const [source,mode] of salesTabs){
+            if(!source.dataset.saleNav||source.hidden)continue;
+            const item=document.createElement("button");item.type="button";item.innerHTML=source.innerHTML;
+            item.onclick=()=>{panel.remove();void showDealerSales(mode);};panel.append(item);
+          }
+          nav.before(panel);
+        };
+      }
+      $("apkMoreMenu")?.remove();
+      more.hidden=!apkProfile||!salesTabs.some(([source])=>source.dataset.saleNav&&!source.hidden);
+      for(const tab of nav.querySelectorAll("[data-apk-sale-nav]"))tab.hidden=true;
+    }
     if($("saleDraftPreview"))$("saleDraftPreview").hidden=!r.sales;
   }
   async function showDealerSales(mode){
+    if(apkProfile?.workspace?.limited)return workspaceDialog("This feature requires DealerSphere ERP.");
     if(mode==="sync")return showWingsSync();
     const sequence=++navSequence;
     if(!await ensureActiveSession()||sequence!==navSequence)return;
@@ -488,7 +523,7 @@
     await wingsSync.show();window.scrollTo(0,0);
   }
   const settingsPriceButton=document.createElement("button");settingsPriceButton.type="button";settingsPriceButton.className="secondary";settingsPriceButton.textContent="Price list master";settingsPriceButton.hidden=true;settingsPriceButton.onclick=()=>void showDealerSales("settings");$("settingsView").querySelector(".settings-heading").after(settingsPriceButton);salesTabs.push([settingsPriceButton,"settings"]);
-  const canManageAccessories = user => !!user && (!user.isSubUser || user.permissions?.accessoriesManagement === true);
+  const canManageAccessories = user => !!user && user.workspace?.limited!==true && (!user.isSubUser || user.permissions?.accessoriesManagement === true);
   if (!apkShell) {
     const desktopInventoryTab = document.createElement("button");
     desktopInventoryTab.id = "desktopInventoryTab";
@@ -521,6 +556,10 @@
       body.ndc-apk-shell #apkBottomNav{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#655638 transparent}
       body.ndc-apk-shell #apkBottomNav button{flex:1 0 76px;min-width:76px;white-space:nowrap}
       #apkBottomNav button[hidden]{display:none!important}
+      #apkMoreMenu{position:fixed;bottom:calc(78px + env(safe-area-inset-bottom));left:12px;right:12px;z-index:91;background:#171614;border:1px solid #51452b;border-radius:14px;padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:55vh;overflow:auto}
+      #apkMoreMenu button{display:flex;align-items:center;gap:8px;padding:12px;color:#f5df9a;background:#211c12;border:1px solid #51452b;border-radius:8px;text-align:left}
+      #apkMoreMenu svg{width:20px;height:20px;flex:none}
+      body.ndc-apk-shell #apkBottomNav button{flex:1 1 0;min-width:0;font-size:11px}
       #apkBottomNav button[aria-current="page"]{color:#f2d477}
       #apkBottomNav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8}
       #apkBrand{display:flex;align-items:center;gap:12px;padding:16px 4px;color:#f5df9a;background:linear-gradient(155deg,#10100f 65%,#3b2c12)}
@@ -636,11 +675,11 @@
       syncKeyboard();
     }
     const app=$("appView");
-    const brand=document.createElement("div");brand.id="apkBrand";brand.innerHTML='<img src="/logo.png" alt=""><div><strong>VAHAN CLOUD</strong><small>NEXT DIMENSION CUSTOMS</small></div>';if(apkShell)app.prepend(brand);
+    const brand=document.createElement("div");brand.id="apkBrand";brand.innerHTML='<img src="/logo.png" alt=""><div><strong>DealerSphere</strong><small>NEXT DIMENSION CUSTOMS</small></div>';if(apkShell)app.prepend(brand);
     const stats=document.createElement("div");stats.id="apkStats";stats.innerHTML='<div class="apk-stat"><small>Total customers</small><strong id="apkCustomerCount">—</strong></div><div class="apk-stat"><small>Saved documents</small><strong id="apkDocumentCount">—</strong></div><div class="apk-stat"><small>Cloud record limit</small><strong id="apkCloudLimit">—</strong></div>';app.querySelector(".workspace-dashboard").before(stats);
-    stats.insertAdjacentHTML("beforebegin", "<aside id=\"ndcMainIdNotice\" role=\"note\" aria-label=\"Important account login policy update\" hidden><span class=\"ndc-policy-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"M10.3 3.8 1.9 18.1A2 2 0 0 0 3.6 21h16.8a2 2 0 0 0 1.7-2.9L13.7 3.8a2 2 0 0 0-3.4 0Z\"/><path d=\"M12 9v5m0 3h.01\"/></svg></span><div class=\"ndc-policy-content\"><h2>Important: Account Login Policy Update</h2><p>You are currently using the dealership's main account credentials.</p><p>Starting <strong>8 December 2026</strong>, main account logins to the Cloud Workspace will be disabled.</p><p>Please contact your dealership administrator to create your unique <strong>Sales Executive or TR Operator ID</strong> at the earliest to ensure uninterrupted access to your workspace.</p><span class=\"ndc-policy-deadline\">Effective from 8 December 2026</span></div></aside>");
+    stats.insertAdjacentHTML("beforebegin", "<aside id=\"ndcMainIdNotice\" role=\"note\" aria-label=\"Important account login policy update\" hidden><span class=\"ndc-policy-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"M10.3 3.8 1.9 18.1A2 2 0 0 0 3.6 21h16.8a2 2 0 0 0 1.7-2.9L13.7 3.8a2 2 0 0 0-3.4 0Z\"/><path d=\"M12 9v5m0 3h.01\"/></svg></span><div class=\"ndc-policy-content\"><h2>Important: Account Login Policy Update</h2><p>You are currently using the dealership's main account credentials.</p><p>Starting <strong>8 December 2026</strong>, main account logins to the DealerSphere will be disabled.</p><p>Please contact your dealership administrator to create your unique <strong>Sales Executive or TR Operator ID</strong> at the earliest to ensure uninterrupted access to your workspace.</p><span class=\"ndc-policy-deadline\">Effective from 8 December 2026</span></div></aside>");
     stats.insertAdjacentHTML("afterend", "<section id=\"apkEmployeeStats\" hidden><h2>My activity</h2><div class=\"apk-employee-stats\"><div class=\"apk-stat\"><small>Customers created</small><strong id=\"apkMyCustomers\">—</strong></div><div class=\"apk-stat\"><small>Customers today</small><strong id=\"apkMyToday\">—</strong></div><div class=\"apk-stat\"><small>Saved documents attributed</small><strong id=\"apkMyDocuments\">—</strong></div><div class=\"apk-stat\"><small>Completed cases</small><strong id=\"apkMyCompleted\">—</strong></div></div><div id=\"apkActivityError\" class=\"apk-activity-error\" role=\"alert\" hidden></div></section>");
-    // Shared activity icons for desktop Cloud Workspace and Android APK.
+    // Shared activity icons for desktop DealerSphere and Android APK.
     const activityIconPaths=['<circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M19 8v6m-3-3h6"/>','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5h6"/>','<path d="M14 3H5v18h14V8zM14 3v5h5M8 13h8m-8 4h8"/>','<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'];
     const activityNotice=document.createElement("p");activityNotice.className="sale-activity-notice";activityNotice.textContent="Dealership management can review minutes with workspace interaction. No input content is recorded."; $("apkEmployeeStats").append(activityNotice);
     $("apkEmployeeStats").querySelectorAll(".apk-stat").forEach((card,i)=>{const icon=document.createElement("span");icon.className="desktop-activity-icon";icon.setAttribute("aria-hidden","true");icon.innerHTML='<svg viewBox="0 0 24 24">'+activityIconPaths[i]+'</svg>';card.append(icon);});
@@ -694,6 +733,11 @@
     };
   }
   function applyEmployeeUiPermissions(user) {
+    document.body.classList.toggle("ndc-limited-workspace",user?.workspace?.limited===true);
+    if(!document.getElementById("ndcLimitedWorkspaceStyles")){
+      const style=document.createElement("style");style.id="ndcLimitedWorkspaceStyles";
+      style.textContent='body.ndc-limited-workspace :is([data-sale-nav],#desktopInventoryTab,#desktopReportsTab,#apkInventoryTab,#apkReportsTab,#settingsToggle,#ndcStockLookup,#addFinancierName,.ndc-customer-accessories,.inv-accessories,[data-sale-docket-field]){display:none!important}';document.head.append(style);
+    }
     const rights=user?.isSubUser?user.permissions:null;
     const keys=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments","grnManagement"];
     document.body.classList.toggle("ndc-deny-accessoriesManagement",!canManageAccessories(user));
@@ -720,19 +764,30 @@
       `;document.head.append(style);
     }
   }
+  function updateWorkspaceProductUi(user) {
+    const limited=user?.workspace?.limited===true;
+    let notice=$("ndcLimitedWorkspaceNotice");
+    if(limited&&!notice){notice=document.createElement("p");notice.id="ndcLimitedWorkspaceNotice";notice.className="status";notice.textContent="NDC Cloud Workspace: one user; customer, TR and document management. Each document expires 30 days after upload. ERP and employee management are excluded.";$("appView").prepend(notice);}
+    if(notice)notice.hidden=!limited||apkTab!=="home";
+    const brand=document.querySelector("header.topbar .brand");
+    if(brand){const title=brand.querySelector("strong");if(title)title.textContent=limited?"CLOUD WORKSPACE":"DEALERSPHERE";brand.setAttribute("aria-label",limited?"Cloud Workspace Home":"DealerSphere Home");}
+    const apkTitle=document.querySelector("#apkBrand strong");if(apkTitle)apkTitle.textContent=limited?"Cloud Workspace":"DealerSphere";
+    const lookup=$("ndcStockLookup");if(lookup)lookup.hidden=limited;
+  }
   function updateMainIdPolicyNotice(user) {
+    updateWorkspaceProductUi(user);
     const notice = $("ndcMainIdNotice");
     if (!notice) return;
     // The account type comes from the authenticated server profile, never the typed login name.
     // Main accounts may omit isSubUser; only authenticated Sub IDs should be excluded.
-    notice.hidden = !user || user.isSubUser === true || apkTab !== "home";
+    notice.hidden = !user || user.workspace?.limited === true || user.isSubUser === true || apkTab !== "home";
   }
   function apkSetProfile(user) {
     applyEmployeeUiPermissions(user);
     document.body.classList.toggle("ndc-accountant-workspace",accountantOnly(user));
     apkInit();apkProfile=user||null;refreshSalesTabs();
     updateMainIdPolicyNotice(user);
-    const addFinancier=document.getElementById("addFinancierName");if(addFinancier)addFinancier.hidden=!user||user.isSubUser===true;
+    const addFinancier=document.getElementById("addFinancierName");if(addFinancier)addFinancier.hidden=!user||user.workspace?.limited===true||user.isSubUser===true;
     const u=apkProfile||{};
     $("apkName").textContent=u.name||u.username||"—";
     const photo=typeof u.profilePhoto==="string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(u.profilePhoto)?u.profilePhoto:null;
@@ -848,7 +903,7 @@
   const brandHome = document.querySelector("header.topbar .brand");
   if (brandHome) {
     brandHome.setAttribute("role","button"); brandHome.tabIndex = 0;
-    brandHome.setAttribute("aria-label","VAHAN Cloud Home");
+    brandHome.setAttribute("aria-label","DealerSphere Home");
     const goHome = () => { if (!$("appView").hidden) { showWorkspace(); window.scrollTo(0,0); } };
     brandHome.addEventListener("click",goHome);
     brandHome.addEventListener("keydown",event=>{if(["Enter"," "].includes(event.key)){event.preventDefault();goHome();}});
@@ -859,6 +914,7 @@
     if (card) card.hidden = !visible;
   }
   async function showInventory(mode="inventory") {
+    if(apkProfile?.workspace?.limited)return workspaceDialog("Inventory and reports require DealerSphere ERP.");
     const sequence = ++navSequence;
     wingsSync?.hide();dealerSales?.hide();businessAccounts?.hide();
     $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy");
@@ -928,7 +984,7 @@
     const data = await request("/api/upload-portal/settings", { cache: "no-store" });
     if (token !== settingsToken) return;
     const priorBranch=branchSelect.value;branchSelect.replaceChildren();for(const b of (data.branches||[]).sort((a,b)=>Number(b.name.toUpperCase()==="HO")-Number(a.name.toUpperCase()==="HO"))){const opt=new Option(b.name,b.id);opt.defaultSelected=b.name.toUpperCase()==="HO";branchSelect.add(opt);}if(!branchSelect.options.length)branchSelect.add(new Option("HO",""));if([...branchSelect.options].some(o=>o.value===priorBranch))branchSelect.value=priorBranch;
-    configuredManufacturer = data.manufacturer || ""; if ($("manufacturer")) { $("manufacturer").readOnly = true; $("manufacturer").value = configuredManufacturer; }
+    configuredManufacturer = data.manufacturer || ""; if ($("manufacturer")) { $("manufacturer").readOnly = !apkProfile?.workspace?.limited; $("manufacturer").value = configuredManufacturer; }
     autoForm20AsInspection = data.autoForm20AsInspection === true;
     defaultCustomerPurpose = data.defaultCustomerPurpose === "document-upload" ? "document-upload" : "tr-and-documents-upload";
     smartScanEnabled = data.smartScanEnabled === true;
@@ -957,7 +1013,7 @@
     updateToastVersion=version;dismissUpdateToast();
     const toast=document.createElement("div");toast.id="ndcUpdateToast";toast.setAttribute("role","status");
     toast.style.cssText="position:fixed;top:calc(env(safe-area-inset-top, 0px) + 12px);left:12px;right:12px;max-width:480px;margin:auto;z-index:10000;background:#191811;color:#f5e6b3;border:1px solid #d4af37;border-radius:12px;padding:12px;box-shadow:0 6px 24px #0009;display:flex;align-items:center;gap:12px";
-    const copy=document.createElement("div");copy.style.flex="1";const title=document.createElement("strong");title.textContent="Update available";const detail=document.createElement("div");detail.textContent="NDC Cloud v"+version;copy.append(title,detail);
+    const copy=document.createElement("div");copy.style.flex="1";const title=document.createElement("strong");title.textContent="Update available";const detail=document.createElement("div");detail.textContent="DealerSphere v"+version;copy.append(title,detail);
     const button=document.createElement("button");button.type="button";button.className="primary";button.textContent="Update";button.onclick=()=>{dismissUpdateToast();download();};
     toast.append(copy,button);document.body.append(toast);updateToastTimer=setTimeout(dismissUpdateToast,5000);
   }
@@ -1148,7 +1204,7 @@
     status($("loginStatus"), "Signing in…");
     const username = $("username").value.trim();
     try {
-      await withLoadingBarrier("Signing in", "Please wait while we sign in to your VAHAN Cloud workspace.", async () => {
+      await withLoadingBarrier("Signing in", "Please wait while we sign in to your DealerSphere.", async () => {
         const data = await request("/api/cloud/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password: $("password").value, deviceId: sessionDevice, platform: "website" }) });
         token = data.token;
         if (!hasCloudSubscription(data.user)) {
@@ -1176,7 +1232,7 @@
     return new Promise(resolve=>{
       const dialog=document.createElement("dialog");dialog.className="dialog logout-dialog ndc-workspace-message";dialog.setAttribute("aria-label",title);
       const content=document.createElement("div");content.className="logout-content";
-      const eyebrow=document.createElement("p");eyebrow.className="eyebrow";eyebrow.textContent="NDC CLOUD";
+      const eyebrow=document.createElement("p");eyebrow.className="eyebrow";eyebrow.textContent="DealerSphere";
       const heading=document.createElement("h2");heading.textContent=title;
       const copy=document.createElement("p");copy.textContent=String(message);
       const actions=document.createElement("div");actions.className="logout-actions";
@@ -1264,10 +1320,11 @@
   const addFinancierButton=document.createElement("button");
   addFinancierButton.type="button";addFinancierButton.id="addFinancierName";
   addFinancierButton.className="secondary";addFinancierButton.textContent="+ Add finance company";
-  addFinancierButton.hidden=!apkProfile||apkProfile.isSubUser===true;
+  addFinancierButton.hidden=!apkProfile||apkProfile.workspace?.limited===true||apkProfile.isSubUser===true;
   addFinancierButton.style.cssText="margin-top:7px;min-height:36px;width:auto;max-width:100%;font-weight:650";
   $("financerField").append(financierStatus,financierRetry,addFinancierButton);
   addFinancierButton.onclick=async()=>{
+    if(apkProfile?.workspace?.limited)return;
     if(!apkProfile||apkProfile.isSubUser===true)return;
     const value=await workspaceDialog("Enter a finance company name (2–100 characters).",{title:"Add finance company",confirmLabel:"Add company",cancelLabel:"Cancel",input:{label:"Finance company name",maxLength:100}});
     if(value===null)return;
@@ -1277,7 +1334,7 @@
     try{
       const saved=await request("/api/upload-portal/financiers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name})});
       await loadFinancierOptions(saved.name,saved.name);
-      financierStatus.textContent="Finance company added to the Cloud Workspace.";
+      financierStatus.textContent="Finance company added to the DealerSphere.";
     }catch(error){financierStatus.textContent=error.message||"Unable to add finance company.";}
     finally{addFinancierButton.disabled=false;}
   };
@@ -1418,7 +1475,7 @@
   // The GRN lookup and manual model/variant entry both use the same exact master match.
   const masterPriceKeys=["exShowroomPrice","onRoadPrice","insuranceAmount","roadTax","registrationCharges"];
   const requiredSaleFields=["careOfName","dateOfBirth","gender","paymentMode","vehicleModel","variant","manufacturer","vehicleColor","manufacturingMonthYear","hsnCode","fuelType",...masterPriceKeys];
-  const strictSaleContext=()=>!editingCustomerId||editingCustomerPurpose==="document-upload";
+  const strictSaleContext=()=>!apkProfile?.workspace?.limited&&(!editingCustomerId||editingCustomerPurpose==="document-upload");
   let lockedSavedPricing=false,pendingDocketEdit=false;
   let masterPriceTimer,masterPriceSequence=0,masterPriceSignature="",masterPricePending=null,masterPriceFields=null,matchedPriceMaster=null;
   let selectedMasterCharges=[];
@@ -1486,6 +1543,7 @@
   }
   function resetMasterPricing(){lockedSavedPricing=false;pendingDocketEdit=false;clearTimeout(masterPriceTimer);masterPriceSequence++;masterPricePending=null;releaseMasterPricing(false);$("customerPriceMasterStatus").textContent="";}
   async function autofillCustomerPrice(){
+    if(apkProfile?.workspace?.limited){for(const id of masterPriceKeys)$(id).readOnly=false;return;}
     if(!strictSaleContext()||!$("customerDialog").open||$("customerPurpose").value==="document-upload"||dealerSales?.hasDraft())return;
     const signature=modelSignature(),model=$("vehicleModel").value.trim(),variant=$("variant").value.trim(),feedback=$("customerPriceMasterStatus");
     if(!model){releaseMasterPricing(true);feedback.textContent="";return;}
@@ -1521,27 +1579,33 @@
   const stockChassis = $("chassisNumber");
   let stockLookupPending = false;
   async function lookupStockSuffix(selectedVehicle = null) {
+    if(apkProfile?.workspace?.limited){stockLookupFeedback.textContent="";stockLookupChoices.replaceChildren();return;}
     const last5 = stockChassis.value.trim().toUpperCase();
     if (editingCustomerId || stockLookupPending || !/^(?:[A-Z0-9]{5}|[A-Z0-9]{17})$/.test(last5)) return;
     stockLookupPending = true;
     try {
-      stockLookupFeedback.textContent = "Searching available stock…";
-      const data = selectedVehicle ? {matches:[selectedVehicle]} : await request("/api/upload-portal/inventory/lookup?"+(last5.length===17?"chassisNumber=":"last5=")+encodeURIComponent(last5),{cache:"no-store"});
+      stockLookupFeedback.textContent = "Searching vehicle inventory…";
+      const data = selectedVehicle ? {matches:[selectedVehicle]} : await request("/api/upload-portal/inventory/lookup?includeSold=1&"+(last5.length===17?"chassisNumber=":"last5=")+encodeURIComponent(last5),{cache:"no-store"});
       if(stockChassis.value.trim().toUpperCase()!==last5 || !$("customerDialog").open)return;
       if(data.truncated)throw Error("Too many matches. Enter the full chassis number.");
-      if(!data.matches?.length)throw Error("No available vehicle matches "+last5+".");
+      if(!data.matches?.length)throw Error("No vehicle found matching "+last5+".");
       let vehicle=data.matches[0];
       if(data.matches.length>1){
         stockLookupFeedback.textContent="Select matching vehicle:";
         stockLookupChoices.replaceChildren();
         for(const match of data.matches){
-          const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=match.chassisNumber+" · "+match.engineNumber;
+          const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=match.chassisNumber+" · "+(match.status==="sold"?"Already sold":match.engineNumber||"Available");
           button.onclick=()=>{stockLookupChoices.replaceChildren();void lookupStockSuffix(match);};stockLookupChoices.append(button);
         }
         if(!selectedVehicle)return;
         vehicle=selectedVehicle;
       }
       if (!vehicle || stockChassis.value.trim().toUpperCase() !== last5 || !$("customerDialog").open) return;
+      if(vehicle.status==="sold"){
+        stockLookupChoices.replaceChildren();
+        const soldDate=vehicle.soldAt&&Number.isFinite(Date.parse(vehicle.soldAt))?new Date(vehicle.soldAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"date unavailable";
+        throw Error("Vehicle already sold to "+(vehicle.customer?.name||"customer name unavailable")+" on "+soldDate+". Cannot create another sale for this vehicle.");
+      }
       const stockBranch=String(vehicle.stockBranchId||vehicle.branchId||"");
       const option=[...branchSelect.options].find(o=>o.value===stockBranch);
       const assigned=String(apkProfile?.branch||apkProfile?.profile?.branch||"").trim().toLowerCase();
@@ -1593,16 +1657,17 @@
     } finally { stockLookupPending = false; }
   }
   const desktopChassisLookupEnabled = () =>
-    !document.body.classList.contains("ndc-apk-shell") &&
+    !apkProfile?.workspace?.limited && !document.body.classList.contains("ndc-apk-shell") &&
     window.matchMedia("(min-width:1100px) and (hover:hover) and (pointer:fine)").matches;
   const stockLookupButton = document.createElement("button");
-  stockLookupButton.type = "button";
+  stockLookupButton.type = "button"; stockLookupButton.id="ndcStockLookup";
   stockLookupButton.className = "secondary";
   stockLookupButton.setAttribute("aria-label","Search available stock");
   stockLookupButton.title="Search available stock";
   stockLookupButton.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>';
   stockLookupButton.style.cssText="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:calc(100% - 12px);min-height:0;padding:0;margin:0;display:grid;place-items:center;color:#f2d477;background:#302817;border:1px solid #8b712f;border-radius:8px;cursor:pointer;touch-action:manipulation";
   stockLookupButton.onclick = () => {
+    if(apkProfile?.workspace?.limited)return;
     if (!/^(?:[A-Z0-9]{5}|[A-Z0-9]{17})$/.test(stockChassis.value.trim().toUpperCase())) {stockLookupFeedback.textContent="Enter the last 5 or full 17 chassis characters to search.";return;}
     void lookupStockSuffix();
   };
@@ -1700,7 +1765,7 @@
         customerAccessories?.reset();if(customerAccessories)customerAccessories.root.hidden=true;
         $("customerForm").reset(); if ($("manufacturer")) $("manufacturer").value = configuredManufacturer;
         $("customerPurpose").value = defaultCustomerPurpose;
-        if(window.NdcDealerSales?.roles(apkProfile).sales)ensureDealerSales();
+        if(!apkProfile?.workspace?.limited&&window.NdcDealerSales?.roles(apkProfile).sales)ensureDealerSales();
         await loadFinancierOptions();
         if (!token || token !== settingsToken) return;
         syncFinancerField();
@@ -1744,6 +1809,7 @@
   });
   const previewButton=document.createElement("button");previewButton.type="button";previewButton.id="saleDraftPreview";previewButton.className="secondary";previewButton.textContent="Preview sale docket draft";previewButton.hidden=true;$("customerFormSubmit").before(previewButton);
   function ensureDealerSales(){
+    if(apkProfile?.workspace?.limited)throw Error("This feature requires DealerSphere ERP.");
     if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,onEditCustomer:openCustomerEdit,validatePreview:()=>assertCustomerFields(false),onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();}});
     return dealerSales;
   }
@@ -1795,7 +1861,7 @@
   };
   // One submit action creates the customer and its draft.
   let pendingSaleCreation=null,customerCreationRequestId=crypto.randomUUID(),customerSubmitInProgress=false;
-  function saleCreationRequired(){return !editingCustomerId&&$("customerPurpose").value!=="document-upload"&&!!window.NdcDealerSales?.roles(apkProfile).sales;}
+  function saleCreationRequired(){return !apkProfile?.workspace?.limited&&!editingCustomerId&&$("customerPurpose").value!=="document-upload"&&!!window.NdcDealerSales?.roles(apkProfile).sales;}
   async function uploadSaleAttachments(pending){
     if(!customerSmartScan?.hasFiles())return;
     const outcome=customerSmartScan.pendingCustomerId
@@ -2585,7 +2651,7 @@
     if (!saved) { row.querySelector(".doc-modified")?.remove(); return; }
     let label = row.querySelector(".doc-modified");
     if (!label) { label = document.createElement("p"); label.className = "doc-modified"; label.setAttribute("aria-label", "Document modified time"); }
-    label.textContent = `Modified · ${formatModifiedDate(saved)}` + (saved.modifiedBy ? ` · By ${saved.modifiedBy}` : "");
+    label.textContent = `Modified · ${formatModifiedDate(saved)}` + (saved.expiresAt ? " · Expires "+new Date(saved.expiresAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}) : "") + (saved.modifiedBy ? ` · By ${saved.modifiedBy}` : "");
     row.querySelector(".doc-state")?.insertAdjacentElement("afterend", label);
   }
   function addFileDetails(row, saved) {
