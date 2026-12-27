@@ -94,7 +94,7 @@
     "id": "ndc-14",
     "category": "Android",
     "title": "Preview application limitations",
-    "body": "The Android repository README describes a native WebView preview for the Cloud Workspace. It warns that debug-signed preview builds are not production releases and may require uninstalling before upgrading. Current production behavior must be verified separately; do not uninstall an app containing unsynced work.",
+    "body": "The Android repository README describes a native WebView preview for the DealerSphere. It warns that debug-signed preview builds are not production releases and may require uninstalling before upgrading. Current production behavior must be verified separately; do not uninstall an app containing unsynced work.",
     "source": "NDCADVVAHAN/Apk/README.md"
   },
   {

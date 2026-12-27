@@ -223,7 +223,7 @@ function create({request,downloadBlob}){
  let accountBranchOptions=[["HO","HO"]],historyReady=false;
  let reconciliationPage=0;
  let customerReady=false,customerMode=false,recordMode=false,financeMode=false,selectedCustomerId="",financeReady=false,financeEditReady=false,financeStatus="all",financeParty="",financePeriod="all",financeFrom=today().slice(0,7)+"-01",financeTo=today();
- const title=el("div",null,"ba-heading");title.append(el("div","NEXT DIMENSION CUSTOMS · FINANCE","ba-eyebrow"),el("h2","Accounting workspace"),el("p","VaultSphere accounting logic · Integrated with VAHAN Cloud · INR","muted"));root.append(title);
+ const title=el("div",null,"ba-heading");title.append(el("div","NEXT DIMENSION CUSTOMS · FINANCE","ba-eyebrow"),el("h2","Accounting workspace"),el("p","VaultSphere accounting logic · Integrated with DealerSphere · INR","muted"));root.append(title);
  const bar=el("div",null,"ba-toolbar"),monthInput=el("input");monthInput.type="month";monthInput.value=month;monthInput.setAttribute("aria-label","Accounting month");
  const exportBtn=el("button","Export Excel","secondary"),refresh=el("button","Refresh","secondary"),add=el("button","+ New entry","primary");
  bar.append(monthInput,add,refresh,exportBtn);root.append(bar);

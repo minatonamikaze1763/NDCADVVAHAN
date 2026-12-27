@@ -1,6 +1,6 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
 const source=fs.readFileSync(require.resolve("../upload/vehicle-report-ui.js"),"utf8");
-const part=source.slice(source.indexOf("    async function openPrint("),source.indexOf("      const dialog = makeDialog();",source.indexOf("    async function openPrint(")))+"return customer;\n}";
+const part=source.slice(source.indexOf("    async function openPrint("),source.indexOf("      const isInvoice=",source.indexOf("    async function openPrint(")))+"return customer;\n}";
 test("print dialog refreshes the exact customer record before reading address",async()=>{
   const requests=[],context={customer:{_id:"cx",houseNumber:"old"},downloadType:null,request:async(path,options)=>{requests.push({path,options});return {customer:{_id:"cx",houseNumber:"updated"}}},window:{}};
   vm.createContext(context);vm.runInContext(part,context);
