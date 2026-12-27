@@ -28,6 +28,8 @@
     if(net<=0||down<0||advancePaise>down)throw Error("Discount, finance DD and advance exceed the applicable total.");
     return {net,down,discount:discountPaise,dd:ddPaise,financeCharges:chargesPaise,advance:advancePaise};
   }
+  const requiresDiscountApproval=(dealer,discount,master)=>dealer?.enableMaxDiscountApproval===true&&discount>(master?.maxDiscountBeforeApproval||0);
+  const isDocketDiscountBlocked=d=>d.discountApprovalBlocked??["pending","rejected"].includes(d.discountApproval?.status);
   const role=p=>String(p?.profession||"").trim().toLowerCase();
   const roles=p=>p?.workspace?.limited?{read:false,manager:false,sales:false,accounts:false}:({read:!!p,manager:!p?.isSubUser||["md","managing director","general manager","gm"].includes(role(p)),sales:!!p&&(role(p)==="sales executive"||!p.isSubUser||["md","managing director","general manager","gm"].includes(role(p)))&&p.permissions?.createCustomers!==false,accounts:!!p&&(!p.isSubUser||["accountant","accounts manager","cashier","general manager","gm","managing director","md"].includes(role(p)))});
   function syncDraftFields(profile){
@@ -261,7 +263,7 @@
         const orp=m.charges.filter(c=>includedCharge(c,payload.selected,mode.value)).reduce((s,c)=>s+c.amount,0);
         return {payload,master:m,orp,...saleAmounts(orp,mode.value,payload)};
       }
-      function update(){const finance=mode.value==="Finance";if(!lockModel){for(const wrapper of financeFields){wrapper.hidden=!finance;wrapper.style.display=finance?"":"none";}if(!finance){dd.value="";charges.value="";fin.value="";}}dd.disabled=lockModel||!finance;charges.disabled=dd.disabled;fin.disabled=lockModel||dd.disabled;try{const r=read();summary.textContent=r.payload.mode==="Finance"?"ORP "+money(r.orp)+" · Final "+money(r.net)+" · Down payment "+money(r.down)+" · Booking received "+money(bookingReceived)+" · Remaining DP "+money(Math.max(0,r.down-bookingReceived)):"Cash ORP "+money(r.orp)+" · Final sale price "+money(r.net)+" · Booking received "+money(bookingReceived)+" · Remaining payable "+money(Math.max(0,r.net-bookingReceived));if(r.discount>(r.master.maxDiscountBeforeApproval||0))summary.textContent+=" · GM/MD approval required (limit "+money(r.master.maxDiscountBeforeApproval||0)+")";onChange(r);}catch(e){summary.textContent=e.message;}}
+      function update(){const finance=mode.value==="Finance";if(!lockModel){for(const wrapper of financeFields){wrapper.hidden=!finance;wrapper.style.display=finance?"":"none";}if(!finance){dd.value="";charges.value="";fin.value="";}}dd.disabled=lockModel||!finance;charges.disabled=dd.disabled;fin.disabled=lockModel||dd.disabled;try{const r=read();summary.textContent=r.payload.mode==="Finance"?"ORP "+money(r.orp)+" · Final "+money(r.net)+" · Down payment "+money(r.down)+" · Booking received "+money(bookingReceived)+" · Remaining DP "+money(Math.max(0,r.down-bookingReceived)):"Cash ORP "+money(r.orp)+" · Final sale price "+money(r.net)+" · Booking received "+money(bookingReceived)+" · Remaining payable "+money(Math.max(0,r.net-bookingReceived));if(requiresDiscountApproval(dealer,r.discount,r.master))summary.textContent+=" · GM/MD approval required (limit "+money(r.master.maxDiscountBeforeApproval||0)+")";onChange(r);}catch(e){summary.textContent=e.message;}}
       function render(){checks.replaceChildren();selected=[];for(const c of current()?.charges||[]){const required=mandatoryCharge(c)||financeOnlyCharge(c),control=input("checkbox");control.checked=required||(initialSelected?initialSelected.includes(c.id):!quotation||quotation.pricing.charges.some(x=>x.id===c.id));control.disabled=required;selected.push({id:c.id,control,required});const label=required?el("div",c.label+" — "+money(c.amount)+(financeOnlyCharge(c)?" (finance only)":" (required)"),"sale-check"):field(c.label+" — "+money(c.amount),control);label.className="sale-check";checks.append(label);control.onchange=update;}update();}
       function setSelection(ids,paymentMode){if(paymentMode)mode.value=paymentMode;for(const x of selected)x.control.checked=x.required||ids.includes(x.id);update();}
       for(const n of [mode,dd,discount,charges,fin])n.oninput=update;mode.onchange=update;
@@ -360,7 +362,10 @@
       function choose(m){picker.value=pair(m);names.hidden=false;form.hidden=false;reset(prices.find(x=>pair(x)===pair(m))||m);}
       picker.onchange=()=>{if(!picker.value){form.hidden=true;return;}form.hidden=false;if(picker.value==="__new"){names.hidden=false;reset();}else{const [m,v]=JSON.parse(picker.value);choose({model:m,variant:v});}};
       const actions=el("div",null,"sale-actions");actions.append(button("Add custom charge",()=>{createRow("custom-"+crypto.randomUUID().slice(0,12),"",0);update();}),button("Save price master",async()=>{if(!model.value.trim())throw Error("Enter the model name.");await api("/prices","POST",{masterId:editingMasterId,model:model.value,variant:variant.value,maxDiscountBeforeApproval:discountLimit.value,charges:fields.map(x=>({id:x.id,label:x.name.value,amount:x.value.value}))});await load();await show("settings");}));
-      form.append(names,field("Max discount before GM/MD approval required (₹)",discountLimit),el("p","Sales above this discount remain pending until a GM or MD approves.","sale-muted"),rows,total,actions);actions.lastElementChild.classList.replace("secondary","primary");
+      const approvalHint=el("p",null,"sale-muted");
+      const updateApprovalHint=()=>{approvalHint.textContent=dealer.enableMaxDiscountApproval===true?"Sales above this discount remain pending until a GM or MD approves.":"Approval is disabled. Saved vehicle limits will be used when approval is enabled.";};
+      updateApprovalHint();
+      form.append(names,field("Max discount before GM/MD approval required (₹)",discountLimit),approvalHint,rows,total,actions);actions.lastElementChild.classList.replace("secondary","primary");
       edit.append(el("h3","Configure pricing"),field("Select model / variant",picker),form);
       listing.append(el("h3","Current price masters"),table(["Model","Variant","Ex-showroom","Cash ORP","Finance ORP","Approval limit","Updated","Action"],prices.map(m=>[m.model,m.variant,money(m.charges.find(c=>c.id==="ex-showroom")?.amount),money(totalPrice(m,"Cash")),money(totalPrice(m)),money(m.maxDiscountBeforeApproval||0),dateText(m.updatedAt),button("Edit",()=>{choose(m);edit.scrollIntoView({block:"nearest"});})])));
       if(!prices.length)listing.append(el("p","No prices configured yet."));
@@ -373,6 +378,24 @@
           el("p","These models and variants are already in dealership stock or sales. Assign their prices before using them for new sale dockets."),
           table(["Model","Variant","Status","Action"],unpriced.map(m=>[m.model,m.variant,"Awaiting pricing",button("Assign pricing",()=>{choose(m);edit.scrollIntoView({block:"nearest"});})])));
         listing.prepend(pending);
+      }
+      if(["md","managing director","general manager","gm"].includes(role(profile()))){
+        const policy=el("section",null,"sale-filter-panel"),toggle=input("checkbox"),note=el("p",null,"sale-muted");
+        toggle.setAttribute("role","switch");toggle.checked=dealer.enableMaxDiscountApproval===true;
+        const caption=field("Enable Max Discount Approval",toggle);caption.className="sale-check";
+        const renderPolicy=()=>{toggle.checked=dealer.enableMaxDiscountApproval===true;note.textContent=toggle.checked?"Enabled — discounts above vehicle limits require GM/MD approval.":"Disabled — discounts do not require approval; saved vehicle limits are retained.";updateApprovalHint();};
+        toggle.onchange=async()=>{
+          const enabled=toggle.checked;
+          if(!enabled&&!confirm("Disable discount approval? Existing pending or rejected requests will be released, and saved booking advances reconciled.")){renderPolicy();return;}
+          toggle.disabled=true;
+          try{
+            const result=await api("/discount-approval-settings","PUT",{enabled});
+            dealer.enableMaxDiscountApproval=result.enabled;renderPolicy();
+            if(result.advanceAllocationDeferred)alert("Setting saved. "+result.advanceAllocationDeferred+" sale(s) need booking advance reconciliation. Refresh pending settlements and review their receipts.");
+          }catch(error){try{dealer.enableMaxDiscountApproval=(await api("/discount-approval-settings")).enabled;}catch{}renderPolicy();alert(error.message);}
+          finally{toggle.disabled=false;}
+        };
+        renderPolicy();policy.append(caption,note);host.append(policy);
       }
       host.append(edit,listing);
       if(pendingPricingSelection){choose(pendingPricingSelection);pendingPricingSelection=null;}
@@ -675,6 +698,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         try{
           const data=await api("/discount-approvals?status=pending"),rows=data.rows||[];
           if(seq!==sequence)return;
+          if(data.enabled===false){discountSection.replaceChildren(el("h3","Discount approval"),el("p","Disabled for this dealership. GM/MD can enable it in Price masters settings."));return;}
           const details=rows.map(d=>{
             const p=d.pricing||{},c=d.customer||{},approval=d.discountApproval||{},a=el("div",null,"sale-actions");
             async function decide(decision){
@@ -1147,11 +1171,12 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
           const canPrint=profile()?.permissions?.printDocuments!==false;
           const actions=d=>{
             const a=el("div",null,"sale-actions");
-            const approval=d.discountApproval||{},blocked=["pending","rejected"].includes(approval.status);
+            const approval=d.discountApproval||{},blocked=isDocketDiscountBlocked(d);
+            if(d.discountAdvanceReconciliationPending)a.append(el("span","Booking advance reconciliation pending — refresh or review booking receipts","sale-status is-pending"));
             if(d.status==="pending"&&blocked){
               a.append(el("span",approval.status==="rejected"?"Discount rejected — revise to continue":"Awaiting GM/MD discount approval","sale-status "+(approval.status==="rejected"?"is-bad":"is-pending")));
             }
-            if(d.status==="pending"&&approval.status==="rejected"&&rs.sales&&(rs.manager||d.createdBy===profile()?.username)){
+            if(d.status==="pending"&&blocked&&approval.status==="rejected"&&rs.sales&&(rs.manager||d.createdBy===profile()?.username)){
               a.append(button("Edit & resubmit discount",()=>{
                 const dialog=el("dialog",null,"sale-payment"),amount=input("number",((approval.requestedDiscount??d.pricing.discount??0)/100).toFixed(2)),message=el("p",null,"status");
                 const note=el("p","Rejected by "+(approval.decidedBy||"GM/MD")+(approval.reason?" · Reason: "+approval.reason:"")+" · Requested: "+money(approval.requestedDiscount??d.pricing.discount)+" · Previous limit: "+money(approval.limit||0));
@@ -1249,7 +1274,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
           const headers=["Customer ID","Customer","Model","Status","Discount approval",completed||financeQueue?"Sold on":"Created on","ORP","Discount","Final price","Finance DD",...(financeQueue?["DD outstanding"]:[]),"Down payment","Finance charges (info)","Paid","Customer balance",completed?"Closed by":"Sales executive","Actions"];
           host.replaceChildren(financeQueue?el("div","Pending finance disbursements: "+data.total+" · DD outstanding: "+money(data.summary?.pending||0),"sale-totals"):totalsBlock(data.summary,data.total));
           if(completed&&canPrint)host.append(button("Print report page",()=>printReport(data.dockets,data.summary,data.total,(from.value||"All dates")+" — "+(to.value||"Present"))));
-          host.dataset.ndcDateFilters=dateFields.hidden?"on":"off";host.dataset.ndcRowOffset=String(p*50);host.append(table(headers,data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,statusLabel(d.status),({pending:"Awaiting GM/MD",rejected:"Rejected — revision required",approved:"Approved",not_required:"Within limit"})[d.discountApproval?.status]||"—",dateText(completed||financeQueue?d.closedAt:d.createdAt),money(d.pricing.orp??d.pricing.net),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",...(financeQueue?[money(d.settlement?.finance||0)]:[]),d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),money(d.settlement?.customer??(d.pricing.net-d.paid)),completed?d.closedBy:d.createdBy,actions(d)])));
+          host.dataset.ndcDateFilters=dateFields.hidden?"on":"off";host.dataset.ndcRowOffset=String(p*50);host.append(table(headers,data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,statusLabel(d.status),(d.discountApprovalBlocked===false&&["pending","rejected"].includes(d.discountApproval?.status)?"Approval bypassed":({pending:"Awaiting GM/MD",rejected:"Rejected — revision required",approved:"Approved",not_required:"Within limit",disabled:"Disabled",bypassed:"Approval bypassed"})[d.discountApproval?.status]||"—"),dateText(completed||financeQueue?d.closedAt:d.createdAt),money(d.pricing.orp??d.pricing.net),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",...(financeQueue?[money(d.settlement?.finance||0)]:[]),d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),money(d.settlement?.customer??(d.pricing.net-d.paid)),completed?d.closedBy:d.createdBy,actions(d)])));
           if(!data.dockets.length)host.append(el("p","No matching dockets."));
           const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>loadRows(p-1)),next=button("Next",()=>loadRows(p+1));prev.disabled=p===0;next.disabled=(p+1)*50>=data.total;pager.append(prev,el("span","Page "+(p+1)+" · "+data.total+" records"),next);host.append(pager);
         }catch(e){if(seq===sequence&&requestId===latest)host.replaceChildren(el("p",e.message),button("Retry",()=>loadRows(p,recover)));}
@@ -1350,5 +1375,6 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
       print(docket,payment,{popup});
     }catch(error){popup.close();throw error;}
   }
-  window.NdcDealerSales={create,roles,syncDraftFields,mandatoryCharge,financeOnlyCharge,includedCharge,saleAmounts,printCustomerDocuments};
+  window.NdcDealerSales={create,roles,requiresDiscountApproval,isDocketDiscountBlocked,syncDraftFields,mandatoryCharge,financeOnlyCharge,includedCharge,saleAmounts,printCustomerDocuments};
 })();
+
