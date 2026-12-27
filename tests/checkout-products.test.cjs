@@ -23,3 +23,15 @@ test('no selection does not implicitly add monthly Cloud in signup or renewal',(
  assert.doesNotMatch(renew,/type="(?:radio|checkbox)" name="renewalWorkspaceAddon" value="cloud" checked/);
  assert.match(renew,/value==="cloud"\?\{limitedCloud:true\}:\{\}/);
 });
+test('user-panel annual ERP add-on follows eligibility while monthly Cloud remains selectable',()=>{
+ const source=fs.readFileSync(require.resolve('../customer-panel.js'),'utf8');
+ const line=source.split('\n').find(line=>line.includes("if(activeSection==='subscription')sectionHTML=sectionHTML.replace"));
+ for(const ready of [false,true]){
+  const render=new Function('data','esc','date',`let activeSection='subscription',sectionHTML='<form id="ndcRenewalForm">'; ${line}; return sectionHTML;`);
+  const html=render({dealerSphere:{canPurchase:ready,renewalOpensAt:'2027-11-27'}},String,String);
+  const erp=html.match(/<input[^>]*value="erp"[^>]*>/)[0],cloud=html.match(/<input[^>]*value="cloud"[^>]*>/)[0];
+  assert.equal(erp.includes('disabled'),!ready);assert.doesNotMatch(cloud,/disabled|checked/);
+ }
+ assert.match(source,/input\.matches\('input\[name="renewalWorkspaceAddon"\]\[value="erp"\]'\) && dashboardData\?\.dealerSphere\?\.canPurchase === false/);
+ assert.match(source,/Annual ERP renewal opens/);
+});
