@@ -736,7 +736,7 @@
     document.body.classList.toggle("ndc-limited-workspace",user?.workspace?.limited===true);
     if(!document.getElementById("ndcLimitedWorkspaceStyles")){
       const style=document.createElement("style");style.id="ndcLimitedWorkspaceStyles";
-      style.textContent='body.ndc-limited-workspace :is([data-sale-nav],#desktopInventoryTab,#desktopReportsTab,#apkInventoryTab,#apkReportsTab,#settingsToggle,#ndcStockLookup,#addFinancierName,#apkStats,.workspace-use-section,.ndc-customer-accessories,.inv-accessories,[data-sale-docket-field]){display:none!important}';document.head.append(style);
+      style.textContent='body.ndc-limited-workspace :is([data-sale-nav],#desktopInventoryTab,#desktopReportsTab,#apkInventoryTab,#apkReportsTab,#settingsToggle,#desktopHomeTab,#ndcStockLookup,#addFinancierName,#apkStats,.workspace-use-section,.ndc-customer-accessories,.inv-accessories,[data-sale-docket-field]){display:none!important}';document.head.append(style);
     }
     const rights=user?.isSubUser?user.permissions:null;
     const keys=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments","grnManagement"];
@@ -767,8 +767,8 @@
   function updateWorkspaceProductUi(user) {
     const limited=user?.workspace?.limited===true;
     let notice=$("ndcLimitedWorkspaceNotice");
-    if(limited&&!notice){notice=document.createElement("p");notice.id="ndcLimitedWorkspaceNotice";notice.className="status";notice.textContent="NDC Cloud Workspace: one user; customer, TR and document management. Each document expires 30 days after upload. ERP and employee management are excluded.";$("appView").prepend(notice);}
-    if(notice)notice.hidden=!limited||apkTab!=="home";
+    if(notice)notice.hidden=true;
+    const home=$("desktopHomeTab");if(home)home.hidden=limited;
     const brand=document.querySelector("header.topbar .brand");
     if(brand){const title=brand.querySelector("strong");if(title)title.textContent=limited?"CLOUD WORKSPACE":"DEALERSPHERE";brand.setAttribute("aria-label",limited?"Cloud Workspace Home":"DealerSphere Home");}
     const apkTitle=document.querySelector("#apkBrand strong");if(apkTitle)apkTitle.textContent=limited?"Cloud Workspace":"DealerSphere";
@@ -966,7 +966,7 @@
     welcome.hidden = false;
   }
   function showLogin() {  ++navSequence; $("apkInventoryTab")?.removeAttribute("aria-busy"); $("apkReportsTab")?.removeAttribute("aria-busy"); if ($("desktopHomeTab")) $("desktopHomeTab").hidden = true; desktopNav(""); wingsSync?.dispose();wingsSync=null;dealerSales?.dispose();dealerSales=null;accountantLandingRequested=false;businessAccounts?.reset();businessAccounts?.root.remove();businessAccounts=null;inventoryWorkspace?.root.remove(); inventoryWorkspace = null; if ($("desktopReportsTab")) $("desktopReportsTab").hidden=true; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = true; $("desktopInventoryTab")?.removeAttribute("aria-current"); applyEmployeeUiPermissions(null); {apkInit();++apkStatsSequence;$("apkCustomerCount").textContent="—";$("apkDocumentCount").textContent="—";$("apkBottomNav").hidden=true;apkProfile=null;++apkActivitySequence;for(const id of ["apkMyCustomers","apkMyToday","apkMyDocuments","apkMyCompleted","apkMyDevices"])$(id).textContent="—";$("apkActivityError").hidden=true;apkSetProfile(null);apkSelect("home");} clearDealerLogo(); dismissUpdateToast(); updateHomeChecked=false; updateToastVersion=""; $("loginView").hidden = false; $("appView").hidden = true; $("logout").hidden = true; $("settingsToggle").hidden = true; $("welcomeBack").hidden = true; }
-  function showApp() { if ($("desktopHomeTab")) $("desktopHomeTab").hidden = false; desktopNav(apkTab); if ($("desktopReportsTab")) $("desktopReportsTab").hidden=false; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = false; apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate();
+  function showApp() { if ($("desktopHomeTab")) $("desktopHomeTab").hidden = apkProfile?.workspace?.limited===true; desktopNav(apkTab); if ($("desktopReportsTab")) $("desktopReportsTab").hidden=false; if ($("desktopInventoryTab")) $("desktopInventoryTab").hidden = false; apkInit();$("apkBottomNav").hidden=!apkShell; $("loginView").hidden = true; $("appView").hidden = false; $("logout").hidden = false; $("settingsToggle").hidden = false; if(!apkShell&&apkTab==="home")$("settingsToggle").innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg> Account'; if ($("welcomeBack").hidden) setWelcomeBack(""); checkHomeUpdate();
     if(window.NdcDealerSales?.roles(apkProfile)?.manager){
       queueMicrotask(()=>{if(token&&window.NdcDealerSales?.roles(apkProfile)?.manager&&!$("appView").hidden)void showDealerSales("dashboard");});
     }else if(accountantOnly(apkProfile)){

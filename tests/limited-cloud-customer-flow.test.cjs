@@ -7,15 +7,15 @@ test('limited Cloud main accounts never inherit ERP roles, while ERP owner and e
  const module=salesModule();const r=module.roles(limited);for(const right of ['read','manager','sales','accounts'])assert.equal(r[right],false);
  assert(module.roles({workspace:{erp:true},isSubUser:false}).sales);assert(module.roles({workspace:{legacy:true},isSubUser:false}).manager);assert.equal(module.roles({workspace:{erp:true},isSubUser:true,profession:'TR Operator'}).sales,false);
 });
-test('profile refresh keeps one Cloud notice, correct branding and no main-account employee warning',()=>{
+test('profile refresh has no Cloud notice, correct branding and no main-account employee warning',()=>{
  const fields=new Map(),children=[],title={},apkTitle={},brand={querySelector:()=>title,setAttribute(k,v){this[k]=v;}};
- const $=id=>fields.get(id)||null;fields.set('appView',{prepend(node){fields.set(node.id,node);children.push(node);}});fields.set('ndcMainIdNotice',{});fields.set('ndcStockLookup',{});
+ const $=id=>fields.get(id)||null;fields.set('appView',{prepend(node){fields.set(node.id,node);children.push(node);}});fields.set('ndcMainIdNotice',{});fields.set('ndcStockLookup',{});fields.set('desktopHomeTab',{});
  const context={$ ,apkTab:'home',document:{createElement:()=>({}),querySelector:selector=>selector==='#apkBrand strong'?apkTitle:brand}};vm.createContext(context);
  vm.runInContext(source.slice(source.indexOf('  function updateWorkspaceProductUi('),source.indexOf('  function apkSetProfile(')),context);
  for(let i=0;i<12;i++)context.updateMainIdPolicyNotice(limited);
- assert.equal(children.length,1);assert.equal($('ndcMainIdNotice').hidden,true);assert.equal(title.textContent,'CLOUD WORKSPACE');assert.equal(apkTitle.textContent,'Cloud Workspace');assert.equal($('ndcStockLookup').hidden,true);
- context.apkTab='account';context.updateMainIdPolicyNotice(limited);assert.equal(children[0].hidden,true);
- context.apkTab='home';context.updateMainIdPolicyNotice({workspace:{erp:true}});assert.equal(title.textContent,'DEALERSPHERE');assert.equal(children[0].hidden,true);assert.equal($('ndcMainIdNotice').hidden,false);
+ assert.equal(children.length,0);assert.equal($('desktopHomeTab').hidden,true);assert.equal($('ndcMainIdNotice').hidden,true);assert.equal(title.textContent,'CLOUD WORKSPACE');assert.equal(apkTitle.textContent,'Cloud Workspace');assert.equal($('ndcStockLookup').hidden,true);
+ context.apkTab='account';context.updateMainIdPolicyNotice(limited);assert.equal(children.length,0);
+ context.apkTab='home';context.updateMainIdPolicyNotice({workspace:{erp:true}});assert.equal(title.textContent,'DEALERSPHERE');assert.equal(children.length,0);assert.equal($('ndcMainIdNotice').hidden,false);
 });
 test('chassis entry does not request inventory for limited Cloud',async()=>{
  const context={apkProfile:limited,stockLookupFeedback:{textContent:'old error'},stockLookupChoices:{replaceChildren(){}},request:()=>{throw Error('ERP request must not happen');}};vm.createContext(context);
