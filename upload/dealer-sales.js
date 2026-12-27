@@ -261,7 +261,7 @@
         const orp=m.charges.filter(c=>includedCharge(c,payload.selected,mode.value)).reduce((s,c)=>s+c.amount,0);
         return {payload,master:m,orp,...saleAmounts(orp,mode.value,payload)};
       }
-      function update(){const finance=mode.value==="Finance";if(!lockModel){for(const wrapper of financeFields){wrapper.hidden=!finance;wrapper.style.display=finance?"":"none";}if(!finance){dd.value="";charges.value="";fin.value="";}}dd.disabled=lockModel||!finance;charges.disabled=dd.disabled;fin.disabled=lockModel||dd.disabled;try{const r=read();summary.textContent=r.payload.mode==="Finance"?"ORP "+money(r.orp)+" · Final "+money(r.net)+" · Down payment "+money(r.down)+" · Booking received "+money(bookingReceived)+" · Remaining DP "+money(Math.max(0,r.down-bookingReceived)):"Cash ORP "+money(r.orp)+" · Final sale price "+money(r.net)+" · Booking received "+money(bookingReceived)+" · Remaining payable "+money(Math.max(0,r.net-bookingReceived));onChange(r);}catch(e){summary.textContent=e.message;}}
+      function update(){const finance=mode.value==="Finance";if(!lockModel){for(const wrapper of financeFields){wrapper.hidden=!finance;wrapper.style.display=finance?"":"none";}if(!finance){dd.value="";charges.value="";fin.value="";}}dd.disabled=lockModel||!finance;charges.disabled=dd.disabled;fin.disabled=lockModel||dd.disabled;try{const r=read();summary.textContent=r.payload.mode==="Finance"?"ORP "+money(r.orp)+" · Final "+money(r.net)+" · Down payment "+money(r.down)+" · Booking received "+money(bookingReceived)+" · Remaining DP "+money(Math.max(0,r.down-bookingReceived)):"Cash ORP "+money(r.orp)+" · Final sale price "+money(r.net)+" · Booking received "+money(bookingReceived)+" · Remaining payable "+money(Math.max(0,r.net-bookingReceived));if(r.discount>(r.master.maxDiscountBeforeApproval||0))summary.textContent+=" · GM/MD approval required (limit "+money(r.master.maxDiscountBeforeApproval||0)+")";onChange(r);}catch(e){summary.textContent=e.message;}}
       function render(){checks.replaceChildren();selected=[];for(const c of current()?.charges||[]){const required=mandatoryCharge(c)||financeOnlyCharge(c),control=input("checkbox");control.checked=required||(initialSelected?initialSelected.includes(c.id):!quotation||quotation.pricing.charges.some(x=>x.id===c.id));control.disabled=required;selected.push({id:c.id,control,required});const label=required?el("div",c.label+" — "+money(c.amount)+(financeOnlyCharge(c)?" (finance only)":" (required)"),"sale-check"):field(c.label+" — "+money(c.amount),control);label.className="sale-check";checks.append(label);control.onchange=update;}update();}
       function setSelection(ids,paymentMode){if(paymentMode)mode.value=paymentMode;for(const x of selected)x.control.checked=x.required||ids.includes(x.id);update();}
       for(const n of [mode,dd,discount,charges,fin])n.oninput=update;mode.onchange=update;
@@ -345,7 +345,7 @@
     async function priceView(host){
       await syncVehicleMasters();
       const {models}=await api("/models");
-      const listing=el("div"),edit=el("div",null,"sale-editor sale-master-editor"),model=input(),variant=input(),rows=el("div",null,"sale-master-sections"),fields=[],total=el("div",null,"sale-master-totals");
+      const listing=el("div"),edit=el("div",null,"sale-editor sale-master-editor"),model=input(),variant=input(),discountLimit=input("number","0"),rows=el("div",null,"sale-master-sections"),fields=[],total=el("div",null,"sale-master-totals");
       let editingMasterId=null;
       const pair=m=>JSON.stringify([m.model,m.variant]);
       const picker=select([["","Choose stock or saved model / variant"],...models.map(m=>[pair(m),m.model+(m.variant?" / "+m.variant:"")]),["__new","＋ Add new model / variant"]]);
@@ -355,14 +355,14 @@
       function update(){const charges=fields.map(f=>({id:f.id,label:f.name.value,amount:Math.round((Number(f.value.value)||0)*100)}));total.replaceChildren(...["Cash","Finance"].map(mode=>{const card=el("div",null,"sale-master-total");card.append(el("span",mode+" on-road price"),el("strong",money(charges.filter(c=>includedCharge(c,null,mode)).reduce((n,c)=>n+c.amount,0))));return card;}));}
       function buildGroups(){rows.replaceChildren();groupBodies.clear();for(const [title,description,ids] of groups){const section=el("section",null,"sale-master-section"),body=el("div",null,"sale-master-fields");section.append(el("h3",title),el("p",description),body);rows.append(section);for(const id of ids)groupBodies.set(id,body);if(!ids.length)groupBodies.set("custom",body);}}
       const createRow=(id,label,amount=0,builtIn=false)=>{const name=input("text",label),value=input("number",amount/100);const row=el("div",null,"sale-master-charge");const amountField=el("label",null,"sale-master-amount"),control=el("span",null,"sale-master-currency");control.append(el("span","₹"),value);amountField.append(el("span",builtIn?label:"Amount"),control);if(!builtIn){row.append(field("Charge name",name));name.oninput=update;}row.append(amountField);const entry={id,name,value};if(!builtIn)row.append(button("Remove",()=>{row.remove();fields.splice(fields.indexOf(entry),1);update();}));fields.push(entry);value.oninput=update;(groupBodies.get(id)||groupBodies.get("custom")).append(row);};
-      function reset(m){editingMasterId=m?._id||null;model.value=m?.model||"";variant.value=m?.variant||"";buildGroups();fields.length=0;for(const [id,label] of labels)createRow(id,label,m?.charges?.find(x=>x.id===id)?.amount||0,true);for(const c of m?.charges||[])if(!labels.some(x=>x[0]===c.id))createRow(c.id,c.label,c.amount);update();}
+      function reset(m){editingMasterId=m?._id||null;model.value=m?.model||"";variant.value=m?.variant||"";discountLimit.value=((m?.maxDiscountBeforeApproval||0)/100).toFixed(2);buildGroups();fields.length=0;for(const [id,label] of labels)createRow(id,label,m?.charges?.find(x=>x.id===id)?.amount||0,true);for(const c of m?.charges||[])if(!labels.some(x=>x[0]===c.id))createRow(c.id,c.label,c.amount);update();}
       const form=el("div",null,"sale-settings-price-form");form.hidden=true;
       function choose(m){picker.value=pair(m);names.hidden=false;form.hidden=false;reset(prices.find(x=>pair(x)===pair(m))||m);}
       picker.onchange=()=>{if(!picker.value){form.hidden=true;return;}form.hidden=false;if(picker.value==="__new"){names.hidden=false;reset();}else{const [m,v]=JSON.parse(picker.value);choose({model:m,variant:v});}};
-      const actions=el("div",null,"sale-actions");actions.append(button("Add custom charge",()=>{createRow("custom-"+crypto.randomUUID().slice(0,12),"",0);update();}),button("Save price master",async()=>{if(!model.value.trim())throw Error("Enter the model name.");await api("/prices","POST",{masterId:editingMasterId,model:model.value,variant:variant.value,charges:fields.map(x=>({id:x.id,label:x.name.value,amount:x.value.value}))});await load();await show("settings");}));
-      form.append(names,rows,total,actions);actions.lastElementChild.classList.replace("secondary","primary");
+      const actions=el("div",null,"sale-actions");actions.append(button("Add custom charge",()=>{createRow("custom-"+crypto.randomUUID().slice(0,12),"",0);update();}),button("Save price master",async()=>{if(!model.value.trim())throw Error("Enter the model name.");await api("/prices","POST",{masterId:editingMasterId,model:model.value,variant:variant.value,maxDiscountBeforeApproval:discountLimit.value,charges:fields.map(x=>({id:x.id,label:x.name.value,amount:x.value.value}))});await load();await show("settings");}));
+      form.append(names,field("Max discount before GM/MD approval required (₹)",discountLimit),el("p","Sales above this discount remain pending until a GM or MD approves.","sale-muted"),rows,total,actions);actions.lastElementChild.classList.replace("secondary","primary");
       edit.append(el("h3","Configure pricing"),field("Select model / variant",picker),form);
-      listing.append(el("h3","Current price masters"),table(["Model","Variant","Ex-showroom","Cash ORP","Finance ORP","Updated","Action"],prices.map(m=>[m.model,m.variant,money(m.charges.find(c=>c.id==="ex-showroom")?.amount),money(totalPrice(m,"Cash")),money(totalPrice(m)),dateText(m.updatedAt),button("Edit",()=>{choose(m);edit.scrollIntoView({block:"nearest"});})])));
+      listing.append(el("h3","Current price masters"),table(["Model","Variant","Ex-showroom","Cash ORP","Finance ORP","Approval limit","Updated","Action"],prices.map(m=>[m.model,m.variant,money(m.charges.find(c=>c.id==="ex-showroom")?.amount),money(totalPrice(m,"Cash")),money(totalPrice(m)),money(m.maxDiscountBeforeApproval||0),dateText(m.updatedAt),button("Edit",()=>{choose(m);edit.scrollIntoView({block:"nearest"});})])));
       if(!prices.length)listing.append(el("p","No prices configured yet."));
       const modelKey=v=>String(v||"").trim().toLowerCase().replace(/\s+/g," ");
       const priced=new Set(prices.map(m=>JSON.stringify([modelKey(m.model),modelKey(m.variant)])));
@@ -667,11 +667,38 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
     }
     const dateTime=value=>value?new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"}):"—";
     async function dashboardView(seq){
-      const from=input("date"),to=input("date"),bar=el("div",null,"sale-actions"),host=el("div");
+      const from=input("date"),to=input("date"),bar=el("div",null,"sale-actions"),host=el("div"),discountSection=el("section",null,"sale-filter-panel");
       const today=new Date(),first=new Date(today.getTime()-29*86400000),day=d=>new Date(d.getTime()+330*60000).toISOString().slice(0,10);
       from.value=day(first);to.value=day(today);let ticket=0;
+      async function refreshDiscounts(){
+        discountSection.replaceChildren(el("h3","Discounts"),el("p","Loading approval requests…"));
+        try{
+          const data=await api("/discount-approvals?status=pending"),rows=data.rows||[];
+          if(seq!==sequence)return;
+          const details=rows.map(d=>{
+            const p=d.pricing||{},c=d.customer||{},approval=d.discountApproval||{},a=el("div",null,"sale-actions");
+            async function decide(decision){
+              let approvedDiscount,reason="";
+              if(decision==="reduce"){
+                const value=prompt("Approved discount (₹), lower than "+money(approval.requestedDiscount||0),String(((approval.requestedDiscount||0)/100).toFixed(2)));
+                if(value===null)return;
+                if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(value)||Number(value)*100>=approval.requestedDiscount)throw Error("Enter a smaller, valid discount.");
+                approvedDiscount=value;
+              }
+              if(decision==="reject"){const answer=prompt("Reason for rejection (optional)","");if(answer===null)return;reason=answer;if(!confirm("Reject this discount request?"))return;}
+              if(decision==="approve"&&!confirm("Approve discount "+money(approval.requestedDiscount)+"?"))return;
+              await api("/discount-approvals/"+encodeURIComponent(d._id),"POST",{decision,approvedDiscount,reason});
+              await refreshDiscounts();
+            }
+            a.append(button("Approve",()=>decide("approve")),button("Reject",()=>decide("reject")),button("Approve less",()=>decide("reduce")));
+            return [d.customerCode||"—",c.customerName||"—",c.mobileNumber||"—",c.branch||"—",c.chassisNumber||"—",c.engineNumber||"—",(p.model||"")+" / "+(p.variant||""),money(p.orp),money(approval.limit||0),money(approval.requestedDiscount||0),money(p.net),d.createdBy||"—",dateTime(d.createdAt),a];
+          });
+          discountSection.replaceChildren(el("h3","Discounts · Pending approvals ("+data.total+")"),el("p","Review customer, vehicle, on-road price, discount and proposed selling price. Works on mobile or desktop."),table(["CX ID","Customer","Mobile","Branch","Chassis","Engine","Model / variant","Full ORP","Auto limit","Requested discount","Final price","Sales executive","Created","Decision"],details));
+          if(!rows.length)discountSection.append(el("p","No discount approvals pending."));
+        }catch(e){discountSection.replaceChildren(el("h3","Discounts"),el("p",e.message),button("Retry",refreshDiscounts));}
+      }
       async function refresh(){const n=++ticket;host.replaceChildren(el("p","Loading management metrics…"));try{const {employees,totals:t}=await api("/dashboard?"+new URLSearchParams({from:from.value,to:to.value}));if(n!==ticket||seq!==sequence)return;const cards=el("div",null,"sale-totals sale-management-metrics");for(const [label,value] of [["Completed dockets",t.sold],["Sales revenue",money(t.revenue)],["Active employees",t.activeEmployees+" / "+t.employees],["Pending dockets",t.pending],["Outstanding",money(t.outstanding)],["Quotations",t.quotes],["Draft conversion",t.quotes?(100*t.converted/t.quotes).toFixed(1)+"%":"—"]]){const c=el("div");c.append(el("span",label),el("strong",value));cards.append(c);}host.replaceChildren(cards,el("h3","Employee performance"),el("p","Active duration estimates count distinct minutes with visible workspace interaction (up to 366 days of activity history)."),table(["Employee ID","Name","Role / branch","Status","Sales","Revenue","Pending","Quotes","Converted","Settled","Active duration","Last interaction"],employees.map(e=>[e.username,e.name,e.profession+" / "+(e.branch||"—"),e.disabled?"Disabled":"Enabled",e.sold,money(e.revenue),e.pending,e.quotes,e.converted,e.settled,Math.floor(e.minutes/60)+"h "+e.minutes%60+"m",dateTime(e.lastActivity)])));}catch(e){if(n===ticket&&seq===sequence)host.replaceChildren(el("p",e.message),button("Retry",refresh));}}
-      bar.append(field("From date",from),field("To date",to),button("Apply dates",refresh));root.append(bar,host);await refresh();
+      bar.append(field("From date",from),field("To date",to),button("Apply dates",refresh),button("Refresh discounts",refreshDiscounts));root.append(discountSection,bar,host);await Promise.all([refresh(),refreshDiscounts()]);
     }
     const dateText=value=>value?new Date(value).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"—";
     const statusLabel=value=>({pending:"Pending settlement",sold:"Sold",enquiry:"Enquiry",converted:"Sale Draft Created"}[value]||value);
@@ -1120,6 +1147,31 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
           const canPrint=profile()?.permissions?.printDocuments!==false;
           const actions=d=>{
             const a=el("div",null,"sale-actions");
+            const approval=d.discountApproval||{},blocked=["pending","rejected"].includes(approval.status);
+            if(d.status==="pending"&&blocked){
+              a.append(el("span",approval.status==="rejected"?"Discount rejected — revise to continue":"Awaiting GM/MD discount approval","sale-status "+(approval.status==="rejected"?"is-bad":"is-pending")));
+            }
+            if(d.status==="pending"&&approval.status==="rejected"&&rs.sales&&(rs.manager||d.createdBy===profile()?.username)){
+              a.append(button("Edit & resubmit discount",()=>{
+                const dialog=el("dialog",null,"sale-payment"),amount=input("number",((approval.requestedDiscount??d.pricing.discount??0)/100).toFixed(2)),message=el("p",null,"status");
+                const note=el("p","Rejected by "+(approval.decidedBy||"GM/MD")+(approval.reason?" · Reason: "+approval.reason:"")+" · Requested: "+money(approval.requestedDiscount??d.pricing.discount)+" · Previous limit: "+money(approval.limit||0));
+                amount.min="0";amount.step="0.01";amount.required=true;
+                const cancel=button("Cancel",()=>dialog.close()),submit=button("Resubmit",async()=>{
+                  const discount=amount.value.trim();
+                  if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(discount)){message.textContent="Enter a valid non-negative discount.";return;}
+                  try{
+                    const result=await api("/discount-approvals/"+encodeURIComponent(d._id)+"/resubmit","POST",{discount});
+                    dialog.close();await loadRows(p);
+                    alert(result.docket.discountApproval?.status==="pending"?"Revised discount sent for GM/MD approval.":"Revised discount is within the current limit. Settlement can continue.");
+                  }catch(error){message.textContent=error.message;}
+                });
+                submit.classList.replace("secondary","primary");
+                const footer=el("div",null,"sale-dialog-actions");footer.append(cancel,submit);
+                dialog.append(el("h3","Revise rejected discount — "+d.customerCode),note,field("Revised discount (₹)",amount),
+                  el("p","The server checks the latest price-master approval limit. Amounts above the limit return to GM/MD for approval."),message,footer);
+                document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();amount.focus();
+              }));
+            }
             if(canPrint){a.append(button(d.status==="sold"?"Print docket":"Preview / print draft",()=>print(d)));for(const receipt of d.payments||[])a.append(button(receipt.mode==="Finance DD"?"Print DD":"Receipt "+money(receipt.amount),()=>print(d,receipt)));}
             if(financeQueue&&rs.accounts){
               a.append(button("Close Disbursement",async()=>{
@@ -1143,7 +1195,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
                 dialog.lastChild.append(cancel,submit);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
               }));
             }
-            if(accountsView&&rs.accounts&&d.status==="pending"&&!completed&&!financeQueue){
+            if(accountsView&&rs.accounts&&d.status==="pending"&&!completed&&!financeQueue&&!blocked){
               if((d.settlement?.customer??(d.pricing.net-d.paid))>0)a.append(button("Receive payment",async()=>{
                 const financeReceived=(d.payments||[]).filter(x=>x.mode==="Finance DD").reduce((n,x)=>n+x.amount,0),customerDue=d.settlement?.customer??Math.max(0,d.pricing.net-(d.pricing.mode==="Finance"?d.pricing.dd||0:0)-d.paid+financeReceived);
                 let outstanding=customerDue;
@@ -1171,7 +1223,7 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
               }));else if((d.settlement?.customer??(d.pricing.net-d.paid))===0&&Array.isArray(d.payments)&&d.payments.reduce((sum,p)=>sum+p.amount,0)===d.paid)a.append(button("Close sale",async()=>{if(confirm("Confirm fully settled sale?")){try{await api("/dockets/"+d._id+"/close","POST",{});await loadRows(p);}catch(e){alert(e.message);}}}));else a.append(el("span","Payment ledger mismatch — contact support."));
             }
             if(!accountsView&&rs.sales&&d.status==="pending"){
-              a.append(button("Apply existing advance",async()=>{
+              if(!blocked)a.append(button("Apply existing advance",async()=>{
                 const response=await api("/entries/advances?"+new URLSearchParams({q:d.customer.mobileNumber}));
                 const matches=(response.rows||[]).filter(e=>e.customer?.mobileNumber===d.customer.mobileNumber&&(!e.quotationId||e.quotationId===d.quotationId));
                 if(!matches.length)throw Error("No eligible booking advances found for this customer.");
@@ -1194,10 +1246,10 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
             }
             if(!a.childNodes.length)a.append(el("span","View only"));return a;
           };
-          const headers=["Customer ID","Customer","Model","Status",completed||financeQueue?"Sold on":"Created on","ORP","Discount","Final price","Finance DD",...(financeQueue?["DD outstanding"]:[]),"Down payment","Finance charges (info)","Paid","Customer balance",completed?"Closed by":"Sales executive","Actions"];
+          const headers=["Customer ID","Customer","Model","Status","Discount approval",completed||financeQueue?"Sold on":"Created on","ORP","Discount","Final price","Finance DD",...(financeQueue?["DD outstanding"]:[]),"Down payment","Finance charges (info)","Paid","Customer balance",completed?"Closed by":"Sales executive","Actions"];
           host.replaceChildren(financeQueue?el("div","Pending finance disbursements: "+data.total+" · DD outstanding: "+money(data.summary?.pending||0),"sale-totals"):totalsBlock(data.summary,data.total));
           if(completed&&canPrint)host.append(button("Print report page",()=>printReport(data.dockets,data.summary,data.total,(from.value||"All dates")+" — "+(to.value||"Present"))));
-          host.dataset.ndcDateFilters=dateFields.hidden?"on":"off";host.dataset.ndcRowOffset=String(p*50);host.append(table(headers,data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,statusLabel(d.status),dateText(completed||financeQueue?d.closedAt:d.createdAt),money(d.pricing.orp??d.pricing.net),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",...(financeQueue?[money(d.settlement?.finance||0)]:[]),d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),money(d.settlement?.customer??(d.pricing.net-d.paid)),completed?d.closedBy:d.createdBy,actions(d)])));
+          host.dataset.ndcDateFilters=dateFields.hidden?"on":"off";host.dataset.ndcRowOffset=String(p*50);host.append(table(headers,data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,statusLabel(d.status),({pending:"Awaiting GM/MD",rejected:"Rejected — revision required",approved:"Approved",not_required:"Within limit"})[d.discountApproval?.status]||"—",dateText(completed||financeQueue?d.closedAt:d.createdAt),money(d.pricing.orp??d.pricing.net),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",...(financeQueue?[money(d.settlement?.finance||0)]:[]),d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),money(d.settlement?.customer??(d.pricing.net-d.paid)),completed?d.closedBy:d.createdBy,actions(d)])));
           if(!data.dockets.length)host.append(el("p","No matching dockets."));
           const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>loadRows(p-1)),next=button("Next",()=>loadRows(p+1));prev.disabled=p===0;next.disabled=(p+1)*50>=data.total;pager.append(prev,el("span","Page "+(p+1)+" · "+data.total+" records"),next);host.append(pager);
         }catch(e){if(seq===sequence&&requestId===latest)host.replaceChildren(el("p",e.message),button("Retry",()=>loadRows(p,recover)));}
