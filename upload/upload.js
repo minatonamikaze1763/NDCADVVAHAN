@@ -436,7 +436,8 @@
   let inventoryWorkspace = null;
   let dealerSales=null;
   let wingsSync=null;
-  const canWingsExport=p=>!!p&&(!p.isSubUser||p.permissions?.exportExcel===true);
+  const isLeadership=p=>["gm","general manager","md","managing director"].includes(String(p?.profession||"").trim().toLowerCase().replace(/\s+/g," "));
+  const canWingsExport=p=>!!p&&(!p.isSubUser||isLeadership(p)||p.permissions?.exportExcel===true);
   let businessAccounts=null;
   let accountantLandingRequested=false;
   const accountRole=p=>String(p?.profession||"").trim().toLowerCase().replace(/\s+/g," ");
@@ -532,7 +533,7 @@
     await wingsSync.show();window.scrollTo(0,0);
   }
   const settingsPriceButton=document.createElement("button");settingsPriceButton.type="button";settingsPriceButton.className="secondary";settingsPriceButton.textContent="Price list master";settingsPriceButton.hidden=true;settingsPriceButton.onclick=()=>void showDealerSales("settings");$("settingsView").querySelector(".settings-heading").after(settingsPriceButton);salesTabs.push([settingsPriceButton,"settings"]);
-  const canManageAccessories = user => !!user && user.workspace?.limited!==true && (!user.isSubUser || user.permissions?.accessoriesManagement === true);
+  const canManageAccessories = user => !!user && user.workspace?.limited!==true && (!user.isSubUser || isLeadership(user) || user.permissions?.accessoriesManagement === true);
   if (!apkShell) {
     const desktopInventoryTab = document.createElement("button");
     desktopInventoryTab.id = "desktopInventoryTab";
@@ -754,8 +755,8 @@
     const rights=user?.isSubUser?user.permissions:null;
     const keys=["createCustomers","editCustomers","uploadDocuments","deleteDocuments","exportExcel","printDocuments","grnManagement"];
     document.body.classList.toggle("ndc-deny-accessoriesManagement",!canManageAccessories(user));
-    const deniedGrn=user?.isSubUser===true && user.permissions?.grnManagement!==true;
-    for(const key of keys)document.body.classList.toggle("ndc-deny-"+key,key==="grnManagement"?deniedGrn:rights?.[key]===false);
+    const deniedGrn=user?.isSubUser===true && !isLeadership(user) && user.permissions?.grnManagement!==true;
+    for(const key of keys)document.body.classList.toggle("ndc-deny-"+key,key==="grnManagement"?deniedGrn:(!isLeadership(user)&&rights?.[key]===false));
     if(!document.getElementById("ndcEmployeePermissionStyles")){
       const style=document.createElement("style");style.id="ndcEmployeePermissionStyles";
       style.textContent=`
@@ -939,7 +940,7 @@
     finally { if (sequence === navSequence) tab?.removeAttribute("aria-busy"); }
     try {
       if (!window.NdcInventory?.create) throw new Error("Inventory workspace unavailable. Refresh the application.");
-      if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request, canManageGrn: () => !apkProfile?.isSubUser || apkProfile.permissions?.grnManagement === true, canManageAccessories: () => canManageAccessories(apkProfile), withLoadingBarrier });
+      if (!inventoryWorkspace) inventoryWorkspace = window.NdcInventory.create({ request, canManageGrn: () => !apkProfile?.isSubUser || isLeadership(apkProfile) || apkProfile.permissions?.grnManagement === true, canManageAccessories: () => canManageAccessories(apkProfile), withLoadingBarrier });
       apkInit();
       $("settingsView").hidden = true;
       setCustomerSearchCardVisible(false);

@@ -30,8 +30,9 @@
   }
   const requiresDiscountApproval=(dealer,discount,master)=>dealer?.enableMaxDiscountApproval===true&&discount>(master?.maxDiscountBeforeApproval||0);
   const isDocketDiscountBlocked=d=>d.discountApprovalBlocked??["pending","rejected"].includes(d.discountApproval?.status);
-  const role=p=>String(p?.profession||"").trim().toLowerCase();
-  const roles=p=>p?.workspace?.limited?{read:false,manager:false,sales:false,accounts:false}:({read:!!p,manager:!p?.isSubUser||["md","managing director","general manager","gm"].includes(role(p)),sales:!!p&&(role(p)==="sales executive"||!p.isSubUser||["md","managing director","general manager","gm"].includes(role(p)))&&p.permissions?.createCustomers!==false,accounts:!!p&&(!p.isSubUser||["accountant","accounts manager","cashier","general manager","gm","managing director","md"].includes(role(p)))});
+  const role=p=>String(p?.profession||"").trim().toLowerCase().replace(/\s+/g," ");
+  const leadership=p=>["gm","general manager","md","managing director"].includes(role(p));
+  const roles=p=>p?.workspace?.limited?{read:false,manager:false,sales:false,accounts:false}:({read:!!p,manager:!p?.isSubUser||["md","managing director","general manager","gm"].includes(role(p)),sales:!!p&&(role(p)==="sales executive"||!p.isSubUser||["md","managing director","general manager","gm"].includes(role(p)))&&(leadership(p)||p.permissions?.createCustomers!==false),accounts:!!p&&(!p.isSubUser||["accountant","accounts manager","cashier","general manager","gm","managing director","md"].includes(role(p)))});
   function syncDraftFields(profile){
     const form=$("customerForm");
     const visible=roles(profile).sales&&$("customerPurpose")?.value!=="document-upload"&&!form?.dataset?.editing;
@@ -487,7 +488,9 @@
       function form(e){
         editor.replaceChildren();const box=el("div",null,"sale-editor"),grid=el("div",null,"sale-form-grid"),user=input("text",e?.username||""),name=input("text",e?.name||""),mobile=input("tel",e?.mobileNumber||""),emp=input("text",e?.employeeId||""),email=input("email",e?.email||""),reporting=input("text",e?.reportingManager||""),join=input("date",e?.joiningDate||""),expiry=input("date",e?.accountExpiresAt||""),password=input("password"),prof=select([["","Select profession"],...[...new Set([...options,...(e?[e.profession]:[])])].map(p=>[p,p])]),branch=select([["","Unassigned"],...branches.map(b=>[b.name,b.name])]),photo=input("file"),disabled=input("checkbox"),checks=el("div",null,"sale-checks"),permissions={};
         password.setAttribute("autocomplete","new-password");user.readOnly=!!e;prof.value=e?.profession||"";branch.value=e?.branch||"";photo.accept="image/jpeg";disabled.checked=!!e?.disabled;
-        for(const [k,label] of Object.entries(permissionLabels)){const c=input("checkbox");c.checked=e?!!e.permissions?.[k]:["createCustomers","editCustomers","uploadDocuments","printDocuments"].includes(k);permissions[k]=c;const check=field(label,c);check.classList.add("sale-check");checks.append(check);}
+        for(const [k,label] of Object.entries(permissionLabels)){const c=input("checkbox");c.checked=leadership({profession:prof.value})||(e?!!e.permissions?.[k]:["createCustomers","editCustomers","uploadDocuments","printDocuments"].includes(k));permissions[k]=c;const check=field(label,c);check.classList.add("sale-check");checks.append(check);}
+        const syncLeadershipPermissions=()=>{const full=leadership({profession:prof.value});for(const checkbox of Object.values(permissions)){if(full)checkbox.checked=true;checkbox.disabled=full;}};
+        prof.addEventListener("change",syncLeadershipPermissions);syncLeadershipPermissions();
         grid.append(field("User ID",user),field("Employee name",name),field("Mobile number",mobile),field("Profession",prof),field("Branch",branch),field("Employee code",emp),field("Email",email),field("Reporting manager",reporting),field("Joining date",join),field("Account expiry",expiry),field(e?"New password (optional)":"Password (12+ characters)",password),field(e?"Replace photo (optional JPEG)":"Profile photo (JPEG, max 110 KB)",photo));
         if(e)grid.append(field("Disable account",disabled));
         box.append(el("h3",e?"Edit employee — "+e.username:"Create employee ID"),grid,el("h3","Workspace permissions"),checks,button(e?"Save employee":"Create employee",async()=>{
