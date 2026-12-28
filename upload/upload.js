@@ -37,7 +37,7 @@
   let sessionValidationPromise = null;
   let logoutInProgress = false;
 
-  const customerSmartScanVisibility = () => ({ enabled: customerOCREnabled && !apkProfile?.workspace?.limited, isNew: !editingCustomerId, purpose: $("customerPurpose").value });
+  const customerSmartScanVisibility = () => ({ enabled: customerOCREnabled, isNew: !editingCustomerId, purpose: $("customerPurpose").value });
   async function ensureCustomerSmartScan() {
     if (!customerSmartScanModulePromise) customerSmartScanModulePromise = import("./smart-scan/smart-scan.js").then(module => { customerSmartScan = module.mount($("ndcSmartScanCustomerHost"), { visibility: customerSmartScanVisibility(), bridge: { request, prepareUploadFile, withLoadingBarrier, previewDocument: showFullscreenPreview, captureAadhaarPair: captureSmartScanAadhaarPair } }); return customerSmartScan; });
     return customerSmartScanModulePromise;
@@ -45,7 +45,13 @@
   async function syncNdcSmartScanCustomer() {
     const visibility = customerSmartScanVisibility();
     if (!visibility.enabled || !visibility.isNew || visibility.purpose !== "tr-and-documents-upload") { customerSmartScan?.setVisibility(visibility); return; }
-    const scan = await ensureCustomerSmartScan(); scan.setVisibility(customerSmartScanVisibility());
+    try {
+      const scan = await ensureCustomerSmartScan();
+      scan.setVisibility(customerSmartScanVisibility());
+    } catch {
+      customerSmartScanModulePromise = null;
+      $("ndcSmartScanCustomerHost").hidden = true;
+    }
   }
 
   let editingCustomerId = null;
@@ -181,6 +187,9 @@
     expiryTimer = null;
     sessionExpiry = 0;
     token = "";
+    customerOCREnabled = false;
+    customerSmartScan?.clear();
+    customerSmartScan?.setVisibility({enabled:false});
     autoForm20AsInspection = false;
     defaultCustomerPurpose = "tr-and-documents-upload";
     localStorage.removeItem(tokenKey);
@@ -1428,7 +1437,6 @@
     return ["customerName", "chassisNumber", "engineNumber", "careOfName", "aadhaarNumber", "panNumber", "mobileNumber", "specialNumberSelection", "addressFillType", "stateName", "houseNumber", "villageTown", "landmark", "districtCode", "talukaCode", "pincode"];
   }
   function syncCustomerPurpose() {
-    void syncNdcSmartScanCustomer();
     if (apkProfile?.workspace?.limited) {
       restorePurposeFieldStates();
       if (!editingCustomerId) $("customerPurpose").value = "tr-and-documents-upload";
@@ -1445,7 +1453,7 @@
           control.setCustomValidity("");
         }
       }
-      $("ndcSmartScanCustomerHost").hidden = true;
+      void syncNdcSmartScanCustomer();
       $("onRoadPrice").setCustomValidity("");
       $("exShowroomPrice").setCustomValidity("");
       if (customerAccessories) customerAccessories.root.hidden = true;
@@ -1453,7 +1461,7 @@
       syncDistrictOptions($("districtCode").value, $("talukaCode").value);
       return;
     }
-    $("ndcSmartScanCustomerHost").hidden = false;
+    void syncNdcSmartScanCustomer();
     const documentOnly = $("customerPurpose").value === "document-upload";
     if(customerAccessories){const show=canManageAccessories(apkProfile)&&!editingCustomerId&&!documentOnly;if(!show&&!customerAccessories.pending)customerAccessories.reset();customerAccessories.root.hidden=!show&&!customerAccessories.pending;}
     const exShowroomPrice = $("exShowroomPrice");
@@ -1867,7 +1875,7 @@
     if(!(report?form.reportValidity():form.checkValidity()))invalid("Complete all required fields and correct invalid values.");
     if(!editingCustomerId&&customerSmartScan?.hasFiles()&&!customerSmartScan.isReviewComplete()){
       if(report)$("ndcSmartScanCustomerHost").scrollIntoView({behavior:"smooth",block:"center"});
-      invalid("Review the extracted details and select Review & Autofill before continuing.");
+      invalid("Wait for Smart Scan to finish, then review the customer details before saving.");
     }
   }
   async function validateCustomerAction(){

@@ -17,7 +17,7 @@ async function getWorker(){
     return activeWorker;})();
   try{return await workerPromise;}catch(e){workerPromise=null;throw e;}
 }
-async function getPdf(){
+export async function getPdf(){
   if(!pdfPromise)pdfPromise=import(BASE+"/pdfjs/pdf.mjs").then(pdf=>{pdf.GlobalWorkerOptions.workerSrc=BASE+"/pdfjs/pdf.worker.mjs";return pdf;});
   return pdfPromise;
 }
@@ -126,7 +126,7 @@ function arrangePdfTextLines(items){
 }
 async function pdfText(file,worker,onProgress,kind){
   const pdfjs=await getPdf(),bytes=new Uint8Array(await file.arrayBuffer());
-  const task=pdfjs.getDocument({data:bytes,cMapUrl:BASE+"/pdfjs/cmaps/",cMapPacked:true,standardFontDataUrl:BASE+"/pdfjs/standard_fonts/"});let doc;
+  const task=pdfjs.getDocument({data:bytes,verbosity:0,cMapUrl:BASE+"/pdfjs/cmaps/",cMapPacked:true,standardFontDataUrl:BASE+"/pdfjs/standard_fonts/"});let doc;
   try{
     doc=await task.promise;
   }catch(e){
@@ -195,8 +195,9 @@ export async function extractDocuments(documents,{onProgress=()=>{},signal}={}){
   try{
     for(let i=0;i<documents.length;i++){
       if(cancelled||signal?.aborted)throw new DOMException("Cancelled","AbortError");
-      const item=documents[i];checkFile(item.file);onProgress({index:i+1,total:documents.length,name:item.file.name,phase:"Reading"});
+      const item=documents[i];onProgress({index:i+1,total:documents.length,name:item.file.name,phase:"Reading"});
       try{
+        checkFile(item.file);
         const isPdf=item.file.type==="application/pdf"||/\.pdf$/i.test(item.file.name||"");
         const nativeImages=nativeImageAvailable()?(item.file.ndcOcrImages||(!isPdf?[item.file]:null)):null;
         const read=nativeImages?await nativeRead(nativeImages):isPdf?await pdfText(item.file,await getWorker(),()=>{},item.kind):await imageText(item.file,await getWorker(),item.kind);

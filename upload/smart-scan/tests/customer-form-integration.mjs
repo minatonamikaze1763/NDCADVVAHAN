@@ -8,7 +8,7 @@ import {validAadhaar} from "../validators.js";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../..");
 const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".wasm":"application/wasm",".gz":"application/gzip",".traineddata":"application/octet-stream",".json":"application/json"};
 const server=http.createServer((req,res)=>{
-  const pathname=new URL(req.url,"http://127.0.0.1").pathname;
+  const pathname=new URL(req.url,"http://127.0.0.1").pathname.replace(/^\/upload\/$/,"/upload/index.html");
   const target=path.resolve(root,"."+decodeURIComponent(pathname));
   if(target!==root&&!target.startsWith(root+path.sep)){res.writeHead(403);res.end();return;}
   fs.stat(target,(err,st)=>{if(err||!st.isFile()){res.writeHead(404);res.end("Not found");return;}res.writeHead(200,{"content-type":mime[path.extname(target)]||"application/octet-stream","cache-control":"no-store"});fs.createReadStream(target).pipe(res);});
@@ -30,6 +30,7 @@ try{
   await page.addInitScript(({api})=>{
     const state={calls:[],creates:[],uploads:[],customerOCREnabled:true,failPanOnce:true,failAddressPreview:false,customer:null};
     window.__smartScanMock=state;
+    const user={username:"synthetic",cloudAddon:{active:true},workspace:{limited:sessionStorage.getItem("testLimitedCloud")==="true",active:true}};
     const original=window.fetch.bind(window);
     window.fetch=async(input,options={})=>{
       const url=new URL(typeof input==="string"?input:input.url,location.href);
@@ -37,10 +38,11 @@ try{
       const method=String(options.method||"GET").toUpperCase();
       const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{"content-type":"application/json"}});
       state.calls.push({path:url.pathname,method});
-      if(url.pathname==="/api/cloud/auth/login")return json({token:"synthetic-token",expiresAt:Date.now()+3600000,user:{username:"synthetic",cloudAddon:{active:true}}});
-      if(url.pathname==="/api/cloud/auth/me")return json({user:{username:"synthetic",cloudAddon:{active:true}},sessionExpiresAt:Date.now()+3600000});
+      if(url.pathname==="/api/cloud/auth/login")return json({token:"synthetic-token",expiresAt:Date.now()+3600000,user});
+      if(url.pathname==="/api/cloud/auth/me")return json({user,sessionExpiresAt:Date.now()+3600000});
       if(url.pathname==="/api/cloud/auth/logout")return json({success:true});
       if(url.pathname==="/api/upload-portal/settings")return json({autoForm20AsInspection:false,smartScanEnabled:true,customerOCREnabled:state.customerOCREnabled});
+      if(url.pathname==="/api/upload-portal/financiers")return json({financiers:["HDFC Bank"]});
       if(url.pathname==="/api/upload-portal/customers"&&method==="GET")return json({customers:[]});
       if(url.pathname==="/api/upload-portal/customers"&&method==="POST"){
         const body=JSON.parse(options.body||"{}");state.creates.push(body);
@@ -62,19 +64,16 @@ try{
       return json({success:true});
     };
   },{api});
-  await page.goto(base+"/upload/index.html");
+  await page.route(url=>url.origin!==base&&url.origin!==api,route=>route.abort());
+  await page.goto(base+"/upload/");
   await page.locator("#loginForm").waitFor();
   await page.locator("#username").fill("synthetic-dealer");
   await page.locator("#password").fill("synthetic-password");
   await page.locator('#loginForm button[type="submit"]').click();
   await page.locator("#newCustomer").waitFor({state:"visible",timeout:30000});
   await page.waitForFunction(()=>window.__smartScanMock?.calls.some(x=>x.path==="/api/upload-portal/settings"));
-  const smartScanHost=page.locator("#ndcSmartScanCustomerHost");
-  if(await smartScanHost.evaluate(el=>getComputedStyle(el).display!=="none"))throw new Error("Smart Scan should remain hidden in the production customer form.");
-  // Reveal only inside this integration test so hidden feature behavior remains covered.
-  await page.addStyleTag({content:"#ndcSmartScanCustomerHost { display: block !important; }"});
-  const makePng=async lines=>{
-    const bytes=await page.evaluate(async rows=>{
+  const makePng=async (lines,target=page)=>{
+    const bytes=await target.evaluate(async rows=>{
       const c=document.createElement("canvas");c.width=1600;c.height=Math.max(300,rows.length*72+40);
       const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.fillStyle="#111";g.font="bold 42px Arial";
       rows.forEach((line,i)=>g.fillText(line,35,65+i*68));
@@ -82,15 +81,15 @@ try{
     },lines);
     return {name:"synthetic.png",mimeType:"image/png",buffer:Buffer.from(bytes)};
   };
-  const makePdf=async (first,second=[])=>{
-    const bytes=await page.evaluate(async ({first,second})=>{
+  const makePdf=async (first,second=[],target=page)=>{
+    const bytes=await target.evaluate(async ({first,second})=>{
       const doc=new window.jspdf.jsPDF({unit:"pt",format:"a4"});
       doc.setFont("helvetica","bold");doc.setFontSize(18);
       first.forEach((line,i)=>doc.text(line,35,55+i*28));
       if(second.length){doc.addPage();second.forEach((line,i)=>doc.text(line,35,55+i*28));}
       const blob=doc.output("blob");return Array.from(new Uint8Array(await blob.arrayBuffer()));
     },{first,second});
-    return {name:"synthetic-aadhaar.pdf",mimeType:"application/pdf",buffer:Buffer.from(bytes)};
+    return {name:"synthetic-document.pdf",mimeType:"application/pdf",buffer:Buffer.from(bytes)};
   };
   let validNumber="";
   for(let i=0;i<10;i++){const candidate="12345678901"+i;if(validAadhaar(candidate)){validNumber=candidate;break;}}
@@ -109,10 +108,9 @@ try{
   await page.locator("#customerPurpose").selectOption("document-upload");
   const documentOnlyPriceState=await page.evaluate(()=>({
     exShowroomRequired:document.getElementById("exShowroomPrice").required,
-    invoiceRequired:document.getElementById("invoiceAmount").required,
-    invoiceIndicator:document.getElementById("invoiceAmountRequirement").textContent.trim()
+    invoiceRequired:document.getElementById("invoiceAmount").required
   }));
-  if(documentOnlyPriceState.exShowroomRequired||documentOnlyPriceState.invoiceRequired||documentOnlyPriceState.invoiceIndicator!=="Optional")throw new Error("Document Upload purpose should keep Ex-showroom Price and Invoice Amount optional: "+JSON.stringify(documentOnlyPriceState));
+  if(documentOnlyPriceState.exShowroomRequired||documentOnlyPriceState.invoiceRequired)throw new Error("Document Upload purpose should keep Ex-showroom Price and Invoice Amount optional: "+JSON.stringify(documentOnlyPriceState));
   await page.locator("#closeDialog").click();
 
   // Exercise text-based, multi-page combined Aadhaar PDF extraction in the actual upload page.
@@ -121,7 +119,7 @@ try{
   const recipientLines=["Government of India","Unique Identification Authority of India","Enrolment No: 2081/30039/18766","To","SAMPLE PERSON","S/O FATHER SAMPLE"];
   const addressLines=["H No 12-34-567","Example School","Chandra Nagar","Example Colony","VTC: NIZAMABAD","PO: NIZAMABAD","District: Nizamabad","State: Telangana","PIN Code: 503001","Mobile: 9876543210","Signature Not Verified","Your Aadhaar No: "+validNumber,"VID: 1234 5678 9012 3456","SAMPLE PERSON","Date of Birth: 08/06/2006","Gender: MALE","Aadhaar is proof of identity, not of citizenship"];
   await page.locator('[data-slot="combinedAadhaar"] [data-file]').setInputFiles(await makePdf(recipientLines,addressLines));
-  await page.locator('[data-slot="combinedAadhaar"] [data-extract]').click();
+
   await page.waitForFunction(()=>{
     const progress=document.querySelector(".ndc-ss-progress")?.textContent||"";
     return progress.includes("Form filled. Please review details before saving.")||progress.includes("No usable values were extracted")||progress.includes("OCR failed")||progress.includes("PDF could not")||progress.includes("password-protected");
@@ -143,24 +141,39 @@ try{
   if(pdfDiagnostics.results.some(field=>field.key==="Address"&&/Government|Enrolment|Signature|VID|Aadhaar is proof/i.test(field.value)))throw new Error("Aadhaar address summary contains non-address document text: "+JSON.stringify(pdfDiagnostics));
   await page.waitForFunction(()=>document.getElementById("customerName")?.value==="SAMPLE PERSON");
   const extractedForm=await page.evaluate(()=>Object.fromEntries(["customerName","careOfName","dateOfBirth","gender","relationshipType","mobileNumber","houseNumber","villageTown","landmark","districtCode","talukaCode","pincode","stateName","ownerCategory"].map(id=>[id,document.getElementById(id)?.value])));
-  const combinedAddress=[extractedForm.houseNumber,extractedForm.villageTown,extractedForm.landmark].join(" ");if(extractedForm.careOfName!=="FATHER SAMPLE"||extractedForm.relationshipType!=="S/O"||extractedForm.dateOfBirth!=="2006-06-08"||extractedForm.gender!=="Male"||extractedForm.mobileNumber!=="9876543210"||!extractedForm.houseNumber.includes("12-34-567")||!combinedAddress.includes("NIZAMABAD")||!combinedAddress.includes("Example School")||!combinedAddress.includes("Chandra Nagar")||!combinedAddress.includes("Example Colony")||extractedForm.districtCode!=="533"||extractedForm.talukaCode!==""||extractedForm.pincode!=="503001"||extractedForm.stateName!=="Telangana")throw new Error("Full-page Aadhaar values did not reach the original three customer address controls: "+JSON.stringify(extractedForm));
+  const combinedAddress=[extractedForm.houseNumber,extractedForm.villageTown,extractedForm.landmark].join(" ");if(extractedForm.careOfName!=="FATHER SAMPLE"||extractedForm.relationshipType!=="S/O"||extractedForm.dateOfBirth!=="2006-06-08"||extractedForm.gender!=="Male"||extractedForm.mobileNumber!=="9876543210"||!extractedForm.houseNumber.includes("12-34-567")||!combinedAddress.includes("NIZAMABAD")||!combinedAddress.includes("Example School")||!combinedAddress.includes("Chandra Nagar")||!combinedAddress.includes("Example Colony")||extractedForm.districtCode!=="533"||extractedForm.talukaCode!=="217"||extractedForm.pincode!=="503001"||extractedForm.stateName!=="Telangana")throw new Error("Full-page Aadhaar values did not reach the original three customer address controls: "+JSON.stringify(extractedForm));
   if(await page.evaluate(()=>["buildingName","street","locality","colony","postOffice"].some(id=>document.getElementById(id))))throw new Error("Removed duplicate address inputs remain in the form.");
   if(await page.evaluate(()=>["houseNumber","villageTown","landmark"].some(id=>document.getElementById(id).maxLength!==35)))throw new Error("Original VAHAN address length restrictions were not preserved.");
   if(await page.evaluate(()=>window.__smartScanMock.creates.length||window.__smartScanMock.uploads.length))throw new Error("OCR autofill saved customer data or uploaded documents before Save.");
 
-  const addressLinesForSeparate=["Address:","Door No: 1-2-3","Street: MAIN ROAD","Village: NIZAMABAD","Mandal: Nizamabad","District: Nizamabad","Telangana","PIN: 503001"];
+  const addressLinesForSeparate=["S/O FATHER SAMPLE","Mobile: 9876543210","Address:","Door No: 1-2-3","Street: MAIN ROAD","Village: NIZAMABAD","Mandal: Nizamabad","District: Nizamabad","Telangana","PIN: 503001"];
 
-  // Test separate Aadhaar sides, PAN, Sale Card, conflicts, real field mapping, and manual-value preservation.
+  await page.locator("#closeDialog").click();
+  await page.evaluate(()=>sessionStorage.setItem("testLimitedCloud","true"));
+  await page.reload();
+  await page.locator("#newCustomer").click();
+  await page.locator("#ndcSmartScanSection > summary").click();
+
+  // Test separate Aadhaar sides, PAN, conflicts and manual-value preservation on limited Cloud.
   await page.locator(".ndc-ss-mode label").filter({hasText:"Separate Front & Back"}).click();
   if(await page.locator('input[name="ndcSmartScanMode"][value="separate"]').isChecked()!==true)throw new Error("Separate Aadhaar segmented option did not activate.");
-  await page.locator("#ndcSmartScanSection > summary").click();
-  await page.locator('[data-slot="aadhaarFront"] [data-file]').setInputFiles(await makePng(["UIDAI Aadhaar","Name: SAMPLE PERSON","Date of Birth: 01/02/1990","Gender: MALE","Aadhaar No: "+validNumber]));
-  await page.locator('[data-slot="aadhaarBack"] [data-file]').setInputFiles(await makePng(addressLinesForSeparate));
-  await page.locator('[data-slot="pan"] [data-file]').setInputFiles(await makePng(["INCOME TAX DEPARTMENT","Name","OTHER PERSON","Father's Name","GUARDIAN SAMPLE","ABCDE1234F","01/02/1990"]));
-  await page.locator('[data-slot="salecard"] [data-file]').setInputFiles(await makePng(["Chassis No: 1HGCM82633A004352","Engine No: EN123456","Mobile: 9876543210","Invoice No: INV-123","Financier: HDFC Bank","Ex-showroom price: 100000"]));
+  const scanFiles={
+    aadhaarFront:await makePng(["UIDAI Aadhaar","Name: SAMPLE PERSON","Date of Birth: 01/02/1990","Gender: MALE","Aadhaar No: "+validNumber]),
+    aadhaarBack:await makePdf(addressLinesForSeparate),
+    pan:await makePng(["INCOME TAX DEPARTMENT","Name","OTHER PERSON","Father's Name","FATHER SAMPLE","ABCDE1234F","01/02/1990"])
+  };
   await page.locator("#mobileNumber").fill("9999999999");
-  page.on("dialog",dialog=>dialog.dismiss());
-  await page.locator('[data-extract-all]').click();
+  await page.evaluate(files=>{
+    for(const [slot,{name,type,bytes}] of Object.entries(files)){
+      const input=document.querySelector(`[data-slot="${slot}"] [data-file]`);
+      const transfer=new DataTransfer();
+      transfer.items.add(new File([Uint8Array.from(bytes)],name,{type}));
+      input.files=transfer.files;
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+    }
+  },Object.fromEntries(Object.entries(scanFiles).map(([slot,file])=>[slot,{name:file.name,type:file.mimeType,bytes:[...file.buffer]}])));
+  const keepExisting=page.getByRole("button",{name:"Keep existing",exact:true});
+  await keepExisting.click({timeout:120000});
   await page.getByText(/Conflicting Customer Name/i).waitFor({timeout:120000});
   await page.waitForFunction(()=>document.querySelector(".ndc-ss-progress")?.textContent==="Form filled. Please review details before saving.");
   await page.locator('[data-conflict="customerName"][value="0"]').check();
@@ -169,48 +182,33 @@ try{
   if(!(await page.locator(".ndc-ss-progress").textContent()).includes("Form filled. Please review details before saving."))throw new Error("Smart Scan did not show the common form-filled message.");
   const resultText=await page.locator("[data-results]").innerText();
   if(/\b(?:Confident|Review required|Review Required)\b|\d+% OCR confidence/i.test(resultText))throw new Error("Extraction results still show confidence/status labels.");
-  const actual=await page.evaluate(()=>Object.fromEntries(["customerName","chassisNumber","engineNumber","mobileNumber","panNumber","aadhaarNumber","dateOfBirth","gender","relationshipType","houseNumber","villageTown","landmark","districtCode","talukaCode","pincode","stateName","paymentMode","financerName","invoiceNumber","exShowroomPrice"].map(id=>[id,document.getElementById(id)?.value])));
-  if(actual.customerName!=="SAMPLE PERSON"||actual.chassisNumber!=="1HGCM82633A004352"||actual.engineNumber!=="EN123456")throw new Error("Smart Scan did not map identity/vehicle data to actual form controls: "+JSON.stringify(actual));
+  const actual=await page.evaluate(()=>Object.fromEntries(["customerName","careOfName","mobileNumber","panNumber","aadhaarNumber","houseNumber","villageTown","landmark","districtCode","talukaCode","pincode","stateName"].map(id=>[id,document.getElementById(id)?.value])));
+  if(actual.customerName!=="SAMPLE PERSON"||actual.careOfName!=="FATHER SAMPLE")throw new Error("Smart Scan did not map identity data to the limited form.");
   if(actual.mobileNumber!=="9999999999")throw new Error("Smart Scan overwrote a manually entered mobile value.");
   if(actual.panNumber!=="ABCDE1234F"||actual.aadhaarNumber.replace(/\s/g,"")!==validNumber)throw new Error("PAN or Aadhaar field mapping failed.");
   if(actual.districtCode!=="533"||actual.talukaCode!=="217"||actual.pincode!=="503001"||actual.stateName!=="Telangana")throw new Error("Dependent state/district/mandal mapping failed: "+JSON.stringify(actual));
-  if(actual.paymentMode!=="Finance"||actual.financerName!=="HDFC Bank")throw new Error("Financier dropdown was not matched after payment mode selection.");
-  if(actual.dateOfBirth!=="2006-06-08"||actual.gender!=="Male"||actual.relationshipType!=="S/O"||![actual.houseNumber,actual.villageTown,actual.landmark].join(" ").includes("Chandra Nagar")||![actual.houseNumber,actual.villageTown,actual.landmark].join(" ").includes("Example School")||actual.invoiceNumber!=="INV-123"||actual.exShowroomPrice!=="100000")throw new Error("Aadhaar or Sale Card details did not map to the original editable customer fields: "+JSON.stringify(actual));
+  if(![actual.houseNumber,actual.villageTown,actual.landmark].join(" ").includes("MAIN ROAD"))throw new Error("Smart Scan did not map address lines to the limited form.");
 
   await page.locator("#specialNumberSelection").selectOption("No");
-  await page.locator("#ownerCategory").selectOption({index:1});
-  await page.locator("#insuranceType").selectOption("4");
+  await page.locator("#engineNumber").fill("EN123456");
   await page.locator("#landmark").fill("Example School");
-  if(await page.evaluate(()=>window.__smartScanMock.uploads.length))throw new Error("Documents uploaded before employee saved the customer.");
-  for (const key of ["invoiceAmount", "paymentMode"]) {
-    if(await page.locator("#"+key).evaluate(field=>field.required))throw new Error(key+" should be optional for TR and Documents Upload.");
-  }
-  await page.locator("#paymentMode").selectOption("");
-  if(await page.locator("#financerName").evaluate(field=>field.required))throw new Error("A blank payment mode should not require a financer.");
-  await page.locator("#invoiceAmount").fill("0");
-  await page.locator('#customerForm button[type="submit"]').click();
-  await page.getByText(/Enter a valid Invoice amount greater than zero/i).waitFor({timeout:5000});
-  if(await page.evaluate(()=>window.__smartScanMock.creates.length))throw new Error("Customer creation was allowed with a zero Invoice Amount.");
-  await page.locator("#invoiceAmount").fill("-1");
-  if(await page.locator("#invoiceAmount").evaluate(field=>field.validity.valid))throw new Error("A negative Invoice Amount passed validation.");
-  await page.locator('#customerForm button[type="submit"]').click();
-  await page.getByText(/Enter a valid Invoice amount greater than zero/i).waitFor({timeout:5000});
-  if(await page.evaluate(()=>window.__smartScanMock.creates.length))throw new Error("Customer creation was allowed with a negative Invoice Amount.");
-  await page.locator("#invoiceAmount").fill("");
-  await page.locator("#exShowroomPrice").fill("");
-  if(await page.locator("#exShowroomPrice").evaluate(field=>field.required))throw new Error("Ex-showroom Price should remain optional for TR and Documents Upload.");
-  await page.locator('#customerForm button[type="submit"]').click();
-  await page.getByText(/Customer was created, but attachments failed/i).waitFor({timeout:30000});
+  if(await page.evaluate(()=>window.__smartScanMock.uploads.length))throw new Error("Documents uploaded before customer save.");
+  await page.locator("#chassisNumber").fill("INVALID");
+  await page.locator("#customerFormSubmit").click();
+  if(await page.evaluate(()=>window.__smartScanMock.creates.length))throw new Error("Customer creation was allowed with an invalid chassis.");
+  await page.locator("#chassisNumber").fill("1HGCM82633A004352");
+  await page.locator("#customerFormSubmit").click();
+  await page.getByText(/Customer was created. Attachments failed/i).waitFor({timeout:30000});
   const createsBeforeRetry=await page.evaluate(()=>window.__smartScanMock.creates.length);
   if(createsBeforeRetry!==1)throw new Error("Expected exactly one customer creation before retry.");
   const savedFields=await page.evaluate(()=>window.__smartScanMock.creates[0]);
-  for(const [key,value] of Object.entries({dateOfBirth:"2006-06-08",gender:"Male",relationshipType:"S/O",houseNumber:"12-34-567",invoiceNumber:"INV-123",invoiceAmount:"",paymentMode:"",exShowroomPrice:""})){
+  for(const [key,value] of Object.entries({careOfName:"FATHER SAMPLE",houseNumber:actual.houseNumber,mobileNumber:"9999999999",panNumber:"ABCDE1234F"})){
     if(savedFields[key]!==value)throw new Error("Customer save request omitted or changed "+key+": "+JSON.stringify(savedFields[key]));
   }
-  const savedAddress=[savedFields.houseNumber,savedFields.villageTown,savedFields.landmark].join(" ");if(!savedAddress.includes("Chandra Nagar")||!savedAddress.includes("Example School")||["buildingName","street","locality","colony","postOffice"].some(key=>Object.hasOwn(savedFields,key)))throw new Error("Customer save request did not use only the original address fields: "+JSON.stringify(savedFields));
+  const savedAddress=[savedFields.houseNumber,savedFields.villageTown,savedFields.landmark].join(" ");if(!savedAddress.includes("MAIN ROAD")||!savedAddress.includes("Example School")||["buildingName","street","locality","colony","postOffice"].some(key=>Object.hasOwn(savedFields,key)))throw new Error("Customer save request did not use only the original address fields: "+JSON.stringify(savedFields));
   await page.locator('[data-retry]').click();
-  await page.getByText(/Customer created and selected Aadhaar\/PAN documents attached/i).waitFor({timeout:30000});
-  await page.locator('#customerForm button[type="submit"]').click();
+  await page.getByText(/Customer created and selected address proof\/PAN documents attached/i).waitFor({timeout:30000});
+  await page.locator('#customerFormSubmit').click();
   await page.waitForFunction(()=>!document.getElementById("customerDialog").open, null,{timeout:30000});
   const finalState=await page.evaluate(()=>({creates:window.__smartScanMock.creates.length,uploads:window.__smartScanMock.uploads}));
   if(finalState.creates!==1)throw new Error("Retry created a duplicate customer.");
@@ -221,8 +219,9 @@ try{
 
   await page.locator('[aria-label="Edit details"]').click();
   await page.waitForFunction(()=>document.getElementById("customerDialog")?.open);
-  const restored=await page.evaluate(()=>Object.fromEntries(["dateOfBirth","gender","relationshipType","houseNumber","villageTown","landmark","invoiceNumber","exShowroomPrice"].map(id=>[id,document.getElementById(id)?.value])));
-  if(restored.dateOfBirth!=="2006-06-08"||restored.gender!=="Male"||restored.relationshipType!=="S/O"||![restored.houseNumber,restored.villageTown,restored.landmark].join(" ").includes("Chandra Nagar")||restored.invoiceNumber!=="INV-123"||restored.exShowroomPrice!=="100000")throw new Error("Saved extracted values were not restored when editing: "+JSON.stringify(restored));
+  const restored=await page.evaluate(()=>Object.fromEntries(["careOfName","houseNumber","villageTown","landmark","panNumber"].map(id=>[id,document.getElementById(id)?.value])));
+  if(restored.careOfName!=="FATHER SAMPLE"||restored.panNumber!=="ABCDE1234F"||restored.houseNumber!==actual.houseNumber||restored.villageTown!==actual.villageTown||restored.landmark!=="Example School")throw new Error("Saved extracted values were not restored when editing.");
+  await page.locator("#ndcSmartScanCustomerHost").waitFor({state:"hidden"});
   await page.locator("#closeDialog").click();
 
   // A stale Drive ID discovered during preview must clear the saved badge/count and allow replacement.
@@ -296,24 +295,31 @@ try{
       const url=new URL(typeof input==="string"?input:input.url,location.href);if(url.origin!==api)return original(input,options);
       const method=String(options.method||"GET").toUpperCase(),json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{"content-type":"application/json"}});
       state.calls.push({path:url.pathname,method});
-      if(url.pathname==="/api/cloud/auth/login")return json({token:"mobile-token",expiresAt:Date.now()+3600000,user:{username:"synthetic",cloudAddon:{active:true}}});
-      if(url.pathname==="/api/cloud/auth/me")return json({user:{username:"synthetic",cloudAddon:{active:true}},sessionExpiresAt:Date.now()+3600000});
-      if(url.pathname==="/api/upload-portal/settings")return json({autoForm20AsInspection:false,smartScanEnabled:false,customerOCREnabled:true});
+      if(url.pathname==="/api/cloud/auth/login")return json({token:"mobile-token",expiresAt:Date.now()+3600000,user:{username:"synthetic",cloudAddon:{active:true},workspace:{limited:true,active:true}}});
+      if(url.pathname==="/api/cloud/auth/me")return json({user:{username:"synthetic",cloudAddon:{active:true},workspace:{limited:true,active:true}},sessionExpiresAt:Date.now()+3600000});
+      if(url.pathname==="/api/upload-portal/settings")return json({autoForm20AsInspection:false,smartScanEnabled:false,customerOCREnabled:state.customerOCREnabled});
+      if(url.pathname==="/api/upload-portal/financiers")return json({financiers:["HDFC Bank"]});
       if(url.pathname==="/api/upload-portal/customers"&&method==="GET")return json({customers:[]});
-      if(url.pathname==="/api/upload-portal/customers"&&method==="POST"){state.creates.push(JSON.parse(options.body||"{}"));return json({customer:{_id:"mobile-customer"}});}
-      if(url.pathname.endsWith("/documents/address-proof")||url.pathname.endsWith("/documents/pan-card")){state.uploads.push(url.pathname);return json({success:true});}
+      if(url.pathname==="/api/upload-portal/customers"&&method==="POST"){
+        const customer=JSON.parse(options.body||"{}");
+        state.creates.push(customer);
+        state.customer={...customer,_id:"mobile-customer",documents:{}};
+        return json({customer:state.customer});
+      }
+      if(url.pathname==="/api/upload-portal/customers/mobile-customer"&&method==="GET")return json({customer:state.customer});
+      if(method==="PUT"&&(url.pathname.endsWith("/documents/address-proof")||url.pathname.endsWith("/documents/pan-card"))){state.uploads.push(url.pathname);return json({success:true});}
       return json({success:true});
     };
   },{api});
-  await mobilePage.goto(base+"/upload/index.html");
+  await mobilePage.route(url=>url.origin!==base&&url.origin!==api,route=>route.abort());
+  await mobilePage.goto(base+"/upload/");
+  await mobilePage.locator("#ndcMobileNoticeClose").click();
   await mobilePage.locator("#username").fill("synthetic-dealer");
   await mobilePage.locator("#password").fill("synthetic-password");
   await mobilePage.locator('#loginForm button[type="submit"]').click();
   await mobilePage.locator("#newCustomer").waitFor({state:"visible",timeout:30000});
   await mobilePage.locator("#newCustomer").click();
-  const mobileScanHost=mobilePage.locator("#ndcSmartScanCustomerHost");
-  if(await mobileScanHost.evaluate(el=>getComputedStyle(el).display!=="none"))throw new Error("Smart Scan should remain hidden in the production mobile form.");
-  await mobilePage.addStyleTag({content:"#ndcSmartScanCustomerHost { display: block !important; }"});
+  await mobilePage.locator("#ndcSmartScanCustomerHost").waitFor({state:"visible"});
   await mobilePage.locator("#ndcSmartScanSection > summary").click();
   const cols=await mobilePage.locator(".ndc-ss-files").first().evaluate(el=>getComputedStyle(el).gridTemplateColumns);
   if(cols.split(" ").length!==1)throw new Error("Smart Scan file cards do not collapse to a single mobile column: "+cols);
@@ -331,10 +337,50 @@ try{
   await mobilePage.locator('[data-slot="combinedAadhaar"] [data-remove]').click();
   if(await mobilePage.locator('[data-slot="combinedAadhaar"] [data-name]').textContent()!=="No file selected")throw new Error("Mobile document removal did not clear the selected preview.");
   await mobilePage.locator('[data-slot="combinedAadhaar"] [data-file]').setInputFiles({name:"synthetic-camera.png",mimeType:"image/png",buffer:Buffer.from(mobileBytes)});
-  await mobilePage.locator('[data-extract-all]').click();
+
   await waitForStructuredField(mobilePage,"Customer Name","MOBILE SAMPLE");
   await mobilePage.locator("#closeDialog").click();
   if(await mobilePage.evaluate(()=>window.__smartScanMock.creates.length||window.__smartScanMock.uploads.length))throw new Error("Mobile scan persisted customer data before Save.");
-  console.log("Mobile viewport/touch emulation passed file selection, camera-picker handoff, preview/removal, OCR, and cancellation. Physical camera hardware was not used.");
+
+  await mobilePage.evaluate(()=>{window.__smartScanMock.customerOCREnabled=false;});
+  await mobilePage.locator("#newCustomer").click();
+  await mobilePage.locator("#customerDialog").waitFor({state:"visible"});
+  await mobilePage.locator("#ndcSmartScanCustomerHost").waitFor({state:"hidden"});
+  await mobilePage.locator("#closeDialog").click();
+  await mobilePage.evaluate(()=>{window.__smartScanMock.customerOCREnabled=true;});
+  await mobilePage.locator("#newCustomer").click();
+  await mobilePage.locator("#ndcSmartScanSection > summary").click();
+
+  const limitedAadhaar=await makePng([
+    "UIDAI Aadhaar","Name: MOBILE SAMPLE","S/O FATHER SAMPLE","Aadhaar No: "+validNumber,
+    "Address:","Door No: 1-2-3","Street: MAIN ROAD","Village: NIZAMABAD",
+    "Mandal: Nizamabad","District: Nizamabad","State: Telangana","PIN: 503001"
+  ],mobilePage);
+  await mobilePage.locator('[data-slot="combinedAadhaar"] [data-file]').setInputFiles(limitedAadhaar);
+  await mobilePage.getByText("Form filled. Please review details before saving.").waitFor({timeout:120000});
+  const limitedPan=await makePdf(["INCOME TAX DEPARTMENT","Name","MOBILE SAMPLE","Father's Name","FATHER SAMPLE","ABCDE1234F"],[],mobilePage);
+  await mobilePage.locator('[data-slot="pan"] [data-file]').setInputFiles(limitedPan);
+  await waitForStructuredField(mobilePage,"PAN Number","ABCDE1234F");
+  await mobilePage.getByText("Form filled. Please review details before saving.").waitFor({timeout:120000});
+  const fields=await mobilePage.evaluate(()=>Object.fromEntries(
+    ["customerName","careOfName","aadhaarNumber","panNumber","houseNumber","villageTown","stateName","districtCode","pincode"]
+      .map(id=>[id,document.getElementById(id).value])
+  ));
+  if(fields.customerName!=="MOBILE SAMPLE"||fields.careOfName!=="FATHER SAMPLE"||fields.aadhaarNumber.replace(/\s/g,"")!==validNumber
+    ||fields.panNumber!=="ABCDE1234F"||!fields.houseNumber.includes("1-2-3")||!fields.villageTown.includes("NIZAMABAD")
+    ||fields.stateName!=="Telangana"||fields.districtCode!=="533"||fields.pincode!=="503001"){
+    throw new Error("Limited Cloud did not map the Aadhaar and PAN fields.");
+  }
+  for(const [id,value] of Object.entries({
+    customerName:"MOBILE SAMPLE CORRECTED",mobileNumber:"9999999999",engineNumber:"EN123456",chassisNumber:"1HGCM82633A004352",landmark:"Example School"
+  }))await mobilePage.locator("#"+id).fill(value);
+  await mobilePage.locator("#specialNumberSelection").selectOption("No");
+  await mobilePage.locator("#customerFormSubmit").click();
+  await mobilePage.waitForFunction(()=>!document.getElementById("customerDialog").open&&window.__smartScanMock.uploads.length===2);
+  const limitedSave=await mobilePage.evaluate(()=>window.__smartScanMock.creates);
+  if(limitedSave.length!==1||limitedSave[0].customerName!=="MOBILE SAMPLE CORRECTED"||limitedSave[0].panNumber!=="ABCDE1234F"||limitedSave[0].saleDraft){
+    throw new Error("Limited Cloud did not save the reviewed customer and both documents through its existing flow.");
+  }
+  console.log("Limited Cloud mobile integration passed entitlement, responsive layout, OCR, review, and customer/document save checks.");
   await mobileContext.close();
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

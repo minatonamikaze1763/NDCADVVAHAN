@@ -13,7 +13,7 @@ export function mergeDocuments(results){
   const merged={},conflicts={};
   for(const result of results){
     for(const [key,value] of Object.entries(result.fields||{})){
-      if(!value?.value)continue;
+      if(!String(value?.value??"").trim())continue;
       const prior=merged[key];
       if(!prior){merged[key]=value;continue;}
       if(String(prior.value).trim().toLowerCase()===String(value.value).trim().toLowerCase()){

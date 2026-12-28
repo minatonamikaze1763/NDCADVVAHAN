@@ -7,11 +7,11 @@ test('Cloud creation displays only the requested TR fields and disables hidden r
  const hidden=['customerPurpose','registrationNumber','dateOfBirth','birthYear','gender','ownershipType','ownerCategory','paymentMode','financerName','insuranceType','onRoadPrice','exShowroomPrice','customerBranchId','vehicleModel','alternateMobileNumber','email','invoiceNumber','applicationNumber'];
  const controls=new Map([...ids,...hidden].map(id=>[id,{id,required:true,disabled:false,value:id==='customerPurpose'?'document-upload':'',setCustomValidity(value){this.error=value;}}]));
  const labels=[...controls.values()].map(control=>({control,hidden:false,querySelectorAll:()=>[control]}));
- const form={querySelectorAll:()=>labels},host={hidden:false},context={apkProfile:{workspace:{limited:true}},editingCustomerId:null,customerAccessories:{root:{}},purposeFieldStates:null,$:id=>id==='customerForm'?form:id==='ndcSmartScanCustomerHost'?host:controls.get(id),syncNdcSmartScanCustomer(){},syncAddressFields(){},syncDistrictOptions(){}};
+ const form={querySelectorAll:()=>labels},scanPurposes=[],context={apkProfile:{workspace:{limited:true}},editingCustomerId:null,customerAccessories:{root:{}},purposeFieldStates:null,$:id=>id==='customerForm'?form:controls.get(id),syncNdcSmartScanCustomer(){scanPurposes.push(controls.get('customerPurpose').value);},syncAddressFields(){},syncDistrictOptions(){}};
  vm.createContext(context);vm.runInContext(upload.slice(upload.indexOf('  function restorePurposeFieldStates()'),upload.indexOf('  $("stateName").addEventListener')),context);
  context.syncCustomerPurpose();context.syncCustomerPurpose();
  for(const label of labels){assert.equal(label.hidden,hidden.includes(label.control.id),label.control.id);assert.equal(label.control.disabled,hidden.includes(label.control.id),label.control.id);assert.equal(label.control.required,ids.includes(label.control.id),label.control.id);assert.equal(label.control.error,'');}
- assert.equal(controls.get('customerPurpose').value,'tr-and-documents-upload');assert.equal(host.hidden,true);
+ assert.equal(controls.get('customerPurpose').value,'tr-and-documents-upload');assert.deepEqual(scanPurposes,['tr-and-documents-upload','tr-and-documents-upload']);
  context.restorePurposeFieldStates();assert.equal(controls.get('onRoadPrice').required,true);assert.equal(controls.get('onRoadPrice').disabled,false);
 });
 

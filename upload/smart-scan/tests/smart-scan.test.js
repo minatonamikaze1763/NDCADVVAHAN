@@ -7,6 +7,7 @@ import {validAadhaar,validPan,validChassis,validPin,validMobile,validEmail,valid
 import {parseAadhaar} from "../parsers/aadhaar-parser.js";
 import {parsePan} from "../parsers/pan-parser.js";
 import {parseSaleCard} from "../parsers/salecard-parser.js";
+import {mergeDocuments} from "../confidence-engine.js";
 import {parseAddress} from "../parsers/address-parser.js";
 
 test("validates standard field formats without guessing",()=>{
@@ -138,4 +139,15 @@ test("secondary OCR reads labeled identity fields without collecting unrelated I
   assert.equal(result.pincode.value,"503001");
   assert.equal(result.panNumber,undefined);
   assert.equal(result.aadhaarNumber,undefined);
+});
+
+test("combined Aadhaar and PAN results preserve nonempty values",()=>{
+ const customerName={value:"SAMPLE PERSON",confidence:.9};
+ const panNumber={value:"ABCDE1234F",confidence:.9};
+ const districtCode={value:"Nizamabad",confidence:.9};
+ const merged=mergeDocuments([
+  {fields:{customerName,districtCode}},
+  {fields:{customerName:{value:"  ",confidence:1},districtCode:{value:""},panNumber}}
+ ]);
+ assert.deepEqual(merged,{fields:{customerName,districtCode,panNumber},conflicts:{}});
 });
