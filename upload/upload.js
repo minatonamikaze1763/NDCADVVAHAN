@@ -75,8 +75,8 @@
       value: permanent ? "Never" : "30 days",
       title: permanent ? "Permanent Document Storage" : "",
       description: permanent
-        ? "Your account is permitted to store documents permanently. Your saved documents will never be automatically deleted."
-        : "Customer records are retained for cloud usage history. Uploaded documents are automatically deleted after 30 days."
+        ? "Your saved documents are not subject to automatic 30-day deletion. Authorized deletion and applicable account-deletion requirements still apply."
+        : "Customer records are retained for cloud usage history. Limited Cloud uploads expire 30 days after each upload; existing legacy terms may differ."
     };
   }
   function applyDocumentRetentionPermission(user) {
@@ -86,8 +86,8 @@
     if (mobileIntro) {
       const instructions = "Create a customer with the required chassis number and customer name, then add any available documents.";
       const retentionCopy = retention.permanent
-        ? " Customer records stay for usage history and cannot be deleted."
-        : " Uploaded documents auto-delete after 30 days by default unless NDC grants extended or unlimited retention; customer records stay for usage history and cannot be deleted.";
+        ? " Saved documents have no automatic 30-day deletion. Customer records stay for usage history and cannot be deleted."
+        : " Limited Cloud uploads expire 30 days after each upload; any protected legacy retention terms remain in force. Customer records stay for usage history and cannot be deleted.";
       mobileIntro.textContent = instructions + retentionCopy;
     }
   }
@@ -2706,7 +2706,7 @@
     if (!saved) { row.querySelector(".doc-modified")?.remove(); return; }
     let label = row.querySelector(".doc-modified");
     if (!label) { label = document.createElement("p"); label.className = "doc-modified"; label.setAttribute("aria-label", "Document modified time"); }
-    label.textContent = `Modified · ${formatModifiedDate(saved)}` + (saved.expiresAt ? " · Expires "+new Date(saved.expiresAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}) : "") + (saved.modifiedBy ? ` · By ${saved.modifiedBy}` : "");
+    label.textContent = `Modified · ${formatModifiedDate(saved)}` + (saved.retentionPolicy !== "erp-no-auto-expiry" && saved.expiresAt ? " · Expires "+new Date(saved.expiresAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}) : "") + (saved.modifiedBy ? ` · By ${saved.modifiedBy}` : "");
     row.querySelector(".doc-state")?.insertAdjacentElement("afterend", label);
   }
   function addFileDetails(row, saved) {

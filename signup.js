@@ -88,7 +88,7 @@
             plan.otherEmployeeLimit + " other employee IDs and " + plan.totalEmployeeLimit +
             " total accounts. One active login per employee. " +
             (plan.unlimitedUsage ? "Unlimited records, vehicles, documents, processing, transactions and reports. " : "") +
-            "Software updates and technical support included.";
+            "No automatic 30-day document deletion. Software updates and technical support included.";
     }
     function update() {
         const standaloneERP = selected === 'dealersphere-erp';

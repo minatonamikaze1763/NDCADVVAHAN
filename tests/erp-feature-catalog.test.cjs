@@ -33,6 +33,6 @@ test("custom metered plan without extension, non-ERP and conditional features ar
 test("both Overview and Features use the same catalog; cache keys updated",()=>{
  assert.equal((source.match(/\$\{erpFeatures \|\|/g)||[]).length,2);
  const html=fs.readFileSync(require.resolve("../customer-panel.html"),"utf8");
- assert.match(html,/customer-panel\.js\?v=20261229-erp-feature-catalog/);
+ assert.match(html,/customer-panel\.js\?v=20261229-erp-retention-brand/);
  assert.match(html,/customer-dashboard\.css\?v=20261229-erp-feature-catalog/);
 });
