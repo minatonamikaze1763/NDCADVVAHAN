@@ -24,6 +24,121 @@
       data?.account?.dealerSphereExpiresAt || (workspace.erp && !workspace.legacy) ||
       ((workspace.legacy || sub.legacyWorkspaceCustomer) && !data?.account?.plan?.name));
   }
+  // Plan-level capability catalog. Actions still require their existing employee permissions,
+  // dealership configuration and server-side entitlement checks.
+  const ERP_FEATURE_GROUPS = [
+    ["Customer records & documents", [
+      "Customer record creation and editing", "Customer search and filtering",
+      "Vehicle and registration details", "Cloud customer document storage",
+      "Multiple document uploads", "Document preview and download",
+      "Customer document ZIP export", "Customer Excel export",
+      "Form 20 and inspection document preparation", "Customer invoice and delivery challan printing"
+    ]],
+    ["Sales & dealership operations", [
+      "Enquiry and quotation management", "Printable quotations", "Customer sale dockets",
+      "Cash and finance sale pricing", "On-road price calculation", "Model and variant price masters",
+      "Price history and reports", "Discount approval and revision workflow", "Advance booking receipts",
+      "Booking advance allocation", "Pending customer settlements", "Payment receipt printing",
+      "Finance disbursement tracking", "Completed sale docket reports"
+    ]],
+    ["Vehicle inventory & accessories", [
+      "Vehicle stock management", "Manual goods receipt (GRN)", "CSV and spreadsheet stock import",
+      "TVS DMS V501 stock import", "Duplicate vehicle detection",
+      "Vehicle model, variant and colour masters", "Fuel type, HSN and manufacturing details",
+      "Branch-to-branch stock transfers", "Stock transfer history and receipts",
+      "Vehicle stock and sales reports", "Inventory PDF and Excel exports", "Accessory stock and sales"
+    ]],
+    ["Accounts & financial reports", [
+      "Dealership accounting entries", "Account masters and ledger management", "Journal vouchers",
+      "General ledger reports", "Cash and bank book", "Trial balance", "Profit and loss statement",
+      "Balance sheet", "Day book", "Payment and receipt registers", "Income and expense reports",
+      "Receivables and payables reports", "Finance pending reports", "Accounting report exports"
+    ]],
+    ["Administration & access", [
+      "Dealership management dashboard", "Employee account creation and management",
+      "Role-based employee permissions", "Branch and outlet management",
+      "Employee activity and session management", "Custom dealership branding",
+      "Desktop and mobile browser access", "Android APK access",
+      "Software updates", "Technical support"
+    ]]
+  ];
+  // These labels match the extension's server-side DEFAULT_SUBSCRIPTION_FEATURES.
+  const VAHAN_FEATURE_LABELS = {
+    smartDocumentRecognition: "Smart document recognition", automaticImageCompression: "Automatic image compression",
+    automaticImageToPdfConvertion: "Automatic image-to-PDF conversion", automaticPdfCompression: "Automatic PDF compression",
+    clarityPreservingCompression: "Clarity-preserving compression", automaticFileSizeOptimization: "Automatic file size optimization",
+    automaticDocumentMatching: "Automatic document matching", automaticUpload: "Automatic document upload",
+    automaticFileMovement: "Automatic file movement", automaticSubmission: "Automatic submission",
+    skipSelectedUploads: "Skip selected uploads", manualDocumentAssignment: "Manual document assignment",
+    zipDownload: "ZIP download", batchDocumentProcessing: "Batch document processing",
+    uploadProgressTracking: "Upload progress tracking", uploadStatusMonitoring: "Upload status monitoring",
+    customerPanelAccess: "Customer panel access", automaticUploadRecovery: "Upload recovery assistance",
+    liveUploadActivityLogs: "Live upload activity logs", submissionSummary: "Readable submission summary",
+    localApplicationDetails: "Locally saved application details", rtaOfficeSummary: "RTA office summary",
+    autoCopySubmissionDetails: "Optional clipboard copy of application details"
+  };
+
+  function buildErpFeatureCatalog(data) {
+    const account = data.account || {}, sub = data.dealerSphere || {}, workspace = data.workspace || account.workspace || {};
+    if (!isErpBillingAccount(data) && !workspace.erp) return null;
+    const explicit = sub.isDemo || Boolean(sub.expiresAt || workspace.dealerSphereExpiresAt || account.dealerSphereExpiresAt);
+    const active = explicit ? sub.active === true : workspace.erp === true || sub.active === true || sub.legacyWorkspaceCustomer === true;
+    const blocked = account.approved === false || account.disabled === true || account.banned === true;
+    const status = blocked ? "Restricted" : active ? "Included" : "Expired";
+    const groups = ERP_FEATURE_GROUPS.map(([title, labels]) => ({title, rows: labels.map(label => ({label,status}))}));
+    const group = name => groups.find(g => g.title === name);
+    const add = (name,label,availability=status) => group(name).rows.push({label,status:availability});
+    if (account.customerOCREnabled === true) add("Customer records & documents","Aadhaar and PAN Smart Scan (OCR)");
+    if (account.isGoogleDriveAllowed === true) add("Customer records & documents","Google Drive integration (when connected)");
+    const allocations = sub.planAllocations || sub.allocations;
+    if (allocations) {
+      add("Administration & access",allocations.trOperator + " TR Operator IDs");
+      add("Administration & access",allocations.otherEmployee + " other employee IDs");
+      add("Administration & access",allocations.totalEmployee + " total employee IDs");
+      add("Administration & access","One active login per employee");
+    }
+    if (sub.unlimitedUsage === true || (!explicit && account.cloudAddon?.unlimitedRecords === true)) {
+      add("Customer records & documents","Unlimited customer and vehicle records");
+      add("Customer records & documents","Unlimited document processing and uploads");
+      add("Accounts & financial reports","Unlimited transactions and reports");
+    } else if (Number.isSafeInteger(sub.recordLimit) && sub.recordLimit > 0) {
+      add("Customer records & documents",sub.recordLimit.toLocaleString("en-IN") + " customer records per calendar month");
+    }
+    // An older server already reports included logins for ERP demos. Its included
+    // extension uses the same defaults; paid snapshots are never inferred from today's checkout plan.
+    const includedLogins = Number(sub.includedExtensionLogins) || 0;
+    const extensionFlags = sub.includedVahanFeatures ?? (includedLogins > 0
+      ? Object.fromEntries(Object.keys(VAHAN_FEATURE_LABELS).map(key => [key,true])) : {});
+    if (includedLogins > 0) {
+      const rows = [{label:includedLogins + " included VAHAN extension logins for TR Operators",status},
+        ...Object.entries(extensionFlags).filter(([,enabled])=>enabled===true).map(([key])=>({label:VAHAN_FEATURE_LABELS[key] || key.replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase()),status}))];
+      rows.push({label:"TR entry autofill from DealerSphere",status},{label:"Fetch DealerSphere cloud documents into VAHAN",status});
+      groups.push({title:"VAHAN NDC TOOL extension",rows});
+    } else if (account.plan?.name && Object.values(account.features || {}).some(value=>value===true)) {
+      const separatelyActive = account.renewal?.extensionAccessAllowed === true && !blocked;
+      groups.push({title:"Separately purchased VAHAN access",rows:Object.entries(account.features || {}).filter(([,enabled])=>enabled===true).map(([key])=>({
+        label:VAHAN_FEATURE_LABELS[key] || key.replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase()),
+        status:blocked ? "Restricted" : separatelyActive ? "Included" : "Expired"
+      }))});
+    }
+    return {groups, includedCount:groups.flatMap(g=>g.rows).filter(r=>r.status==="Included").length,
+      awaitingPlanDetails:explicit && !sub.isDemo && !sub.amcIncluded && sub.includedVahanFeatures == null};
+  }
+
+  function renderErpFeatureCatalog(catalog) {
+    if (!catalog) return "";
+    return `<div class="ndc-feature-summary"><strong>${catalog.includedCount}</strong><span>Feature${catalog.includedCount === 1 ? "" : "s"} included</span></div>
+      <p class="ndc-erp-feature-note">Features are included at dealership level. Employee roles, permissions and dealership settings still control individual access.</p>
+      ${catalog.awaitingPlanDetails ? '<p class="ndc-erp-feature-note">Included VAHAN plan details will appear after the server is updated.</p>' : ""}
+      <div class="ndc-erp-feature-catalog">${catalog.groups.map(group=>`<section class="ndc-erp-feature-group">
+        <h3>${esc(group.title)} <span>${group.rows.length}</span></h3>
+        <div class="ndc-feature-grid">${group.rows.map(row=>`<div class="ndc-feature">
+          <span class="ndc-feature-name">${esc(row.label)}</span>
+          <b class="${row.status === "Included" ? "is-on" : "is-off"}">${esc(row.status)}</b>
+        </div>`).join("")}</div>
+      </section>`).join("")}</div>`;
+  }
+
   function workspaceRenewalChoices(data) {
     if (!data.workspace?.limited || data.dealerSphere?.active) return "";
     return '<fieldset class="ndc-choice-group"><legend>Limited Cloud Workspace</legend><label class="ndc-choice"><input type="checkbox" name="renewalWorkspaceAddon" value="cloud"><span><strong>Limited Cloud Workspace</strong><b>₹2,000/month + applicable GST</b><em>One user with customer, TR and document management.</em></span></label><button type="button" class="ndc-home-button" id="ndcWorkspaceOnlyPurchase">Purchase Cloud Workspace only</button></fieldset>';
@@ -1127,6 +1242,7 @@
       ["maxDevices", standaloneErpTrial ? 0 : Number(account.maxDevices) || 1]
     ];
 
+    const erpFeatures = renderErpFeatureCatalog(buildErpFeatureCatalog(data));
     const enabledFeatureCount = featureEntries.filter(([, value]) => Boolean(value)).length;
     const featureSummary = `<div class="ndc-feature-summary"><strong>${enabledFeatureCount}</strong><span>Feature${enabledFeatureCount === 1 ? "" : "s"} enabled</span></div>`;
 
@@ -1466,10 +1582,7 @@
 
           </div>
 
-          ${featureSummary}
-          <div class="ndc-feature-grid">
-            ${features}
-          </div>
+          ${erpFeatures || `${featureSummary}<div class="ndc-feature-grid">${features}</div>`}
 
         </section>
 
@@ -1896,10 +2009,7 @@
 
         <section class="ndc-panel-card">
 
-          ${featureSummary}
-          <div class="ndc-feature-grid">
-            ${features}
-          </div>
+          ${erpFeatures || `${featureSummary}<div class="ndc-feature-grid">${features}</div>`}
 
         </section>
       `;

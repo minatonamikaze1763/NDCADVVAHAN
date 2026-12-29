@@ -41,5 +41,5 @@ test("ERP billing does not inject VAHAN forms or request extra devices; all rout
  assert.match(source,/else if \(activeSection === "subscription"\) \{/);
  assert.match(source,/name="renewalPlan"/);
  const html=fs.readFileSync(require.resolve("../customer-panel.html"),"utf8");
- assert.match(html,/data-section="extra-devices" hidden/);assert.match(html,/customer-panel\.js\?v=20261229-erp-only-billing/);
+ assert.match(html,/data-section="extra-devices" hidden/);assert.match(html,/customer-panel\.js\?v=20261229-erp-feature-catalog/);
 });

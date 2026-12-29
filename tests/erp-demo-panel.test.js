@@ -35,6 +35,6 @@ test("ERP trial and paid summary share scoped responsive card markup",()=>{
  assert.match(css,/\.ndc-portal-overlay \.ndc-erp-summary-allocations\s*\{\s*grid-template-columns:repeat\(auto-fit/);
  assert.match(css,/\.ndc-portal-overlay \.ndc-erp-summary-item dd\s*\{\s*margin:0/);
  const page=fs.readFileSync(require.resolve("../customer-panel.html"),"utf8");
- assert.match(page,/customer-panel\.js\?v=20261229-erp-only-billing/);
- assert.match(page,/customer-dashboard\.css\?v=20261229-erp-card-v2/);
+ assert.match(page,/customer-panel\.js\?v=20261229-erp-feature-catalog/);
+ assert.match(page,/customer-dashboard\.css\?v=20261229-erp-feature-catalog/);
 });

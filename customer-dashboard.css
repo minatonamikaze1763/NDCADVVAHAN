@@ -1425,3 +1425,33 @@ body.ndc-dashboard-v2 {
     }
     .ndc-portal-overlay .ndc-erp-summary-item { padding:10px; }
 }
+
+/* ERP plan features: the same complete, grouped catalog in Overview and Features & Access. */
+.ndc-portal-overlay .ndc-erp-feature-note {
+    color:var(--muted,#aaa69d);
+    font-size:13px;
+    margin:8px 0 16px;
+    line-height:1.65;
+}
+.ndc-portal-overlay .ndc-erp-feature-catalog { display:grid; gap:20px; min-width:0; }
+.ndc-portal-overlay .ndc-erp-feature-group { min-width:0; }
+.ndc-portal-overlay .ndc-erp-feature-group h3 {
+    display:flex; align-items:center; flex-wrap:wrap; gap:10px;
+    margin:0 0 10px; color:var(--gold-light,#f2d889);
+    font-size:15px; line-height:1.45; font-weight:600;
+}
+.ndc-portal-overlay .ndc-erp-feature-group h3 span {
+    color:var(--muted,#aaa69d); font-size:12px; font-weight:500;
+}
+.ndc-portal-overlay .ndc-erp-feature-group .ndc-feature-grid {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:8px;
+}
+.ndc-portal-overlay .ndc-erp-feature-group .ndc-feature {
+    min-width:0; padding:10px 12px; gap:10px;
+}
+.ndc-portal-overlay .ndc-erp-feature-group .ndc-feature-name {
+    min-width:0; font-size:13px; overflow-wrap:anywhere; line-height:1.45;
+}
+.ndc-portal-overlay .ndc-erp-feature-group .ndc-feature b {
+    flex:none; font-size:10px; white-space:nowrap;
+}
