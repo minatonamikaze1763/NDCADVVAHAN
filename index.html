@@ -236,7 +236,7 @@
             <a href="#local-folder-tutorial">Local Folder tutorial</a>
             <a href="#android-apk-tutorial">Android APK tutorial</a>
             <a href="#desktop-cloud-tutorial">Desktop Cloud tutorial</a>
-            <a href="https://nextdimensioncustoms.in/dealersphere/">DealerSphere</a> <a href="https://nextdimensioncustoms.in/dealersphere/policy/">DealerSphere privacy</a> 
+            <a href="https://nextdimensioncustoms.in/dealersphere/">DealerSphere</a> <a href="/privacy-policy.html#workspace-subscriptions">DealerSphere privacy</a>
             
             <a href="#access">Get the extension</a>
             <a href="#android-app">Download Android APK</a>
@@ -1289,9 +1289,9 @@
     
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     
-    <script src="plan-catalog.js?v=306e61018fff" defer></script>
+    <script src="plan-catalog.js?v=498f9ad1925e" defer></script>
     
-    <script src="signup.js?v=30afe672d5c0" defer></script>
+    <script src="signup.js?v=5bb22426e6a1" defer></script>
     
     <script src="offers-showcase.js?v=9355de727d04" defer></script>
     
@@ -1462,20 +1462,20 @@
           <table class="ndc-workspace-table"><caption>Cloud Workspace and DealerSphere ERP features</caption>
             <thead><tr><th scope="col">What you need</th><th scope="col">Limited Cloud Workspace</th><th scope="col">DealerSphere ERP</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Subscription</th><td>₹2,000/month + applicable GST</td><td>₹20,000/year + 18% GST = ₹23,600; AMC, routine updates and support included</td></tr>
+              <tr><th scope="row">Subscription</th><td>₹2,000/month + applicable GST</td><td data-dealersphere-price>DealerSphere ERP subscription</td></tr>
               <tr><th scope="row">Customer forms, TR updates and documents</th><td>Included</td><td>Included</td></tr>
-              <tr><th scope="row">Customer record creation</th><td>400 per calendar month (India time); no carry-forward. Wait until next month after reaching the limit.</td><td>Unlimited records; scale as you go</td></tr><tr><th scope="row">People and permissions</th><td>One main user; no employee IDs</td><td>50 dedicated employee slots; one active general workspace login per employee; higher custom limits preserved</td></tr>
+              <tr><th scope="row">Customer record creation</th><td>400 per calendar month (India time); no carry-forward. Wait until next month after reaching the limit.</td><td data-dealersphere-feature="usage">Unlimited customer records</td></tr><tr><th scope="row">People and permissions</th><td>One main user; no employee IDs</td><td data-dealersphere-feature="employees">Standard plan: 10 TR Operators, 40 other employees, 50 total. One active login per employee.</td></tr>
               <tr><th scope="row">Android APK access</th><td>Not included — browser-only</td><td>Included, subject to active ERP access and employee permissions</td></tr>
               <tr><th scope="row">Home summary metrics</th><td>Not included</td><td>Included — total customers, saved documents and Cloud record limit</td></tr>
               <tr><th scope="row">Sales, accounts and quotations</th><td>Not included</td><td>Included</td></tr>
               <tr><th scope="row">Inventory, GRN and transfers</th><td>Not included</td><td>Included</td></tr>
               <tr><th scope="row">Branches, reports and ERP dashboards</th><td>Not included</td><td>Included</td></tr>
               <tr><th scope="row">Document retention</th><td>Each new document expires after 30 days; customer/TR records remain</td><td>Existing configured retention policies apply</td></tr>
-              <tr><th scope="row">VAHAN integration</th><td colspan="2">Optional and separately entitled. Workspace purchases do not replace or extend a VAHAN subscription.</td></tr>
+              <tr><th scope="row">VAHAN integration</th><td>Requires separately purchased VAHAN access</td><td data-dealersphere-feature="extension">Included for 10 eligible TR Operators on the standard plan</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="ndc-workspace-note">ERP has unlimited customer records with no subscription-level creation cap. Existing legitimate permissions, storage allowances and retention policies are preserved. TR Operator platform entitlements remain unchanged. Explore <a href="https://nextdimensioncustoms.in/dealersphere/">DealerSphere ERP features</a> or <a href="#contact">contact NDC</a> for help choosing.</p>
+        <p class="ndc-workspace-note">ERP has unlimited customer records with no subscription-level creation cap. Existing legitimate permissions, storage allowances and retention policies are preserved. The standard ERP plan includes VAHAN NDC TOOL access for TR Operators. Explore <a href="https://nextdimensioncustoms.in/dealersphere/">DealerSphere ERP features</a> or <a href="#contact">contact NDC</a> for help choosing.</p>
       </div>
     </section>
 
@@ -1695,7 +1695,7 @@
           </div>
           <form id="ndcSignupForm" class="payment-credentials">
               <label for="signupWorkspaceProduct">Subscription product</label>
-              <select id="signupWorkspaceProduct"><option value="vahan">VAHAN NDC TOOL + Cloud</option><option value="dealersphere-erp">DealerSphere ERP — ₹20,000/year + 18% GST</option></select>
+              <select id="signupWorkspaceProduct"><option value="vahan">VAHAN NDC TOOL + Cloud</option><option value="dealersphere-erp">DealerSphere ERP</option></select>
               <p id="signupWorkspaceDescription">VAHAN extension validity is independent of Cloud Workspace and DealerSphere.</p>
             <span class="payment-label">SECURE ACCOUNT SIGNUP</span>
             <h3>Create your NDC account</h3>
@@ -1716,16 +1716,15 @@
               <label for="signupMonths">Subscription duration</label><select id="signupMonths" required></select>
             </div>
             <section class="ndc-cloud-checkout" aria-labelledby="signupCloudHeading">
-              <h4 id="signupCloudHeading">Optional DealerSphere Subscription</h4>
-              <p>DealerSphere dealership management — ₹20,000 per year (base price, applicable GST additional). Annual maintenance, software updates and technical support included; no separate AMC charges.</p>
-              <div id="signupWorkspaceAddons"><label><input type="checkbox" name="signupWorkspaceAddon" value="cloud" id="signupLimitedCloudEnabled"> Limited Cloud Workspace — ₹2,000/month + applicable GST</label><label><input type="checkbox" name="signupWorkspaceAddon" value="erp" id="signupCloudEnabled"> Full DealerSphere ERP — ₹20,000/year + 18% GST (AMC included)</label><p>Discounts apply only to the VAHAN extension plan.</p></div><p>Both options are optional. Select up to one, or leave both unchecked.</p>
+              <h4 id="signupCloudHeading">Workspace access</h4>
+              <div id="signupWorkspaceAddons"><label><input type="checkbox" name="signupWorkspaceAddon" value="cloud" id="signupLimitedCloudEnabled"> Limited Cloud Workspace — ₹2,000/month + applicable GST</label></div>
               <div id="signupCloudOptions" hidden aria-hidden="true">
                 <span class="ndc-cloud-choice-label">Choose a cloud plan</span>
                 <div id="signupCloudChoices" class="ndc-cloud-choices" role="group" aria-label="Cloud add-on plan"></div>
               </div>
               <select id="signupCloudAddon" class="ndc-cloud-native-select" aria-hidden="true" tabindex="-1"><option value="">No Cloud Storage add-on</option></select>
               <label id="signupCloudQuantityLabel" for="signupCloudAddonQuantity" hidden>Additional customer records</label><input id="signupCloudAddonQuantity" type="number" min="1" step="1" value="100" hidden>
-              <small id="signupCloudPrice" aria-live="polite"></small><small>DealerSphere: <a href="https://nextdimensioncustoms.in/dealersphere/" target="_blank" rel="noopener noreferrer">view features</a> · <a href="https://nextdimensioncustoms.in/dealersphere/policy/" target="_blank" rel="noopener noreferrer">privacy and subscription terms</a>. DealerSphere activates after verified payment and has its own 12-month validity.</small>
+              <small id="signupCloudPrice" aria-live="polite"></small><small>DealerSphere: <a href="https://nextdimensioncustoms.in/dealersphere/" target="_blank" rel="noopener noreferrer">view features</a> · <a href="/privacy-policy.html#workspace-subscriptions" target="_blank" rel="noopener noreferrer">privacy and subscription terms</a>. DealerSphere activates after verified payment and has its own calendar-month validity.</small>
             </section>
             <div id="signupGstFields" class="ndc-gst-checkout-fields">
               <span class="payment-label">GST BILLING DETAILS</span>

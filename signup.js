@@ -1,6 +1,6 @@
 (() => {
     'use strict';
-    const API = 'https://server.nextdimensioncustoms.in', KEY = 'ndcSignupCompletionV2', plans = {"cloud-workspace":{id:"cloud-workspace",name:"NDC Cloud Workspace",monthlyPrice:2000,maxDevices:1},"dealersphere-erp":{id:"dealersphere-erp",name:"DealerSphere ERP",monthlyPrice:0,maxDevices:50}}, $ = id => document.getElementById(id);
+    const API = 'https://server.nextdimensioncustoms.in', KEY = 'ndcSignupCompletionV2', plans = {"cloud-workspace":{id:"cloud-workspace",name:"NDC Cloud Workspace",monthlyPrice:2000,maxDevices:1}}, $ = id => document.getElementById(id);
     const money = (n, c = 'INR') => {
         const value = Number(n);
         return new Intl.NumberFormat('en-IN', { style: 'currency', currency: c }).format(Number.isFinite(value) ? value : 0);
@@ -75,8 +75,6 @@
                 if (state !== 'idle') return;
                 if (appliedOffer?.cloudAddonPlanId && appliedOffer.cloudAddonPlanId !== plan.id) offerWidget?.clear('Offer removed because the cloud plan changed.');
                 cloudSelect.value = plan.id;
-                const toggle = $('signupCloudEnabled');
-                if (toggle && !toggle.checked) toggle.checked = true;
                 orderQuote = null;
                 update();
             });
@@ -84,27 +82,34 @@
         }
         syncCloudChoices();
     }
+    function erpFeatures(plan) {
+        return "Full DealerSphere ERP. " + plan.trOperatorLimit + " TR Operator IDs" +
+            (plan.vahanExtensionIncluded ? " with included VAHAN NDC TOOL access" : "") + ", " +
+            plan.otherEmployeeLimit + " other employee IDs and " + plan.totalEmployeeLimit +
+            " total accounts. One active login per employee. " +
+            (plan.unlimitedUsage ? "Unlimited records, vehicles, documents, processing, transactions and reports. " : "") +
+            "Software updates and technical support included.";
+    }
     function update() {
-        const standaloneERP=selected==='dealersphere-erp';
-        const addon=document.querySelector('input[name="signupWorkspaceAddon"]:checked')?.value||'';
-        if($('signupWorkspaceAddons'))$('signupWorkspaceAddons').hidden=standaloneERP;
-        if($('signupCloudEnabled')){$('signupCloudEnabled').checked=standaloneERP||addon==='erp';}
-        const workspaceProduct=['cloud-workspace','dealersphere-erp'].includes(selected);
-        if($('signupMonths').options[0])$('signupMonths').options[0].textContent=selected==='dealersphere-erp'?'12 months — annual DealerSphere':'1 month';
-        if(selected==='dealersphere-erp'){$('signupMonths').value='1';$('signupCloudEnabled').checked=true;}
-        if(selected==='cloud-workspace')$('signupCloudEnabled').checked=false;
-        const p = plans[selected], m = Number($('signupMonths').value) || 1;
-        if($('signupWorkspaceProduct'))$('signupWorkspaceProduct').value=standaloneERP?'dealersphere-erp':'vahan';
-        $('signupMonths').disabled=state!=='idle'||selected==='dealersphere-erp';
-        if($('signupCloudEnabled'))$('signupCloudEnabled').disabled=workspaceProduct||state!=='idle';
-        if($('signupWorkspaceDescription'))$('signupWorkspaceDescription').textContent=selected==='cloud-workspace'?'One user; customer forms, TR updates and document uploads. Documents automatically expire 30 days after each upload. No employee IDs, sales, accounts, quotations, inventory, branches or ERP dashboards. Extension integration requires a separate active VAHAN entitlement.':selected==='dealersphere-erp'?'Full ERP, 50 dedicated employee accounts with one active login each (existing TR Operator platform entitlements preserved), sales, accounts, quotations, inventory, GRN, branches, permissions and reports. ₹23,600/year including GST. VAHAN integration is optional.':'VAHAN extension validity is independent of Cloud Workspace and DealerSphere.';
+        const standaloneERP = selected === 'dealersphere-erp';
+        const erp = standaloneERP ? NDCPlans.dealerSphere : null;
+        const addon = document.querySelector('input[name="signupWorkspaceAddon"]:checked')?.value || '';
+        if ($('signupWorkspaceAddons')) $('signupWorkspaceAddons').hidden = standaloneERP;
+        if (standaloneERP) $('signupMonths').value = '1';
+        if ($('signupMonths').options[0]) $('signupMonths').options[0].textContent = erp && erp.durationMonths > 1 ? erp.durationMonths + ' calendar months' : '1 month';
+        const p = standaloneERP && !erp ? null : plans[selected], m = Number($('signupMonths').value) || 1;
+        if ($('signupWorkspaceProduct')) $('signupWorkspaceProduct').value = standaloneERP ? 'dealersphere-erp' : 'vahan';
+        $('signupMonths').disabled = state !== 'idle' || standaloneERP;
+        if ($('signupWorkspaceDescription')) $('signupWorkspaceDescription').textContent = standaloneERP
+            ? erp ? erpFeatures(erp) : 'DealerSphere checkout is currently unavailable.'
+            : 'Choose a VAHAN plan and add Limited Cloud Workspace if needed.';
         const cloudEnabled = false; // Legacy cloud storage add-ons remain unavailable.
         const cloudSelect = $('signupCloudAddon');
         if (!cloudEnabled && cloudSelect) cloudSelect.value = '';
         const cloudAddonPlanId = null;
         const cloudAddon = null;
-        const dealerSphere = $('signupCloudEnabled')?.checked === true;
-        const dealerSphereAmount = dealerSphere ? 20000 : 0;
+        const dealerSphere = Boolean(erp);
+        const dealerSphereAmount = erp ? erp.pricePaise / 100 : 0;
         const quantityInput = $('signupCloudAddonQuantity');
         const cloudMaximum = Number(cloudAddon?.recordLimit) || 0;
         const cloudQuantity = cloudAddon?.structure === 'flex'
@@ -118,7 +123,7 @@
         const offerIncludesCloud = false;
         const amount = (appliedOffer ? offerAmount : paidListAmount) + dealerSphereAmount + cloudAmount;
         const gstActive = checkoutGst.enabled || dealerSphere;
-        const gstRate = dealerSphere ? 18 : checkoutGst.gstRate;
+        const gstRate = erp ? erp.gstRate : checkoutGst.gstRate;
         const tax = gstActive && p ? Math.round(amount * gstRate) / 100 : 0;
         const payable = orderQuote?.amount ?? amount + tax;
         const displayBase = orderQuote?.baseAmount ?? amount;
@@ -135,7 +140,7 @@
             taxBox.hidden = !p;
             taxBox.replaceChildren();
             if (p) {
-                const totalGstRate = Number(orderQuote?.gstRate || gstRate) || 18; const splitGstRate = totalGstRate / 2; const cgstAmount = gstActive ? Math.round(displayTax * 50) / 100 : 0; const sgstAmount = gstActive ? Number((displayTax - cgstAmount).toFixed(2)) : 0; const rows = [[selected==='cloud-workspace'?"Cloud Workspace subscription":"VAHAN plan amount", planListAmount], ["Limited Cloud Workspace",cloudAmount],["DealerSphere annual subscription + AMC", dealerSphereAmount], ["Total", displayList], ...(displayDiscount > 0 ? [["Discount / offer applied", displayDiscount]] : []), ["Taxable amount", displayBase], ["CGST (" + splitGstRate + "%)", cgstAmount], ["SGST (" + splitGstRate + "%)", sgstAmount], ["Total GST (" + totalGstRate + "%)", gstActive ? displayTax : 0], ["Total payable", payable]];
+                const totalGstRate = Number(orderQuote?.gstRate ?? gstRate); const splitGstRate = totalGstRate / 2; const cgstAmount = gstActive ? Math.round(displayTax * 50) / 100 : 0; const sgstAmount = gstActive ? Number((displayTax - cgstAmount).toFixed(2)) : 0; const rows = [[selected==='cloud-workspace'?"Cloud Workspace subscription":"VAHAN plan amount", planListAmount], ["Limited Cloud Workspace",cloudAmount],["DealerSphere ERP", dealerSphereAmount], ["Total", displayList], ...(displayDiscount > 0 ? [["Discount / offer applied", displayDiscount]] : []), ["Taxable amount", displayBase], ["CGST (" + splitGstRate + "%)", cgstAmount], ["SGST (" + splitGstRate + "%)", sgstAmount], ["Total GST (" + totalGstRate + "%)", gstActive ? displayTax : 0], ["Total payable", payable]];
                 const heading = document.createElement("div"); heading.className = "ndc-checkout-summary-heading"; heading.textContent = "PAYMENT SUMMARY"; taxBox.append(heading);
                 const columns = document.createElement("div"); columns.className = "ndc-checkout-summary-columns"; const descCol = document.createElement("span"); descCol.textContent = "DESCRIPTION"; const amountCol = document.createElement("span"); amountCol.textContent = "AMOUNT"; columns.append(descCol, amountCol); taxBox.append(columns);
                 for (const [label, value] of rows) { const row = document.createElement("div"); row.className = "ndc-checkout-tax-row" + (label === "Total payable" ? " is-total" : ""); const name = document.createElement("span"); name.textContent = !gstActive && /^(CGST|SGST|Total GST)/.test(label) ? label + " · not charged" : label; const price = document.createElement("strong"); price.textContent = money(value); row.append(name, price); taxBox.append(row); }
@@ -143,7 +148,7 @@
             }
         }
         const gstFields = $('signupGstFields');
-        if (gstFields) { gstFields.hidden = false; for (const input of gstFields.querySelectorAll('input,textarea')) { input.disabled = state !== 'idle'; input.required = gstActive && input.id !== 'signupTradeName' && input.id !== 'signupBusinessPhone'; } } $('selectedPlanLogins').textContent = p ? selected==='cloud-workspace'?`1 user · no employee IDs · ${m} month(s)`:selected==='dealersphere-erp'?'50 dedicated employee accounts · 12 months':`1 User · ${devices} devices · ${m} month(s)` : 'Choose a subscription plan to continue.';
+        if (gstFields) { gstFields.hidden = false; for (const input of gstFields.querySelectorAll('input,textarea')) { input.disabled = state !== 'idle'; input.required = gstActive && input.id !== 'signupTradeName' && input.id !== 'signupBusinessPhone'; } } $('selectedPlanLogins').textContent = p ? selected==='cloud-workspace'?`1 user · no employee IDs · ${m} month(s)`:erp ? erp.totalEmployeeLimit + ' employee accounts · ' + erp.durationMonths + ' calendar month(s)':`1 User · ${devices} devices · ${m} month(s)` : 'Choose a subscription plan to continue.';
         if (quantityInput) {
             quantityInput.hidden = !cloudEnabled || cloudAddon?.structure !== 'flex';
             quantityInput.required = cloudAddon?.structure === 'flex';
@@ -152,13 +157,14 @@
             if (cloudAddon?.structure === 'flex') { quantityInput.max = String(cloudAddon.recordLimit); quantityInput.value = String(Math.min(Number(quantityInput.value) || 100, Number(cloudAddon.recordLimit))); quantityInput.min = "1"; }
         }
         const cloudPrice = $('signupCloudPrice');
-        if (cloudPrice) cloudPrice.textContent = dealerSphere ? 'DealerSphere annual subscription: ₹20,000 + 18% GST, 12 months, AMC included. Charged with your VAHAN plan.' : 'Optional DealerSphere annual subscription not selected.';
+        if (cloudPrice) cloudPrice.textContent = erp ? NDCPlans.dealerSpherePrice(erp) : '';
         $('paymentProceed').disabled = !p || state !== 'idle' || (cloudEnabled && !cloudAddon); $('paymentProceed').textContent = ['complete', 'review'].includes(state) ? 'Payment received' : state !== 'idle' ? 'Processing…' : p ? 'Pay securely · ' + money(payable) : 'Select a Plan to Continue';
         $('ndcSignupForm').querySelectorAll('input,select').forEach(n => n.disabled = state !== 'idle' || (n.id==='signupMonths'&&selected==='dealersphere-erp'));
-        offerWidget?.setBusy(state !== 'idle');
+        if ($('ndcSignupOffer')) $('ndcSignupOffer').hidden = standaloneERP;
+        offerWidget?.setBusy(state !== 'idle' || standaloneERP);
         syncCloudChoices();
         syncCheckoutUI();
-        if(monthTiles)for(const tile of monthTiles.querySelectorAll("button")){tile.disabled=state!=="idle"||selected==="dealersphere-erp";tile.hidden=selected==="dealersphere-erp"&&tile.dataset.month!=="1";if(tile.dataset.month==="1"){tile.querySelector("strong").textContent=selected==="dealersphere-erp"?"12":"1";tile.querySelector("span").textContent=selected==="dealersphere-erp"?"months":"month";}}
+        if(monthTiles)for(const tile of monthTiles.querySelectorAll("button")){tile.disabled=state!=="idle"||selected==="dealersphere-erp";tile.hidden=selected==="dealersphere-erp"&&tile.dataset.month!=="1";if(tile.dataset.month==="1"){tile.querySelector("strong").textContent=erp ? String(erp.durationMonths) : "1";tile.querySelector("span").textContent=erp?.durationMonths > 1 ? "months" : "month";}}
     }
     async function post(path, body) { const r = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(45000) }); const d = await r.json().catch(() => ({})); if (!r.ok || d.success === false) throw Error(d.error || d.message || `Request failed (${r.status})`); return d; }
     function show(kind, message) {
@@ -184,11 +190,11 @@
     window.selectPlan = function (name) { if (state !== 'idle') return; const id = String(name).toLowerCase(); if (!plans[id]) return; if(appliedOffer && appliedOffer.planId !== id) offerWidget?.clear('Offer removed because the plan changed.'); selected = id; update(); $('payment').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     window.selectCustomPlan = () => window.open('https://wa.me/919052691719?text=' + encodeURIComponent('Hi, I am interested in a Custom Plan for NDC VAHAN TOOL.'), '_blank', 'noopener');
     async function begin(e) {
-        e.preventDefault(); if (state !== 'idle') return; if(offerWidget?.isLoading() || offerWidget?.hasUnapplied()) { status('Apply or remove your offer code before continuing.'); return; } if (!selected) { status('Choose a plan first.'); return; } if (!e.target.reportValidity()) return; if (typeof Razorpay !== 'function') { status('Unable to load Razorpay Checkout.'); return; }
-        const details = { referralCode: $('signupReferral').value.trim().toUpperCase(), cloudAddonPlanId: null, cloudAddonQuantity: null, dealerSphere: $('signupCloudEnabled')?.checked === true, limitedCloud: selected!=="dealersphere-erp"&&document.querySelector('input[name="signupWorkspaceAddon"]:checked')?.value==="cloud", name: $('signupName').value.trim(), username: $('accountUsername').value.trim().toLowerCase(), email: $('signupEmail').value.trim(), planId: selected, months: Number($('signupMonths').value), ...(appliedOffer ? {offerCode:appliedOffer.code} : {}), gstin: $('signupGstin').value.trim().toUpperCase(), tradeName: $('signupTradeName').value.trim(), businessName: $('signupBusinessName').value.trim(), businessAddress: $('signupBusinessAddress').value.trim(), stateCode: $('signupStateCode').value.trim(), phone: $('signupBusinessPhone').value.trim() }; orderQuote = null; state = 'creating'; update(); status('Creating your payment order…');
+        e.preventDefault(); if (state !== 'idle') return; if(selected !== 'dealersphere-erp' && (offerWidget?.isLoading() || offerWidget?.hasUnapplied())) { status('Apply or remove your offer code before continuing.'); return; } if (!selected) { status('Choose a plan first.'); return; } if (!e.target.reportValidity()) return; if (typeof Razorpay !== 'function') { status('Unable to load Razorpay Checkout.'); return; }
+        const details = { referralCode: $('signupReferral').value.trim().toUpperCase(), cloudAddonPlanId: null, cloudAddonQuantity: null, limitedCloud: selected!=="dealersphere-erp"&&document.querySelector('input[name="signupWorkspaceAddon"]:checked')?.value==="cloud", name: $('signupName').value.trim(), username: $('accountUsername').value.trim().toLowerCase(), email: $('signupEmail').value.trim(), planId: selected, months: Number($('signupMonths').value), ...(selected !== 'dealersphere-erp' && appliedOffer ? {offerCode:appliedOffer.code} : {}), gstin: $('signupGstin').value.trim().toUpperCase(), tradeName: $('signupTradeName').value.trim(), businessName: $('signupBusinessName').value.trim(), businessAddress: $('signupBusinessAddress').value.trim(), stateCode: $('signupStateCode').value.trim(), phone: $('signupBusinessPhone').value.trim() }; orderQuote = null; state = 'creating'; update(); status('Creating your payment order…');
         try {
-            const r = await post('/api/public/payments/orders', details), order = r.data || r; if (!order.keyId || !order.orderId || !Number.isFinite(Number(order.amount))) throw Error('Invalid payment order response.'); if (details.dealerSphere && (Number(order.dealerSphere?.pricePaise) !== 2000000 || Number(order.dealerSphere?.durationMonths) !== 12 || Number(order.gst?.rate) !== 18 || order.gst?.enabled !== true)) throw Error('DealerSphere is missing from the server payment quote. Please refresh or contact NDC before paying.'); if (!details.dealerSphere && order.dealerSphere) throw Error('Unexpected DealerSphere charge. Please refresh before paying.'); const p = plans[order.plan?.id || selected]; if (order.gst?.enabled) { checkoutGst = { enabled: true, gstRate: Number(order.gst.rate) || checkoutGst.gstRate }; orderQuote = { amount: Number(order.amount) / 100, listPrice: Number(order.gst.listPrice) / 100, discountAmount: Number(order.gst.discountAmount) / 100, baseAmount: Number(order.gst.taxableAmount) / 100, taxAmount: Number(order.gst.amount) / 100, gstRate: Number(order.gst.rate) || checkoutGst.gstRate }; } state = 'checkout'; update(); status('Complete payment in the secure checkout.');
-            const checkout = new Razorpay({ key: order.keyId, order_id: order.orderId, amount: order.amount, currency: order.currency || 'INR', name: 'Next Dimension Customs', description: order.description || p.name + ' subscription', prefill: { name: details.name, email: details.email }, theme: { color: '#d7bd55' }, handler: proof => { if (state !== 'checkout') return; saved = { proof, details, purchase: { planName: order.plan?.name || p.name, months: order.months || details.months, offer: order.offer || null, maxDevices: order.plan?.maxDevices || p.maxDevices, amount: Number(order.amount) / 100, currency: order.currency || 'INR' }, state: 'pending', acknowledged: false }; persist(); state = 'pending'; void verify(); }, modal: { ondismiss: () => { if (state !== 'checkout') return; state = 'idle'; orderQuote = null; update(); status('Checkout closed. If money was deducted, check your email before retrying.'); } } });
+            const r = await post('/api/public/payments/orders', details), order = r.data || r; if (!order.keyId || !order.orderId || !Number.isFinite(Number(order.amount))) throw Error('Invalid payment order response.'); if (details.planId === 'dealersphere-erp' && (!order.dealerSphere?.id || order.gst?.enabled !== true)) throw Error('Unable to verify the DealerSphere subscription quote. Contact NDC before paying.'); if (details.planId !== 'dealersphere-erp' && order.dealerSphere) throw Error('Unexpected DealerSphere charge. Please refresh before paying.'); const p = plans[order.plan?.id || selected]; if (order.gst?.enabled) { checkoutGst = { enabled: true, gstRate: Number(order.gst.rate ?? checkoutGst.gstRate) }; orderQuote = { amount: Number(order.amount) / 100, listPrice: Number(order.gst.listPrice) / 100, discountAmount: Number(order.gst.discountAmount) / 100, baseAmount: Number(order.gst.taxableAmount) / 100, taxAmount: Number(order.gst.amount) / 100, gstRate: Number(order.gst.rate ?? checkoutGst.gstRate) }; } state = 'checkout'; update(); status('Complete payment in the secure checkout.');
+            const checkout = new Razorpay({ key: order.keyId, order_id: order.orderId, amount: order.amount, currency: order.currency || 'INR', name: 'Next Dimension Customs', description: order.description || p.name + ' subscription', prefill: { name: details.name, email: details.email }, theme: { color: '#d7bd55' }, handler: proof => { if (state !== 'checkout') return; saved = { proof, details, purchase: { planName: order.plan?.name || p.name, months: order.dealerSphere?.durationMonths || order.months || details.months, offer: order.offer || null, maxDevices: order.plan?.maxDevices || p.maxDevices, amount: Number(order.amount) / 100, currency: order.currency || 'INR' }, state: 'pending', acknowledged: false }; persist(); state = 'pending'; void verify(); }, modal: { ondismiss: () => { if (state !== 'checkout') return; state = 'idle'; orderQuote = null; update(); status('Checkout closed. If money was deducted, check your email before retrying.'); } } });
             checkout.on('payment.failed', error => { if (state === 'checkout') status((error.error?.description || 'Payment failed.') + ' You can retry inside checkout or close it.'); }); checkout.open();
         } catch (error) { state = 'idle'; orderQuote = null; update(); status(error.message); }
     }
@@ -216,7 +222,7 @@
         monthTiles.setAttribute('role', 'group'); monthTiles.setAttribute('aria-label', 'Subscription duration in months');
         for (const option of select.options) {
             const button = document.createElement('button'); button.type = 'button'; button.className = 'ndc-month-tile'; button.dataset.month = option.value;
-            const count = document.createElement('strong'); count.textContent = selected==='dealersphere-erp'?'12':option.value;
+            const count = document.createElement('strong'); count.textContent = selected==='dealersphere-erp' ? NDCPlans.dealerSphere?.durationMonths || 1 : option.value;
             const caption = document.createElement('span'); caption.textContent = Number(option.value) === 1 ? 'month' : 'months';
             button.append(count, caption);
             button.onclick = () => { if (state !== 'idle' || select.disabled) return; select.value = option.value; select.dispatchEvent(new Event('change', { bubbles: true })); };
@@ -252,7 +258,7 @@
             const product=event.target.value;
             appliedOffer=null;offerWidget?.clear();orderQuote=null;
             document.querySelectorAll('input[name="signupWorkspaceAddon"]').forEach(input=>input.checked=false);
-            if(product==='vahan'){selected=null;$('signupCloudEnabled').checked=false;update();return;}
+            if(product==='vahan'){selected=null;update();return;}
             selected=product;update();
         });
         $('paymentProceed').disabled = true;
@@ -340,9 +346,43 @@
                 update();
             });
             await NDCPlans.ready;
-            const workspaceCards=document.createElement('div');workspaceCards.className='pricing';workspaceCards.dataset.workspacePricing='true';
-            for(const [id,title,price,description] of [['cloud-workspace','NDC Cloud Workspace','₹2,000/month + applicable GST','One user; customer forms, TR and documents. Documents expire 30 days after upload. ERP and employee management are excluded.'],['dealersphere-erp','DealerSphere ERP','₹20,000/year + 18% GST = ₹23,600','Full ERP with 50 dedicated employees. Standalone subscription; optional VAHAN integration.']]){
-                const card=document.createElement('article');card.className='plan';const h=document.createElement('h3');h.textContent=title;const cost=document.createElement('strong');cost.textContent=price;const text=document.createElement('p');text.textContent=description;const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Choose '+title;button.onclick=()=>{selected=id==='cloud-workspace'?null:id;if(id==='cloud-workspace')$('signupWorkspaceProduct').value='vahan';appliedOffer=null;offerWidget?.clear();update();$('payment').scrollIntoView({behavior:'smooth'});};card.append(h,cost,text,button);workspaceCards.append(card);
+            const erp = NDCPlans.dealerSphere;
+            const erpOption = $('signupWorkspaceProduct').querySelector('[value="dealersphere-erp"]');
+            erpOption.disabled = !erp;
+            erpOption.textContent = erp ? erp.name + ' — ' + NDCPlans.dealerSpherePrice(erp) : 'DealerSphere ERP — checkout unavailable';
+            const workspaceCards = document.createElement('div');
+            workspaceCards.className = 'pricing';
+            workspaceCards.dataset.workspacePricing = 'true';
+            const workspaceProducts = [['NDC Cloud Workspace', '₹2,000/month + applicable GST', 'One user with customer forms, TR and documents. Documents expire 30 days after upload.']];
+            if (erp) {
+                plans['dealersphere-erp'] = { name: erp.name, monthlyPrice: 0, maxDevices: erp.extensionDeviceLimit };
+                workspaceProducts.push([erp.name, NDCPlans.dealerSpherePrice(erp), erpFeatures(erp)]);
+            }
+            for (const [title, price, description] of workspaceProducts) {
+                const card = document.createElement('article');
+                card.className = 'plan';
+                const heading = document.createElement('h3');
+                heading.textContent = title;
+                const cost = document.createElement('strong');
+                cost.textContent = price;
+                const text = document.createElement('p');
+                text.textContent = description;
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn';
+                button.textContent = 'Choose ' + title;
+                button.onclick = () => {
+                    const chooseERP = erp && title === erp.name;
+                    selected = chooseERP ? 'dealersphere-erp' : null;
+                    $('signupLimitedCloudEnabled').checked = !chooseERP;
+                    offerWidget?.clear();
+                    appliedOffer = null;
+                    orderQuote = null;
+                    update();
+                    $('payment').scrollIntoView({ behavior: 'smooth' });
+                };
+                card.append(heading, cost, text, button);
+                workspaceCards.append(card);
             }
             document.querySelector('.pricing:not([data-workspace-pricing])').before(workspaceCards);
             // Keep comparisons in sync with the live subscription catalog.

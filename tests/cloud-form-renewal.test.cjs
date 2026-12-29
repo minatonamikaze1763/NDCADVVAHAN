@@ -15,28 +15,28 @@ test('Cloud creation displays only the requested TR fields and disables hidden r
  context.restorePurposeFieldStates();assert.equal(controls.get('onRoadPrice').required,true);assert.equal(controls.get('onRoadPrice').disabled,false);
 });
 
-test('workspace-only checkout keeps Cloud month selection and sends one annual term for ERP',()=>{
+test('workspace-only checkout keeps Cloud month selection without attaching an ERP purchase',()=>{
  const start=panel.indexOf('      if(e.target?.closest("#ndcWorkspaceOnlyPurchase"))'),end=panel.indexOf('      if(e.target?.closest("#ndcCloudWorkspaceRenew"))',start);
- for(const [product,expected,months]of [['cloud','cloud-workspace',5],['erp','dealersphere-erp',1],[null,null,null]]){
+ for(const [product,expected,months]of [['cloud','cloud-workspace',5],[null,null,null]]){
   const calls=[],status={};const context={e:{target:{closest:()=>true}},document:{querySelector:selector=>({value:selector.includes('renewalWorkspaceAddon')?product:5})},$:id=>id==='ndcRenewalForm'?{reportValidity:()=>true}:status,startRenewalPayment:(...args)=>calls.push(args)};
   vm.runInNewContext('(function(){'+panel.slice(start,end)+'})()',context);
-  if(product){assert.equal(calls.length,1);assert.deepEqual(calls[0],[expected,months,'ndcRenewalStatus']);}else{assert.equal(calls.length,0);assert.match(status.textContent,/Select optional/);}
+  if(product){assert.equal(calls.length,1);assert.deepEqual(calls[0],[expected,months,'ndcRenewalStatus']);}else{assert.equal(calls.length,0);assert.match(status.textContent,/Select Limited Cloud/);}
  }
 });
 
-test('ERP details render term, dates, preserved custom employees and separate VAHAN renewal',()=>{
+test('ERP details render paid dates and explain independent renewal',()=>{
  const context={esc:String,date:value=>value||'Not applicable'};vm.createContext(context);
  vm.runInContext(panel.slice(panel.indexOf('  function dealerSphereSubscriptionDetails('),panel.indexOf('  function availablePlans(')),context);
  assert.equal(context.dealerSphereSubscriptionDetails({workspace:{limited:true}}),'');
  const html=context.dealerSphereSubscriptionDetails({account:{cloudLoginLimit:95},dealerSphere:{active:true,periodStart:'2026-12-01',expiresAt:'2027-12-01',renewalOpensAt:'2027-11-01'}});
- for(const value of ['Active','12 months','2026-12-01','2027-12-01','2027-11-01','95','₹23,600','VAHAN renewal remains independent','retains unused validity'])assert(html.includes(value),value);
+ for(const value of ['Active','2026-12-01','2027-12-01','current expiry','payment date after expiry','Separately purchased VAHAN access'])assert(html.includes(value),value);
 });
 
 test('checkout creates the correct order for VAHAN-only, combined and independent workspace purchases',async()=>{
  const code=panel.slice(panel.indexOf('    async function startRenewalPayment('),panel.indexOf('  let passwordChangeBusy'));
- for(const [planId,choice,expected]of [['starter',null,{planId:'starter'}],['starter','cloud',{planId:'starter',limitedCloud:true}],['starter','erp',{planId:'starter',dealerSphere:true}],['cloud-workspace','cloud',{planId:'cloud-workspace'}],['dealersphere-erp','erp',{planId:'dealersphere-erp'}]]){
-  const requests=[],status={removeAttribute(){},setAttribute(){}};let opens=0;const context={paymentBusy:false,dashboardData:{dealerSphere:{canPurchase:true},account:{}},document:{querySelector:()=>({value:choice})},$:()=>status,offerWidget:null,cloudOfferWidget:null,appliedOffer:null,cloudAppliedOffer:null,RENEWAL_PRICES:{starter:1000},renewalBillingPayload:()=>({}),setPaymentBusy(){},renderRenewalSummary(){},Razorpay:function(){this.on=()=>{};this.open=()=>opens++;},api:async(url,options)=>{requests.push([url,JSON.parse(options.body)]);return {keyId:'mock',orderId:'mock-order',amount:236000,currency:'INR',gst:{}};}};
-  vm.createContext(context);vm.runInContext(code,context);await context.startRenewalPayment(planId,1,'ndcRenewalStatus');
+ for(const [planId,choice,expected,erp]of [['starter',null,{planId:'starter'}],['starter','cloud',{planId:'starter',limitedCloud:true}],['cloud-workspace','cloud',{planId:'cloud-workspace'}],[null,null,{dealerSphere:true},true]]){
+  const requests=[],status={removeAttribute(){},setAttribute(){}};let opens=0;const context={paymentBusy:false,dashboardData:{dealerSphere:{checkoutPlan:{id:"dealersphere-monthly"}},account:{}},document:{querySelector:()=>({value:choice})},$:()=>status,offerWidget:null,cloudOfferWidget:null,appliedOffer:null,cloudAppliedOffer:null,RENEWAL_PRICES:{starter:1000},renewalBillingPayload:()=>({}),setPaymentBusy(){},renderRenewalSummary(){},Razorpay:function(){this.on=()=>{};this.open=()=>opens++;},api:async(url,options)=>{requests.push([url,JSON.parse(options.body)]);return {keyId:'mock',orderId:'mock-order',amount:236000,currency:'INR',gst:{}};}};
+  vm.createContext(context);vm.runInContext(code,context);await context.startRenewalPayment(planId,1,erp?'ndcDealerSphereStatus':'ndcRenewalStatus',null,false,0,erp===true);
   assert.equal(requests.length,1,JSON.stringify(status));const body=requests[0][1];assert.deepEqual(body,{...expected,months:1});assert.equal(opens,1);
  }
 });

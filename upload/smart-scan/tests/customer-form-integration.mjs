@@ -30,7 +30,9 @@ try{
   await page.addInitScript(({api})=>{
     const state={calls:[],creates:[],uploads:[],customerOCREnabled:true,failPanOnce:true,failAddressPreview:false,customer:null};
     window.__smartScanMock=state;
-    const user={username:"synthetic",cloudAddon:{active:true},workspace:{limited:sessionStorage.getItem("testLimitedCloud")==="true",active:true}};
+    const limited=sessionStorage.getItem("testLimitedCloud")==="true";
+    const user={username:"synthetic",cloudAddon:{active:true},workspace:{limited,erp:!limited,active:true},
+      ...(!limited?{isSubUser:true,profession:"TR Operator",permissions:{createCustomers:true,editCustomers:true,uploadDocuments:true}}:{})};
     const original=window.fetch.bind(window);
     window.fetch=async(input,options={})=>{
       const url=new URL(typeof input==="string"?input:input.url,location.href);
