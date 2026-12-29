@@ -30,12 +30,33 @@
   }
   function dealerSphereSubscriptionDetails(data) {
     const sub = data.dealerSphere || {};
-    if (sub.isDemo) {
-      const allocations = sub.allocations || {};
-      return '<section class="ndc-panel-card"><h2>DealerSphere ERP demo</h2><dl><dt>Status</dt><dd>'+esc(sub.active ? 'Active trial' : 'Expired trial')+'</dd><dt>Trial started</dt><dd>'+esc(date(sub.periodStart))+'</dd><dt>Trial expires</dt><dd>'+esc(date(sub.expiresAt))+'</dd><dt>TR Operator IDs</dt><dd>'+esc(allocations.trOperator ?? 0)+'</dd><dt>Other employee IDs</dt><dd>'+esc(allocations.otherEmployee ?? 0)+'</dd><dt>Total employee IDs</dt><dd>'+esc(allocations.totalEmployee ?? 0)+'</dd><dt>Included VAHAN extension logins</dt><dd>'+esc(sub.includedExtensionLogins ?? 0)+'</dd></dl><p>'+(sub.unlimitedUsage ? 'Unlimited ERP usage. ' : '')+'One active login per employee. Use an individual TR Operator ID or email in the VAHAN extension; no separate VAHAN plan is needed for included logins.</p><p>This is a free trial. Paid validity begins upon conversion.</p></section>';
-    }
-    if (!sub.expiresAt && !sub.legacyWorkspaceCustomer) return "";
-    return '<section class="ndc-panel-card"><h2>DealerSphere ERP subscription</h2><dl><dt>Status</dt><dd>'+esc(sub.active ? 'Active' : sub.legacyWorkspaceCustomer ? 'Legacy entitlement preserved' : 'Expired')+'</dd><dt>Paid term</dt><dd>'+esc(sub.durationMonths ? sub.durationMonths + ' calendar month(s)' : '—')+'</dd><dt>Subscription started</dt><dd>'+esc(date(sub.periodStart))+'</dd><dt>Expires</dt><dd>'+esc(date(sub.expiresAt))+'</dd></dl><p>Renewal extends from the current expiry while active or from the payment date after expiry. Separately purchased VAHAN access has its own expiry.</p></section>';
+    if (!sub.isDemo && !sub.expiresAt && !sub.legacyWorkspaceCustomer) return "";
+    const allocations = sub.allocations || {};
+    const status = sub.isDemo ? (sub.active ? "Active trial" : "Expired trial")
+      : sub.active ? "Active" : sub.legacyWorkspaceCustomer ? "Legacy entitlement preserved" : "Expired";
+    const statusClass = sub.active ? "is-active" : !sub.isDemo && sub.legacyWorkspaceCustomer ? "is-legacy" : "is-expired";
+    const item = (label, value) => `<div class="ndc-erp-summary-item"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
+    return `<section class="ndc-panel-card ndc-erp-summary">
+      <header class="ndc-erp-summary-header">
+        <h2>${sub.isDemo ? "DealerSphere ERP demo" : "DealerSphere ERP subscription"}</h2>
+        <span class="ndc-erp-summary-status ${statusClass}">${esc(status)}</span>
+      </header>
+      <dl class="ndc-erp-summary-dates">
+        ${sub.isDemo ? "" : item("Paid term", sub.durationMonths ? sub.durationMonths + " calendar month(s)" : "—")}
+        ${item(sub.isDemo ? "Trial started" : "Subscription started", date(sub.periodStart))}
+        ${item(sub.isDemo ? "Trial expires" : "Expires", date(sub.expiresAt))}
+      </dl>
+      ${sub.isDemo ? `<dl class="ndc-erp-summary-allocations" aria-label="Employee and VAHAN allocations">
+        ${item("TR Operator IDs", allocations.trOperator ?? 0)}
+        ${item("Other employee IDs", allocations.otherEmployee ?? 0)}
+        ${item("Total employee IDs", allocations.totalEmployee ?? 0)}
+        ${item("Included VAHAN extension logins", sub.includedExtensionLogins ?? 0)}
+      </dl>
+      <div class="ndc-erp-summary-notes">
+        <p><strong>${sub.unlimitedUsage ? "Unlimited ERP usage. " : ""}One active login per employee.</strong> Use an individual TR Operator ID or email in the VAHAN extension; no separate VAHAN plan is needed for included logins.</p>
+        <p>This is a free trial. Paid validity begins upon conversion.</p>
+      </div>` : `<div class="ndc-erp-summary-notes"><p>Renewal extends from the current expiry while active or from the payment date after expiry. Separately purchased VAHAN access has its own expiry.</p></div>`}
+    </section>`;
   }
   function availablePlans(account) {
     return NDCPlans.visible.filter(p => p.id !== "basic" || !(Number(account.minimumRenewalTier) >= 1));

@@ -1303,3 +1303,125 @@ body.ndc-dashboard-v2 {
 .ndc-manufacturer-config :is(input,button):focus-visible{outline:2px solid #d6b866;outline-offset:2px}
 #ndcCloudSubUserSettings .ndc-manufacturer-config [data-manufacturer-status]:empty{display:none}
 @media(max-width:600px){#ndcCloudSubUserSettings .ndc-manufacturer-config{padding:15px;gap:12px}.ndc-manufacturer-config .ndc-manufacturer-row{flex-direction:column;align-items:stretch}}
+
+/* DealerSphere subscription/trial summary; scoped to the customer portal. */
+.ndc-portal-overlay .ndc-erp-summary {
+    min-width:0;
+    padding:clamp(16px,2.5vw,26px);
+    border-color:rgba(215,189,85,.24);
+    background:linear-gradient(125deg,rgba(215,189,85,.045),transparent 65%),var(--panel,#111);
+}
+.ndc-portal-overlay .ndc-erp-summary-header {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:12px;
+    margin:0 0 18px;
+}
+.ndc-portal-overlay .ndc-erp-summary-header h2 {
+    margin:0;
+    color:var(--text,#f7f3e9);
+    font-family:"Space Grotesk","Segoe UI",sans-serif;
+    font-size:clamp(18px,2vw,22px);
+    font-weight:600;
+    line-height:1.35;
+    overflow-wrap:anywhere;
+}
+.ndc-portal-overlay .ndc-erp-summary-status {
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    padding:5px 10px;
+    border:1px solid currentColor;
+    border-radius:8px;
+    color:var(--gold-light,#f2d889);
+    background:rgba(215,189,85,.08);
+    font-size:11px;
+    font-weight:600;
+    line-height:1.5;
+}
+.ndc-portal-overlay .ndc-erp-summary-status::before {
+    content:"";
+    width:7px;
+    height:7px;
+    flex:none;
+    border-radius:50%;
+    background:currentColor;
+}
+.ndc-portal-overlay .ndc-erp-summary-status.is-active {
+    color:var(--success,#9cd4ad);
+    background:rgba(156,212,173,.08);
+}
+.ndc-portal-overlay .ndc-erp-summary-status.is-expired {
+    color:var(--danger,#f1a59a);
+    background:rgba(241,165,154,.08);
+}
+.ndc-portal-overlay .ndc-erp-summary :is(.ndc-erp-summary-dates,.ndc-erp-summary-allocations) {
+    display:grid;
+    gap:12px;
+    margin:0 0 14px;
+    padding:0;
+}
+.ndc-portal-overlay .ndc-erp-summary-dates {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));
+}
+.ndc-portal-overlay .ndc-erp-summary-allocations {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));
+}
+.ndc-portal-overlay .ndc-erp-summary-item {
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    gap:6px;
+    padding:12px 14px;
+    border:1px solid var(--line,rgba(255,255,255,.1));
+    border-radius:12px;
+    background:var(--panel2,#181818);
+}
+.ndc-portal-overlay .ndc-erp-summary-item dt {
+    margin:0;
+    color:var(--muted,#aaa69d);
+    font-size:12px;
+    line-height:1.4;
+    overflow-wrap:anywhere;
+}
+.ndc-portal-overlay .ndc-erp-summary-item dd {
+    margin:0;
+    color:var(--text,#f7f3e9);
+    font-size:15px;
+    line-height:1.4;
+    font-weight:600;
+    overflow-wrap:anywhere;
+}
+.ndc-portal-overlay .ndc-erp-summary-allocations dd {
+    color:var(--gold-light,#f2d889);
+    font-family:"Space Grotesk","Segoe UI",sans-serif;
+    font-size:clamp(24px,2.6vw,32px);
+    line-height:1.15;
+    font-variant-numeric:tabular-nums;
+}
+.ndc-portal-overlay .ndc-erp-summary-notes {
+    display:grid;
+    gap:6px;
+    padding:12px 0 0;
+    border-top:1px solid var(--line,rgba(255,255,255,.1));
+}
+.ndc-portal-overlay .ndc-erp-summary-notes p {
+    margin:0;
+    color:var(--muted,#aaa69d);
+    font-size:12px;
+    line-height:1.65;
+    overflow-wrap:anywhere;
+}
+.ndc-portal-overlay .ndc-erp-summary-notes strong {
+    color:var(--text,#f7f3e9);
+    font-weight:600;
+}
+@media (max-width:480px) {
+    .ndc-portal-overlay .ndc-erp-summary :is(.ndc-erp-summary-dates,.ndc-erp-summary-allocations) {
+        gap:8px;
+    }
+    .ndc-portal-overlay .ndc-erp-summary-item { padding:10px; }
+}

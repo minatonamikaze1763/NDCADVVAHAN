@@ -16,3 +16,25 @@ test("ERP trial panel labels a free trial and independently shows its included a
  assert.match(source,/parsed.getTime\(\) === 0/);
  assert.match(source,/Convert to paid DealerSphere/);
 });
+
+test("ERP trial and paid summary share scoped responsive card markup",()=>{
+ const start=source.indexOf("  function dealerSphereSubscriptionDetails("),end=source.indexOf("\n  function availablePlans",start);
+ const ctx={esc:String,date:v=>v||"Not available"};
+ vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);
+ const trial={isDemo:true,active:true,allocations:{trOperator:10,otherEmployee:40,totalEmployee:50},includedExtensionLogins:10};
+ const css=fs.readFileSync(require.resolve("../customer-dashboard.css"),"utf8");
+ const html=ctx.dealerSphereSubscriptionDetails({dealerSphere:trial});
+ assert.match(html,/ndc-panel-card ndc-erp-summary/);
+ assert.match(html,/ndc-erp-summary-status is-active/);
+ assert.match(html,/<dl class="ndc-erp-summary-dates">/);
+ assert.match(html,/<dl class="ndc-erp-summary-allocations"/);
+ assert.equal((html.match(/class="ndc-erp-summary-item"/g)||[]).length,6);
+ assert.match(ctx.dealerSphereSubscriptionDetails({dealerSphere:{...trial,active:false}}),/ndc-erp-summary-status is-expired/);
+ const paid=ctx.dealerSphereSubscriptionDetails({dealerSphere:{active:true,expiresAt:"2027-02-04",durationMonths:1}});
+ assert.match(paid,/ndc-erp-summary-dates/);assert.doesNotMatch(paid,/ndc-erp-summary-allocations/);
+ assert.match(css,/\.ndc-portal-overlay \.ndc-erp-summary-allocations\s*\{\s*grid-template-columns:repeat\(auto-fit/);
+ assert.match(css,/\.ndc-portal-overlay \.ndc-erp-summary-item dd\s*\{\s*margin:0/);
+ const page=fs.readFileSync(require.resolve("../customer-panel.html"),"utf8");
+ assert.match(page,/customer-panel\.js\?v=20261229-erp-card-v2/);
+ assert.match(page,/customer-dashboard\.css\?v=20261229-erp-card-v2/);
+});
