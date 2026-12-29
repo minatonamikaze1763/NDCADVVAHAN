@@ -17,6 +17,13 @@
   const planDevices = (account, plan) => Math.min(20, plan.maxDevices + Math.max(0, ...(account?.offerBenefits || []).filter(b => b.planId === plan.id && (b.retainDevicesOnRenewal || Date.parse(b.expiresAt) > Date.now() + serverClockOffset)).map(b => Number(b.extraDevices) || 0)));
   let serverClockOffset = 0;
 
+  function isErpBillingAccount(data) {
+    const sub = data?.dealerSphere || {}, workspace = data?.workspace || data?.account?.workspace || {};
+    // Explicit ERP trials and subscriptions remain ERP accounts after expiry, even with a separate VAHAN plan.
+    return Boolean(sub.isDemo || sub.active || sub.expiresAt || workspace.dealerSphereExpiresAt ||
+      data?.account?.dealerSphereExpiresAt || (workspace.erp && !workspace.legacy) ||
+      ((workspace.legacy || sub.legacyWorkspaceCustomer) && !data?.account?.plan?.name));
+  }
   function workspaceRenewalChoices(data) {
     if (!data.workspace?.limited || data.dealerSphere?.active) return "";
     return '<fieldset class="ndc-choice-group"><legend>Limited Cloud Workspace</legend><label class="ndc-choice"><input type="checkbox" name="renewalWorkspaceAddon" value="cloud"><span><strong>Limited Cloud Workspace</strong><b>₹2,000/month + applicable GST</b><em>One user with customer, TR and document management.</em></span></label><button type="button" class="ndc-home-button" id="ndcWorkspaceOnlyPurchase">Purchase Cloud Workspace only</button></fieldset>';
@@ -46,18 +53,51 @@
         ${item(sub.isDemo ? "Trial started" : "Subscription started", date(sub.periodStart))}
         ${item(sub.isDemo ? "Trial expires" : "Expires", date(sub.expiresAt))}
       </dl>
-      ${sub.isDemo ? `<dl class="ndc-erp-summary-allocations" aria-label="Employee and VAHAN allocations">
+      ${sub.isDemo || sub.allocations ? `<dl class="ndc-erp-summary-allocations" aria-label="Employee and VAHAN allocations">
         ${item("TR Operator IDs", allocations.trOperator ?? 0)}
         ${item("Other employee IDs", allocations.otherEmployee ?? 0)}
         ${item("Total employee IDs", allocations.totalEmployee ?? 0)}
-        ${item("Included VAHAN extension logins", sub.includedExtensionLogins ?? 0)}
-      </dl>
-      <div class="ndc-erp-summary-notes">
+        ${sub.isDemo || sub.includedExtensionLogins != null ? item("Included VAHAN extension logins", sub.includedExtensionLogins ?? 0) : ""}
+      </dl>` : ""}
+      ${sub.isDemo ? `<div class="ndc-erp-summary-notes">
         <p><strong>${sub.unlimitedUsage ? "Unlimited ERP usage. " : ""}One active login per employee.</strong> Use an individual TR Operator ID or email in the VAHAN extension; no separate VAHAN plan is needed for included logins.</p>
         <p>This is a free trial. Paid validity begins upon conversion.</p>
       </div>` : `<div class="ndc-erp-summary-notes"><p>Renewal extends from the current expiry while active or from the payment date after expiry. Separately purchased VAHAN access has its own expiry.</p></div>`}
     </section>`;
   }
+  function checkoutBillingDetails(data, gstRequired) {
+    return data.gstProfile?.gstin && data.gstProfile?.businessName && data.gstProfile?.businessAddress && data.gstProfile?.stateCode ? "" : `
+              <section class="ndc-checkout-billing"><span class="ndc-eyebrow">BILLING DETAILS</span><h3>Save your GST details</h3><p>Enter them now for future invoices. ${gstRequired ? "Required for GST invoices." : "Optional while GST is off."}</p>
+                <div class="ndc-checkout-billing-grid">
+                  <label>GSTIN<input id="renewalGstin" maxlength="15" autocomplete="off" value="${esc(data.gstProfile?.gstin || "")}" ${gstRequired && !data.gstProfile?.gstin ? "required" : ""} ${data.gstInvoicelocked ? "readonly" : ""} ${data.gstProfileLocked ? "disabled" : ""}></label>
+                  <label>Trade name<input id="renewalTradeName" maxlength="120" value="${esc(data.gstProfile?.tradeName || "")}" ${data.gstProfileLocked ? "disabled" : ""}></label>
+                  <label>Legal business name<input id="renewalBusinessName" maxlength="160" value="${esc(data.gstProfile?.businessName || "")}" ${gstRequired && !data.gstProfile?.businessName ? "required" : ""} ${data.gstProfileLocked ? "disabled" : ""}></label>
+                  <label class="wide">Billing address<textarea id="renewalBusinessAddress" maxlength="500" rows="3" ${gstRequired && !data.gstProfile?.businessAddress ? "required" : ""} ${data.gstProfileLocked ? "disabled" : ""}>${esc(data.gstProfile?.businessAddress || "")}</textarea></label>
+                  <label>State code<input id="renewalStateCode" inputmode="numeric" maxlength="2" placeholder="36" value="${esc(data.gstProfile?.stateCode || "")}" ${gstRequired && !data.gstProfile?.stateCode ? "required" : ""} ${data.gstProfileLocked ? "disabled" : ""}></label>
+                  <label>Business phone<input id="renewalBusinessPhone" maxlength="20" inputmode="tel" value="${esc(data.gstProfile?.phone || "")}" ${data.gstProfileLocked ? "disabled" : ""}></label>
+                </div>
+                ${data.gstProfileLocked ? '<small>These details were submitted during signup and are locked. Contact support to request a correction.</small>' : ''}
+              </section>
+              `;
+  }
+
+  function dealerSphereCheckout(data, erpOnly = false) {
+    return `<section class="ndc-panel-card ndc-dealersphere-billing"><h2>DealerSphere ERP</h2>
+          <p>${data.dealerSphere?.active ? (data.dealerSphere.isDemo ? "Free trial until " : "Active until ") + esc(date(data.dealerSphere.expiresAt)) : data.dealerSphere?.legacyWorkspaceCustomer ? "Legacy workspace access" : data.dealerSphere?.expiresAt ? "Subscription expired" : "Get full ERP for your dealership."}</p>
+          <p>${data.dealerSphere?.checkoutPlan ? "Validity per purchase: " + data.dealerSphere.checkoutPlan.durationMonths + " calendar month(s). " : ""}Software updates and technical support are included. Separately purchased VAHAN access has its own expiry.</p>
+          ${erpOnly && data.dealerSphere?.checkoutPlan ? `<form id="ndcErpBillingForm">${checkoutBillingDetails(data, Number(data.dealerSphere.checkoutPlan.gstRate) > 0)}</form>` : ""}
+          <div id="ndcDealerSphereTotal" class="ndc-checkout-payment-summary" aria-live="polite"></div>
+          ${erpOnly && data.dealerSphere?.checkoutPlan ? paymentTermsNotice() : ""}
+          <button type="button" class="ndc-home-button" id="ndcDealerSphereSubmit" ${data.dealerSphere?.checkoutPlan ? "" : "disabled"}>${!data.dealerSphere?.checkoutPlan ? "Checkout unavailable" : data.dealerSphere?.isDemo ? "Convert to paid DealerSphere" : data.dealerSphere?.expiresAt ? "Renew DealerSphere" : "Get DealerSphere"}</button>
+          ${razorpaySecurityPanel()}
+          <p id="ndcDealerSphereStatus" role="status" aria-live="polite"></p>
+        </section>`;
+  }
+
+  function erpSubscriptionContent(data) {
+    return dealerSphereSubscriptionDetails(data) + referralCard(data.account) + dealerSphereCheckout(data, true);
+  }
+
   function availablePlans(account) {
     return NDCPlans.visible.filter(p => p.id !== "basic" || !(Number(account.minimumRenewalTier) >= 1));
   }
@@ -81,7 +121,7 @@
     return '<div class="ndc-payment-terms">BY PAYING, YOU AGREE TO OUR <a href="/privacy-policy.html">TERMS AND CONDITIONS</a></div>';
   }
   function subscriptionVisual(account) {
-    if (!account.plan?.name && dashboardData?.dealerSphere?.expiresAt) return "";
+    if (isErpBillingAccount(dashboardData)) return "";
     const expiry = Date.parse(account.expiresAt), now = Date.now() + serverClockOffset;
     const remaining = Number.isFinite(expiry) ? Math.max(0, expiry - now) : null;
     const start = Date.parse(account.plan?.startedAt || account.createdAt);
@@ -755,7 +795,7 @@
       const response = await api("/api/panel/dashboard");
 
       dashboardData = response.dashboard || response;
-      const extras = await Promise.allSettled([api("/api/panel/gst-profile"), api("/api/panel/gst-invoices"), fetch(API_BASE + "/api/public/cloud-addon-plans", { cache: "no-store" }).then(response => { if (!response.ok) throw Error("Cloud plans unavailable"); return response.json(); }), api("/api/panel/extra-devices")]);
+      const extras = await Promise.allSettled([api("/api/panel/gst-profile"), api("/api/panel/gst-invoices"), fetch(API_BASE + "/api/public/cloud-addon-plans", { cache: "no-store" }).then(response => { if (!response.ok) throw Error("Cloud plans unavailable"); return response.json(); }), isErpBillingAccount(dashboardData) ? Promise.resolve(null) : api("/api/panel/extra-devices")]);
       dashboardData.cloudAddonPlans = extras[2].status === "fulfilled" ? normalizeCloudPlans(extras[2].value.plans) : [];
       dashboardData.gstProfile = extras[0].status === "fulfilled" ? extras[0].value.profile : {};
       dashboardData.gstInvoicelocked = extras[0].status === "fulfilled" && extras[0].value.gstinLocked;
@@ -838,7 +878,7 @@
   }
 
   function renewalCard(account) {
-    if (!account.plan?.name && dashboardData?.dealerSphere?.expiresAt) return "";
+    if (isErpBillingAccount(dashboardData)) return "";
     const planId = currentPlanId(account);
     const expiry = Date.parse(account.expiresAt);
     const now = Date.now() + serverClockOffset;
@@ -1038,6 +1078,9 @@
     if (!data?.account) return;
 
     const account = data.account;
+    const erpBilling = isErpBillingAccount(data);
+    if (erpBilling && activeSection === "extra-devices") activeSection = "subscription";
+    for (const node of document.querySelectorAll('[data-section="extra-devices"]')) node.hidden = erpBilling;
     if(data.workspace?.limited&&activeSection==="cloud-storage")activeSection="cloud";
     if(!data.workspace?.limited&&activeSection==="cloud")activeSection="cloud-storage";
     const greeting = $("ndcCustomerWelcome");
@@ -1544,6 +1587,9 @@
       sectionHTML = `<div class="ndc-page-heading"><span class="ndc-eyebrow">GET STARTED</span><h1>Setup & usage guide</h1><p>The same installation and usage instructions included in your setup email, with your account usernames.</p></div><section class="ndc-panel-card ndc-setup-guide">${account.setupGuideHtml ? `<table role="presentation" width="100%">${account.setupGuideHtml}</table>` : '<p>Your server needs the matching update to load the shared setup guide. Please deploy the included backend files.</p>'}</section>`;
     }
 
+    else if (activeSection === "subscription" && erpBilling) {
+      sectionHTML = erpSubscriptionContent(data);
+    }
     else if (activeSection === "subscription") {
       sectionHTML = `
         ${renewalCard(account)}
@@ -1572,19 +1618,7 @@
               <fieldset class="ndc-choice-group ndc-extra-device-renewal"><legend>03 · Optional Extra Device Renewal</legend><p>Choose how many currently paid extra devices to carry into this subscription period. Existing access remains active through its current expiry.</p><label for="ndcExtraDeviceRenewalQuantity">Extra devices to renew</label><select id="ndcExtraDeviceRenewalQuantity">${Array.from({ length: Number(extraDevicesData?.activeExtraDeviceCount || 0) + 1 }, (_, i) => `<option value="${i}" ${i === 0 ? "selected" : ""}>${i === 0 ? "None" : i + " device" + (i === 1 ? "" : "s")}</option>`).join("")}</select><small>${extraDevicesData?.activeExtraDeviceCount ? `${money(extraDevicesData.settings?.monthlyPrice)} per device per month` : "You have no currently active paid extra devices to renew."}</small></fieldset><fieldset class="ndc-choice-group ndc-cloud-addon-options" hidden><legend>04 · Optional Cloud Storage</legend><p>Cloud plans are one-time record allowances. The added records remain available through paid-plan renewals. Uploaded documents auto-delete after 30 days.</p><label class="ndc-cloud-addon-toggle"><input type="checkbox" id="ndcRenewalCloudEnabled"><span><strong>Add Cloud Storage</strong><em>Choose this only if you want cloud storage with this subscription.</em></span></label><div id="ndcRenewalCloudOptions" hidden><div class="ndc-plan-options">${(dashboardData.cloudAddonPlans || []).map(plan => '<div class="ndc-cloud-plan-card"><label class="ndc-choice ndc-cloud-addon-choice"><input type="radio" name="renewalCloudAddon" value="' + esc(plan.id) + '"><span><small>CLOUD STORAGE · ' + (plan.structure === "flex" ? "FLEX · ONE TIME" : "FIXED · ONE TIME") + '</small><strong>' + esc(plan.name) + '</strong><b>' + esc(money(plan.structure === "flex" ? plan.perCustomerPrice : plan.price)) + (plan.structure === "flex" ? '<small> / record · one time</small>' : '<small> one time</small>') + '</b><em>' + (plan.structure === "flex" ? "Choose additional records, up to " + Number(plan.recordLimit).toLocaleString("en-IN") : Number(plan.recordLimit).toLocaleString("en-IN") + " customer records") + ' · 12 document slots each; documents auto-delete after 30 days</em></span></label>' + (plan.structure === "flex" ? '<label class="ndc-cloud-flex-quantity" data-cloud-quantity-wrap="' + esc(plan.id) + '" hidden><span>Additional customer records</span><input type="number" min="1" max="' + Number(plan.recordLimit) + '" value="' + Math.min(100, Number(plan.recordLimit) || 100) + '" inputmode="numeric" data-cloud-quantity="' + esc(plan.id) + '" aria-label="Additional customer records"></label>' : "") + '</div>').join("")}</div></div></fieldset>
               <div id="ndcRenewalOffer"></div>
               <div id="ndcRenewalPreview" class="ndc-renewal-preview" aria-live="polite"></div>
-              ${dashboardData.gstProfile?.gstin && dashboardData.gstProfile?.businessName && dashboardData.gstProfile?.businessAddress && dashboardData.gstProfile?.stateCode ? "" : `
-              <section class="ndc-checkout-billing"><span class="ndc-eyebrow">BILLING DETAILS</span><h3>Save your GST details</h3><p>Enter them now for future invoices. Optional while GST is off; required when GST checkout is enabled.</p>
-                <div class="ndc-checkout-billing-grid">
-                  <label>GSTIN<input id="renewalGstin" maxlength="15" autocomplete="off" value="${esc(dashboardData.gstProfile?.gstin || "")}" ${dashboardData.gstCheckout?.enabled && !dashboardData.gstProfile?.gstin ? "required" : ""} ${dashboardData.gstInvoicelocked ? "readonly" : ""} ${dashboardData.gstProfileLocked ? "disabled" : ""}></label>
-                  <label>Trade name<input id="renewalTradeName" maxlength="120" value="${esc(dashboardData.gstProfile?.tradeName || "")}" ${dashboardData.gstProfileLocked ? "disabled" : ""}></label>
-                  <label>Legal business name<input id="renewalBusinessName" maxlength="160" value="${esc(dashboardData.gstProfile?.businessName || "")}" ${dashboardData.gstCheckout?.enabled && !dashboardData.gstProfile?.businessName ? "required" : ""} ${dashboardData.gstProfileLocked ? "disabled" : ""}></label>
-                  <label class="wide">Billing address<textarea id="renewalBusinessAddress" maxlength="500" rows="3" ${dashboardData.gstCheckout?.enabled && !dashboardData.gstProfile?.businessAddress ? "required" : ""} ${dashboardData.gstProfileLocked ? "disabled" : ""}>${esc(dashboardData.gstProfile?.businessAddress || "")}</textarea></label>
-                  <label>State code<input id="renewalStateCode" inputmode="numeric" maxlength="2" placeholder="36" value="${esc(dashboardData.gstProfile?.stateCode || "")}" ${dashboardData.gstCheckout?.enabled && !dashboardData.gstProfile?.stateCode ? "required" : ""} ${dashboardData.gstProfileLocked ? "disabled" : ""}></label>
-                  <label>Business phone<input id="renewalBusinessPhone" maxlength="20" inputmode="tel" value="${esc(dashboardData.gstProfile?.phone || "")}" ${dashboardData.gstProfileLocked ? "disabled" : ""}></label>
-                </div>
-                ${dashboardData.gstProfileLocked ? '<small>These details were submitted during signup and are locked. Contact support to request a correction.</small>' : ''}
-              </section>
-              `}
+              ${checkoutBillingDetails(data, data.gstCheckout?.enabled)}
               <div id="ndcRenewalTotal" class="ndc-checkout-payment-summary ndc-renewal-payment-summary" aria-live="polite"></div>
               ${paymentTermsNotice()}
               <button class="ndc-home-button" id="ndcRenewalSubmit" type="submit">Pay securely</button>
@@ -1602,14 +1636,7 @@
             </form>
           </div>
         </section>
-        <section class="ndc-panel-card ndc-dealersphere-billing"><h2>DealerSphere ERP</h2>
-          <p>${data.dealerSphere?.active ? (data.dealerSphere.isDemo ? "Free trial until " : "Active until ") + esc(date(data.dealerSphere.expiresAt)) : data.dealerSphere?.legacyWorkspaceCustomer ? "Legacy workspace access" : data.dealerSphere?.expiresAt ? "Subscription expired" : "Get full ERP for your dealership."}</p>
-          <p>${data.dealerSphere?.checkoutPlan ? "Validity per purchase: " + data.dealerSphere.checkoutPlan.durationMonths + " calendar month(s). " : ""}Software updates and technical support are included. Separately purchased VAHAN access has its own expiry.</p>
-          <div id="ndcDealerSphereTotal" class="ndc-checkout-payment-summary" aria-live="polite"></div>
-          <button type="button" class="ndc-home-button" id="ndcDealerSphereSubmit" ${data.dealerSphere?.checkoutPlan ? "" : "disabled"}>${!data.dealerSphere?.checkoutPlan ? "Checkout unavailable" : data.dealerSphere?.isDemo ? "Convert to paid DealerSphere" : data.dealerSphere?.expiresAt ? "Renew DealerSphere" : "Get DealerSphere"}</button>
-          ${razorpaySecurityPanel()}
-          <p id="ndcDealerSphereStatus" role="status" aria-live="polite"></p>
-        </section>
+        ${dealerSphereCheckout(data)}
       `;
     }
 
@@ -1965,10 +1992,10 @@
     if (["profile", "security", "payments"].includes(activeSection)) sectionHTML += emailSettings(account);
     if (activeSection === 'security') sectionHTML += '<aside class="ndc-security-note" aria-label="Security information"><span class="ndc-security-icon" aria-hidden="true">🔒</span><div><h2>Security information</h2><p><strong>DealerSphere:</strong> Documents you upload are sent over HTTPS and stored encrypted at rest in the configured MongoDB Atlas storage. Signed-in users in your registered dealership account can retrieve them. Cloud document files are normally deleted after 30 days unless an extended or unlimited retention entitlement applies; associated customer records and usage history may remain.</p><p><strong>Desktop extension workflow:</strong> When you select local customer folders directly in the extension, matching and preparation happen on your device. Account and subscription checks do not send those local document files to NDC. The extension submits selected files to the official VAHAN portal as part of your workflow.</p><p class="ndc-security-foot">Manage Cloud retention in workspace settings. Account, subscription and login security records are maintained separately. <a href="privacy-policy.html">Read our privacy policy ↗</a></p></div></aside>';
     if(activeSection==='cloud'&&data.workspace?.limited)sectionHTML=limitedCloudUsageView(account);
-    if(activeSection==='subscription'||activeSection==='cloud-storage')sectionHTML+=dealerSphereSubscriptionDetails(data);
-    if(activeSection==='subscription')sectionHTML+=`<section class="ndc-panel-card" hidden><h2>Monthly renewal - limited Cloud Workspace</h2><p>Limited Cloud Workspace is a separate monthly product.</p><p>₹2,000/month + applicable GST. One user; 400 new customer records per calendar month (India time), no carry-forward; customer forms, TR and documents; each document expires 30 days after upload. No ERP features. Existing legacy entitlements and retention policies remain protected.</p><p>${data.cloudWorkspaceSubscription?.expiresAt?'Cloud Workspace expiry: '+esc(date(data.cloudWorkspaceSubscription.expiresAt)):'Monthly Cloud Workspace is independent of VAHAN and DealerSphere.'}</p><button class="ndc-home-button" id="ndcCloudWorkspaceRenew" hidden>${data.cloudWorkspaceSubscription?'Renew':'Subscribe to'} Cloud Workspace</button><p id="ndcCloudWorkspaceStatus" role="status"></p></section>`;
+    if((activeSection==='subscription'&&!erpBilling)||activeSection==='cloud-storage')sectionHTML+=dealerSphereSubscriptionDetails(data);
+    if(activeSection==='subscription'&&!erpBilling)sectionHTML+=`<section class="ndc-panel-card" hidden><h2>Monthly renewal - limited Cloud Workspace</h2><p>Limited Cloud Workspace is a separate monthly product.</p><p>₹2,000/month + applicable GST. One user; 400 new customer records per calendar month (India time), no carry-forward; customer forms, TR and documents; each document expires 30 days after upload. No ERP features. Existing legacy entitlements and retention policies remain protected.</p><p>${data.cloudWorkspaceSubscription?.expiresAt?'Cloud Workspace expiry: '+esc(date(data.cloudWorkspaceSubscription.expiresAt)):'Monthly Cloud Workspace is independent of VAHAN and DealerSphere.'}</p><button class="ndc-home-button" id="ndcCloudWorkspaceRenew" hidden>${data.cloudWorkspaceSubscription?'Renew':'Subscribe to'} Cloud Workspace</button><p id="ndcCloudWorkspaceStatus" role="status"></p></section>`;
     for(const node of document.querySelectorAll('[data-section="auto-sign-stamp"],[data-section="google-drive"]'))node.hidden=data.workspace?.limited===true;
-    if(activeSection==='subscription')sectionHTML=sectionHTML.replace(/(<form[^>]*id="ndcRenewalForm"[^>]*>)/,'$1'+workspaceRenewalChoices(data));
+    if(activeSection==='subscription'&&!erpBilling)sectionHTML=sectionHTML.replace(/(<form[^>]*id="ndcRenewalForm"[^>]*>)/,'$1'+workspaceRenewalChoices(data));
     content.innerHTML = sectionHTML;
     if (activeSection === "auto-sign-stamp") void mountAutoSignStamp();
     if (activeSection === "cloud-storage" && !data.workspace?.limited && (data.dealerSphere?.accessAllowed === true)) { void mountCloudSubUsers(); void mountDealerLogo(); }
@@ -2172,7 +2199,7 @@
       return;
     }
 
-    activeSection = section;
+    activeSection = section === "extra-devices" && isErpBillingAccount(dashboardData) ? "subscription" : section;
 
     renderDashboard();
     renewalTotal();
@@ -2265,6 +2292,7 @@
     });
   }
   function renewalTotal() {
+    if (isErpBillingAccount(dashboardData)) return;
     const plan = document.querySelector('input[name="renewalPlan"]:checked')?.value, months = Number(document.querySelector('input[name="renewalMonths"]:checked')?.value || 1);
     const cloudEnabled = false; // Legacy storage add-ons cannot be purchased.
     const addonId = cloudEnabled ? document.querySelector('input[name="renewalCloudAddon"]:checked')?.value : null;
@@ -2317,7 +2345,7 @@
     ];
     root.innerHTML = '<div class="ndc-checkout-summary-heading">PAYMENT SUMMARY</div><div class="ndc-checkout-summary-columns"><span>DESCRIPTION</span><span>AMOUNT</span></div>' + rows.map(([label, value, plain]) => '<div class="ndc-checkout-tax-row' + (label === "Total payable" ? ' is-total' : '') + '"><span>' + esc(label) + '</span><strong>' + esc(plain ? value : money(value)) + '</strong></div>').join('') + '<small class="ndc-checkout-summary-note">' + (summary.gstEnabled ? 'GST is calculated after any plan or offer discount.' : 'GST is currently not charged. The amount shown is the amount you will pay.') + '</small>';
     const button = $(targetId === "ndcDealerSphereTotal" ? "ndcDealerSphereSubmit" : targetId === "ndcCloudPurchaseTotal" ? "ndcCloudPurchaseSubmit" : targetId === "ndcExtraDevicePurchaseSummary" ? "ndcExtraDevicePurchaseSubmit" : "ndcRenewalSubmit");
-    if (button && !paymentBusy && !button.disabled) button.textContent = "Pay securely · " + money(summary.total);
+    if (button && !paymentBusy && !button.disabled) button.textContent = (targetId === "ndcDealerSphereTotal" ? (dashboardData?.dealerSphere?.isDemo ? "Convert to paid ERP" : dashboardData?.dealerSphere?.expiresAt ? "Renew DealerSphere" : "Get DealerSphere") : "Pay securely") + " · " + money(summary.total);
   }
 
   function renewalBillingPayload() {
@@ -2353,6 +2381,7 @@
 
   async function renewSubscription(event) {
     event.preventDefault();
+    if (isErpBillingAccount(dashboardData)) return;
     if (offerWidget?.isLoading() || offerWidget?.hasUnapplied()) { $("ndcRenewalStatus").textContent = 'Apply or remove your offer code before continuing.'; return; }
     await startRenewalPayment(document.querySelector('input[name="renewalPlan"]:checked').value, Number(document.querySelector('input[name="renewalMonths"]:checked').value), "ndcRenewalStatus", null, false, Number($("ndcExtraDeviceRenewalQuantity")?.value) || 0, false);
   }
@@ -2366,7 +2395,7 @@
   }
 
   async function purchaseExtraDevices() {
-    if (paymentBusy) return;
+    if (paymentBusy || isErpBillingAccount(dashboardData)) return;
     const quantity = Number($("ndcExtraDevicePurchaseQuantity")?.value);
     const status = $("ndcExtraDevicePurchaseStatus");
     if (!Number.isInteger(quantity) || quantity < 1 || !extraDevicesData?.eligible) { if (status) status.textContent = "Extra devices are not available for this selection."; return; }
@@ -2417,7 +2446,8 @@
     }
   }
     async function startRenewalPayment(planId, months, statusId, cloudAddonPlanId = null, standaloneCloud = false, extraDeviceRenewalQuantity = 0, dealerSphere = false) {
-    if (paymentBusy) return;
+    if (paymentBusy || (isErpBillingAccount(dashboardData) && !dealerSphere)) return;
+    if (dealerSphere && $("ndcErpBillingForm") && !$("ndcErpBillingForm").reportValidity()) return;
     const message = (text) => {
       const isRenewalVerification = !standaloneCloud && statusId === "ndcRenewalStatus" &&
         String(text || "").startsWith("Verifying your payment");
@@ -2612,6 +2642,7 @@
       if (e.target?.closest("#ndcCloudPurchaseSubmit")) purchaseCloudStorage();
     });
     document.addEventListener("submit", e => {
+      if (e.target?.id === "ndcErpBillingForm") { e.preventDefault(); if (dashboardData?.dealerSphere?.checkoutPlan) void startRenewalPayment(null, 1, "ndcDealerSphereStatus", null, false, 0, true); }
       if (e.target?.id === "ndcRenewalForm") renewSubscription(e);
       if (e.target?.id === "ndcPasswordForm") changePassword(e);
     });
