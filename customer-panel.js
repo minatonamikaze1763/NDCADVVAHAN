@@ -30,6 +30,10 @@
   }
   function dealerSphereSubscriptionDetails(data) {
     const sub = data.dealerSphere || {};
+    if (sub.isDemo) {
+      const allocations = sub.allocations || {};
+      return '<section class="ndc-panel-card"><h2>DealerSphere ERP demo</h2><dl><dt>Status</dt><dd>'+esc(sub.active ? 'Active trial' : 'Expired trial')+'</dd><dt>Trial started</dt><dd>'+esc(date(sub.periodStart))+'</dd><dt>Trial expires</dt><dd>'+esc(date(sub.expiresAt))+'</dd><dt>TR Operator IDs</dt><dd>'+esc(allocations.trOperator ?? 0)+'</dd><dt>Other employee IDs</dt><dd>'+esc(allocations.otherEmployee ?? 0)+'</dd><dt>Total employee IDs</dt><dd>'+esc(allocations.totalEmployee ?? 0)+'</dd><dt>Included VAHAN extension logins</dt><dd>'+esc(sub.includedExtensionLogins ?? 0)+'</dd></dl><p>'+(sub.unlimitedUsage ? 'Unlimited ERP usage. ' : '')+'One active login per employee. Use an individual TR Operator ID or email in the VAHAN extension; no separate VAHAN plan is needed for included logins.</p><p>This is a free trial. Paid validity begins upon conversion.</p></section>';
+    }
     if (!sub.expiresAt && !sub.legacyWorkspaceCustomer) return "";
     return '<section class="ndc-panel-card"><h2>DealerSphere ERP subscription</h2><dl><dt>Status</dt><dd>'+esc(sub.active ? 'Active' : sub.legacyWorkspaceCustomer ? 'Legacy entitlement preserved' : 'Expired')+'</dd><dt>Paid term</dt><dd>'+esc(sub.durationMonths ? sub.durationMonths + ' calendar month(s)' : '—')+'</dd><dt>Subscription started</dt><dd>'+esc(date(sub.periodStart))+'</dd><dt>Expires</dt><dd>'+esc(date(sub.expiresAt))+'</dd></dl><p>Renewal extends from the current expiry while active or from the payment date after expiry. Separately purchased VAHAN access has its own expiry.</p></section>';
   }
@@ -295,7 +299,7 @@
 
     const parsed = new Date(value);
 
-    if (Number.isNaN(parsed.getTime())) {
+    if (Number.isNaN(parsed.getTime()) || parsed.getTime() === 0) {
       return "Not available";
     }
 
@@ -1051,25 +1055,28 @@
     // FEATURES FROM ACCOUNT API
     // -------------------------------------------------------
 
+    const erpTrial = data.dealerSphere?.isDemo ? data.dealerSphere : null;
+    const standaloneErpTrial = erpTrial && !account.plan?.name;
     const featureEntries = [
       ...Object.entries(account.features || {}).filter(([key]) => key !== "maxDevices"),
-      ["maxDevices", Number(account.maxDevices) || 1]
+      ...(erpTrial ? [["fullDealerSphereERP", erpTrial.active], ["unlimitedERPUsage", erpTrial.active && erpTrial.unlimitedUsage], ["includedVAHANExtension", erpTrial.active && erpTrial.includedExtensionLogins > 0]] : []),
+      ["maxDevices", standaloneErpTrial ? 0 : Number(account.maxDevices) || 1]
     ];
 
-    const enabledFeatureCount = featureEntries.filter(([key, value]) => key !== "maxDevices" && Boolean(value)).length;
-    const featureSummary = `<div class="ndc-feature-summary"><strong>${enabledFeatureCount + 1}</strong><span>Feature${enabledFeatureCount === 1 ? "" : "s"} enabled</span></div>`;
+    const enabledFeatureCount = featureEntries.filter(([, value]) => Boolean(value)).length;
+    const featureSummary = `<div class="ndc-feature-summary"><strong>${enabledFeatureCount}</strong><span>Feature${enabledFeatureCount === 1 ? "" : "s"} enabled</span></div>`;
 
     const features = featureEntries.map(([key, value], index) => {
       const isMaxDevices = key === "maxDevices";
 
       const label = isMaxDevices
-        ? "Maximum Allowed Devices"
+        ? (standaloneErpTrial ? "Separate VAHAN devices" : "Maximum Allowed Devices")
         : key.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase());
 
       return `
     <div class="ndc-feature">
       <span class="ndc-feature-name"><span class="ndc-feature-number">${index + 1}</span><span>${esc(label)}</span></span>
-      <b class="${isMaxDevices ? "is-on" : value ? "is-on" : "is-off"}">
+      <b class="${value ? "is-on" : "is-off"}">
         ${isMaxDevices ? `${value} Device${value === 1 ? "" : "s"}` : value ? "Enabled" : "Disabled"}
       </b>
     </div>
@@ -1202,10 +1209,12 @@
       payments.find((payment) => payment.status === "paid")?.paidAt;
 
     const planName =
-      account.plan?.name || (data.dealerSphere?.expiresAt ? "DealerSphere ERP" : "No plan assigned");
+      account.plan?.name || (erpTrial ? "DealerSphere ERP Demo" : data.dealerSphere?.expiresAt ? "DealerSphere ERP" : "No plan assigned");
 
+    const overviewExpiry = standaloneErpTrial ? erpTrial.expiresAt : account.expiresAt;
+    const overviewDevices = standaloneErpTrial ? 0 : Number(account.maxDevices) || 1;
     const planPrice =
-      account.plan?.price == null
+      standaloneErpTrial ? "Free trial" : account.plan?.price == null
         ? "Not set"
         : money(
           account.plan.price,
@@ -1268,7 +1277,7 @@
           <article class="ndc-stat">
             <span>${account.plan?.name ? "VAHAN expiry" : data.dealerSphere?.expiresAt ? "DealerSphere expiry" : "Account expiry"}</span>
             <strong>
-              ${account.plan?.name || !data.dealerSphere?.expiresAt ? (account.expiresAt
+              ${standaloneErpTrial ? esc(date(erpTrial.expiresAt)) : account.plan?.name || !data.dealerSphere?.expiresAt ? (account.expiresAt
           ? esc(date(account.expiresAt))
           : "No expiry") : esc(date(data.dealerSphere.expiresAt))
         }
@@ -1279,9 +1288,9 @@
           <article class="ndc-stat">
             <span>Active panel sessions</span>
             <strong>
-              ${activeSessions.length} / ${Number(account.maxDevices) || 1}
+              ${standaloneErpTrial ? activeSessions.length : activeSessions.length + " / " + overviewDevices}
             </strong>
-            <small>Device allowance</small>
+            <small>${standaloneErpTrial ? "Customer panel sessions" : "Device allowance"}</small>
           </article>
 
         </div>
@@ -1308,18 +1317,18 @@
             <div class="ndc-plan-price">
               ${esc(planPrice)}
               <small>
-                ${account.plan?.price == null ? "" : "/ plan"}
+                ${standaloneErpTrial || account.plan?.price == null ? "" : "/ plan"}
               </small>
             </div>
 
             <div class="ndc-detail-line">
               <span>Started</span>
-              <b>${esc(date(account.plan?.startedAt))}</b>
+              <b>${esc(date(standaloneErpTrial ? erpTrial.periodStart : account.plan?.startedAt))}</b>
             </div>
 
             <div class="ndc-detail-line">
-              <span>Next payment</span>
-              <b>${esc(date(account.plan?.nextPaymentAt))}</b>
+              <span>${standaloneErpTrial ? "Trial expires" : "Next payment"}</span>
+              <b>${esc(date(standaloneErpTrial ? erpTrial.expiresAt : account.plan?.nextPaymentAt))}</b>
             </div>
 
             <div class="ndc-detail-line">
@@ -1358,8 +1367,8 @@
             </div>
 
             <div class="ndc-detail-line">
-              <span>Maximum devices</span>
-              <b>${Number(account.maxDevices) || 1}</b>
+              <span>${standaloneErpTrial ? "Included TR Operator extension logins" : "Maximum devices"}</span>
+              <b>${standaloneErpTrial ? erpTrial.includedExtensionLogins : overviewDevices}</b>
             </div>
 
             <div class="ndc-detail-line">
@@ -1573,10 +1582,10 @@
           </div>
         </section>
         <section class="ndc-panel-card ndc-dealersphere-billing"><h2>DealerSphere ERP</h2>
-          <p>${data.dealerSphere?.active ? "Active until " + esc(date(data.dealerSphere.expiresAt)) : data.dealerSphere?.legacyWorkspaceCustomer ? "Legacy workspace access" : data.dealerSphere?.expiresAt ? "Subscription expired" : "Get full ERP for your dealership."}</p>
+          <p>${data.dealerSphere?.active ? (data.dealerSphere.isDemo ? "Free trial until " : "Active until ") + esc(date(data.dealerSphere.expiresAt)) : data.dealerSphere?.legacyWorkspaceCustomer ? "Legacy workspace access" : data.dealerSphere?.expiresAt ? "Subscription expired" : "Get full ERP for your dealership."}</p>
           <p>${data.dealerSphere?.checkoutPlan ? "Validity per purchase: " + data.dealerSphere.checkoutPlan.durationMonths + " calendar month(s). " : ""}Software updates and technical support are included. Separately purchased VAHAN access has its own expiry.</p>
           <div id="ndcDealerSphereTotal" class="ndc-checkout-payment-summary" aria-live="polite"></div>
-          <button type="button" class="ndc-home-button" id="ndcDealerSphereSubmit" ${data.dealerSphere?.checkoutPlan ? "" : "disabled"}>${!data.dealerSphere?.checkoutPlan ? "Checkout unavailable" : data.dealerSphere?.expiresAt ? "Renew DealerSphere" : "Get DealerSphere"}</button>
+          <button type="button" class="ndc-home-button" id="ndcDealerSphereSubmit" ${data.dealerSphere?.checkoutPlan ? "" : "disabled"}>${!data.dealerSphere?.checkoutPlan ? "Checkout unavailable" : data.dealerSphere?.isDemo ? "Convert to paid DealerSphere" : data.dealerSphere?.expiresAt ? "Renew DealerSphere" : "Get DealerSphere"}</button>
           ${razorpaySecurityPanel()}
           <p id="ndcDealerSphereStatus" role="status" aria-live="polite"></p>
         </section>
@@ -1612,7 +1621,7 @@
       const workspaceActive = Number(workspaceDevices.activeCount) || 0;
       const workspaceMax = Number(workspaceDevices.maxDevices) || 0;
       const workspaceAvailable = Number(workspaceDevices.availableSlots) || 0;
-      const workspaceDedicated = Math.max(50, Number(account.cloudLoginLimit) || 0);
+      const workspaceDedicated = dealerSphere.allocations?.totalEmployee ?? Math.max(50, Number(account.cloudLoginLimit) || 0);
       const workspaceBorrowable = 0;
       const workspaceProgress = workspaceMax > 0 ? Math.min(100, Math.round(workspaceActive / workspaceMax * 100)) : 0;
       const history = Array.isArray(cloud.limitHistory) ? [...cloud.limitHistory].reverse() : [];
@@ -1690,11 +1699,11 @@
         <div class="ndc-stat-grid">
           <article class="ndc-stat"><span>Cloud plan</span><strong>${esc(cloud.active ? cloud.planName || "Cloud Storage" : "No cloud records yet")}</strong><small>${cloud.active ? "Purchased once · allowance persists across paid-plan renewals" : "Cloud record allowance: 0"}</small></article>
           <article class="ndc-stat"><span>Customer records used</span><strong>${recordsUsed.toLocaleString("en-IN")} / ${cloud.unlimitedRecords?"Unlimited":recordLimit.toLocaleString("en-IN")}</strong><small>Total records used from your allowance</small></article>
-          <article class="ndc-stat"><span>Customer records remaining</span><strong>${recordsLeft.toLocaleString("en-IN")}</strong><small>New purchases add to this balance</small></article>
+          <article class="ndc-stat"><span>Customer records remaining</span><strong>${cloud.unlimitedRecords ? "Unlimited" : recordsLeft.toLocaleString("en-IN")}</strong><small>${cloud.unlimitedRecords ? "Included in ERP" : "New purchases add to this balance"}</small></article>
           <article class="ndc-stat"><span>Total customer records stored</span><strong>${Number(usage.recordsStored || 0).toLocaleString("en-IN")}</strong><small>Customer records remain as usage evidence</small></article>
           <article class="ndc-stat"><span>Amount paid for cloud allowance</span><strong>${esc(money(cloud.amountPaid || 0))}</strong><small>Total cloud amount paid</small></article>
           <article class="ndc-stat"><span>Cloud allowance</span><strong>${cloud.active ? "Available" : "Not purchased"}</strong><small>Renewing your paid plan does not reset the record balance</small></article>
-          <article class="ndc-stat"><span>Extension device allowance</span><strong>${Number(account.maxDevices) || 1}</strong></article>
+          <article class="ndc-stat"><span>${standaloneErpTrial ? "Included TR Operator extension logins" : "Extension device allowance"}</span><strong>${standaloneErpTrial ? erpTrial.includedExtensionLogins : Number(account.maxDevices) || 1}</strong></article>
         </div>
         
         <section class="ndc-panel-card"><h2>Cloud device login policy</h2><p>Employee allocations follow your paid plan. Monthly DealerSphere employees have one active login each. Separately purchased VAHAN devices have their own allocation.</p><div class="ndc-stat-grid"><article class="ndc-stat"><span>Dedicated cloud allowance</span><strong>${workspaceDedicated}</strong></article><article class="ndc-stat"><span>Borrowable extension slots</span><strong>${workspaceBorrowable}</strong></article><article class="ndc-stat"><span>Current cloud capacity</span><strong>${workspaceMax}</strong></article><article class="ndc-stat"><span>Active cloud sessions</span><strong>${workspaceActive}</strong></article><article class="ndc-stat"><span>Available cloud slots</span><strong>${workspaceAvailable}</strong></article></div><p>Capacity reflects the latest dashboard data. <a href="https://nextdimensioncustoms.in/dealersphere/policy/#permissions">Read the device login policy</a>.</p></section>
@@ -1888,12 +1897,12 @@
 
           <div class="ndc-detail-line">
             <span>Expires</span>
-            <b>${esc(date(account.expiresAt))}</b>
+            <b>${esc(date(overviewExpiry))}</b>
           </div>
 
           <div class="ndc-detail-line">
-            <span>Maximum devices</span>
-            <b>${Number(account.maxDevices) || 1}</b>
+            <span>${standaloneErpTrial ? "Included TR Operator extension logins" : "Maximum devices"}</span>
+            <b>${standaloneErpTrial ? erpTrial.includedExtensionLogins : overviewDevices}</b>
           </div>
 
           <div class="ndc-password-settings">
