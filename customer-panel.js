@@ -24,6 +24,24 @@
       data?.account?.dealerSphereExpiresAt || (workspace.erp && !workspace.legacy) ||
       ((workspace.legacy || sub.legacyWorkspaceCustomer) && !data?.account?.plan?.name));
   }
+  function renderErpDeviceLoginPolicy(data) {
+    const sub = data.dealerSphere || {}, account = data.account || {};
+    const allocations = sub.planAllocations || sub.allocations || {};
+    const sessions = data.cloudWorkspaceDevices || {};
+    const metric = (label, value) => `<article class="ndc-stat"><span>${esc(label)}</span><strong>${esc(value ?? "—")}</strong></article>`;
+    return `<section class="ndc-panel-card"><h2>ERP Device Login Policy</h2>
+      <p>Each employee has one active login at a time. Eligible TR Operator IDs include VAHAN extension access without a separate plan. Separately purchased VAHAN device entitlements remain independent.</p>
+      <div class="ndc-stat-grid">
+        ${metric("TR Operator IDs", allocations.trOperator)}
+        ${metric("Other employee IDs", allocations.otherEmployee)}
+        ${metric("Total employee IDs", allocations.totalEmployee ?? data.workspace?.employeeLimit ?? account.cloudLoginLimit)}
+        ${metric("Included VAHAN extension logins", sub.includedExtensionLogins)}
+        ${metric("Active ERP workspace sessions", sessions.activeCount)}
+        ${metric("ERP workspace session capacity", sessions.maxDevices)}
+        ${metric("Available workspace session slots", sessions.availableSlots)}
+      </div><p>Session counts reflect the latest dashboard data. <a href="https://nextdimensioncustoms.in/dealersphere/policy/#permissions">Read the device login policy</a>.</p></section>`;
+  }
+
   // Plan-level capability catalog. Actions still require their existing employee permissions,
   // dealership configuration and server-side entitlement checks.
   const ERP_FEATURE_GROUPS = [
@@ -1780,6 +1798,7 @@
     // =======================================================
     else if (activeSection === "cloud-storage") {
       const cloud = account.cloudAddon || {}, usage = cloud.usage || {};
+      const erpView = erpBilling || data.workspace?.erp === true || account.workspace?.erp === true;
       const dealerSphere = data.dealerSphere || {};
       const dealerSphereOwned = data.workspace?.limited ? false : dealerSphere.accessAllowed === true;
       const workspaceDevices = data.cloudWorkspaceDevices || {};
@@ -1798,7 +1817,7 @@
       const cloudPaymentRows = cloudPayments.length ? cloudPayments.map(payment => `<tr><td>${esc(date(payment.paidAt || payment.createdAt))}</td><td>${esc(payment.cloudAddonSnapshot?.name || payment.planName || "Cloud Storage")}${payment.planId ? " · paid plan + cloud" : " · cloud only"}</td><td>${esc(money(payment.cloudAddonSnapshot?.amountPaid ?? payment.amount, payment.currency || "INR"))}</td><td>${esc(payment.status || "Unknown")}</td><td class="ndc-mono">${esc(payment.reference || "—")}</td></tr>`).join("") : '<tr><td colspan="5" class="ndc-empty">No cloud add-on payments recorded yet.</td></tr>';
       sectionHTML = `
         <div id="ndcCloudDashboardSections">
-        <div class="ndc-page-heading"><span class="ndc-eyebrow">DEALERSHIP MANAGEMENT</span><h1>DealerSphere</h1><p>${dealerSphereOwned ? "Manage your dealership employees, branding, permissions and allowed Google Drive integrations. Existing allowances and documents remain unchanged." : "DealerSphere is an independent dealership management subscription."}</p></div>
+        <div class="ndc-page-heading"><span class="ndc-eyebrow">DEALERSHIP MANAGEMENT</span><h1>DealerSphere</h1><p>${dealerSphereOwned ? "Manage your dealership employees, branding, permissions and allowed Google Drive integrations." : "DealerSphere is an independent dealership management subscription."}</p></div>
         ${dealerSphereOwned ? "" : `<section class="ndc-panel-card"><h2>Get DealerSphere</h2><p>Full ERP with employee accounts, software updates and technical support.</p><button type="button" class="ndc-home-button" data-go-section="subscription">Get DealerSphere</button></section>`}
         <div ${dealerSphereOwned ? "" : "hidden"}>
         <section class="ndc-panel-card" id="ndcCloudSubUserSettings" style="padding:clamp(16px,4vw,28px)">
@@ -1854,13 +1873,14 @@
           <p data-dealer-logo-status role="status" aria-live="polite" style="font-size:.85rem;margin:12px 0 0"></p>
         </section>
         <section class="ndc-panel-card ndc-tr-dashboard-card" aria-labelledby="ndcTrDashboardTitle">
-          <div class="ndc-tr-dashboard-heading"><span class="ndc-tr-exclusive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.3 5.1 5.6.6-4.2 3.8 1.2 5.5-4.9-2.8-4.9 2.8 1.2-5.5-4.2-3.8 5.6-.6L12 3Z"/></svg>Cloud Exclusive</span><span class="ndc-tr-eyebrow">TR ENTRY AUTOFILLER</span></div>
+          <div class="ndc-tr-dashboard-heading"><span class="ndc-tr-exclusive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.3 5.1 5.6.6-4.2 3.8 1.2 5.5-4.9-2.8-4.9 2.8 1.2-5.5-4.2-3.8 5.6-.6L12 3Z"/></svg>${erpView ? "ERP Exclusive" : "Cloud Exclusive"}</span><span class="ndc-tr-eyebrow">TR ENTRY AUTOFILLER</span></div>
           <h2 id="ndcTrDashboardTitle">A simpler way to complete TR entry</h2>
           <p class="ndc-tr-dashboard-copy">Use saved customer details from DealerSphere to reduce repeated typing. Guided field selection, checks, and dependent dropdown handling help your dealership process TR entries with less effort, while live status keeps your team informed.</p>
           <div class="ndc-tr-dashboard-points"><span><b aria-hidden="true">✓</b> Fewer manual entries and typing errors</span><span><b aria-hidden="true">✓</b> Faster processing and improved productivity</span><span><b aria-hidden="true">✓</b> OTP entry and final confirmation stay under your control</span></div>
-          <p class="ndc-tr-dashboard-requirement"><strong>Active Cloud subscription required</strong> to use the TR Entry Autofiller.</p>
+          <p class="ndc-tr-dashboard-requirement"><strong>${erpView ? "Active DealerSphere ERP access required" : "Active Cloud subscription required"}</strong> to use the TR Entry Autofiller.</p>
         </section>
-        <div id="ndcCloudStorageTools">
+        </div>
+        ${erpView ? renderErpDeviceLoginPolicy(data) : `<div ${dealerSphereOwned ? "" : "hidden"}><div id="ndcCloudStorageTools">
         <div class="ndc-stat-grid">
           <article class="ndc-stat"><span>Cloud plan</span><strong>${esc(cloud.active ? cloud.planName || "Cloud Storage" : "No cloud records yet")}</strong><small>${cloud.active ? "Purchased once · allowance persists across paid-plan renewals" : "Cloud record allowance: 0"}</small></article>
           <article class="ndc-stat"><span>Customer records used</span><strong>${recordsUsed.toLocaleString("en-IN")} / ${cloud.unlimitedRecords?"Unlimited":recordLimit.toLocaleString("en-IN")}</strong><small>Total records used from your allowance</small></article>
@@ -1880,7 +1900,7 @@
           <div id="ndcCloudOffer"></div><div id="ndcCloudPurchaseTotal" class="ndc-checkout-payment-summary" aria-live="polite"></div>
           ${paymentTermsNotice()}
           <button type="button" class="ndc-home-button ndc-cloud-pay-button" id="ndcCloudPurchaseSubmit">Pay securely</button>${razorpaySecurityPanel()}<p id="ndcCloudPurchaseStatus" role="status" aria-live="polite"></p></div>
-        </section></div></div></div>${dealerSphereOwned ? googleDriveSectionShell(account) : ""}`;
+        </section></div></div>`}</div>${dealerSphereOwned ? googleDriveSectionShell(account) : ""}`;
     }
 
     // =======================================================
