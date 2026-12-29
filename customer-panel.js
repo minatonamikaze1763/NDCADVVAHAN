@@ -160,6 +160,8 @@
 
   function workspaceRenewalChoices(data) {
     if (!data.workspace?.limited || data.dealerSphere?.active) return "";
+    const custom=data.account?.cloudAddon?.customPlan;
+    if(custom)return `<fieldset class="ndc-choice-group"><legend>Cloud Workspace</legend><p><strong>${Number(custom.recordLimit).toLocaleString("en-IN")} records/month</strong> · ${esc(money(Number(custom.pricePaise)/100))}/month + applicable GST. Included automatically with your VAHAN renewal.</p></fieldset>`;
     return '<fieldset class="ndc-choice-group"><legend>Limited Cloud Workspace</legend><label class="ndc-choice"><input type="checkbox" name="renewalWorkspaceAddon" value="cloud"><span><strong>Limited Cloud Workspace</strong><b>₹2,000/month + applicable GST</b><em>One user with customer, TR and document management.</em></span></label><button type="button" class="ndc-home-button" id="ndcWorkspaceOnlyPurchase">Purchase Cloud Workspace only</button></fieldset>';
   }
   function dealerSphereQuote(plan) {
@@ -272,7 +274,7 @@
   function cloudSummary(account) {
     const cloud = account.cloudAddon || {}, usage = cloud.usage || {};
     if(cloud.unlimitedRecords)return `<section class="ndc-panel-card ndc-cloud-summary"><h2>DealerSphere ERP</h2><p>Unlimited customer records. No subscription-level creation cap; scale as you go.</p></section>`;
-    if(cloud.monthlyRecordLimit)return `<section class="ndc-panel-card ndc-cloud-summary"><h2>Cloud Workspace</h2><p>400 new customer records per calendar month (India time). Created this month: ${Number(usage.recordsCreated)||0}. No carry-forward; wait until next month after reaching the limit. Existing records remain saved.</p></section>`;
+    if(cloud.monthlyRecordLimit)return `<section class="ndc-panel-card ndc-cloud-summary"><h2>Cloud Workspace</h2><p>${Number(cloud.monthlyRecordLimit).toLocaleString("en-IN")} new customer records per calendar month (India time). Created this month: ${Number(usage.recordsCreated)||0}. No carry-forward; wait until next month after reaching the limit. Existing records remain saved.</p></section>`;
     const limit = Number(cloud.recordLimit || usage.limit) || 0;
     const used = Number(usage.recordsCreated) || 0, left = Math.max(0, limit - used);
     return `<section class="ndc-panel-card ndc-cloud-summary"><div class="ndc-card-heading"><div><span class="ndc-eyebrow">CLOUD DASHBOARD</span><h2>${cloud.active ? esc(cloud.planName || "Cloud Storage") : "Add Cloud Storage"}</h2></div><button type="button" class="ndc-text-button" data-go-section="cloud-storage">${cloud.active ? "Manage cloud" : "View plans"}</button></div><div class="ndc-detail-line"><span>Total customer record allowance</span><b>${limit.toLocaleString("en-IN")}</b></div><div class="ndc-detail-line"><span>Total customer records used</span><b>${used.toLocaleString("en-IN")}</b></div><div class="ndc-detail-line"><span>Records remaining</span><b>${left.toLocaleString("en-IN")}</b></div>${cloud.active ? `<div class="ndc-detail-line"><span>Allowance status</span><b>Persists through paid-plan renewals</b></div>` : '<p>Cloud record allowance: 0. Buy a one-time plan from Cloud Dashboard or add it to a paid-plan checkout.</p>'}</section>`;
@@ -416,7 +418,8 @@
 
     const extraDeviceAmount = renewedExtraCount * Number(extraDevicesData?.settings?.monthlyPrice || 0) * months;
     const workspaceChoice = document.querySelector('input[name="renewalWorkspaceAddon"]:checked')?.value;
-    const cloudAmount = workspaceChoice === "cloud" ? 2000 * months : 0;
+    const customCloud=dashboardData?.account?.cloudAddon?.customPlan;
+    const cloudAmount = customCloud ? Number(customCloud.pricePaise)/100*months : workspaceChoice === "cloud" ? 2000 * months : 0;
     const listAmount = Number(plan.monthlyPrice) * months + extraDeviceAmount + cloudAmount;
     const finalAmount = (appliedOffer ? Number(appliedOffer.amountPaise) / 100 : Number(plan.monthlyPrice) * months) + extraDeviceAmount + cloudAmount;
     const priceBeforeOffer = appliedOffer && Number.isFinite(listAmount) &&
@@ -1204,7 +1207,7 @@
 
   function limitedCloudUsageView(account) {
     const cloud=account.cloudAddon||{},used=Math.max(0,Number(cloud.usage?.recordsCreated)||0);
-    return '<section class="ndc-panel-card"><h1>Cloud</h1><div class="ndc-detail-line"><span>This month’s limit</span><b>400</b></div><div class="ndc-detail-line"><span>Used this month</span><b>'+used.toLocaleString('en-IN')+'</b></div></section>';
+    return '<section class="ndc-panel-card"><h1>Cloud</h1><div class="ndc-detail-line"><span>This month’s limit</span><b>'+Number(cloud.monthlyRecordLimit??400).toLocaleString("en-IN")+'</b></div><div class="ndc-detail-line"><span>Used this month</span><b>'+used.toLocaleString('en-IN')+'</b></div>'+(cloud.customPlan?'<div class="ndc-detail-line"><span>Monthly Cloud price (before GST)</span><b>'+(Number(cloud.customPlan.pricePaise)/100).toLocaleString("en-IN",{style:"currency",currency:"INR"})+'</b></div>':"")+'</section>';
   }
   function renderDashboard() {
     const data = dashboardData;
@@ -2435,7 +2438,8 @@
     const extraDeviceAmount = extraDeviceQuantity * Number(extraDevicesData?.settings?.monthlyPrice || 0) * months;
     syncCloudQuantityFields();
     const planAmount = (Number(RENEWAL_PRICES[plan]) || 0) * months;
-    const cloudAmount = document.querySelector('input[name="renewalWorkspaceAddon"]:checked')?.value==="cloud" ? 2000*months : addonPlan ? (addonPlan.structure === "flex" ? Number(addonPlan.perCustomerPrice) * cloudQuantityFor(addonPlan) : Number(addonPlan.price)) : 0;
+    const customCloud=dashboardData?.account?.cloudAddon?.customPlan;
+    const cloudAmount = customCloud ? Number(customCloud.pricePaise)/100*months : document.querySelector('input[name="renewalWorkspaceAddon"]:checked')?.value==="cloud" ? 2000*months : addonPlan ? (addonPlan.structure === "flex" ? Number(addonPlan.perCustomerPrice) * cloudQuantityFor(addonPlan) : Number(addonPlan.price)) : 0;
     if ($("ndcRenewalTotal") && planAmount >= 0) {
       const offerIncludesCloud = !!appliedOffer?.cloudAddonPlanId && cloudEnabled;
       const list = planAmount + cloudAmount + extraDeviceAmount;
