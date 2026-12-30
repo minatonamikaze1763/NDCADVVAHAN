@@ -27,3 +27,11 @@ test('preview uses live plan pricing and exact tax in paise',()=>{
  assert.equal(result.total,11798.82);
  assert.equal(quote({pricePaise:1200000,gstRate:10}).total,13200);
 });
+
+test('custom monthly rate is multiplied by selected calendar months before GST',()=>{
+ const code=source.slice(source.indexOf('  function dealerSphereQuote('),source.indexOf('  function dealerSphereSubscriptionDetails('));
+ const quote=vm.runInNewContext(code+'; dealerSphereQuote');
+ assert.equal(quote({pricePaise:700000,gstRate:18},3).total,24780);
+ assert.equal(quote({pricePaise:700000,gstRate:18},12).total,99120);
+ assert.match(source,/id="ndcErpMonths"/);
+});

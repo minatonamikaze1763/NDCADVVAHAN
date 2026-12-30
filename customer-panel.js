@@ -164,12 +164,13 @@
     if(custom)return `<fieldset class="ndc-choice-group"><legend>Cloud Workspace</legend><p><strong>${Number(custom.recordLimit).toLocaleString("en-IN")} records/month</strong> · ${esc(money(Number(custom.pricePaise)/100))}/month + applicable GST. Included automatically with your VAHAN renewal.</p></fieldset>`;
     return '<fieldset class="ndc-choice-group"><legend>Limited Cloud Workspace</legend><label class="ndc-choice"><input type="checkbox" name="renewalWorkspaceAddon" value="cloud"><span><strong>Limited Cloud Workspace</strong><b>₹2,000/month + applicable GST</b><em>One user with customer, TR and document management.</em></span></label><button type="button" class="ndc-home-button" id="ndcWorkspaceOnlyPurchase">Purchase Cloud Workspace only</button></fieldset>';
   }
-  function dealerSphereQuote(plan) {
+  function dealerSphereQuote(plan, months = 1) {
     if (!plan) return null;
-    const taxable = plan.pricePaise / 100;
-    const gstPaise = Math.round(plan.pricePaise * plan.gstRate / 100);
+    const pricePaise = plan.pricePaise * months;
+    const taxable = pricePaise / 100;
+    const gstPaise = Math.round(pricePaise * plan.gstRate / 100);
     return { planAmount: 0, dealerSphereAmount: taxable, list: taxable, taxable, discount: 0,
-      gst: gstPaise / 100, gstRate: plan.gstRate, gstEnabled: true, total: (plan.pricePaise + gstPaise) / 100 };
+      gst: gstPaise / 100, gstRate: plan.gstRate, gstEnabled: true, total: (pricePaise + gstPaise) / 100 };
   }
   function dealerSphereSubscriptionDetails(data) {
     const sub = data.dealerSphere || {};
@@ -220,7 +221,8 @@
   function dealerSphereCheckout(data, erpOnly = false) {
     return `<section class="ndc-panel-card ndc-dealersphere-billing"><h2>DealerSphere ERP</h2>
           <p>${data.dealerSphere?.active ? (data.dealerSphere.isDemo ? "Free trial until " : "Active until ") + esc(date(data.dealerSphere.expiresAt)) : data.dealerSphere?.legacyWorkspaceCustomer ? "Legacy workspace access" : data.dealerSphere?.expiresAt ? "Subscription expired" : "Get full ERP for your dealership."}</p>
-          <p>${data.dealerSphere?.checkoutPlan ? "Validity per purchase: " + data.dealerSphere.checkoutPlan.durationMonths + " calendar month(s). " : ""}Software updates and technical support are included. Separately purchased VAHAN access has its own expiry.</p>
+          <p>Software updates and technical support are included. Separately purchased VAHAN access has its own expiry.</p>
+          ${data.dealerSphere?.checkoutPlan ? `<p>Monthly price: ₹${(Number(data.dealerSphere.checkoutPlan.pricePaise)/100).toLocaleString("en-IN", {maximumFractionDigits:2})} + GST</p><label>Renewal duration <select id="ndcErpMonths">${Array.from({length:12}, (_,i)=>`<option value="${i+1}">${i+1} month${i===0?"":"s"}</option>`).join("")}</select></label>` : ""}
           ${erpOnly && data.dealerSphere?.checkoutPlan ? `<form id="ndcErpBillingForm">${checkoutBillingDetails(data, Number(data.dealerSphere.checkoutPlan.gstRate) > 0)}</form>` : ""}
           <div id="ndcDealerSphereTotal" class="ndc-checkout-payment-summary" aria-live="polite"></div>
           ${erpOnly && data.dealerSphere?.checkoutPlan ? paymentTermsNotice() : ""}
@@ -2743,6 +2745,10 @@
       if (e.target?.id === "ndcExtraDevicePurchaseQuantity") extraDevicePurchaseTotal();
     });
     document.addEventListener("change", e => {
+      if (e.target?.id === "ndcErpMonths") {
+        const quote = dealerSphereQuote(dashboardData?.dealerSphere?.checkoutPlan, Number(e.target.value));
+        if (quote) renderRenewalSummary(quote, "ndcDealerSphereTotal");
+      }
       if (e.target?.id === "ndcRenewalCloudEnabled") {
         $("ndcRenewalCloudOptions").hidden = !e.target.checked;
         if (!e.target.checked) document.querySelectorAll('input[name="renewalCloudAddon"]').forEach(input => input.checked = false);
@@ -2762,7 +2768,7 @@
         void startRenewalPayment("cloud-workspace",Number(document.querySelector('input[name="renewalMonths"]:checked')?.value||1),"ndcRenewalStatus");return;
       }
       if(e.target?.closest("#ndcCloudWorkspaceRenew")){void startRenewalPayment("cloud-workspace",1,"ndcCloudWorkspaceStatus");return;}
-      if (e.target?.closest("#ndcDealerSphereSubmit")) { if (!dashboardData?.dealerSphere?.checkoutPlan) return; void startRenewalPayment(null, 1, "ndcDealerSphereStatus", null, false, 0, true); return; }
+      if (e.target?.closest("#ndcDealerSphereSubmit")) { if (!dashboardData?.dealerSphere?.checkoutPlan) return; void startRenewalPayment(null, Number($("ndcErpMonths")?.value || 1), "ndcDealerSphereStatus", null, false, 0, true); return; }
       if (e.target?.closest("#ndcExtraDevicePurchaseSubmit")) { void purchaseExtraDevices(); return; }
       const unlink = e.target?.closest("[data-unlink-extra-device]");
       if (unlink) { void unlinkExtraDevice(unlink); return; }
@@ -2780,7 +2786,7 @@
       if (e.target?.closest("#ndcCloudPurchaseSubmit")) purchaseCloudStorage();
     });
     document.addEventListener("submit", e => {
-      if (e.target?.id === "ndcErpBillingForm") { e.preventDefault(); if (dashboardData?.dealerSphere?.checkoutPlan) void startRenewalPayment(null, 1, "ndcDealerSphereStatus", null, false, 0, true); }
+      if (e.target?.id === "ndcErpBillingForm") { e.preventDefault(); if (dashboardData?.dealerSphere?.checkoutPlan) void startRenewalPayment(null, Number($("ndcErpMonths")?.value || 1), "ndcDealerSphereStatus", null, false, 0, true); }
       if (e.target?.id === "ndcRenewalForm") renewSubscription(e);
       if (e.target?.id === "ndcPasswordForm") changePassword(e);
     });
