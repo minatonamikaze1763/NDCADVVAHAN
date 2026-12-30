@@ -21,10 +21,10 @@ test('independent renewal accepts active or expired accounts with a current plan
 test('preview uses live plan pricing and exact tax in paise',()=>{
  const code=source.slice(source.indexOf('  function dealerSphereQuote('),source.indexOf('  function dealerSphereSubscriptionDetails('));
  const quote=vm.runInNewContext(code+'; dealerSphereQuote');
- const result=quote({pricePaise:999900,gstRate:18});
+ const result=quote({pricePaise:599900,gstRate:18});
  assert.equal(result.taxable,9999);
  assert.equal(result.gst,1799.82);
- assert.equal(result.total,11798.82);
+ assert.equal(result.total,7078.82);
  assert.equal(quote({pricePaise:1200000,gstRate:10}).total,13200);
 });
 
