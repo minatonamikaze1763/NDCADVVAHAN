@@ -10,7 +10,7 @@ test('ERP signup keeps all selected months and displays exact price including GS
  $('ndcSignupForm').querySelectorAll=()=>[$('signupMonths')];
  const ctx={$,document:{querySelector:()=>null,createElement:element},selected:'dealersphere-erp',state:'idle',
   plans:{'dealersphere-erp':{name:'DealerSphere ERP',monthlyPrice:0,maxDevices:10}},
-  NDCPlans:{dealerSphere:{name:'DealerSphere ERP',pricePaise:999900,durationMonths:1,gstRate:18,totalEmployeeLimit:50},dealerSpherePrice:()=>''},
+  NDCPlans:{dealerSphere:{name:'DealerSphere ERP',pricePaise:599900,durationMonths:1,gstRate:18,totalEmployeeLimit:50},dealerSpherePrice:()=>''},
   checkoutGst:{enabled:true,gstRate:18},orderQuote:null,appliedOffer:null,offerWidget:null,
   money:n=>Number(n).toFixed(2),erpFeatures:()=>'',syncCloudChoices(){},syncCheckoutUI(){}};
  vm.createContext(ctx);
@@ -19,7 +19,7 @@ test('ERP signup keeps all selected months and displays exact price including GS
   $('signupMonths').value=String(months);ctx.update();
   assert.equal($('signupMonths').value,String(months));
   assert.equal($('signupMonths').disabled,false);
-  assert.equal($('selectedPlanAmount').textContent,(11798.82*months).toFixed(2));
+  assert.equal($('selectedPlanAmount').textContent,(7078.82*months).toFixed(2));
   assert.match($('selectedPlanLogins').textContent,new RegExp(months+' calendar month'));
  }
  ctx.state='checkout';ctx.orderQuote={amount:14160*12,baseAmount:12000*12,listPrice:12000*12,discountAmount:0,taxAmount:2160*12,gstRate:18,dealerSphereAmount:12000*12};
