@@ -4,6 +4,7 @@ const read=file=>fs.readFileSync(path.join(__dirname,"../upload",file),"utf8");
 class Node {
   constructor(tag){this.tagName=tag;this.childNodes=[];this.textContent="";this.value="";this.attributes={};this.dataset={};this.style={};this.hidden=false;this.classes=new Set();this.classList={add:x=>this.classes.add(x),remove:x=>this.classes.delete(x),contains:x=>this.classes.has(x),replace:(a,b)=>{this.classes.delete(a);this.classes.add(b);},toggle:(x,on)=>{if(on)this.classes.add(x);else this.classes.delete(x);}};}
   get lastElementChild(){return this.childNodes.at(-1);}
+  get children(){return this.childNodes;}
   append(...children){for(const child of children)child.parentElement=this;this.childNodes.push(...children);}
   replaceChildren(...children){this.childNodes=[];this.append(...children);if(this.tagName==="select")this.value=this.options[0]?.value||"";}
   add(option){this.append(option);if(this.childNodes.length===1)this.value=option.value;}
@@ -262,4 +263,29 @@ test("Entries renders a selected ledger and recovers a failed report without ena
  assert(flatten(root).some(n=>n.textContent==="Transactions · 0 records"));
  assert.equal(buttons(root).find(b=>b.textContent==="Download balance PNG").disabled,false);
  assert(requests.some(([url])=>url.includes("/entries?ledgerId=ledger-a")));
+});
+
+test("All Masters renders before optional requests finish and only fetches later customer pages on demand",async()=>{
+ for(const role of ["GM","MD"]){
+  let branchAttempts=0;let resolveVault;
+  const {workspace,root,requests}=ui(role,undefined,undefined,url=>{
+   if(url.endsWith("/masters?page=0"))return {rows:[{_id:"p1",kind:"payment",name:"Counter Cash",mode:"Cash"}],customers:[{customerCode:"CX001",customer:{customerName:"First customer"}}],total:700};
+   if(url.endsWith("/masters?page=1"))return {rows:[],customers:[{customerCode:"CX051",customer:{customerName:"Second page customer"}}],total:700};
+   if(url.endsWith("/business-accounts/masters-context"))return {records:[],balances:{"PAY:p1":12000}};
+   if(url.endsWith("/linked-vault-masters"))return new Promise(resolve=>{resolveVault=resolve;});
+   if(url.endsWith("/inventory/meta")){if(++branchAttempts===1)throw Error("Failed to fetch");return {branches:[{id:"ho",name:"HO"}]};}
+  });
+  await workspace.show("masters");
+  assert(flatten(root).some(n=>n.textContent==="Accounts master"),flatten(root).map(n=>n.textContent).filter(Boolean).slice(-20).join(" | ").slice(0,2000));
+  assert(flatten(root).some(n=>n.textContent==="Counter Cash"));
+  assert(flatten(root).some(n=>n.textContent==="₹120.00"));
+  assert(!requests.some(([url])=>url.endsWith("/business-accounts")||url.endsWith("/masters?page=1")));
+  await buttons(root).find(b=>b.textContent==="Next").onclick();
+  assert(flatten(root).some(n=>n.textContent==="Second page customer"));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert(flatten(root).some(n=>n.textContent.includes("Unable to load branches: Failed to fetch")));
+  await buttons(root).find(b=>b.textContent==="Retry branches").onclick();
+  assert(flatten(root).some(n=>n.textContent==="Branches master"));
+  resolveVault({connected:false});await new Promise(resolve=>setImmediate(resolve));
+ }
 });
