@@ -30,7 +30,7 @@ class Node {
 }
 const flatten=node=>[node,...node.childNodes.flatMap(flatten)];
 const buttons=node=>flatten(node).filter(x=>x.tagName==="button");
-function ui(profession,validatePreview=()=>{},getAdditionalCharges=()=>[],override=()=>undefined){
+function ui(profession,validatePreview=()=>{},getAdditionalCharges=()=>[],override=()=>undefined,getAccessories=()=>null){
   const nodes={appView:new Node("section"),customerForm:new Node("form"),saleDraftPrepare:new Node("button"),customerDialog:new Node("dialog")},requests=[];
   nodes.customerDialog.open=true;
   for(const name of ["customerPurpose","saleNominee","saleNomineeRelation","saleNomineeAge","saleRegisterAt","saleAdvancePaid","vehicleModel","variant","paymentMode","financerName","customerName","chassisNumber","engineNumber","exShowroomPrice","onRoadPrice","roadTax","insuranceAmount","registrationCharges","invoiceAmount","downPayment","financedAmount","saleDiscount","saleFinanceCharges","saleNetPrice"])nodes[name]=new Node("input");
@@ -49,7 +49,7 @@ function ui(profession,validatePreview=()=>{},getAdditionalCharges=()=>[],overri
     if(url.includes("/quotations?"))return {quotations:[{_id:"q",customer:{customerName:"Enquiry",mobileNumber:"9876543210"},status:"enquiry",interest:{model:"Jupiter"},createdAt:"2026-12-20"}],total:1};
     throw Error("Unexpected request "+url);
   };
-  const module=sandbox.window.NdcDealerSales,workspace=module.create({request,profile,validatePreview,getAdditionalCharges,onNewCustomer:async()=>{}});
+  const module=sandbox.window.NdcDealerSales,workspace=module.create({request,profile,validatePreview,getAdditionalCharges,getAccessories,onNewCustomer:async()=>{}});
   return {workspace,requests,module,root:workspace.root,nodes,body:document.body};
 }
 test("six dedicated navigation tabs, price settings restricted",()=>{
@@ -98,7 +98,7 @@ test("customer form auto-fills from exact master, removes separate amount entry 
   node("vehicleModel").value="Jupiter";node("variant").value="ZX";node("customerPurpose").value="tr-and-documents-upload";node("paymentMode").value="Cash";
   const fields={exShowroomPrice:"80000.00",invoiceAmount:"80000.00",onRoadPrice:"99000.00",insuranceAmount:"6000.00",roadTax:"12000.00",registrationCharges:"0.00"};
   let url,found=true;const master={model:"Jupiter",variant:"ZX",charges:[{id:"ex-showroom",label:"Ex-showroom",amount:8000000},{id:"insurance",label:"Insurance",amount:600000},{id:"life-tax",label:"Life tax",amount:1200000},{id:"custom",label:"Custom charge",amount:100000},{id:"hp",label:"HP",amount:50000}]};
-  const ctx={ window:{NdcDealerSales:ui("TR Operator").module},$:node,document:{createElement:t=>new Node(t)},pendingDocketEdit:false,apkProfile:{},token:"session",editingCustomerId:null,editingCustomerPurpose:null,dealerSales:null,URLSearchParams,Event:class{},clearTimeout(){},validateOrp(){},updateVehicleTaxPreview(){},request:async u=>{url=u;return found?{fields,master}:{fields:null,master:null};}};
+  const ctx={ window:{NdcDealerSales:ui("TR Operator").module},$:node,document:{createElement:t=>new Node(t)},pendingDocketEdit:false,apkProfile:{},token:"session",canManageAccessories:()=>true,customerAccessories:{quote:()=>null},editingCustomerId:null,editingCustomerPurpose:null,dealerSales:null,URLSearchParams,Event:class{},clearTimeout(){},validateOrp(){},updateVehicleTaxPreview(){},request:async u=>{url=u;return found?{fields,master}:{fields:null,master:null};}};
   vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);await vm.runInContext("autofillCustomerPrice()",ctx);
   assert.match(url,/price-match\?model=Jupiter&variant=ZX/);
   for(const key of ["exShowroomPrice","onRoadPrice","insuranceAmount","roadTax","registrationCharges"]){assert.equal(node(key).value,fields[key]);assert.equal(node(key).readOnly,true);}
@@ -215,7 +215,7 @@ test("sales form adds, updates and removes repeated transaction charges before t
  const nodes={},node=id=>nodes[id]??=new Node("input");
  node("customerDialog").open=true;node("vehicleModel").value="Jupiter";node("variant").value="ZX";node("customerPurpose").value="tr-and-documents-upload";node("paymentMode").value="Cash";
  const master={_id:"master",model:"Jupiter",variant:"ZX",charges:[{id:"ex-showroom",label:"Ex-showroom",amount:10000000},{id:"extra",label:"Master extras",amount:550000}]};
- const ctx={window:{NdcDealerSales:ui("Sales Executive").module},$:node,document:{createElement:t=>new Node(t)},apkProfile:{profession:"Sales Executive",isSubUser:true},token:"session",editingCustomerId:null,editingCustomerPurpose:null,dealerSales:null,URLSearchParams,Event:class{},clearTimeout(){},validateOrp(){},updateVehicleTaxPreview(){},request:async()=>({master,fields:{}})};
+ const ctx={window:{NdcDealerSales:ui("Sales Executive").module},$:node,document:{createElement:t=>new Node(t)},apkProfile:{profession:"Sales Executive",isSubUser:true},token:"session",canManageAccessories:()=>true,customerAccessories:{quote:()=>null},editingCustomerId:null,editingCustomerPurpose:null,dealerSales:null,URLSearchParams,Event:class{},clearTimeout(){},validateOrp(){},updateVehicleTaxPreview(){},request:async()=>({master,fields:{}})};
  vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);await vm.runInContext("autofillCustomerPrice()",ctx);
  const host=node("customerMasterCharges"),findButton=label=>buttons(host).find(b=>b.textContent===label),findInputs=label=>flatten(host).filter(n=>n.attributes["aria-label"]===label);
  assert.equal(node("onRoadPrice").value,"105500.00");
@@ -321,4 +321,26 @@ test("historical receipt assignment requires explicit compatible bank and reason
   assert.deepEqual(pick.options.map(o=>o.value),["","bank1","bank2"]);assert.equal(pick.value,"");
   await submit.onclick();assert(!assigned);pick.value="bank2";reason.value="Verified bank statement";await submit.onclick();
   assert(assigned);assert(!buttons(root).some(b=>b.textContent==="Assign Ledger"));assert.equal(requests.filter(([url])=>url.includes("/payment-ledger-report?")).length,2);
+});
+
+test("zero-value defaults track fresh prices while preserving explicit choices",()=>{
+  const {module:m}=ui("Sales Executive");
+  const charges=[{id:"ex-showroom",label:"Ex",amount:100},{id:"insurance",label:"Insurance",amount:0},{id:"rta",label:"RTA",amount:0}];
+  const overrides=new Map();
+  const chosen=()=>Array.from(m.chargeSelection(charges,overrides,"Cash"));
+  assert.deepEqual(chosen(),["ex-showroom"]);
+  charges[1].amount=50;assert.deepEqual(chosen(),["ex-showroom","insurance"]);
+  charges[1].amount=0;assert.deepEqual(chosen(),["ex-showroom"]);
+  overrides.set("insurance",true);assert.deepEqual(chosen(),["ex-showroom","insurance"]);
+  overrides.set("insurance",false);charges[1].amount=50;assert.deepEqual(chosen(),["ex-showroom"]);
+  charges[2].amount=50;overrides.set("rta",false);assert.deepEqual(chosen(),["ex-showroom","rta"]);
+});
+test("accessories contribute gross amount to draft ORP and only SKU quantities go to API",async()=>{
+  const bundle={rows:[{sku:"MAT",quantity:2}],lines:[{sku:"MAT",name:"Mat",quantity:2,unitPaise:10000,netPaise:20000,taxPaise:3600}],totalPaise:23600,remarks:""};
+  const h=ui("Sales Executive",()=>{},()=>[],()=>undefined,()=>bundle);
+  await h.workspace.prepareDraft();
+  assert.equal(h.nodes.onRoadPrice.value,"81236.00");
+  assert.deepEqual(JSON.parse(JSON.stringify(h.workspace.getDraft().accessories)),{rows:bundle.rows,remarks:"",expectedTotalPaise:23600});
+  h.nodes.saleDiscount.value="100";h.nodes.paymentMode.value="Finance";h.nodes.financedAmount.value="60000";h.nodes.saleFinanceCharges.value="0";h.workspace.refreshDraftAmounts();
+  assert.equal(h.nodes.onRoadPrice.value,"81736.00");
 });

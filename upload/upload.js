@@ -516,7 +516,7 @@
     wingsSync?.hide();businessAccounts?.hide();inventoryWorkspace?.hide();apkInit();apkSelect(mode);desktopNav(mode);
     $("settingsView").hidden=true;setCustomerSearchCardVisible(false);$("appView").querySelector(".intro").hidden=true;
     $("appView").querySelector(".workspace-start-card").hidden=true;$("customerView").hidden=true;
-    if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,onEditCustomer:openCustomerEdit,validatePreview:()=>assertCustomerFields(false),getAdditionalCharges:()=>additionalSaleCharges,onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();}});
+    if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,onEditCustomer:openCustomerEdit,validatePreview:()=>assertCustomerFields(false),getAdditionalCharges:()=>additionalSaleCharges,getAccessories:()=>currentSaleAccessories(),onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();}});
     await dealerSales.show(mode);window.scrollTo(0,0);
   }
   for(const [mode,label] of [["sales","Sales"],["accounts","Accounts"],["quotations","Quotations"],["pricelist","Price List"],["masters","Masters"],["settings","Settings"],["dashboard","Dashboard"]]){
@@ -1001,7 +1001,7 @@
   }
   let configuredManufacturer = "";
   const branchSelect=document.createElement("select");branchSelect.id="customerBranchId";const branchLabel=document.createElement("label");branchLabel.textContent="Branch";branchLabel.append(branchSelect);branchSelect.add(new Option("HO",""));branchLabel.className="customer-field full";branchLabel.htmlFor="customerBranchId";$("ndcSmartScanCustomerHost").after(branchLabel);
-  const customerAccessories=window.NdcAccessories?.customerPicker({request,branchSelect,host:$("customerForm")});
+  const customerAccessories=window.NdcAccessories?.customerPicker({request,branchSelect,host:$("customerForm"),onChange:()=>{if(matchedPriceMaster)applyMasterSelection(matchedPriceMaster,selectedMasterCharges,true);}});
   if(customerAccessories)customerAccessories.root.hidden=true;
   async function loadSettings() {
     const settingsToken = token;
@@ -1531,6 +1531,13 @@
   let lockedSavedPricing=false,pendingDocketEdit=false,additionalChargeEditLocked=false;
   let masterPriceTimer,masterPriceSequence=0,masterPriceSignature="",masterPricePending=null,masterPriceFields=null,matchedPriceMaster=null;
   let selectedMasterCharges=[],additionalSaleCharges=[];
+  const chargeOverrides=new Map();
+  let savedSaleAccessories=null;
+  function currentSaleAccessories(){
+    if(editingCustomerId)return savedSaleAccessories;
+    if(!window.NdcDealerSales?.roles(apkProfile).sales||!canManageAccessories(apkProfile)||$("customerPurpose").value==="document-upload")return null;
+    return customerAccessories?.quote()||null;
+  }
   const mandatorySaleCharge=c=>window.NdcDealerSales.mandatoryCharge(c);
   const financeOnlySaleCharge=c=>window.NdcDealerSales.financeOnlyCharge(c);
   function customerAmountInput(){
@@ -1558,11 +1565,11 @@
     const fmt=value=>(value/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
     const editable=(strictSaleContext()&&!lockedSavedPricing)||pendingDocketEdit;
     for(const charge of master.charges){
-      const row=table.insertRow(),name=row.insertCell(),financeOnly=financeOnlySaleCharge(charge),required=mandatorySaleCharge(charge)||financeOnly,included=!selected||selected.includes(charge.id);
-      if(editable&&!required){
+      const row=table.insertRow(),name=row.insertCell(),financeOnly=financeOnlySaleCharge(charge),required=(mandatorySaleCharge(charge)||financeOnly)&&charge.amount>0,included=!selected||selected.includes(charge.id);
+      if(editable&&!required&&(!financeOnly||$("paymentMode").value==="Finance")){
         const label=document.createElement("label"),check=document.createElement("input"),caption=document.createElement("span");
         label.className="sale-check";check.type="checkbox";check.checked=included;caption.textContent=charge.label;
-        check.onchange=()=>{const ids=new Set(selectedMasterCharges);if(check.checked)ids.add(charge.id);else ids.delete(charge.id);applyMasterSelection(master,[...ids],true);};
+        check.onchange=()=>{chargeOverrides.set(charge.id,check.checked);const ids=new Set(selectedMasterCharges);if(check.checked)ids.add(charge.id);else ids.delete(charge.id);applyMasterSelection(master,[...ids],true);};
         label.append(check,caption);name.append(label);
       }else name.textContent=charge.label;
       row.insertCell().textContent=editable&&financeOnly&&!included?fmt(0)+" (finance "+fmt(charge.amount)+")":fmt(charge.amount);
@@ -1574,7 +1581,7 @@
     function refreshAdditional(){
       try{
         const parsed=window.NdcDealerSales.parseAdditionalCharges(additionalSaleCharges);
-        const orp=baseTotal+parsed.reduce((n,c)=>n+c.amount,0);
+        const orp=baseTotal+parsed.reduce((n,c)=>n+c.amount,0)+(currentSaleAccessories()?.totalPaise||0);
         totalAmount.textContent=fmt(orp);
         if(chargeEditable){$("onRoadPrice").value=(orp/100).toFixed(2);if(masterPriceFields)masterPriceFields.onRoadPrice=$("onRoadPrice").value;validateOrp();refreshCustomerAmounts();}
       }catch(error){totalAmount.textContent=error.message;}
@@ -1591,6 +1598,10 @@
         description.append(text);amount.append(value);actions.append(remove);
       }else{description.textContent=charge.description;amount.textContent=fmt(Math.round(Number(charge.amount)*100));actions.textContent="Additional charge";}
     }
+    try{for(const line of currentSaleAccessories()?.lines||[]){
+      const row=table.insertRow(total.rowIndex);row.insertCell().textContent=line.name+" ("+line.sku+") × "+line.quantity;
+      row.insertCell().textContent=fmt(line.netPaise+line.taxPaise);row.insertCell().textContent="Accessory incl. GST "+fmt(line.taxPaise);
+    }}catch(error){const row=table.insertRow(total.rowIndex);row.insertCell().textContent=error.message;}
     if(chargeEditable){
       const row=table.insertRow(total.rowIndex),cell=row.insertCell(),add=document.createElement("button");
       cell.colSpan=3;add.type="button";add.className="secondary";add.textContent="Add additional charge";add.disabled=additionalSaleCharges.length>=20;
@@ -1600,26 +1611,28 @@
     host.append(heading,table);
   }
   function applyMasterSelection(master,selected=null,syncDraft=false){
+    if(matchedPriceMaster&&matchedPriceMaster._id!==master._id)chargeOverrides.clear();
+    if(selected===null)selected=window.NdcDealerSales.chargeSelection(master.charges,chargeOverrides,$("paymentMode").value);
     matchedPriceMaster=master;masterPriceSignature=modelSignature();
     const charges=master.charges.filter(c=>window.NdcDealerSales.includedCharge(c,selected,$("paymentMode").value));
     selectedMasterCharges=charges.map(c=>c.id);
     const amount=id=>((charges.find(c=>c.id===id)?.amount||0)/100).toFixed(2);
-    let additionalTotal=0;try{additionalTotal=window.NdcDealerSales.parseAdditionalCharges(additionalSaleCharges).reduce((sum,c)=>sum+c.amount,0);}catch{}
+    let additionalTotal=0;try{additionalTotal=window.NdcDealerSales.parseAdditionalCharges(additionalSaleCharges).reduce((sum,c)=>sum+c.amount,0)+(currentSaleAccessories()?.totalPaise||0);}catch{}
     masterPriceFields={exShowroomPrice:amount("ex-showroom"),onRoadPrice:((charges.reduce((sum,c)=>sum+c.amount,0)+additionalTotal)/100).toFixed(2),insuranceAmount:amount("insurance"),roadTax:amount("life-tax"),registrationCharges:amount("rta")};
     for(const key of masterPriceKeys){const field=$(key);field.value=masterPriceFields[key];field.readOnly=true;field.dispatchEvent(new Event("input",{bubbles:true}));}
     $("invoiceAmount").value=masterPriceFields.exShowroomPrice;
     renderMasterCharges(master,selectedMasterCharges);validateOrp();updateVehicleTaxPreview();refreshCustomerAmounts();
     if(syncDraft&&dealerSales?.hasDraft())dealerSales.setDraftSelection(selectedMasterCharges,$("paymentMode").value);
   }
-  $("customerForm").addEventListener("ndc-sale-pricing",event=>{const {master,selected}=event.detail;if(matchedPriceMaster?._id===master._id&&JSON.stringify(selectedMasterCharges)===JSON.stringify(selected))return;applyMasterSelection(master,selected);});
+  $("customerForm").addEventListener("ndc-sale-pricing",event=>{const {master,selected,chargeOverrides:overrides}=event.detail;if(overrides)for(const [id,value] of overrides)if(!chargeOverrides.has(id))chargeOverrides.set(id,value);if(matchedPriceMaster?._id===master._id&&matchedPriceMaster?.updatedAt===master.updatedAt&&JSON.stringify(selectedMasterCharges)===JSON.stringify(selected))return;applyMasterSelection(master,selected);});
   $("customerForm").addEventListener("ndc-booking-amount",()=>refreshCustomerAmounts());
 
-  function refreshModePricing(){if(strictSaleContext()&&matchedPriceMaster&&masterPriceSignature===modelSignature())applyMasterSelection(matchedPriceMaster,selectedMasterCharges,true);}
+  function refreshModePricing(){if(strictSaleContext()&&matchedPriceMaster&&masterPriceSignature===modelSignature())applyMasterSelection(matchedPriceMaster,null,true);}
   $("paymentMode").addEventListener("change",refreshModePricing);
   const modelSignature=()=>JSON.stringify([$("vehicleModel").value.trim().toLowerCase().replace(/\s+/g," "),$("variant").value.trim().toLowerCase().replace(/\s+/g," ")]);
   function releaseMasterPricing(clear=false){
     for(const key of masterPriceKeys){const field=$(key);if(clear&&strictSaleContext())field.value="";field.readOnly=strictSaleContext()||lockedSavedPricing;}
-    masterPriceFields=null;masterPriceSignature="";matchedPriceMaster=null;selectedMasterCharges=[];additionalSaleCharges=[];renderMasterCharges(null);if(clear)refreshCustomerAmounts();
+    masterPriceFields=null;masterPriceSignature="";matchedPriceMaster=null;selectedMasterCharges=[];additionalSaleCharges=[];savedSaleAccessories=null;chargeOverrides.clear();renderMasterCharges(null);if(clear)refreshCustomerAmounts();
     if(clear){$("invoiceAmount").value=$("exShowroomPrice").value;validateOrp();updateVehicleTaxPreview();}
   }
   function resetMasterPricing(){lockedSavedPricing=false;pendingDocketEdit=false;additionalChargeEditLocked=false;clearTimeout(masterPriceTimer);masterPriceSequence++;masterPricePending=null;releaseMasterPricing(false);$("customerPriceMasterStatus").textContent="";}
@@ -1891,7 +1904,7 @@
   const previewButton=document.createElement("button");previewButton.type="button";previewButton.id="saleDraftPreview";previewButton.className="secondary";previewButton.textContent="Preview sale docket draft";previewButton.hidden=true;$("customerFormSubmit").before(previewButton);
   function ensureDealerSales(){
     if(apkProfile?.workspace?.limited)throw Error("This feature requires DealerSphere ERP.");
-    if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,onEditCustomer:openCustomerEdit,validatePreview:()=>assertCustomerFields(false),getAdditionalCharges:()=>additionalSaleCharges,onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();}});
+    if(!dealerSales)dealerSales=window.NdcDealerSales.create({request,profile:()=>apkProfile,onEditCustomer:openCustomerEdit,validatePreview:()=>assertCustomerFields(false),getAdditionalCharges:()=>additionalSaleCharges,getAccessories:()=>currentSaleAccessories(),onNewCustomer:async()=>{showWorkspace();$("newCustomer").click();for(let i=0;i<100&&!$("customerDialog").open;i++)await new Promise(r=>setTimeout(r,100));if(!$("customerDialog").open)throw Error("Customer form unavailable.");$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();}});
     return dealerSales;
   }
   function assertCustomerFields(report=true){
@@ -1927,7 +1940,7 @@
   async function configureSaleDraft(){
     const sales=ensureDealerSales();$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();
     await validateCustomerAction();
-    if(!sales.hasDraft()){await sales.prepareDraft({selected:[...selectedMasterCharges]});await validateCustomerAction();}
+    if(!sales.hasDraft()){await sales.prepareDraft({selected:[...selectedMasterCharges],chargeOverrides:new Map(chargeOverrides)});await validateCustomerAction();}
     return sales;
   }
   previewButton.onclick=async()=>{
@@ -1981,7 +1994,7 @@
       }
       await validateCustomerAction();
       if(!id&&saleCreationRequired()){
-        const sales=ensureDealerSales();if(!sales.hasDraft())await sales.prepareDraft({selected:[...selectedMasterCharges]});
+        const sales=ensureDealerSales();if(!sales.hasDraft())await sales.prepareDraft({selected:[...selectedMasterCharges],chargeOverrides:new Map(chargeOverrides)});
         saleDraft=sales.getDraft();
         await validateCustomerAction();
       }else if(!id&&dealerSales?.hasDraft())saleDraft=dealerSales.getDraft();
@@ -2009,7 +2022,7 @@
         }
       }
       const pendingAccessoryCustomer=!id?customerAccessories?.pending:null;
-      const accessorySelection=canManageAccessories(apkProfile)&&!id&&!pendingAccessoryCustomer&&customerPurpose==="tr-and-documents-upload"?customerAccessories?.read():null;
+      const accessorySelection=!saleDraft&&canManageAccessories(apkProfile)&&!id&&!pendingAccessoryCustomer&&customerPurpose==="tr-and-documents-upload"?customerAccessories?.read():null;
       if (apkProfile?.workspace?.limited) {
         const allowed = new Set([...limitedCustomerFieldIds(), "customerPurpose", "clientRequestId", "talukaName"]);
         for (const key of Object.keys(customerData)) if (!allowed.has(key)) delete customerData[key];
@@ -3038,7 +3051,7 @@
         if (document.body.classList.contains("ndc-deny-editCustomers")) throw Error("Edit customer permission required.");
         for (const key of ["specialNumberSelection", "customerName", "registrationNumber", "careOfName", "dateOfBirth", "birthYear", "gender", "relationshipType", "stateName", "ownershipType", "chassisNumber", "engineNumber", "mobileNumber", "alternateMobileNumber", "email", "panNumber", "aadhaarNumber", "addressFillType", "houseNumber", "villageTown", "landmark", "pincode", "paymentMode", "financerName", "insuranceType", "insuranceCompany", "insurancePolicyNumber", "insuranceStartDate", "ownerCategory", "applicationNumber", "invoiceNumber", "invoiceDate", "saleDate", "vehicleModel", "variant", "manufacturer", "vehicleColor", "manufacturingMonthYear", "hsnCode", "fuelType", "hypothecationStatus", "purchaseAmount", "exShowroomPrice", "invoiceAmount", "onRoadPrice", "insuranceAmount", "roadTax", "registrationCharges"]) $(key).value = customer[key] ?? (key === "ownershipType" ? "Individual" : key === "addressFillType" ? "2" : key === "insuranceType" ? "2" : key === "ownerCategory" ? "7" : "");
         lockedSavedPricing=!!customer.priceMasterSnapshot;pendingDocketEdit=customer.saleSettlementPending===true&&!!window.NdcDealerSales?.roles(apkProfile).sales;additionalChargeEditLocked=!!pendingDocketEdit;
-        if(lockedSavedPricing){const p=customer.priceMasterSnapshot;additionalSaleCharges=(p.additionalCharges||[]).map(c=>({description:c.description,amount:(c.amount/100).toFixed(2)}));const master={_id:p.masterId,model:p.model,variant:p.variant,charges:p.masterCharges||p.charges};selectedMasterCharges=p.charges.map(c=>c.id);if(pendingDocketEdit){matchedPriceMaster=master;masterPriceSignature=modelSignature();}renderMasterCharges(master,selectedMasterCharges);}
+        if(lockedSavedPricing){const p=customer.priceMasterSnapshot;savedSaleAccessories=p.accessories||null;additionalSaleCharges=(p.additionalCharges||[]).map(c=>({description:c.description,amount:(c.amount/100).toFixed(2)}));const master={_id:p.masterId,model:p.model,variant:p.variant,charges:p.masterCharges||p.charges};selectedMasterCharges=p.charges.map(c=>c.id);if(pendingDocketEdit){matchedPriceMaster=master;masterPriceSignature=modelSignature();}renderMasterCharges(master,selectedMasterCharges);}
         for (const field of financeFields) field.value = customer[field.id] ?? "";
         const bookingField=$("saleAdvancePaid");if(bookingField){bookingField.readOnly=true;bookingField.value="";bookingField.placeholder="Loading booking receipts…";try{const result=await request("/api/upload-portal/sales/dockets/by-customer/"+encodeURIComponent(id),{cache:"no-store"});if(!active())return;if(pendingDocketEdit&&result.docket?.status==="pending"&&!result.docket.paid&&!result.docket.payments?.length){additionalChargeEditLocked=false;if(matchedPriceMaster)renderMasterCharges(matchedPriceMaster,selectedMasterCharges);}bookingField.value=((result.docket?.payments||[]).filter(p=>p.sourceKind==="advanceAllocation"||p.mode==="Advance Booking").reduce((sum,p)=>sum+Number(p.amount||0),0)/100).toFixed(2);}catch(error){if(!active())return;bookingField.placeholder="Booking amount unavailable";}}
         const savedPrice=customer.priceMasterSnapshot;$("saleDiscount").value=((savedPrice?.discount||0)/100).toFixed(2);$("saleFinanceCharges").value=((savedPrice?.financeCharges||0)/100).toFixed(2);$("saleNetPrice").value=savedPrice?.net!=null?(savedPrice.net/100).toFixed(2):customer.onRoadPrice||"";
