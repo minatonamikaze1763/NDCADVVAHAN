@@ -896,11 +896,13 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
 
     // Cloud-only accounting dashboard; no VaultSphere iframe or shared database.
     async function entriesView(host,seq){
-      const [masterData,priceData,books,meta]=await Promise.all([api("/master-options"),api("/prices"),request("/api/upload-portal/business-accounts",{cache:"no-store"}),request("/api/upload-portal/inventory/meta",{cache:"no-store"})]);
-      const customerAccounts=await api("/entries/customer-accounts");
-      const postingPolicy=await api("/entries?page=0");const vaultLinked=postingPolicy.vaultLinked===true;
-      const business=priceData.dealer||{};
-      const ledgers=(masterData.rows||[]).filter(r=>r.kind==="payment"&&r.active!==false);
+      const context=await api("/entries/context");
+      if(typeof context?.vaultLinked!=="boolean"||!Array.isArray(context.ledgers)||!Array.isArray(context.records)||!Array.isArray(context.branches))throw Error("Invalid Entries context. Update the server and retry.");
+      const vaultLinked=context.vaultLinked;
+      const customerAccounts=vaultLinked?{rows:[]}:await api("/entries/customer-accounts");
+      if(seq!==sequence||host.isConnected===false)return;
+      const business=context.dealer||{};
+      const ledgers=context.ledgers.filter(r=>r.kind==="payment"&&r.active!==false);
       const panel=el("div",null,"ndc-vault-entries"),heading=el("div",null,"filter-section"),
         ledger=select(ledgers.map(r=>[r._id,r.name])),
         from=input("date"),to=input("date"),category=select([["","All categories"],...["Advance Booking","Customer Payment","Booking Refund","Miscellaneous Income","Dealership Expenses","Other"].map(x=>[x,x])]),
@@ -967,13 +969,13 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         });
       }
       const account=select([]),
-        branch=select([...new Set(["HO",...(meta.branches||[]).map(b=>b.name)])].map(n=>[n,n])),payment=ledger,
+        branch=select([...new Set(["HO",...context.branches.map(b=>b.name)])].map(n=>[n,n])),payment=ledger,
         amount=input("number"),date=input("date"),description=input(),reference=input(),remarks=input(),
         type=select([["Credit","Credit / Money in"],["Debit","Debit / Money out"]]),customerName=input(),mobile=input("tel"),
         model=input(),variant=input(),customerId=input(),enquiry=input(),quotation=input();
       date.value=new Date().toISOString().slice(0,10);amount.required=true;amount.step="0.01";amount.min="0.01";
       const chartGroups={"Cash & bank":"asset","Receivables":"asset","Current assets":"asset","Fixed assets":"asset","Payables":"liability","Current liabilities":"liability","Loans":"liability","Capital & equity":"equity","Operating income":"income","Other income":"income","Direct costs":"expense","Operating expenses":"expense","Other expenses":"expense"},standardAccounts={"Cash":"Cash & bank","Bank":"Cash & bank","Accounts receivable":"Receivables","Inventory":"Current assets","GST input CGST":"Current assets","GST input SGST":"Current assets","GST input IGST":"Current assets","Government payment clearing":"Current assets","Fixed assets":"Fixed assets","Accounts payable":"Payables","GST output CGST":"Current liabilities","GST output SGST":"Current liabilities","GST output IGST":"Current liabilities","Loans payable":"Loans","Owner capital":"Capital & equity","Owner drawings":"Capital & equity","Opening balance equity":"Capital & equity","Sales":"Operating income","Other income":"Other income","Purchases / direct costs":"Direct costs","Operating expenses":"Operating expenses","Discounts Allowed":"Operating expenses","Other expenses":"Other expenses"};
-      const activeRecords=[...(books.records||[]),...(customerAccounts.rows||[])].filter(r=>!r.voidedAt);
+      const activeRecords=[...context.records,...(customerAccounts.rows||[])].filter(r=>!r.voidedAt);
       const folderIndex=new Map(activeRecords.filter(r=>r.type==="master").map(r=>[r.description,r]));
       const masterPath=(name)=>{
         const parts=[],seen=new Set();let parent=name;
@@ -1089,10 +1091,12 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
       });summaryTitle.append(el("h3","Balance Summary & Financial Health"),pngButton);
       let lastSummary=null,latest=0;
       async function refresh(p=0){
+        const request=++latest;lastSummary=null;pngButton.disabled=true;metrics.replaceChildren();health.replaceChildren();insights.replaceChildren();
         if(!ledger.value){results.replaceChildren(el("p","Create an active payment ledger in Masters to view entries."));return;}
-        const request=++latest;results.replaceChildren(el("p","Loading accounting entries…"));
+        results.replaceChildren(el("p","Loading accounting entries…"));
+        try{
         const data=await api("/entries?"+new URLSearchParams({ledgerId:ledger.value,from:from.value,to:to.value,category:category.value,type:typeFilter.value,branch:branchFilter.value,minAmount:minAmount.value,maxAmount:maxAmount.value,bookingStatus:bookingStatus.value,page:p}));
-        if(request!==latest||seq!==sequence)return;lastSummary=data.summary;
+        if(request!==latest||seq!==sequence||host.isConnected===false)return;lastSummary=data.summary;
         metrics.replaceChildren(...[["Opening balance",data.summary.opening],["Total credits / money in",data.summary.credit],["Total debits / money out",data.summary.debit],["Closing balance",data.summary.closing]].map(([k,v])=>{
           const card=el("div",null,"summary-box "+(k.includes("credits")?"income-summary":k.includes("debits")?"expense-summary":"balance-summary"));card.append(el("span",k),el("strong",money(v),"metric-value"));return card;
         }));
@@ -1158,7 +1162,12 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
         const activeTable=results.querySelector("table");if(activeTable)activeTable.dataset.exportName="NDC-Entries";
         window.NdcTable?.refresh();
         const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>refresh(p-1)),next=button("Next",()=>refresh(p+1));
-        prev.disabled=p===0;next.disabled=(p+1)*data.pageSize>=data.total;pager.append(prev,el("span","Page "+(p+1)+" / "+Math.max(1,Math.ceil(data.total/data.pageSize))),next);results.append(pager);
+        prev.disabled=p===0;next.disabled=(p+1)*data.pageSize>=data.total;pager.append(prev,el("span","Page "+(p+1)+" / "+Math.max(1,Math.ceil(data.total/data.pageSize))),next);results.append(pager);pngButton.disabled=false;
+        }catch(error){
+          if(request!==latest||seq!==sequence||host.isConnected===false)return;
+          lastSummary=null;metrics.replaceChildren();health.replaceChildren();insights.replaceChildren();
+          const message=el("p","Unable to load transactions: "+error.message,"status");message.setAttribute("role","alert");results.replaceChildren(message,button("Retry transactions",()=>refresh(p)));
+        }
       }
       const overview=el("div",null,"overview-grid"),summary=el("div",null,"summary-container"),entryGrid=el("div",null,"entry-grid"),ledgerCard=el("div",null,"entry-section white-card");summary.append(summaryTitle,el("p","Cash/bank movements, including accounting receipts and payments.","ledger-selection-hint"),metrics);overview.append(summary,health);ledgerCard.append(el("h2","Ledger selection"),field("Selected ledger",ledger),el("p","Manage payment ledgers in Masters.","ledger-selection-hint"),insights);ledger.onchange=()=>{payment.value=ledger.value;return refresh(0);};entryGrid.append(ledgerCard,form);const styles=el("style");styles.textContent="\n.ndc-vault-entries{display:grid;gap:16px;min-width:0;font:inherit;color:inherit}\n.ndc-vault-entries :is(.overview-grid,.entry-grid,.summary-grid,.filter-grid,.inputs-container,.booking-grid,.ledger-insight-grid){display:grid;gap:12px;min-width:0}\n.ndc-vault-entries .overview-grid{grid-template-columns:minmax(0,3fr) minmax(0,1fr);align-items:stretch}\n.ndc-vault-entries .entry-grid{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start}\n.ndc-vault-entries .summary-grid{grid-template-columns:repeat(4,minmax(0,1fr))}\n.ndc-vault-entries .filter-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}\n.ndc-vault-entries :is(.inputs-container,.booking-grid,.ledger-insight-grid){grid-template-columns:repeat(2,minmax(0,1fr))}\n.ndc-vault-entries :is(.summary-container,.wealth-light-section,.entry-section,.entry-form,.filter-section,.table-panel){min-width:0;margin:0}\n.ndc-vault-entries :is(.summary-box,.ledger-insight-grid>div){min-width:0;padding:12px;border:1px solid var(--line,rgba(128,128,128,.3));border-radius:8px}\n.ndc-vault-entries :is(.summary-box,.ledger-insight-grid>div)>span{display:block;font-size:.85em;color:var(--muted,inherit);margin-bottom:6px}\n.ndc-vault-entries :is(.summary-box,.ledger-insight-grid>div)>strong{display:block;font-size:1.1em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}\n.ndc-vault-entries .income-summary strong{color:var(--success,#36b37e)}\n.ndc-vault-entries .expense-summary strong{color:var(--danger,#e36b6b)}\n.ndc-vault-entries .section-header,.ndc-vault-entries .form-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}\n.ndc-vault-entries .form-actions{justify-content:flex-start;margin-top:14px}\n.ndc-vault-entries .section-header h3{margin:0}\n.ndc-vault-entries :is(.filter-grid,.inputs-container,.booking-grid)>label{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0}\n.ndc-vault-entries label :is(input,select){width:100%;min-width:0;box-sizing:border-box;margin:0}\n.ndc-vault-entries .booking-grid{margin-top:16px;padding-top:14px;border-top:1px solid var(--line,rgba(128,128,128,.3))}\n.ndc-vault-entries .booking-grid h3{grid-column:1/-1;margin:0}\n.ndc-vault-entries .ledger-insights{margin-top:16px}\n.ndc-vault-entries .ledger-selection-hint{font-size:.85em;color:var(--muted,inherit)}\n.ndc-vault-entries .wealth-status{display:flex;align-items:center;gap:8px}\n.ndc-vault-entries .wealth-light{width:9px;height:9px;border-radius:50%;flex:none;background:var(--muted)}\n.ndc-vault-entries .wealth-light.green{background:var(--success,#36b37e)}\n.ndc-vault-entries .wealth-light.red{background:var(--danger,#e36b6b)}\n.ndc-vault-entries .wealth-light.yellow{background:var(--gold2,#d9a91d)}\n.ndc-vault-entries .table-panel{max-width:100%;overflow-x:auto}\n.ndc-vault-entries [hidden]{display:none!important}\n@media(max-width:1050px){.ndc-vault-entries .summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}\n@media(max-width:850px){.ndc-vault-entries .overview-grid,.ndc-vault-entries .entry-grid{grid-template-columns:1fr}.ndc-vault-entries .filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}\n@media(max-width:540px){.ndc-vault-entries :is(.filter-grid,.inputs-container,.booking-grid){grid-template-columns:1fr}}\n";for(const card of [summary,health,ledgerCard,form,heading,results])card.classList.add("sale-filter-panel");panel.append(styles,overview,entryGrid,heading,results);host.replaceChildren(panel);
       await refresh();
@@ -1178,7 +1187,12 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
       async function loadRows(p=0,recover=false){
         const requestId=++latest;
         if(accountsView&&filter.value==="report"){host.replaceChildren();paymentLedgerReports(host,seq);return;}
-        if(accountsView&&filter.value==="entries"){host.replaceChildren();await entriesView(host,seq);return;}
+        if(accountsView&&filter.value==="entries"){
+          const entryHost=el("div");host.replaceChildren(entryHost);entryHost.append(el("p","Loading Entries…"));
+          try{await entriesView(entryHost,seq);}
+          catch(error){if(seq===sequence&&requestId===latest){const message=el("p","Unable to load Entries: "+error.message,"status");message.setAttribute("role","alert");entryHost.replaceChildren(message,button("Retry Entries",()=>loadRows(0)));}}
+          return;
+        }
         host.replaceChildren(el("p","Loading dockets…"));
         try{
           const completed=accountsView&&filter.value==="sold",financeQueue=accountsView&&filter.value==="disbursements";

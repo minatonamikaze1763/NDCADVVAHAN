@@ -4,9 +4,11 @@ const read=file=>fs.readFileSync(path.join(__dirname,"../upload",file),"utf8");
 class Node {
   constructor(tag){this.tagName=tag;this.childNodes=[];this.textContent="";this.value="";this.attributes={};this.dataset={};this.style={};this.hidden=false;this.classes=new Set();this.classList={add:x=>this.classes.add(x),remove:x=>this.classes.delete(x),contains:x=>this.classes.has(x),replace:(a,b)=>{this.classes.delete(a);this.classes.add(b);},toggle:(x,on)=>{if(on)this.classes.add(x);else this.classes.delete(x);}};}
   get lastElementChild(){return this.childNodes.at(-1);}
-  append(...children){this.childNodes.push(...children);}
-  replaceChildren(...children){this.childNodes=children;}
-  add(option){this.childNodes.push(option);}
+  append(...children){for(const child of children)child.parentElement=this;this.childNodes.push(...children);}
+  replaceChildren(...children){this.childNodes=[];this.append(...children);if(this.tagName==="select")this.value=this.options[0]?.value||"";}
+  add(option){this.append(option);if(this.childNodes.length===1)this.value=option.value;}
+  get options(){return this.childNodes.flatMap(n=>n.tagName==="optgroup"?n.childNodes:n.tagName==="option"?[n]:[]);}
+  get previousElementSibling(){const siblings=this.parentElement?.childNodes||[];return siblings[siblings.indexOf(this)-1];}
   removeAttribute(k){delete this.attributes[k];}
   setAttribute(k,v){this.attributes[k]=v;}
   setCustomValidity(){}
@@ -23,7 +25,7 @@ class Node {
 }
 const flatten=node=>[node,...node.childNodes.flatMap(flatten)];
 const buttons=node=>flatten(node).filter(x=>x.tagName==="button");
-function ui(profession,validatePreview=()=>{},getAdditionalCharges=()=>[]){
+function ui(profession,validatePreview=()=>{},getAdditionalCharges=()=>[],override=()=>undefined){
   const nodes={appView:new Node("section"),customerForm:new Node("form"),saleDraftPrepare:new Node("button"),customerDialog:new Node("dialog")},requests=[];
   nodes.customerDialog.open=true;
   for(const name of ["customerPurpose","saleNominee","saleNomineeRelation","saleNomineeAge","saleRegisterAt","saleAdvancePaid","vehicleModel","variant","paymentMode","financerName","customerName","chassisNumber","engineNumber","exShowroomPrice","onRoadPrice","roadTax","insuranceAmount","registrationCharges","invoiceAmount","downPayment","financedAmount","saleDiscount","saleFinanceCharges","saleNetPrice"])nodes[name]=new Node("input");
@@ -33,7 +35,7 @@ function ui(profession,validatePreview=()=>{},getAdditionalCharges=()=>[]){
   const document={getElementById:id=>nodes[id],createElement:tag=>new Node(tag)};
   const sandbox={document,window:{},Node,Option:class extends Node{constructor(t,v){super("option");this.value=v;this.textContent=t;}},URLSearchParams,Date,Event:class{},CustomEvent:class{},clearTimeout,setTimeout,alert:()=>{},confirm:()=>false};vm.createContext(sandbox);vm.runInContext(read("dealer-sales.js"),sandbox);
   const profile=()=>({profession,isSubUser:true,permissions:{}}),request=async(url,opts)=>{
-    requests.push([url,opts]);if(url.endsWith("/sync-vehicle-masters"))return {synced:0};if(url.endsWith("/prices"))return {prices:[master],dealer:{name:"Dealer A"}};
+    requests.push([url,opts]);const result=override(url,opts);if(result!==undefined)return result;if(url.endsWith("/sync-vehicle-masters"))return {synced:0};if(url.endsWith("/prices"))return {prices:[master],dealer:{name:"Dealer A"}};
     if(url.includes("/price-match?"))return {master};
     if(url.endsWith("/models"))return {models:[{model:"Jupiter",variant:"ZX"}]};
     if(url.includes("/dashboard?"))return {employees:[],totals:{sold:1,revenue:10000,pending:0,quotes:1,converted:1,activeEmployees:1,employees:1}};
@@ -220,4 +222,44 @@ test("sales form adds, updates and removes repeated transaction charges before t
  assert.equal(node("onRoadPrice").value,"105675.00");assert.equal(node("invoiceAmount").value,"100000.00");
  findButton("Remove").onclick();assert.equal(node("onRoadPrice").value,"105549.50");
  assert.equal(master.charges.length,2);
+});
+
+test("Entries loads for Accounts, GM and MD; failed bootstrap can be retried without blanking navigation",async()=>{
+ for(const role of ["Accountant","Accounts Manager","GM","MD"]){
+  let attempts=0;
+  const {workspace,root,requests}=ui(role,undefined,undefined,url=>{
+   if(url.endsWith("/entries/context")){
+    if(++attempts===1)throw new TypeError("Failed to fetch");
+    return {vaultLinked:true,ledgers:[],records:[],branches:[],dealer:{}};
+   }
+  });
+  await workspace.show("accounts");
+  await buttons(root).find(b=>b.textContent==="Entries").onclick();
+  assert(flatten(root).some(n=>n.textContent.includes("Unable to load Entries: Failed to fetch")));
+  await buttons(root).find(b=>b.textContent==="Retry Entries").onclick();
+  assert(flatten(root).some(n=>n.textContent==="Add transaction"));
+  assert(flatten(root).some(n=>n.textContent.includes("Create an active payment ledger")));
+  assert(!requests.some(([url])=>url.includes("business-accounts")||url.includes("entries?page=0")||url.includes("customer-accounts")));
+ }
+});
+
+test("Entries renders a selected ledger and recovers a failed report without enabling stale balance exports",async()=>{
+ let attempts=0;
+ const {workspace,root,requests}=ui("GM",undefined,undefined,url=>{
+  if(url.endsWith("/entries/context"))return {vaultLinked:false,ledgers:[{_id:"ledger-a",kind:"payment",name:"Counter Cash",mode:"Cash"}],records:[],branches:[{name:"Branch A"}],dealer:{}};
+  if(url.endsWith("/entries/customer-accounts"))return {rows:[]};
+  if(url.includes("/entries?")){
+   if(++attempts===1)throw new TypeError("Failed to fetch");
+   return {rows:[],total:0,pageSize:50,summary:{opening:100,credit:200,debit:50,closing:250,count:0,creditCount:0,debitCount:0,unallocated:0,pendingBookings:0,netMovement:150,averageCredit:0,largestDebit:0}};
+  }
+ });
+ await workspace.show("accounts");
+ await buttons(root).find(b=>b.textContent==="Entries").onclick();
+ assert(flatten(root).some(n=>n.textContent==="Add transaction"));
+ assert(flatten(root).some(n=>n.textContent.includes("Unable to load transactions: Failed to fetch")));
+ assert.equal(buttons(root).find(b=>b.textContent==="Download balance PNG").disabled,true);
+ await buttons(root).find(b=>b.textContent==="Retry transactions").onclick();
+ assert(flatten(root).some(n=>n.textContent==="Transactions · 0 records"));
+ assert.equal(buttons(root).find(b=>b.textContent==="Download balance PNG").disabled,false);
+ assert(requests.some(([url])=>url.includes("/entries?ledgerId=ledger-a")));
 });
