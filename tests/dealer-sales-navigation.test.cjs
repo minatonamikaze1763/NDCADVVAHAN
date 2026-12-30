@@ -17,13 +17,13 @@ class Node {
   scrollIntoView(){}
   remove(){}
   prepend(node){this.childNodes.unshift(node);}
-  insertRow(){const row=new Node("tr");row.cells=row.childNodes;this.append(row);return row;}
+  insertRow(index=-1){const row=new Node("tr");row.cells=row.childNodes;if(index<0||index>=this.childNodes.length)this.append(row);else this.childNodes.splice(index,0,row);this.childNodes.forEach((child,i)=>child.rowIndex=i);return row;}
   insertCell(){const cell=new Node("td");this.append(cell);return cell;}
   dispatchEvent(){}
 }
 const flatten=node=>[node,...node.childNodes.flatMap(flatten)];
 const buttons=node=>flatten(node).filter(x=>x.tagName==="button");
-function ui(profession,validatePreview=()=>{}){
+function ui(profession,validatePreview=()=>{},getAdditionalCharges=()=>[]){
   const nodes={appView:new Node("section"),customerForm:new Node("form"),saleDraftPrepare:new Node("button"),customerDialog:new Node("dialog")},requests=[];
   nodes.customerDialog.open=true;
   for(const name of ["customerPurpose","saleNominee","saleNomineeRelation","saleNomineeAge","saleRegisterAt","saleAdvancePaid","vehicleModel","variant","paymentMode","financerName","customerName","chassisNumber","engineNumber","exShowroomPrice","onRoadPrice","roadTax","insuranceAmount","registrationCharges","invoiceAmount","downPayment","financedAmount","saleDiscount","saleFinanceCharges","saleNetPrice"])nodes[name]=new Node("input");
@@ -42,7 +42,7 @@ function ui(profession,validatePreview=()=>{}){
     if(url.includes("/quotations?"))return {quotations:[{_id:"q",customer:{customerName:"Enquiry",mobileNumber:"9876543210"},status:"enquiry",interest:{model:"Jupiter"},createdAt:"2026-12-20"}],total:1};
     throw Error("Unexpected request "+url);
   };
-  const module=sandbox.window.NdcDealerSales,workspace=module.create({request,profile,validatePreview,onNewCustomer:async()=>{}});
+  const module=sandbox.window.NdcDealerSales,workspace=module.create({request,profile,validatePreview,getAdditionalCharges,onNewCustomer:async()=>{}});
   return {workspace,requests,module,root:workspace.root,nodes};
 }
 test("six dedicated navigation tabs, price settings restricted",()=>{
@@ -155,7 +155,7 @@ test("customer action validation blocks missing details and finance without a le
   const nodes={};const node=id=>nodes[id]??={value:"valid",focus(){}};
   node("customerPurpose").value="tr-and-documents-upload";node("chassisNumber").value="MD123456789012345";node("paymentMode").value="Cash";
   node("customerForm").reportValidity=()=>true;node("customerForm").checkValidity=()=>true;node("customerForm").querySelectorAll=()=>[];
-  const ctx={pendingDocketEdit:false,$:node,strictSaleContext:()=>true,matchedPriceMaster:{},masterPriceSignature:"m",modelSignature:()=>"m",requiredSaleFields:["vehicleModel","exShowroomPrice","onRoadPrice"],validateExShowroomPrice:()=>true,validateOrp:()=>true,calculateCustomerAmounts:()=>({}),editingCustomerId:null,customerSmartScan:null,dealerSales:{hasDraft:()=>true,getDraft(){}},status(){}};
+  const ctx={window:{NdcDealerSales:ui("Sales Executive").module},apkProfile:{profession:"Sales Executive",isSubUser:true},additionalSaleCharges:[],pendingDocketEdit:false,$:node,strictSaleContext:()=>true,matchedPriceMaster:{},masterPriceSignature:"m",modelSignature:()=>"m",requiredSaleFields:["vehicleModel","exShowroomPrice","onRoadPrice"],validateExShowroomPrice:()=>true,validateOrp:()=>true,calculateCustomerAmounts:()=>({}),editingCustomerId:null,customerSmartScan:null,dealerSales:{hasDraft:()=>true,getDraft(){}},status(){}};
   vm.createContext(ctx);vm.runInContext(source.slice(a,b),ctx);
   await vm.runInContext("validateCustomerAction()",ctx);
   node("vehicleModel").value="";await assert.rejects(vm.runInContext("validateCustomerAction()",ctx),/Complete all required/);
@@ -187,4 +187,37 @@ test("quotation table and printed document use the permanent QUOT number, never 
   const source=read("dealer-sales.js");
   assert.match(source,/record\.quotationNumber/);
   assert.doesNotMatch(source,/record\.customerCode\|\|record\._id/);
+});
+
+test("sale-only additional charges flow into cash and finance draft payload without touching master selection",async()=>{
+  const extra=[{description:"Delivery handling",amount:"1500.25"},{description:"Optional service",amount:"499.75"}];
+  const h=ui("Sales Executive",()=>{},()=>extra);
+  await h.workspace.prepareDraft();
+  assert.equal(h.nodes.onRoadPrice.value,"83000.00");
+  const cash=h.workspace.getDraft();
+  assert.deepEqual(JSON.parse(JSON.stringify(cash.additionalCharges)),[{description:"Delivery handling",amount:"1500.25"},{description:"Optional service",amount:"499.75"}]);
+  assert(!cash.selected.includes("Delivery handling"));
+  h.nodes.paymentMode.value="Finance";h.nodes.financedAmount.value="60000";h.nodes.saleFinanceCharges.value="0";h.workspace.refreshDraftAmounts();
+  assert.equal(h.nodes.onRoadPrice.value,"83500.00");
+  extra[0].amount="0";assert.throws(()=>h.workspace.getDraft(),/positive additional charge/);
+});
+
+
+test("sales form adds, updates and removes repeated transaction charges before the ORP",async()=>{
+ const source=read("upload.js"),start=source.indexOf("  const masterPriceKeys="),end=source.indexOf("  function schedulePriceAutofill()",start);
+ const nodes={},node=id=>nodes[id]??=new Node("input");
+ node("customerDialog").open=true;node("vehicleModel").value="Jupiter";node("variant").value="ZX";node("customerPurpose").value="tr-and-documents-upload";node("paymentMode").value="Cash";
+ const master={_id:"master",model:"Jupiter",variant:"ZX",charges:[{id:"ex-showroom",label:"Ex-showroom",amount:10000000},{id:"extra",label:"Master extras",amount:550000}]};
+ const ctx={window:{NdcDealerSales:ui("Sales Executive").module},$:node,document:{createElement:t=>new Node(t)},apkProfile:{profession:"Sales Executive",isSubUser:true},token:"session",editingCustomerId:null,editingCustomerPurpose:null,dealerSales:null,URLSearchParams,Event:class{},clearTimeout(){},validateOrp(){},updateVehicleTaxPreview(){},request:async()=>({master,fields:{}})};
+ vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);await vm.runInContext("autofillCustomerPrice()",ctx);
+ const host=node("customerMasterCharges"),findButton=label=>buttons(host).find(b=>b.textContent===label),findInputs=label=>flatten(host).filter(n=>n.attributes["aria-label"]===label);
+ assert.equal(node("onRoadPrice").value,"105500.00");
+ findButton("Add additional charge").onclick();
+ findInputs("Additional charge description")[0].value="Delivery";findInputs("Additional charge description")[0].oninput();
+ findInputs("Additional charge amount in rupees")[0].value="125.50";findInputs("Additional charge amount in rupees")[0].oninput();
+ assert.equal(node("onRoadPrice").value,"105625.50");
+ findButton("Add additional charge").onclick();findInputs("Additional charge description")[1].value="Service";findInputs("Additional charge description")[1].oninput();findInputs("Additional charge amount in rupees")[1].value="49.50";findInputs("Additional charge amount in rupees")[1].oninput();
+ assert.equal(node("onRoadPrice").value,"105675.00");assert.equal(node("invoiceAmount").value,"100000.00");
+ findButton("Remove").onclick();assert.equal(node("onRoadPrice").value,"105549.50");
+ assert.equal(master.charges.length,2);
 });

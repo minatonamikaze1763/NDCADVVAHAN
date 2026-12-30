@@ -28,6 +28,16 @@
     if(net<=0||down<0||advancePaise>down)throw Error("Discount, finance DD and advance exceed the applicable total.");
     return {net,down,discount:discountPaise,dd:ddPaise,financeCharges:chargesPaise,advance:advancePaise};
   }
+  function parseAdditionalCharges(rows){
+    if(!Array.isArray(rows)||rows.length>20)throw Error("Add up to 20 additional sale charges.");
+    return rows.map(row=>{
+      const description=String(row.description??"").trim(),amount=String(row.amount??"");
+      if(!description||description.length>120||/[\x00-\x1f\x7f]/.test(description))throw Error("Enter a description for each additional charge (up to 120 characters).");
+      if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(amount)||Number(amount)<=0)throw Error("Enter a positive additional charge with up to two decimals.");
+      const [whole,decimal=""]=amount.split(".");
+      return {description,amount:Number(whole)*100+Number(decimal.padEnd(2,"0"))};
+    });
+  }
   const requiresDiscountApproval=(dealer,discount,master)=>dealer?.enableMaxDiscountApproval===true&&discount>(master?.maxDiscountBeforeApproval||0);
   const isDocketDiscountBlocked=d=>d.discountApprovalBlocked??["pending","rejected"].includes(d.discountApproval?.status);
   const role=p=>String(p?.profession||"").trim().toLowerCase().replace(/\s+/g," ");
@@ -46,7 +56,8 @@
   const field=(label,control)=>{const n=el("label",label);n.append(control);return n;};
   const select=items=>{const n=el("select");for(const [v,t] of items)n.add(new Option(t,v));return n;};
   const button=(name,fn)=>{const n=el("button",name,["Save quotation","Save enquiry","Receive payment","Close sale"].includes(name)?"primary":"secondary");n.type="button";const icon=/print|receipt|preview/i.test(name)?"print":/search|filter|apply/i.test(name)?"search":/edit/i.test(name)?"edit":/new |add |create/i.test(name)?"add":/save|record|close sale/i.test(name)?"check":"";if(icon)n.setAttribute("data-sale-icon",icon);n.onclick=async()=>{n.disabled=true;try{await fn();}catch(e){alert(e.message);}finally{n.disabled=false;}};return n;};
-  const numericColumns=new Set(["ORP","Discount","Final price","Finance DD","Down payment","Finance charges (info)","Paid","Balance","Value","Ex-showroom","Cash ORP","Finance ORP"]);
+  const additionalTotal=p=>(p.additionalCharges||[]).reduce((sum,c)=>sum+c.amount,0);
+  const numericColumns=new Set(["ORP","Discount","Final price","Finance DD","Down payment","Finance charges (info)","Additional charges","Paid","Balance","Value","Ex-showroom","Cash ORP","Finance ORP"]);
   const table=(headers,rows)=>{
     const t=el("table",null,"sale-data-table"),head=el("thead"),tr=el("tr");
     const decorate=(cell,label)=>{cell.dataset.label=label;if(numericColumns.has(label))cell.classList.add("sale-number");if(["Action","Actions"].includes(label))cell.classList.add("sale-action-cell");return cell;};
@@ -168,7 +179,7 @@
       add(block,"p","Amount in words: "+amountInWords(payment.amount),"docket-amount-words");
       const sign=add(content,"div",null,"docket-signatures docket-receipt-signature");add(sign,"div","Cashier signature");add(sign,"div","Customer signature");
     }else{
-      const charges=section("Price breakdown"),items=(p.charges||[]).map(item=>[item.label,money(item.amount)]);
+      const charges=section("Price breakdown"),items=[...(p.charges||[]).map(item=>[item.label,money(item.amount)]),...(p.additionalCharges||[]).map(item=>["Additional: "+item.description,money(item.amount)])];
       if(p.discount>0)items.push(["Discount","− "+money(p.discount)]);
       const priceRows=[];
       for(let i=0;i<items.length;i+=2)priceRows.push([...items[i],...(items[i+1]||["",""])]);
@@ -242,7 +253,7 @@
     w.onbeforeprint=fitDocket;
     if(focus)w.focus();
   }
-  function create({request,profile,onNewCustomer,onEditCustomer,validatePreview=()=>{}}){
+  function create({request,profile,onNewCustomer,onEditCustomer,validatePreview=()=>{},getAdditionalCharges=()=>[]}){
     const api=(path,method="GET",body)=>request(base+path,{method,cache:"no-store",...(body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
     const root=el("section",null,"sale-workspace");root.hidden=true;$("appView").append(root);
     let prices=[],dealer={},active="",quoteForDraft=null,sequence=0,vehicleSyncPromise=null,pendingPricingSelection=null;
@@ -261,7 +272,9 @@
         const m=current();if(!m)throw Error("Select model pricing.");
         if(lockModel)mode.value=$("paymentMode").value;
         const values=pricingInputs();if(!lockModel&&mode.value==="Finance"&&(!String(values.dd).trim()||Number(values.dd)<=0||!fin.value.trim()||!String(values.financeCharges).trim()||Number(values.financeCharges)<0))throw Error("Enter Finance DD amount, financier and finance charges.");const payload={masterId:m._id,selected:m.charges.filter(c=>includedCharge(c,selected.filter(x=>x.control.checked).map(x=>x.id),mode.value)).map(c=>c.id),mode:mode.value,...(lockModel&&m.updatedAt?{masterRevision:m.updatedAt}:{}),dd:mode.value==="Finance"?values.dd:"0",discount:values.discount,financeCharges:mode.value==="Finance"?values.financeCharges:"0",advance:"0",financier:fin.value};
-        const orp=m.charges.filter(c=>includedCharge(c,payload.selected,mode.value)).reduce((s,c)=>s+c.amount,0);
+        const additionalCharges=lockModel?parseAdditionalCharges(getAdditionalCharges()):[];
+        if(additionalCharges.length)payload.additionalCharges=additionalCharges.map(c=>({description:c.description,amount:(c.amount/100).toFixed(2)}));
+        const orp=m.charges.filter(c=>includedCharge(c,payload.selected,mode.value)).reduce((s,c)=>s+c.amount,0)+additionalCharges.reduce((s,c)=>s+c.amount,0);
         return {payload,master:m,orp,...saleAmounts(orp,mode.value,payload)};
       }
       function update(){const finance=mode.value==="Finance";if(!lockModel){for(const wrapper of financeFields){wrapper.hidden=!finance;wrapper.style.display=finance?"":"none";}if(!finance){dd.value="";charges.value="";fin.value="";}}dd.disabled=lockModel||!finance;charges.disabled=dd.disabled;fin.disabled=lockModel||dd.disabled;try{const r=read();summary.textContent=r.payload.mode==="Finance"?"ORP "+money(r.orp)+" · Final "+money(r.net)+" · Down payment "+money(r.down)+" · Booking received "+money(bookingReceived)+" · Remaining DP "+money(Math.max(0,r.down-bookingReceived)):"Cash ORP "+money(r.orp)+" · Final sale price "+money(r.net)+" · Booking received "+money(bookingReceived)+" · Remaining payable "+money(Math.max(0,r.net-bookingReceived));if(requiresDiscountApproval(dealer,r.discount,r.master))summary.textContent+=" · GM/MD approval required (limit "+money(r.master.maxDiscountBeforeApproval||0)+")";onChange(r);}catch(e){summary.textContent=e.message;}}
@@ -335,7 +348,7 @@
         const customer=Object.fromEntries(["customerName","mobileNumber","careOfName","email","dateOfBirth","gender","houseNumber","villageTown","landmark","districtCode","stateName","pincode","chassisNumber","engineNumber","vehicleColor","invoiceNumber"].map(k=>[k,$(k)?.value||""]));
         customer.districtName=$("districtCode")?.selectedOptions?.[0]?.textContent||"";customer.talukaName=$("talukaCode")?.selectedOptions?.[0]?.textContent||"";
         const aadhaar=String($("aadhaarNumber")?.value||"").replace(/\D/g,"");customer.aadhaarLast4=aadhaar.length===12?aadhaar.slice(-4):"";
-        const pricing={model:master.model,variant:master.variant,charges:chosen,masterCharges:master.charges,orp:r.orp,net:r.net,discount:r.orp-r.net,mode:draft.mode,financier:draft.financier,dd:r.net-r.down,downPayment:r.down,financeCharges:r.financeCharges,advance:r.advance,balanceDownPayment:r.down-r.advance};
+        const pricing={model:master.model,variant:master.variant,charges:chosen,additionalCharges:parseAdditionalCharges(draft.additionalCharges||[]),masterCharges:master.charges,orp:r.orp,net:r.net,discount:r.orp-r.net,mode:draft.mode,financier:draft.financier,dd:r.net-r.down,downPayment:r.down,financeCharges:r.financeCharges,advance:r.advance,balanceDownPayment:r.down-r.advance};
         print({customerId:"preview",customerCode:"Not assigned",status:"sold",createdAt:new Date(),createdBy:profile()?.username||profile()?.name||"",customer,pricing,dealer,nominee:draft.nominee,nomineeRelation:draft.nomineeRelation,nomineeAge:draft.nomineeAge,registerAt:draft.registerAt,paid:[...advanceSelections.values()].reduce((n,a)=>n+Math.round(Number(a.value)*100),0),payments:[]},null,{popup:previewPopup,preview:true,focus,canPrint:profile()?.permissions?.printDocuments!==false});
       }catch(e){if(previewPopup&&!previewPopup.closed)previewPopup.document.body.textContent="PREVIEW ONLY — "+e.message;}
     }
@@ -718,13 +731,13 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
               await refreshDiscounts();
             }
             a.append(button("Approve",()=>decide("approve")),button("Reject",()=>decide("reject")),button("Approve less",()=>decide("reduce")));
-            return [d.customerCode||"—",c.customerName||"—",c.mobileNumber||"—",c.branch||"—",c.chassisNumber||"—",c.engineNumber||"—",(p.model||"")+" / "+(p.variant||""),money(p.orp),money(approval.limit||0),money(approval.requestedDiscount||0),money(p.net),d.createdBy||"—",dateTime(d.createdAt),a];
+            return [d.customerCode||"—",c.customerName||"—",c.mobileNumber||"—",c.branch||"—",c.chassisNumber||"—",c.engineNumber||"—",(p.model||"")+" / "+(p.variant||""),money(p.orp),(p.additionalCharges||[]).map(c=>c.description+" — "+money(c.amount)).join("; ")||"—",money(approval.limit||0),money(approval.requestedDiscount||0),money(p.net),d.createdBy||"—",dateTime(d.createdAt),a];
           });
-          discountSection.replaceChildren(el("h3","Discounts · Pending approvals ("+data.total+")"),el("p","Review customer, vehicle, on-road price, discount and proposed selling price. Works on mobile or desktop."),table(["CX ID","Customer","Mobile","Branch","Chassis","Engine","Model / variant","Full ORP","Auto limit","Requested discount","Final price","Sales executive","Created","Decision"],details));
+          discountSection.replaceChildren(el("h3","Discounts · Pending approvals ("+data.total+")"),el("p","Review customer, vehicle, on-road price, discount and proposed selling price. Works on mobile or desktop."),table(["CX ID","Customer","Mobile","Branch","Chassis","Engine","Model / variant","Full ORP","Additional charges","Auto limit","Requested discount","Final price","Sales executive","Created","Decision"],details));
           if(!rows.length)discountSection.append(el("p","No discount approvals pending."));
         }catch(e){discountSection.replaceChildren(el("h3","Discounts"),el("p",e.message),button("Retry",refreshDiscounts));}
       }
-      async function refresh(){const n=++ticket;host.replaceChildren(el("p","Loading management metrics…"));try{const {employees,totals:t}=await api("/dashboard?"+new URLSearchParams({from:from.value,to:to.value}));if(n!==ticket||seq!==sequence)return;const cards=el("div",null,"sale-totals sale-management-metrics");for(const [label,value] of [["Completed dockets",t.sold],["Sales revenue",money(t.revenue)],["Active employees",t.activeEmployees+" / "+t.employees],["Pending dockets",t.pending],["Outstanding",money(t.outstanding)],["Quotations",t.quotes],["Draft conversion",t.quotes?(100*t.converted/t.quotes).toFixed(1)+"%":"—"]]){const c=el("div");c.append(el("span",label),el("strong",value));cards.append(c);}host.replaceChildren(cards,el("h3","Employee performance"),el("p","Active duration estimates count distinct minutes with visible workspace interaction (up to 366 days of activity history)."),table(["Employee ID","Name","Role / branch","Status","Sales","Revenue","Pending","Quotes","Converted","Settled","Active duration","Last interaction"],employees.map(e=>[e.username,e.name,e.profession+" / "+(e.branch||"—"),e.disabled?"Disabled":"Enabled",e.sold,money(e.revenue),e.pending,e.quotes,e.converted,e.settled,Math.floor(e.minutes/60)+"h "+e.minutes%60+"m",dateTime(e.lastActivity)])));}catch(e){if(n===ticket&&seq===sequence)host.replaceChildren(el("p",e.message),button("Retry",refresh));}}
+      async function refresh(){const n=++ticket;host.replaceChildren(el("p","Loading management metrics…"));try{const {employees,totals:t}=await api("/dashboard?"+new URLSearchParams({from:from.value,to:to.value}));if(n!==ticket||seq!==sequence)return;const cards=el("div",null,"sale-totals sale-management-metrics");for(const [label,value] of [["Completed dockets",t.sold],["Completed sale value",money(t.revenue)],["Active employees",t.activeEmployees+" / "+t.employees],["Pending dockets",t.pending],["Outstanding",money(t.outstanding)],["Quotations",t.quotes],["Draft conversion",t.quotes?(100*t.converted/t.quotes).toFixed(1)+"%":"—"]]){const c=el("div");c.append(el("span",label),el("strong",value));cards.append(c);}host.replaceChildren(cards,el("h3","Employee performance"),el("p","Active duration estimates count distinct minutes with visible workspace interaction (up to 366 days of activity history)."),table(["Employee ID","Name","Role / branch","Status","Sales","Sale value","Pending","Quotes","Converted","Settled","Active duration","Last interaction"],employees.map(e=>[e.username,e.name,e.profession+" / "+(e.branch||"—"),e.disabled?"Disabled":"Enabled",e.sold,money(e.revenue),e.pending,e.quotes,e.converted,e.settled,Math.floor(e.minutes/60)+"h "+e.minutes%60+"m",dateTime(e.lastActivity)])));}catch(e){if(n===ticket&&seq===sequence)host.replaceChildren(el("p",e.message),button("Retry",refresh));}}
       bar.append(field("From date",from),field("To date",to),button("Apply dates",refresh),button("Refresh discounts",refreshDiscounts));root.append(discountSection,bar,host);await Promise.all([refresh(),refreshDiscounts()]);
     }
     const dateText=value=>value?new Date(value).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"—";
@@ -745,8 +758,8 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
       const style=doc.createElement("style");style.textContent="body{font:12px Arial;margin:20px}table{width:100%;border-collapse:collapse}th,td{padding:6px;border:1px solid #888;text-align:left}h1{font-size:20px}@media print{button{display:none}}";doc.head.append(style);
       const add=(tag,text)=>{const n=doc.createElement(tag);n.textContent=text;doc.body.append(n);return n;};
       add("h1","Completed sale dockets — report page");add("p",period);add("p","Filtered totals: "+total+" dockets · "+money(summary.net)+" total · "+money(summary.paid)+" received");
-      const t=doc.createElement("table"),h=t.insertRow();for(const title of ["CX ID","Customer","Model","Closed date","ORP","Discount","Final price","Finance DD","Down payment","Finance charges (info)","Received","Closed by"])h.append(Object.assign(doc.createElement("th"),{textContent:title}));
-      for(const d of rows){const r=t.insertRow();for(const value of [d.customerCode,d.customer.customerName,d.pricing.model,dateText(d.closedAt),money(d.pricing.orp??d.pricing.net),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),d.closedBy])r.insertCell().textContent=value||"";}
+      const t=doc.createElement("table"),h=t.insertRow();for(const title of ["CX ID","Customer","Model","Closed date","ORP","Additional charges","Discount","Final price","Finance DD","Down payment","Finance charges (info)","Received","Closed by"])h.append(Object.assign(doc.createElement("th"),{textContent:title}));
+      for(const d of rows){const r=t.insertRow();for(const value of [d.customerCode,d.customer.customerName,d.pricing.model,dateText(d.closedAt),money(d.pricing.orp??d.pricing.net),money(additionalTotal(d.pricing)),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),d.closedBy])r.insertCell().textContent=value||"";}
       doc.body.append(t);add("button","Print / Save as PDF").onclick=()=>w.print();w.focus();
     }
     // Read-only NDC ledger reports follow VaultSphere's filter/generate/export workflow,
@@ -1274,10 +1287,10 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
             }
             if(!a.childNodes.length)a.append(el("span","View only"));return a;
           };
-          const headers=["Customer ID","Customer","Model","Status","Discount approval",completed||financeQueue?"Sold on":"Created on","ORP","Discount","Final price","Finance DD",...(financeQueue?["DD outstanding"]:[]),"Down payment","Finance charges (info)","Paid","Customer balance",completed?"Closed by":"Sales executive","Actions"];
+          const headers=["Customer ID","Customer","Model","Status","Discount approval",completed||financeQueue?"Sold on":"Created on","ORP","Additional charges","Discount","Final price","Finance DD",...(financeQueue?["DD outstanding"]:[]),"Down payment","Finance charges (info)","Paid","Customer balance",completed?"Closed by":"Sales executive","Actions"];
           host.replaceChildren(financeQueue?el("div","Pending finance disbursements: "+data.total+" · DD outstanding: "+money(data.summary?.pending||0),"sale-totals"):totalsBlock(data.summary,data.total));
           if(completed&&canPrint)host.append(button("Print report page",()=>printReport(data.dockets,data.summary,data.total,(from.value||"All dates")+" — "+(to.value||"Present"))));
-          host.dataset.ndcDateFilters=dateFields.hidden?"on":"off";host.dataset.ndcRowOffset=String(p*50);host.append(table(headers,data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,statusLabel(d.status),(d.discountApprovalBlocked===false&&["pending","rejected"].includes(d.discountApproval?.status)?"Approval bypassed":({pending:"Awaiting GM/MD",rejected:"Rejected — revision required",approved:"Approved",not_required:"Within limit",disabled:"Disabled",bypassed:"Approval bypassed"})[d.discountApproval?.status]||"—"),dateText(completed||financeQueue?d.closedAt:d.createdAt),money(d.pricing.orp??d.pricing.net),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",...(financeQueue?[money(d.settlement?.finance||0)]:[]),d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),money(d.settlement?.customer??(d.pricing.net-d.paid)),completed?d.closedBy:d.createdBy,actions(d)])));
+          host.dataset.ndcDateFilters=dateFields.hidden?"on":"off";host.dataset.ndcRowOffset=String(p*50);host.append(table(headers,data.dockets.map(d=>[d.customerCode,d.customer.customerName,d.pricing.model,statusLabel(d.status),(d.discountApprovalBlocked===false&&["pending","rejected"].includes(d.discountApproval?.status)?"Approval bypassed":({pending:"Awaiting GM/MD",rejected:"Rejected — revision required",approved:"Approved",not_required:"Within limit",disabled:"Disabled",bypassed:"Approval bypassed"})[d.discountApproval?.status]||"—"),dateText(completed||financeQueue?d.closedAt:d.createdAt),money(d.pricing.orp??d.pricing.net),money(additionalTotal(d.pricing)),money(d.pricing.discount),money(d.pricing.net),d.pricing.mode==="Finance"?money(d.pricing.dd):"—",...(financeQueue?[money(d.settlement?.finance||0)]:[]),d.pricing.mode==="Finance"?money(d.pricing.downPayment):"—",d.pricing.mode==="Finance"?money(d.pricing.financeCharges):"—",money(d.paid),money(d.settlement?.customer??(d.pricing.net-d.paid)),completed?d.closedBy:d.createdBy,actions(d)])));
           if(!data.dockets.length)host.append(el("p","No matching dockets."));
           const pager=el("div",null,"sale-actions sale-pager"),prev=button("Previous",()=>loadRows(p-1)),next=button("Next",()=>loadRows(p+1));prev.disabled=p===0;next.disabled=(p+1)*50>=data.total;pager.append(prev,el("span","Page "+(p+1)+" · "+data.total+" records"),next);host.append(pager);
         }catch(e){if(seq===sequence&&requestId===latest)host.replaceChildren(el("p",e.message),button("Retry",()=>loadRows(p,recover)));}
@@ -1378,6 +1391,6 @@ const meta=await request("/api/upload-portal/inventory/meta",{cache:"no-store"})
       print(docket,payment,{popup});
     }catch(error){popup.close();throw error;}
   }
-  window.NdcDealerSales={create,roles,requiresDiscountApproval,isDocketDiscountBlocked,syncDraftFields,mandatoryCharge,financeOnlyCharge,includedCharge,saleAmounts,printCustomerDocuments};
+  window.NdcDealerSales={create,roles,requiresDiscountApproval,isDocketDiscountBlocked,syncDraftFields,mandatoryCharge,financeOnlyCharge,includedCharge,saleAmounts,parseAdditionalCharges,printCustomerDocuments};
 })();
 
