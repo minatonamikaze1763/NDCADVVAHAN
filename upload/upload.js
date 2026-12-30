@@ -1519,7 +1519,7 @@
   function updateVehicleTaxPreview(){
     const rate={petrol:18,ethanol:18,electric:5}[fuelTypeInput?.value];
     const preview=$("vehicleGstPreview");
-    const total=Number($("exShowroomPrice")?.value);
+    const total=Number($("invoiceAmount")?.value||$("exShowroomPrice")?.value);
     if(preview){const taxable=Math.round(total/(1+rate/100)*100)/100;const fmt=n=>n.toLocaleString("en-IN",{style:"currency",currency:"INR"});preview.textContent=rate===undefined?"GST rate: select fuel type":"Configured vehicle GST rate: "+rate+"%"+(total>0?" · Taxable "+fmt(taxable)+" · GST "+fmt(Math.round((total-taxable)*100)/100):"");}
   }
   fuelTypeInput?.addEventListener("change",updateVehicleTaxPreview);
@@ -1530,7 +1530,7 @@
   const strictSaleContext=()=>!apkProfile?.workspace?.limited&&(!editingCustomerId||editingCustomerPurpose==="document-upload");
   let lockedSavedPricing=false,pendingDocketEdit=false,additionalChargeEditLocked=false;
   let masterPriceTimer,masterPriceSequence=0,masterPriceSignature="",masterPricePending=null,masterPriceFields=null,matchedPriceMaster=null;
-  let selectedMasterCharges=[],additionalSaleCharges=[];
+  let selectedMasterCharges=[],additionalSaleCharges=[],optionSelections={},applySubsidy=false;
   const chargeOverrides=new Map();
   let savedSaleAccessories=null;
   function currentSaleAccessories(){
@@ -1564,8 +1564,22 @@
     const table=document.createElement("table");table.className="sale-table";
     const fmt=value=>(value/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
     const editable=(strictSaleContext()&&!lockedSavedPricing)||pendingDocketEdit;
+    const choicesEditable=editable&&!lockedSavedPricing;
+    const chosen=window.NdcDealerSales.resolveCharges(master.charges,selected,$("paymentMode").value,optionSelections);
+    const subsidy=applySubsidy?master.subsidyAmount||0:0;
     for(const charge of master.charges){
       const row=table.insertRow(),name=row.insertCell(),financeOnly=financeOnlySaleCharge(charge),required=(mandatorySaleCharge(charge)||financeOnly)&&charge.amount>0,included=!selected||selected.includes(charge.id);
+      if(charge.type==="selector"){
+        name.textContent=charge.label;
+        const option=charge.options?.find(o=>o.id===optionSelections[charge.id]);
+        const optionCell=row.insertCell();
+        if(choicesEditable){
+          const control=document.createElement("select");
+          for(const [id,label] of [["","Not selected"],...(charge.options||[]).map(o=>[o.id,o.label+" — "+fmt(o.amount)])]){const item=document.createElement("option");item.value=id;item.textContent=label;control.append(item);}
+          control.value=option?.id||"";control.onchange=()=>{if(control.value)optionSelections[charge.id]=control.value;else delete optionSelections[charge.id];applyMasterSelection(master,selectedMasterCharges,true);};optionCell.append(control);
+        }else optionCell.textContent=option?.label||"Not selected";
+        row.insertCell().textContent=fmt(option?.amount||0);continue;
+      }
       if(editable&&!required&&(!financeOnly||$("paymentMode").value==="Finance")){
         const label=document.createElement("label"),check=document.createElement("input"),caption=document.createElement("span");
         label.className="sale-check";check.type="checkbox";check.checked=included;caption.textContent=charge.label;
@@ -1575,9 +1589,14 @@
       row.insertCell().textContent=editable&&financeOnly&&!included?fmt(0)+" (finance "+fmt(charge.amount)+")":fmt(charge.amount);
       row.insertCell().textContent=editable&&financeOnly?(included?"Required for finance":"Excluded — finance only"):editable&&required?"Required":included?"Included":"Not selected";
     }
+    if(master.subsidyAmount>0){
+      const row=table.insertRow(),name=row.insertCell(),choice=row.insertCell();name.textContent="Vehicle subsidy";
+      if(choicesEditable){const control=document.createElement("select");for(const [id,label] of [["no","No subsidy"],["yes","Apply subsidy — "+fmt(master.subsidyAmount)]]){const o=document.createElement("option");o.value=id;o.textContent=label;control.append(o);}control.value=applySubsidy?"yes":"no";control.onchange=()=>{applySubsidy=control.value==="yes";applyMasterSelection(master,selectedMasterCharges,true);};choice.append(control);}else choice.textContent=applySubsidy?"Applied":"Not applied";
+      row.insertCell().textContent=subsidy?"− "+fmt(subsidy):fmt(0);
+    }
     const chargeEditable=editable&&(!editingCustomerId||pendingDocketEdit&&!additionalChargeEditLocked)&&!!window.NdcDealerSales?.roles(apkProfile).sales&&$("customerPurpose").value!=="document-upload";
     const total=table.insertRow();total.className="sale-summary";total.insertCell().textContent="Final on-road price (ORP)";const totalAmount=total.insertCell();total.insertCell().textContent="Total";
-    const baseTotal=master.charges.filter(c=>!selected||selected.includes(c.id)).reduce((sum,c)=>sum+c.amount,0);
+    const baseTotal=chosen.reduce((sum,c)=>sum+c.amount,0)-subsidy;
     function refreshAdditional(){
       try{
         const parsed=window.NdcDealerSales.parseAdditionalCharges(additionalSaleCharges);
@@ -1611,20 +1630,23 @@
     host.append(heading,table);
   }
   function applyMasterSelection(master,selected=null,syncDraft=false){
-    if(matchedPriceMaster&&matchedPriceMaster._id!==master._id)chargeOverrides.clear();
+    if(matchedPriceMaster&&matchedPriceMaster._id!==master._id){chargeOverrides.clear();optionSelections={};applySubsidy=false;}
     if(selected===null)selected=window.NdcDealerSales.chargeSelection(master.charges,chargeOverrides,$("paymentMode").value);
     matchedPriceMaster=master;masterPriceSignature=modelSignature();
-    const charges=master.charges.filter(c=>window.NdcDealerSales.includedCharge(c,selected,$("paymentMode").value));
+    const charges=window.NdcDealerSales.resolveCharges(master.charges,selected,$("paymentMode").value,optionSelections);
     selectedMasterCharges=charges.map(c=>c.id);
     const amount=id=>((charges.find(c=>c.id===id)?.amount||0)/100).toFixed(2);
     let additionalTotal=0;try{additionalTotal=window.NdcDealerSales.parseAdditionalCharges(additionalSaleCharges).reduce((sum,c)=>sum+c.amount,0)+(currentSaleAccessories()?.totalPaise||0);}catch{}
-    masterPriceFields={exShowroomPrice:amount("ex-showroom"),onRoadPrice:((charges.reduce((sum,c)=>sum+c.amount,0)+additionalTotal)/100).toFixed(2),insuranceAmount:amount("insurance"),roadTax:amount("life-tax"),registrationCharges:amount("rta")};
+    masterPriceFields={exShowroomPrice:amount("ex-showroom"),onRoadPrice:((charges.reduce((sum,c)=>sum+c.amount,0)+additionalTotal-(applySubsidy?master.subsidyAmount||0:0))/100).toFixed(2),insuranceAmount:amount("insurance"),roadTax:amount("life-tax"),registrationCharges:amount("rta")};
     for(const key of masterPriceKeys){const field=$(key);field.value=masterPriceFields[key];field.readOnly=true;field.dispatchEvent(new Event("input",{bubbles:true}));}
-    $("invoiceAmount").value=masterPriceFields.exShowroomPrice;
+    $("invoiceAmount").value=((Math.round(Number(masterPriceFields.exShowroomPrice)*100)-(applySubsidy?master.subsidyAmount||0:0))/100).toFixed(2);
     renderMasterCharges(master,selectedMasterCharges);validateOrp();updateVehicleTaxPreview();refreshCustomerAmounts();
-    if(syncDraft&&dealerSales?.hasDraft())dealerSales.setDraftSelection(selectedMasterCharges,$("paymentMode").value);
+    if(syncDraft&&dealerSales?.hasDraft())dealerSales.setDraftSelection(selectedMasterCharges,$("paymentMode").value,optionSelections,applySubsidy);
   }
-  $("customerForm").addEventListener("ndc-sale-pricing",event=>{const {master,selected,chargeOverrides:overrides}=event.detail;if(overrides)for(const [id,value] of overrides)if(!chargeOverrides.has(id))chargeOverrides.set(id,value);if(matchedPriceMaster?._id===master._id&&matchedPriceMaster?.updatedAt===master.updatedAt&&JSON.stringify(selectedMasterCharges)===JSON.stringify(selected))return;applyMasterSelection(master,selected);});
+  $("customerForm").addEventListener("ndc-sale-pricing",event=>{const {master,selected,optionSelections:options={},applySubsidy:subsidy=false,chargeOverrides:overrides}=event.detail;if(overrides)for(const [id,value] of overrides)if(!chargeOverrides.has(id))chargeOverrides.set(id,value);
+    const resolved=window.NdcDealerSales.resolveCharges(master.charges,selected,$("paymentMode").value,options).map(c=>c.id);
+    if(matchedPriceMaster?._id===master._id&&matchedPriceMaster?.updatedAt===master.updatedAt&&JSON.stringify(selectedMasterCharges)===JSON.stringify(resolved)&&JSON.stringify(optionSelections)===JSON.stringify(options)&&applySubsidy===subsidy)return;
+    if(matchedPriceMaster?._id!==master._id)matchedPriceMaster=null;optionSelections={...options};applySubsidy=subsidy;applyMasterSelection(master,selected);});
   $("customerForm").addEventListener("ndc-booking-amount",()=>refreshCustomerAmounts());
 
   function refreshModePricing(){if(strictSaleContext()&&matchedPriceMaster&&masterPriceSignature===modelSignature())applyMasterSelection(matchedPriceMaster,null,true);}
@@ -1632,7 +1654,7 @@
   const modelSignature=()=>JSON.stringify([$("vehicleModel").value.trim().toLowerCase().replace(/\s+/g," "),$("variant").value.trim().toLowerCase().replace(/\s+/g," ")]);
   function releaseMasterPricing(clear=false){
     for(const key of masterPriceKeys){const field=$(key);if(clear&&strictSaleContext())field.value="";field.readOnly=strictSaleContext()||lockedSavedPricing;}
-    masterPriceFields=null;masterPriceSignature="";matchedPriceMaster=null;selectedMasterCharges=[];additionalSaleCharges=[];savedSaleAccessories=null;chargeOverrides.clear();renderMasterCharges(null);if(clear)refreshCustomerAmounts();
+    masterPriceFields=null;masterPriceSignature="";matchedPriceMaster=null;selectedMasterCharges=[];additionalSaleCharges=[];optionSelections={};applySubsidy=false;savedSaleAccessories=null;chargeOverrides.clear();renderMasterCharges(null);if(clear)refreshCustomerAmounts();
     if(clear){$("invoiceAmount").value=$("exShowroomPrice").value;validateOrp();updateVehicleTaxPreview();}
   }
   function resetMasterPricing(){lockedSavedPricing=false;pendingDocketEdit=false;additionalChargeEditLocked=false;clearTimeout(masterPriceTimer);masterPriceSequence++;masterPricePending=null;releaseMasterPricing(false);$("customerPriceMasterStatus").textContent="";}
@@ -1940,7 +1962,7 @@
   async function configureSaleDraft(){
     const sales=ensureDealerSales();$("customerPurpose").value="tr-and-documents-upload";syncCustomerPurpose();
     await validateCustomerAction();
-    if(!sales.hasDraft()){await sales.prepareDraft({selected:[...selectedMasterCharges],chargeOverrides:new Map(chargeOverrides)});await validateCustomerAction();}
+    if(!sales.hasDraft()){await sales.prepareDraft({selected:[...selectedMasterCharges],chargeOverrides:new Map(chargeOverrides),optionSelections:{...optionSelections},applySubsidy});await validateCustomerAction();}
     return sales;
   }
   previewButton.onclick=async()=>{
@@ -1994,7 +2016,7 @@
       }
       await validateCustomerAction();
       if(!id&&saleCreationRequired()){
-        const sales=ensureDealerSales();if(!sales.hasDraft())await sales.prepareDraft({selected:[...selectedMasterCharges],chargeOverrides:new Map(chargeOverrides)});
+        const sales=ensureDealerSales();if(!sales.hasDraft())await sales.prepareDraft({selected:[...selectedMasterCharges],chargeOverrides:new Map(chargeOverrides),optionSelections:{...optionSelections},applySubsidy});
         saleDraft=sales.getDraft();
         await validateCustomerAction();
       }else if(!id&&dealerSales?.hasDraft())saleDraft=dealerSales.getDraft();
@@ -2014,7 +2036,7 @@
       if(pendingDocketEdit){customerData.saleDiscount=$("saleDiscount").value;if(matchedPriceMaster)customerData.selectedSaleCharges=[...selectedMasterCharges];if(!additionalChargeEditLocked)customerData.additionalSaleCharges=additionalSaleCharges.map(c=>({...c}));}
       if(pendingDocketEdit&&$("paymentMode").value==="Finance")customerData.saleFinanceCharges=$("saleFinanceCharges").value;
       if(saleDraft)customerData.saleDraft=saleDraft;
-      else if(strictSaleContext()&&customerPurpose!=="document-upload"&&matchedPriceMaster)customerData.priceSelection={masterId:matchedPriceMaster._id,...(matchedPriceMaster.updatedAt?{masterRevision:matchedPriceMaster.updatedAt}:{}),selected:[...selectedMasterCharges],...customerAmountInput()};
+      else if(strictSaleContext()&&customerPurpose!=="document-upload"&&matchedPriceMaster)customerData.priceSelection={masterId:matchedPriceMaster._id,...(matchedPriceMaster.updatedAt?{masterRevision:matchedPriceMaster.updatedAt}:{}),selected:[...selectedMasterCharges],optionSelections:{...optionSelections},applySubsidy,...customerAmountInput()};
       if (customerPurpose !== "document-upload") Object.assign(customerData, { careOfName: $("careOfName").value.trim().toUpperCase(), dateOfBirth: $("dateOfBirth").value, birthYear: $("birthYear").value, gender: $("gender").value, relationshipType: $("relationshipType").value, stateName: $("stateName").value, ownershipType: $("ownershipType").value, specialNumberSelection: $("specialNumberSelection").value, engineNumber: $("engineNumber").value, ownerCategory: $("ownerCategory").value, mobileNumber: $("mobileNumber").value, alternateMobileNumber: $("alternateMobileNumber").value, email: $("email").value.trim(), panNumber: $("panNumber").value.trim().toUpperCase(), aadhaarNumber: $("aadhaarNumber").value.replace(/[^0-9]/g, ""), addressFillType: $("addressFillType").value, houseNumber: $("houseNumber").value, villageTown: $("villageTown").value, landmark: $("landmark").value, districtCode: $("districtCode").value, talukaCode: $("talukaCode").value, talukaName: $("talukaCode").selectedOptions[0]?.textContent.trim() || "", pincode: $("pincode").value, paymentMode: $("paymentMode").value, financerName: $("financerName").value, insuranceType: $("insuranceType").value, insuranceCompany: $("insuranceCompany").value, insurancePolicyNumber: $("insurancePolicyNumber").value, insuranceStartDate: $("insuranceStartDate").value, applicationNumber: $("applicationNumber").value, invoiceNumber: $("invoiceNumber").value, invoiceDate: $("invoiceDate").value, saleDate: $("saleDate").value, vehicleModel: $("vehicleModel").value, variant: $("variant").value, manufacturer: $("manufacturer").value, vehicleColor: $("vehicleColor").value, manufacturingMonthYear: $("manufacturingMonthYear").value, hsnCode: $("hsnCode").value.trim(), fuelType: $("fuelType").value, exShowroomPrice: $("exShowroomPrice").value, onRoadPrice: $("onRoadPrice").value, insuranceAmount: $("insuranceAmount").value, roadTax: $("roadTax").value, registrationCharges: $("registrationCharges").value });
       if (customerPurpose !== "document-upload") {
         for (const field of financeOnlyFields) {
@@ -3051,7 +3073,7 @@
         if (document.body.classList.contains("ndc-deny-editCustomers")) throw Error("Edit customer permission required.");
         for (const key of ["specialNumberSelection", "customerName", "registrationNumber", "careOfName", "dateOfBirth", "birthYear", "gender", "relationshipType", "stateName", "ownershipType", "chassisNumber", "engineNumber", "mobileNumber", "alternateMobileNumber", "email", "panNumber", "aadhaarNumber", "addressFillType", "houseNumber", "villageTown", "landmark", "pincode", "paymentMode", "financerName", "insuranceType", "insuranceCompany", "insurancePolicyNumber", "insuranceStartDate", "ownerCategory", "applicationNumber", "invoiceNumber", "invoiceDate", "saleDate", "vehicleModel", "variant", "manufacturer", "vehicleColor", "manufacturingMonthYear", "hsnCode", "fuelType", "hypothecationStatus", "purchaseAmount", "exShowroomPrice", "invoiceAmount", "onRoadPrice", "insuranceAmount", "roadTax", "registrationCharges"]) $(key).value = customer[key] ?? (key === "ownershipType" ? "Individual" : key === "addressFillType" ? "2" : key === "insuranceType" ? "2" : key === "ownerCategory" ? "7" : "");
         lockedSavedPricing=!!customer.priceMasterSnapshot;pendingDocketEdit=customer.saleSettlementPending===true&&!!window.NdcDealerSales?.roles(apkProfile).sales;additionalChargeEditLocked=!!pendingDocketEdit;
-        if(lockedSavedPricing){const p=customer.priceMasterSnapshot;savedSaleAccessories=p.accessories||null;additionalSaleCharges=(p.additionalCharges||[]).map(c=>({description:c.description,amount:(c.amount/100).toFixed(2)}));const master={_id:p.masterId,model:p.model,variant:p.variant,charges:p.masterCharges||p.charges};selectedMasterCharges=p.charges.map(c=>c.id);if(pendingDocketEdit){matchedPriceMaster=master;masterPriceSignature=modelSignature();}renderMasterCharges(master,selectedMasterCharges);}
+        if(lockedSavedPricing){const p=customer.priceMasterSnapshot;savedSaleAccessories=p.accessories||null;additionalSaleCharges=(p.additionalCharges||[]).map(c=>({description:c.description,amount:(c.amount/100).toFixed(2)}));optionSelections=window.NdcDealerSales.savedOptions(p);applySubsidy=!!p.subsidy;const master={_id:p.masterId,model:p.model,variant:p.variant,charges:p.masterCharges||p.charges,subsidyAmount:p.subsidyAmount};selectedMasterCharges=p.charges.map(c=>c.id);if(pendingDocketEdit){matchedPriceMaster=master;masterPriceSignature=modelSignature();}renderMasterCharges(master,selectedMasterCharges);}
         for (const field of financeFields) field.value = customer[field.id] ?? "";
         const bookingField=$("saleAdvancePaid");if(bookingField){bookingField.readOnly=true;bookingField.value="";bookingField.placeholder="Loading booking receipts…";try{const result=await request("/api/upload-portal/sales/dockets/by-customer/"+encodeURIComponent(id),{cache:"no-store"});if(!active())return;if(pendingDocketEdit&&result.docket?.status==="pending"&&!result.docket.paid&&!result.docket.payments?.length){additionalChargeEditLocked=false;if(matchedPriceMaster)renderMasterCharges(matchedPriceMaster,selectedMasterCharges);}bookingField.value=((result.docket?.payments||[]).filter(p=>p.sourceKind==="advanceAllocation"||p.mode==="Advance Booking").reduce((sum,p)=>sum+Number(p.amount||0),0)/100).toFixed(2);}catch(error){if(!active())return;bookingField.placeholder="Booking amount unavailable";}}
         const savedPrice=customer.priceMasterSnapshot;$("saleDiscount").value=((savedPrice?.discount||0)/100).toFixed(2);$("saleFinanceCharges").value=((savedPrice?.financeCharges||0)/100).toFixed(2);$("saleNetPrice").value=savedPrice?.net!=null?(savedPrice.net/100).toFixed(2):customer.onRoadPrice||"";
