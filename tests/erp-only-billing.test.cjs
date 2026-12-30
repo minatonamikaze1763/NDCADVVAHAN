@@ -7,7 +7,7 @@ function context() {
  vm.runInContext(source.slice(source.indexOf("  function isErpBillingAccount("),source.indexOf("  function availablePlans(")),ctx);
  return ctx;
 }
-const checkoutPlan={pricePaise:999900,gstRate:18,durationMonths:1};
+const checkoutPlan={pricePaise:599900,gstRate:18,durationMonths:1};
 test("paid and demo ERP accounts remain ERP billing accounts after expiry, including separate VAHAN plans",()=>{
  const {isErpBillingAccount}=context();
  for(const sub of [{isDemo:true,active:true},{isDemo:true,active:false},{active:true,expiresAt:"2027-02-04"},{active:false,expiresAt:"2026-12-01"}]){
@@ -29,7 +29,7 @@ test("ERP subscription tab has one ERP checkout, summary, referral and no VAHAN 
   assert.doesNotMatch(html,/ndcRenewalForm|ndcRenewalSubmit|name="renewalPlan"|name="renewalMonths"|ndcExtraDevice|ndcWorkspaceOnlyPurchase/);
   assert.match(html,dealerSphere.isDemo?/Convert to paid DealerSphere/:/Renew DealerSphere/);
  }
- const quote=ctx.dealerSphereQuote(checkoutPlan);assert.equal(quote.total,11798.82);
+ const quote=ctx.dealerSphereQuote(checkoutPlan);assert.equal(quote.total,7078.82);
 });
 test("ERP billing does not inject VAHAN forms or request extra devices; all routes honor account classification",()=>{
  assert.match(source,/activeSection === "subscription" && erpBilling/);
