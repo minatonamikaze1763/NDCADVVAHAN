@@ -863,6 +863,22 @@ void loadVehicles();void loadVault();void loadBranches();return;
       const params=()=>({ledgerId:"all",...(ledger.value==="custom"?{ledgerIds:[...chosen].sort().join(",")}:{}),from:from.value,to:to.value,q:search.value.trim()});
       const filterState=()=>JSON.stringify(params());
       reportType.onchange=()=>{if(last&&last.key===filterState())draw(last);};
+      function assignLedger(row){
+        const modeGroup=m=>({UPI:"Bank","Bank Transfer":"Bank",Cheque:"Bank",Card:"Credit Card","Finance DD":"Bank",Other:"Custom"}[m]||m);
+        const matching=available.filter(l=>l.id!=="unassigned"&&l.active&&modeGroup(l.mode)===modeGroup(row.mode));
+        const dialog=el("dialog",null,"sale-payment"),pick=select([["","Select receiving ledger"],...matching.map(l=>[l.id,l.name])]),reason=input(),status=el("p",null,"status"),footer=el("div",null,"sale-dialog-actions");
+        reason.maxLength=500;
+        const submit=button("Confirm assignment",async()=>{
+          if(!pick.value||reason.value.trim().length<3){status.textContent="Select the correct ledger and enter a reason.";return;}
+          try{await api("/payment-ledger-report/assign","POST",{voucherId:row.id,ledgerId:pick.value,reason:reason.value.trim()});dialog.close();await load(0,true);}
+          catch(e){status.textContent=e.message;}
+        });
+        submit.disabled=!matching.length;
+        footer.append(button("Cancel",()=>dialog.close()),submit);
+        dialog.append(el("h3","Assign Ledger"),el("p",row.receiptNumber+" · "+row.customer+" · "+row.mode+" · "+money(row.credit)),el("p","Confirm the actual receiving account using the original payment evidence. The receipt amount and customer balance will not change."),field("Receiving ledger",pick),field("Reason for assignment",reason),status,footer);
+        if(!matching.length)status.textContent="Create an active "+modeGroup(row.mode)+" ledger in Masters first.";
+        document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();pick.focus();
+      }
       function draw(data){
         last={...data,key:filterState()};currentPage=data.page;
         metrics.replaceChildren();
@@ -878,7 +894,8 @@ void loadVehicles();void loadVault();void loadBranches();return;
             for(const [label,n] of [["Opening balance",l.opening],["Debit",l.debit],["Credit",l.credit],["Closing balance",l.closing]]){const c=el("div");c.append(el("span",label),el("strong",money(n)));summary.append(c);}
             section.append(summary);
             const rows=data.rows.filter(r=>r.ledgerId===l.id);
-            const wrapper=table(["Date","Receipt No.","Customer","Customer ID","Mode","External reference","Branch","Received by","Debit","Credit","Balance"],rows.map(r=>[r.date,r.receiptNumber||"—",r.customer,r.customerId,r.mode,r.reference||"—",r.branch,r.receivedBy,money(r.debit),money(r.credit),money(r.balance)]));
+            const assignable=l.id==="unassigned";
+            const wrapper=table(["Date","Receipt No.","Customer","Customer ID","Mode","External reference","Branch","Received by","Debit","Credit","Balance",...(assignable?["Actions"]:[])],rows.map(r=>[r.date,r.receiptNumber||"—",r.customer,r.customerId,r.mode,r.reference||"—",r.branch,r.receivedBy,money(r.debit),money(r.credit),money(r.balance),...(assignable?[r.canAssignLedger?button("Assign Ledger",()=>assignLedger(r)):"—"]:[])]));
             const t=wrapper.matches("table")?wrapper:wrapper.querySelector("table");
             if(t){t.dataset.exportName="NDC-"+l.name;t.ndcClosingBalance=l.closing;}
             section.append(wrapper);if(!rows.length)section.append(el("p","No matching transactions."));results.append(section);

@@ -13,12 +13,14 @@ class Node {
   removeAttribute(k){delete this.attributes[k];}
   setAttribute(k,v){this.attributes[k]=v;}
   setCustomValidity(){}
+  matches(selector){return this.tagName===selector;}
   querySelectorAll(){return [];}
   querySelector(){return null;}
   addEventListener(){}
   removeEventListener(){}
   scrollIntoView(){}
   showModal(){this.open=true;}
+  close(){this.open=false;this.onclose?.();}
   focus(){}
   remove(){}
   prepend(node){this.childNodes.unshift(node);}
@@ -35,7 +37,7 @@ function ui(profession,validatePreview=()=>{},getAdditionalCharges=()=>[],overri
   Object.assign(nodes.vehicleModel,{value:"Jupiter"});nodes.variant.value="ZX";nodes.paymentMode.value="Cash";nodes.customerName.value="Test Customer";
   const master={_id:"a",model:"Jupiter",variant:"ZX",charges:[{id:"ex-showroom",label:"Ex-showroom",amount:8000000},{id:"custom-1",label:"Dealer add-on",amount:100000},{id:"hp",label:"HP",amount:50000}]};
   const docket=status=>({_id:"d1",customerCode:"CX001",customer:{customerName:"Test"},pricing:{model:"Jupiter",net:10000},paid:status==="sold"?10000:0,status,createdAt:"2026-12-20",closedAt:"2026-12-20",payments:[]});
-  const document={getElementById:id=>nodes[id],createElement:tag=>new Node(tag),body:new Node("body")};
+  const document={getElementById:id=>nodes[id],createElement:tag=>new Node(tag),createTextNode:text=>Object.assign(new Node("#text"),{textContent:text}),body:new Node("body")};
   const sandbox={document,window:{},crypto:{randomUUID:()=>"test-payment-00000001"},Node,Option:class extends Node{constructor(t,v){super("option");this.value=v;this.textContent=t;}},URLSearchParams,Date,Event:class{},CustomEvent:class{},clearTimeout,setTimeout,alert:()=>{},confirm:()=>false};vm.createContext(sandbox);vm.runInContext(read("dealer-sales.js"),sandbox);
   const profile=()=>({profession,isSubUser:true,permissions:{}}),request=async(url,opts)=>{
     requests.push([url,opts]);const result=override(url,opts);if(result!==undefined)return result;if(url.endsWith("/sync-vehicle-masters"))return {synced:0};if(url.endsWith("/prices"))return {prices:[master],dealer:{name:"Dealer A"}};
@@ -302,4 +304,21 @@ test("Receive payment only offers configured active modes and selects a single c
   assert.equal(account.value,"cash");assert.equal(account.required,true);
   if(configured.length>1){mode.value="UPI";mode.onchange();assert.equal(account.value,"bank");}
  }
+});
+
+test("historical receipt assignment requires explicit compatible bank and reason, then refreshes report",async()=>{
+  let assigned=false;
+  const row={id:"owner:sale-receipt:upi",receiptNumber:"REC0000022",customer:"Customer",customerId:"CX1",mode:"UPI",ledgerId:"unassigned",credit:1672500,debit:0,balance:1672500,canAssignLedger:true};
+  const available=[{id:"unassigned",name:"Unassigned / default accounts",active:true,mode:"Other"},{id:"bank1",name:"Bank A",active:true,mode:"Bank"},{id:"bank2",name:"Bank B",active:true,mode:"Bank"},{id:"cash",name:"Cash",active:true,mode:"Cash"},{id:"inactive",name:"Inactive bank",mode:"Bank",active:false}];
+  const {workspace,root,body,requests}=ui("Accountant",undefined,undefined,(url,opts)=>{
+    if(url.endsWith("/payment-ledger-report/assign")){assert.deepEqual(JSON.parse(opts.body),{voucherId:row.id,ledgerId:"bank2",reason:"Verified bank statement"});assigned=true;return {assigned:true};}
+    if(url.includes("/payment-ledger-report?")){const id=assigned?"bank2":"unassigned",summary={opening:0,debit:0,credit:1672500,closing:1672500,count:1};return {availableLedgers:available,ledgers:[{...available.find(l=>l.id===id),...summary}],summary,rows:[{...row,ledgerId:id,canAssignLedger:!assigned}],total:1,page:0,pageSize:50,analytics:{}};}
+  });
+  await workspace.show("accounts");await buttons(root).find(b=>b.textContent==="Ledger Reports").onclick();
+  await new Promise(resolve=>setImmediate(resolve));
+  const action=buttons(root).find(b=>b.textContent==="Assign Ledger");assert(action);await action.onclick();
+  const dialog=body.children.at(-1),pick=flatten(dialog).find(n=>n.tagName==="select"),reason=flatten(dialog).find(n=>n.tagName==="input"),submit=buttons(dialog).find(b=>b.textContent==="Confirm assignment");
+  assert.deepEqual(pick.options.map(o=>o.value),["","bank1","bank2"]);assert.equal(pick.value,"");
+  await submit.onclick();assert(!assigned);pick.value="bank2";reason.value="Verified bank statement";await submit.onclick();
+  assert(assigned);assert(!buttons(root).some(b=>b.textContent==="Assign Ledger"));assert.equal(requests.filter(([url])=>url.includes("/payment-ledger-report?")).length,2);
 });
