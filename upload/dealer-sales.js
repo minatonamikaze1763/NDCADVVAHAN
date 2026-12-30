@@ -184,7 +184,7 @@
       add(block,"p","Amount in words: "+amountInWords(payment.amount),"docket-amount-words");
       const sign=add(content,"div",null,"docket-signatures docket-receipt-signature");add(sign,"div","Cashier signature");add(sign,"div","Customer signature");
     }else{
-      const charges=section("Price breakdown"),items=[...(p.charges||[]).map(item=>[item.label,money(item.amount)]),...(p.additionalCharges||[]).map(item=>["Additional: "+item.description,money(item.amount)]),...(p.accessories?.lines||[]).map(item=>[item.name+" ("+item.sku+") × "+item.quantity+" (GST "+money(item.taxPaise)+")",money(item.netPaise+item.taxPaise)])];
+      const charges=section("Price breakdown"),items=[...(p.charges||[]).filter(item=>!record.customerId||Number(item.amount)!==0).map(item=>[item.label,money(item.amount)]),...(p.additionalCharges||[]).map(item=>["Additional: "+item.description,money(item.amount)]),...(p.accessories?.lines||[]).map(item=>[item.name+" ("+item.sku+") × "+item.quantity+" (GST "+money(item.taxPaise)+")",money(item.netPaise+item.taxPaise)])];
       if(p.discount>0)items.push(["Discount","− "+money(p.discount)]);
       const priceRows=[];
       for(let i=0;i<items.length;i+=2)priceRows.push([...items[i],...(items[i+1]||["",""])]);
