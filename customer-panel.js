@@ -176,6 +176,7 @@
     const sub = data.dealerSphere || {};
     if (!sub.isDemo && !sub.expiresAt && !sub.legacyWorkspaceCustomer) return "";
     const allocations = sub.allocations || {};
+    const workspace = data.workspace || data.account?.workspace || {};
     const status = sub.isDemo ? (sub.active ? "Active trial" : "Expired trial")
       : sub.active ? "Active" : sub.legacyWorkspaceCustomer ? "Legacy entitlement preserved" : "Expired";
     const statusClass = sub.active ? "is-active" : !sub.isDemo && sub.legacyWorkspaceCustomer ? "is-legacy" : "is-expired";
@@ -190,6 +191,7 @@
         ${item(sub.isDemo ? "Trial started" : "Subscription started", date(sub.periodStart))}
         ${item(sub.isDemo ? "Trial expires" : "Expires", date(sub.expiresAt))}
       </dl>
+      ${workspace.erp && workspace.apkEnabled === true ? `<div class="ndc-erp-summary-notes"><p><strong>Android APK access included.</strong> Sign in using an individual employee ID.</p></div>` : ""}
       ${sub.isDemo || sub.allocations ? `<dl class="ndc-erp-summary-allocations" aria-label="Employee and VAHAN allocations">
         ${item("TR Operator IDs", allocations.trOperator ?? 0)}
         ${item("Other employee IDs", allocations.otherEmployee ?? 0)}

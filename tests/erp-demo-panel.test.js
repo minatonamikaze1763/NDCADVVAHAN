@@ -38,3 +38,12 @@ test("ERP trial and paid summary share scoped responsive card markup",()=>{
  assert.match(page,/customer-panel\.js\?v=20261229-erp-retention-brand/);
  assert.match(page,/customer-dashboard\.css\?v=20261229-erp-feature-catalog/);
 });
+
+test("ERP summary displays the server APK entitlement for active trials and paid ERP only",()=>{
+ const start=source.indexOf("  function dealerSphereSubscriptionDetails("),end=source.indexOf("\n  function availablePlans",start);
+ const ctx={esc:String,date:v=>v||"Not available"};vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);
+ const sub={active:true,expiresAt:"2027-02-04"},workspace={erp:true,apkEnabled:true};
+ for(const isDemo of [true,false])assert.match(ctx.dealerSphereSubscriptionDetails({dealerSphere:{...sub,isDemo},workspace}),/Android APK access included/);
+ assert.doesNotMatch(ctx.dealerSphereSubscriptionDetails({dealerSphere:{...sub,active:false},workspace:{erp:false,apkEnabled:false}}),/Android APK access included/);
+ assert.doesNotMatch(ctx.dealerSphereSubscriptionDetails({dealerSphere:sub,workspace:{limited:true,apkEnabled:true}}),/Android APK access included/);
+});
