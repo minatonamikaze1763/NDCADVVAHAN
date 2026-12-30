@@ -551,7 +551,7 @@
 
           if(kind==="all"){
             const path="/api/upload-portal/business-accounts",json=(suffix,payload)=>request(path+suffix,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-            const [data,books]=await Promise.all([deadline(()=>api("/masters?page=0")),deadline(()=>request(path+"/masters-context",{cache:"no-store"}))]);if(n!==ticket||seq!==sequence)return;
+            const data=await deadline(()=>api("/masters?page=0"));if(n!==ticket||seq!==sequence)return;const books=await deadline(()=>request(path+"/masters-context",{cache:"no-store"}));if(n!==ticket||seq!==sequence)return;
             if(!Array.isArray(data?.rows)||!Array.isArray(books?.records)||!books.balances||typeof books.balances!=="object")throw Error("Invalid Masters data. Update the server and retry.");
             const groups={"Cash & bank":"asset","Receivables":"asset","Current assets":"asset","Fixed assets":"asset","Payables":"liability","Current liabilities":"liability","Loans":"liability","Capital & equity":"equity","Operating income":"income","Other income":"income","Direct costs":"expense","Operating expenses":"expense","Other expenses":"expense"},standard={"Cash":"Cash & bank","Bank":"Cash & bank","Accounts receivable":"Receivables","Inventory":"Current assets","GST input CGST":"Current assets","GST input SGST":"Current assets","GST input IGST":"Current assets","Government payment clearing":"Current assets","Fixed assets":"Fixed assets","Accounts payable":"Payables","GST output CGST":"Current liabilities","GST output SGST":"Current liabilities","GST output IGST":"Current liabilities","Loans payable":"Loans","Owner capital":"Capital & equity","Owner drawings":"Capital & equity","Opening balance equity":"Capital & equity","Sales":"Operating income","Other income":"Other income","Purchases / direct costs":"Direct costs","Operating expenses":"Operating expenses","Discounts Allowed":"Operating expenses","Other expenses":"Other expenses"};
             const records=(books.records||[]).filter(r=>!r.voidedAt),folders=records.filter(r=>r.type==="master"),accounts=records.filter(r=>r.type==="ledger"),parents=[...Object.keys(groups).map(x=>[x,x]),...folders.map(r=>[r.description,r.displayName||r.description])];
@@ -1282,9 +1282,12 @@ void loadVehicles();void loadVault();void loadBranches();return;
               if((d.settlement?.customer??(d.pricing.net-d.paid))>0)a.append(button("Receive payment",async()=>{
                 const financeReceived=(d.payments||[]).filter(x=>x.mode==="Finance DD").reduce((n,x)=>n+x.amount,0),customerDue=d.settlement?.customer??Math.max(0,d.pricing.net-(d.pricing.mode==="Finance"?d.pricing.dd||0:0)-d.paid+financeReceived);
                 let outstanding=customerDue;
-                const dialog=el("dialog",null,"sale-payment"),amount=input("number",""),method=select(["Cash","UPI","Bank Transfer","Cheque","Card","Other"].map(x=>[x,x])),reference=input(),paymentRequestId=crypto.randomUUID(),msg=el("p");
-                const options=(await api("/master-options")).rows.filter(r=>r.kind==="payment"),receiving=select([["","Select receiving account"]]);
-                const refreshReceiving=()=>{receiving.replaceChildren(new Option("Select receiving account",""));for(const r of options.filter(r=>({UPI:"Bank","Bank Transfer":"Bank",Cheque:"Bank",Card:"Credit Card","Finance DD":"Bank",Other:"Custom"}[r.mode]||r.mode)===({UPI:"Bank","Bank Transfer":"Bank",Cheque:"Bank",Card:"Credit Card","Finance DD":"Bank",Other:"Custom"}[method.value]||method.value)))receiving.add(new Option(r.name,r._id));receiving.required=receiving.options.length>1;receiving.parentElement.hidden=!receiving.required;};
+                const options=(await api("/master-options")).rows.filter(r=>r.kind==="payment"&&r.active!==false);
+                const modeGroup=m=>({UPI:"Bank","Bank Transfer":"Bank",Cheque:"Bank",Card:"Credit Card","Finance DD":"Bank",Other:"Custom"}[m]||m);
+                const availableModes=["Cash","UPI","Bank Transfer","Cheque","Card","Other"].filter(m=>options.some(r=>modeGroup(r.mode)===modeGroup(m)));
+                if(!availableModes.length)throw Error("Create an active payment ledger in Masters first.");
+                const dialog=el("dialog",null,"sale-payment"),amount=input("number",""),method=select(availableModes.map(x=>[x,x])),reference=input(),paymentRequestId=crypto.randomUUID(),msg=el("p"),receiving=select([["","Select receiving account"]]);
+                const refreshReceiving=()=>{const matching=options.filter(r=>modeGroup(r.mode)===modeGroup(method.value));receiving.replaceChildren(new Option("Select receiving account",""));for(const r of matching)receiving.add(new Option(r.name,r._id));receiving.required=true;if(matching.length===1)receiving.value=String(matching[0]._id);receiving.parentElement.hidden=false;};
                 amount.required=true;amount.min="0.01";amount.max=(outstanding/100).toFixed(2);amount.step="0.01";amount.placeholder="Enter actual amount received";
                 reference.placeholder="Payment reference or remarks (optional)";
                 const close=button("Cancel",()=>dialog.close());
@@ -1293,7 +1296,7 @@ void loadVehicles();void loadVault();void loadBranches();return;
                   if(busy)return;
                   const raw=amount.value.trim(),paise=Math.round(Number(raw)*100);
                   if(!/^\d+(?:\.\d{1,2})?$/.test(raw)||!Number.isSafeInteger(paise)||paise<=0||paise>outstanding){msg.textContent="Enter the actual received amount, between ₹0.01 and "+money(outstanding);return;}
-                  if(receiving.required&&!receiving.value){msg.textContent="Select a receiving account.";return;}
+                  if(!receiving.value){msg.textContent="Select a receiving account.";return;}
                   if(!confirm("Record actual receipt of "+money(paise)+"? Remaining balance: "+money(outstanding-paise)))return;
                   busy=true;submit.disabled=true;close.disabled=true;
                   const preview=canPrint?openSalePrintPreview():null;

@@ -18,6 +18,8 @@ class Node {
   addEventListener(){}
   removeEventListener(){}
   scrollIntoView(){}
+  showModal(){this.open=true;}
+  focus(){}
   remove(){}
   prepend(node){this.childNodes.unshift(node);}
   insertRow(index=-1){const row=new Node("tr");row.cells=row.childNodes;if(index<0||index>=this.childNodes.length)this.append(row);else this.childNodes.splice(index,0,row);this.childNodes.forEach((child,i)=>child.rowIndex=i);return row;}
@@ -33,8 +35,8 @@ function ui(profession,validatePreview=()=>{},getAdditionalCharges=()=>[],overri
   Object.assign(nodes.vehicleModel,{value:"Jupiter"});nodes.variant.value="ZX";nodes.paymentMode.value="Cash";nodes.customerName.value="Test Customer";
   const master={_id:"a",model:"Jupiter",variant:"ZX",charges:[{id:"ex-showroom",label:"Ex-showroom",amount:8000000},{id:"custom-1",label:"Dealer add-on",amount:100000},{id:"hp",label:"HP",amount:50000}]};
   const docket=status=>({_id:"d1",customerCode:"CX001",customer:{customerName:"Test"},pricing:{model:"Jupiter",net:10000},paid:status==="sold"?10000:0,status,createdAt:"2026-12-20",closedAt:"2026-12-20",payments:[]});
-  const document={getElementById:id=>nodes[id],createElement:tag=>new Node(tag)};
-  const sandbox={document,window:{},Node,Option:class extends Node{constructor(t,v){super("option");this.value=v;this.textContent=t;}},URLSearchParams,Date,Event:class{},CustomEvent:class{},clearTimeout,setTimeout,alert:()=>{},confirm:()=>false};vm.createContext(sandbox);vm.runInContext(read("dealer-sales.js"),sandbox);
+  const document={getElementById:id=>nodes[id],createElement:tag=>new Node(tag),body:new Node("body")};
+  const sandbox={document,window:{},crypto:{randomUUID:()=>"test-payment-00000001"},Node,Option:class extends Node{constructor(t,v){super("option");this.value=v;this.textContent=t;}},URLSearchParams,Date,Event:class{},CustomEvent:class{},clearTimeout,setTimeout,alert:()=>{},confirm:()=>false};vm.createContext(sandbox);vm.runInContext(read("dealer-sales.js"),sandbox);
   const profile=()=>({profession,isSubUser:true,permissions:{}}),request=async(url,opts)=>{
     requests.push([url,opts]);const result=override(url,opts);if(result!==undefined)return result;if(url.endsWith("/sync-vehicle-masters"))return {synced:0};if(url.endsWith("/prices"))return {prices:[master],dealer:{name:"Dealer A"}};
     if(url.includes("/price-match?"))return {master};
@@ -46,7 +48,7 @@ function ui(profession,validatePreview=()=>{},getAdditionalCharges=()=>[],overri
     throw Error("Unexpected request "+url);
   };
   const module=sandbox.window.NdcDealerSales,workspace=module.create({request,profile,validatePreview,getAdditionalCharges,onNewCustomer:async()=>{}});
-  return {workspace,requests,module,root:workspace.root,nodes};
+  return {workspace,requests,module,root:workspace.root,nodes,body:document.body};
 }
 test("six dedicated navigation tabs, price settings restricted",()=>{
   const source=read("upload.js");
@@ -287,5 +289,17 @@ test("All Masters renders before optional requests finish and only fetches later
   await buttons(root).find(b=>b.textContent==="Retry branches").onclick();
   assert(flatten(root).some(n=>n.textContent==="Branches master"));
   resolveVault({connected:false});await new Promise(resolve=>setImmediate(resolve));
+ }
+});
+
+test("Receive payment only offers configured active modes and selects a single cash ledger automatically",async()=>{
+ for(const configured of [[{_id:"cash",kind:"payment",mode:"Cash",name:"Counter cash",active:true}],[{_id:"cash",kind:"payment",mode:"Cash",name:"Counter cash",active:true},{_id:"bank",kind:"payment",mode:"Bank",name:"Settlement bank",active:true},{_id:"card",kind:"payment",mode:"Credit Card",name:"Disabled card",active:false}]]){
+  const {workspace,root,body}=ui("Accountant",undefined,undefined,url=>url.endsWith("/master-options")?{rows:configured}:undefined);
+  await workspace.show("accounts");await buttons(root).find(b=>b.textContent==="Receive payment").onclick();
+  const dialog=body.childNodes.find(n=>n.tagName==="dialog");assert(dialog);
+  const [mode,account]=flatten(dialog).filter(n=>n.tagName==="select");
+  assert.deepEqual(mode.options.map(o=>o.value),configured.length===1?["Cash"]:["Cash","UPI","Bank Transfer","Cheque"]);
+  assert.equal(account.value,"cash");assert.equal(account.required,true);
+  if(configured.length>1){mode.value="UPI";mode.onchange();assert.equal(account.value,"bank");}
  }
 });
