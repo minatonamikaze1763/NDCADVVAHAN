@@ -344,3 +344,22 @@ test("accessories contribute gross amount to draft ORP and only SKU quantities g
   h.nodes.saleDiscount.value="100";h.nodes.paymentMode.value="Finance";h.nodes.financedAmount.value="60000";h.nodes.saleFinanceCharges.value="0";h.workspace.refreshDraftAmounts();
   assert.equal(h.nodes.onRoadPrice.value,"81736.00");
 });
+
+test("selector warranty and configured subsidy flow through draft and invoice calculation",async()=>{
+  const master={_id:"a",model:"Jupiter",variant:"ZX",subsidyAmount:500000,charges:[
+    {id:"ex-showroom",label:"Ex-showroom",amount:8000000},
+    {id:"life-tax",label:"Life tax",amount:1200000},
+    {id:"ew",label:"Extended warranty",amount:0,type:"selector",options:[{id:"5y",label:"5 years",amount:500000},{id:"7y",label:"7 years",amount:1000000}]}
+  ]};
+  const h=ui("Sales Executive",()=>{},()=>[],url=>url.endsWith("/prices")?{prices:[master],dealer:{}}:url.includes("/price-match?")?{master}:undefined);
+  await h.workspace.prepareDraft({optionSelections:{ew:"7y"},applySubsidy:true});
+  assert.equal(h.nodes.onRoadPrice.value,"97000.00");
+  assert.equal(h.nodes.invoiceAmount.value,"75000.00");
+  assert.equal(h.workspace.getDraft().optionSelections.ew,"7y");
+  assert.equal(h.workspace.getDraft().applySubsidy,true);
+  h.workspace.setDraftSelection(["ex-showroom","life-tax"],"Cash",{ew:"5y"},false);
+  assert.equal(h.nodes.onRoadPrice.value,"97000.00");
+  assert.equal(h.nodes.invoiceAmount.value,"80000.00");
+  h.workspace.setDraftSelection(["ex-showroom","life-tax"],"Cash",{},true);
+  assert.equal(h.nodes.onRoadPrice.value,"87000.00");
+});
