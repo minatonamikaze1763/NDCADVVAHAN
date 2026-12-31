@@ -135,7 +135,9 @@
       .docket-receipt-table th:nth-child(3) { width: 16%; }
       .docket-receipt-table th:nth-child(4) { width: 27%; }
       .docket-receipt-table th:last-child { width: 22%; }
-      .docket-receipt-table td:nth-child(2) { white-space: pre-line; }
+      .docket-receipt-table tbody td:nth-child(2) { white-space: pre-line; }
+      .docket-receipt-table tfoot { display: table-row-group; }
+      .docket-receipt-table tfoot td { background: #f5f1e6; font-weight: 700; }
       .docket-booking-table th:nth-child(1) { width: 25%; }
       .docket-booking-table th:nth-child(2) { width: 21%; }
       .docket-booking-table th:nth-child(3) { width: 32%; }
@@ -168,6 +170,7 @@
       const table=add(block,"table",null,"docket-table "+kind),head=add(table,"thead"),heading=add(head,"tr"),body=add(table,"tbody");
       headers.forEach((label,index)=>add(heading,"th",label,amountColumns.includes(index)?"docket-amount":null));
       for(const values of rows){const row=add(body,"tr");values.forEach((value,index)=>add(row,"td",value,amountColumns.includes(index)?"docket-amount":null));}
+      return table;
     }
     const header=add(content,"header",null,"docket-header"),identity=add(header,"div"),meta=add(header,"div");
     add(identity,"h1",d.name||"Dealership","dealer-name");add(identity,"div",[d.address,d.phone].filter(Boolean).join("\n"),"dealer-meta");
@@ -224,12 +227,17 @@
       if(p.mode==="Finance")settlementFields.push(["Financier disbursement pending",money(financeDue)]);
       settlementFields.push(["Actually received",money(received)],[record.customerId?"Accounts outstanding (receipts only)":"Outstanding",money(outstanding)]);
       fields(settlement,settlementFields);
-      if(record.payments?.length)printTable(section("Recorded receipts"),["Payment date","Receipt / transaction no.","Mode","Payment reference / remarks","Amount"],record.payments.map(entry=>{
-        const date=new Date(entry.receivedAt||"");
-        const paymentDate=Number.isFinite(date.getTime())?date.toLocaleDateString("en-GB",{timeZone:"Asia/Kolkata",day:"2-digit",month:"2-digit",year:"numeric"}):"—";
-        const receiptIds=[entry.receiptNumber,entry.originalTransactionId].map(value=>String(value||"").trim()).filter(Boolean).join("\n")||"—";
-        return [paymentDate,receiptIds,entry.mode||"Payment",String(entry.reference||"").trim()||"—",money(entry.amount)];
-      }),"docket-receipt-table",[4]);
+      if(record.payments?.length){
+        const receipts=printTable(section("Recorded receipts"),["Payment date","Receipt / transaction no.","Mode","Payment reference / remarks","Amount"],record.payments.map(entry=>{
+          const date=new Date(entry.receivedAt||"");
+          const paymentDate=Number.isFinite(date.getTime())?date.toLocaleDateString("en-GB",{timeZone:"Asia/Kolkata",day:"2-digit",month:"2-digit",year:"numeric"}):"—";
+          const receiptIds=[entry.receiptNumber,entry.originalTransactionId].map(value=>String(value||"").trim()).filter(Boolean).join("\n")||"—";
+          return [paymentDate,receiptIds,entry.mode||"Payment",String(entry.reference||"").trim()||"—",money(entry.amount)];
+        }),"docket-receipt-table",[4]);
+        const totalRow=add(add(receipts,"tfoot"),"tr");
+        add(totalRow,"td","Total received").colSpan=4;
+        add(totalRow,"td",money(record.payments.reduce((sum,entry)=>sum+Number(entry.amount||0),0)),"docket-amount");
+      }
       if(d.bankDetails)add(section("Dealer bank details"),"p",d.bankDetails,"docket-note");
       if(d.terms)add(section("Terms and conditions"),"p",d.terms,"docket-note");
       add(content,"p","I confirm that the above customer and vehicle particulars are correct.","docket-note");

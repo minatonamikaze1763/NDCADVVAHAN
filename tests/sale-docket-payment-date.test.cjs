@@ -51,6 +51,13 @@ test("docket prints each saved payment's IST date, receipt series, booking trans
     ["—","REC0000127","Advance Booking","—",money(0)]
   ]);
   assert(table.children[1].children.every(row=>row.children[4].className==="docket-amount"));
+  const footer=table.children[2];
+  assert.equal(footer.tag,"tfoot");
+  const cells=footer.children[0].children;
+  assert.equal(cells[0].textContent,"Total received");
+  assert.equal(cells[0].colSpan,4);
+  assert.equal(cells[1].className,"docket-amount");
+  assert.equal(cells[1].textContent,money(9000000));
   const outstanding=nodes.find(n=>n.textContent==="Accounts outstanding (receipts only)");
   assert(outstanding);
   assert(nodes.some(n=>n.textContent===money(9000000)));
@@ -58,4 +65,16 @@ test("docket prints each saved payment's IST date, receipt series, booking trans
 test("draft with no payments does not render an empty receipts table",async()=>{
   const nodes=await render({...base,status:"pending",pricing:{...base.pricing,mode:"Cash",dd:0},paid:0,payments:[]});
   assert(!nodes.some(n=>n.className==="docket-table docket-receipt-table"));
+});
+
+test("partial finance sale total sums only actual recorded amounts, including allocated advance paise",async()=>{
+  const payments=[
+    {mode:"Advance Booking",receiptNumber:"REC0000010",originalTransactionId:"TRAN0000010",amount:250001},
+    {mode:"Cash",receiptNumber:"REC0000011",amount:100099}
+  ];
+  const nodes=await render({...base,status:"pending",paid:350100,payments});
+  const table=nodes.find(n=>n.className==="docket-table docket-receipt-table");
+  assert.equal(table.children[1].children.length,2);
+  const total=table.children[2].children[0].children[1].textContent;
+  assert.equal(total,(350100/100).toLocaleString("en-IN",{style:"currency",currency:"INR"}));
 });
