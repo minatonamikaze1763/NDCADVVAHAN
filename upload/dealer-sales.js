@@ -130,10 +130,12 @@
       .docket-price-table th:nth-child(odd) { width: 31%; }
       .docket-price-table th:nth-child(even) { width: 19%; }
       .docket-table .docket-amount { text-align: right; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
-      .docket-receipt-table th:first-child { width: 18%; }
+      .docket-receipt-table th:first-child { width: 15%; }
       .docket-receipt-table th:nth-child(2) { width: 20%; }
-      .docket-receipt-table th:nth-child(3) { width: 40%; }
+      .docket-receipt-table th:nth-child(3) { width: 16%; }
+      .docket-receipt-table th:nth-child(4) { width: 27%; }
       .docket-receipt-table th:last-child { width: 22%; }
+      .docket-receipt-table td:nth-child(2) { white-space: pre-line; }
       .docket-booking-table th:nth-child(1) { width: 25%; }
       .docket-booking-table th:nth-child(2) { width: 21%; }
       .docket-booking-table th:nth-child(3) { width: 32%; }
@@ -222,11 +224,12 @@
       if(p.mode==="Finance")settlementFields.push(["Financier disbursement pending",money(financeDue)]);
       settlementFields.push(["Actually received",money(received)],[record.customerId?"Accounts outstanding (receipts only)":"Outstanding",money(outstanding)]);
       fields(settlement,settlementFields);
-      if(record.payments?.length)printTable(section("Recorded receipts"),["Payment date","Mode","Payment reference / remarks","Amount"],record.payments.map(entry=>{
+      if(record.payments?.length)printTable(section("Recorded receipts"),["Payment date","Receipt / transaction no.","Mode","Payment reference / remarks","Amount"],record.payments.map(entry=>{
         const date=new Date(entry.receivedAt||"");
         const paymentDate=Number.isFinite(date.getTime())?date.toLocaleDateString("en-GB",{timeZone:"Asia/Kolkata",day:"2-digit",month:"2-digit",year:"numeric"}):"—";
-        return [paymentDate,entry.mode||"Payment",String(entry.reference||"").trim()||"—",money(entry.amount)];
-      }),"docket-receipt-table",[3]);
+        const receiptIds=[entry.receiptNumber,entry.originalTransactionId].map(value=>String(value||"").trim()).filter(Boolean).join("\n")||"—";
+        return [paymentDate,receiptIds,entry.mode||"Payment",String(entry.reference||"").trim()||"—",money(entry.amount)];
+      }),"docket-receipt-table",[4]);
       if(d.bankDetails)add(section("Dealer bank details"),"p",d.bankDetails,"docket-note");
       if(d.terms)add(section("Terms and conditions"),"p",d.terms,"docket-note");
       add(content,"p","I confirm that the above customer and vehicle particulars are correct.","docket-note");

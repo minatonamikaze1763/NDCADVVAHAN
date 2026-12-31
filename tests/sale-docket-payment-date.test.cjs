@@ -25,30 +25,32 @@ async function render(docket){
   return flatten(doc.body);
 }
 const base={customerId:"123456789abcdef012345678",customerCode:"CX0001",customer:{customerName:"Demo Customer"},dealer:{name:"Demo Motors"},pricing:{mode:"Finance",net:9000000,dd:5000000,charges:[]},createdAt:"2026-12-20T00:00:00Z",status:"sold",paid:9000000};
-test("docket prints each saved payment's IST date, mode, reference and original amount",async()=>{
+test("docket prints each saved payment's IST date, receipt series, booking transaction ID, mode, reference and amount",async()=>{
   const payments=[
-    {mode:"Advance Booking",receivedAt:"2026-12-26T06:30:00.000Z",reference:"BOOK-1",amount:500000},
-    {mode:"Cash",receivedAt:"2026-12-27T12:00:00.000Z",reference:"CASH-1",amount:1500000},
-    {mode:"UPI",receivedAt:"2026-12-28T20:00:00.000Z",reference:" UPI-1 ",amount:2000000},
-    {mode:"Finance DD",receivedAt:"2026-12-30T18:30:00.000Z",reference:"DD-1",amount:5000000},
+    {mode:"Advance Booking",receiptNumber:"REC0000123",originalTransactionId:"TRAN0000042",receivedAt:"2026-12-26T06:30:00.000Z",reference:"BOOK-1",amount:500000},
+    {mode:"Cash",receiptNumber:"REC0000124",receivedAt:"2026-12-27T12:00:00.000Z",reference:"CASH-1",amount:1500000},
+    {mode:"UPI",receiptNumber:"REC0000125",receivedAt:"2026-12-28T20:00:00.000Z",reference:" UPI-1 ",amount:2000000},
+    {mode:"Finance DD",receiptNumber:"REC0000126",receivedAt:"2026-12-30T18:30:00.000Z",reference:"DD-1",amount:5000000},
     {mode:"Bank",reference:"LEGACY",amount:0},
     {mode:"Cash",receivedAt:"invalid",amount:0},
-    {mode:"Cash",receivedAt:null,amount:0}
+    {mode:"Advance Booking",receivedAt:null,originalTransactionId:"TRAN0000043",amount:0},
+    {mode:"Advance Booking",receivedAt:null,receiptNumber:"REC0000127",amount:0}
   ];
   const nodes=await render({...base,payments}),table=nodes.find(n=>n.className==="docket-table docket-receipt-table");
-  assert.deepEqual(table.children[0].children[0].children.map(n=>n.textContent),["Payment date","Mode","Payment reference / remarks","Amount"]);
+  assert.deepEqual(table.children[0].children[0].children.map(n=>n.textContent),["Payment date","Receipt / transaction no.","Mode","Payment reference / remarks","Amount"]);
   const rows=table.children[1].children.map(row=>row.children.map(n=>n.textContent));
   const money=n=>(n/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
   assert.deepEqual(rows,[
-    ["26/12/2026","Advance Booking","BOOK-1",money(500000)],
-    ["27/12/2026","Cash","CASH-1",money(1500000)],
-    ["29/12/2026","UPI","UPI-1",money(2000000)],
-    ["31/12/2026","Finance DD","DD-1",money(5000000)],
-    ["—","Bank","LEGACY",money(0)],
-    ["—","Cash","—",money(0)],
-    ["—","Cash","—",money(0)]
+    ["26/12/2026","REC0000123\nTRAN0000042","Advance Booking","BOOK-1",money(500000)],
+    ["27/12/2026","REC0000124","Cash","CASH-1",money(1500000)],
+    ["29/12/2026","REC0000125","UPI","UPI-1",money(2000000)],
+    ["31/12/2026","REC0000126","Finance DD","DD-1",money(5000000)],
+    ["—","—","Bank","LEGACY",money(0)],
+    ["—","—","Cash","—",money(0)],
+    ["—","TRAN0000043","Advance Booking","—",money(0)],
+    ["—","REC0000127","Advance Booking","—",money(0)]
   ]);
-  assert(table.children[1].children.every(row=>row.children[3].className==="docket-amount"));
+  assert(table.children[1].children.every(row=>row.children[4].className==="docket-amount"));
   const outstanding=nodes.find(n=>n.textContent==="Accounts outstanding (receipts only)");
   assert(outstanding);
   assert(nodes.some(n=>n.textContent===money(9000000)));
