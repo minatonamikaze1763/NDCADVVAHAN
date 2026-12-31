@@ -95,6 +95,13 @@
   function print(record,payment,{popup=null,preview=false,focus=true,canPrint=true}={}){
     if(payment&&!/^REC\d{7,}$/.test(payment.receiptNumber||""))throw Error("Receipt number is not assigned yet. Refresh the sales list and retry.");
     const p=record.pricing||{},c=record.customer||{},d=record.dealer||{},w=popup||openSalePrintPreview();
+    const dateLabel=(value,withTime=false)=>{
+      if(!value)return "—";
+      if(/^\d{4}-\d{2}-\d{2}$/.test(String(value)))return new Date(value+"T00:00:00+05:30").toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"});
+      const date=new Date(value);return Number.isFinite(date.getTime())?(withTime?date.toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):date.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})):"—";
+    };
+    const paymentDate=(entry,withTime=false)=>entry.booking||entry.mode==="Advance Booking"||entry.sourceKind==="advanceAllocation"?dateLabel(entry.receivedDate||entry.date||entry.receivedAt):dateLabel(entry.receivedAt||entry.receivedDate||entry.date,withTime);
+    const paymentTran=entry=>[entry.transactionId,entry.originalTransactionId].find(n=>/^TRAN\d+$/.test(n||""))||"—";
     if(!w)throw Error("Allow popups for print preview.");
     const doc=w.document;doc.title=preview?"PREVIEW ONLY — Sale docket":payment?.mode==="Finance DD"?"Finance DD disbursement receipt":payment?"Payment receipt":record.customerId?"Customer sale docket":"Quotation";
     doc.body.replaceChildren();doc.getElementById("ndcDocketPrintStyle")?.remove();
@@ -130,9 +137,12 @@
       .docket-price-table th:nth-child(odd) { width: 31%; }
       .docket-price-table th:nth-child(even) { width: 19%; }
       .docket-table .docket-amount { text-align: right; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
-      .docket-receipt-table th:first-child { width: 17%; }
-      .docket-receipt-table th:nth-child(2) { width: 61%; }
-      .docket-receipt-table th:last-child { width: 22%; }
+      .docket-receipt-table th:nth-child(1) { width: 13%; }
+      .docket-receipt-table th:nth-child(2) { width: 13%; }
+      .docket-receipt-table th:nth-child(3), .docket-receipt-table th:nth-child(4) { width: 18%; }
+      .docket-receipt-table th:nth-child(5) { width: 22%; }
+      .docket-receipt-table th:nth-child(6) { width: 16%; }
+      .docket-receipt-table tbody tr:last-child { font-weight: 800; background: #f5f1e6; }
       .docket-booking-table th:nth-child(1) { width: 25%; }
       .docket-booking-table th:nth-child(2) { width: 21%; }
       .docket-booking-table th:nth-child(3) { width: 32%; }
@@ -167,10 +177,10 @@
       for(const values of rows){const row=add(body,"tr");values.forEach((value,index)=>add(row,"td",value,amountColumns.includes(index)?"docket-amount":null));}
     }
     const header=add(content,"header",null,"docket-header"),identity=add(header,"div"),meta=add(header,"div");
-    add(identity,"h1",d.name||"Dealership","dealer-name");add(identity,"div",[d.address,d.phone].filter(Boolean).join("\n"),"dealer-meta");
+    add(identity,"h1",d.name||"Dealership","dealer-name");add(identity,"div",[d.address,d.phone,d.gstin?"GSTIN: "+d.gstin:""].filter(Boolean).join("\n"),"dealer-meta");
     add(meta,"div",payment?.booking?"Advance booking receipt":payment?.mode==="Finance DD"?"Finance DD receipt":payment?"Payment receipt":!record.customerId?"Quotation":preview?"Preview only":record.status==="sold"?"Final sale docket":"Sale draft","document-kind");
     add(meta,"div",payment?.receiptNumber||(record.customerId?record.customerCode:record.quotationNumber)||"Not assigned","document-number");
-    add(meta,"div",new Date(payment?.receivedAt||record.createdAt||Date.now()).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}),"document-date");
+    add(meta,"div",payment?paymentDate(payment):dateLabel(record.createdAt),"document-date");
     add(content,"h2",payment?.booking?"ADVANCE BOOKING RECEIPT":payment?.mode==="Finance DD"?"FINANCE DISBURSEMENT RECEIPT":payment?"PAYMENT RECEIPT":record.customerId?(record.status==="sold"?"CUSTOMER SALE DOCKET":"SALE DOCKET — DRAFT"):"CUSTOMER QUOTATION","docket-title");
     add(content,"div",payment?"Payment confirmation":preview?"Draft values · Customer ID assigned after saving":record.status==="sold"?"Finalized customer sale record":!record.customerId?"Pending for Sale":"Pending settlement","docket-meta");
     const badges=add(content,"div",null,"docket-badges");
@@ -179,7 +189,7 @@
     fields(section("Customer information"),[["Customer",c.customerName],["Mobile",c.mobileNumber],["Customer ID",record.customerCode],["Sales executive",record.createdBy],["Care of",c.careOfName],["Address",c.address||[c.houseNumber,c.villageTown,c.landmark,c.talukaName,c.districtName||c.districtCode,c.stateName,c.pincode].filter(Boolean).join(", ")],["Email",c.email],["Date of birth / gender",[c.dateOfBirth,c.gender].filter(Boolean).join(" / ")]]);
     fields(section(payment?"Vehicle details":"Vehicle & registration details"),[["Model / variant",[p.model,p.variant].filter(Boolean).join(" / ")],["Colour",c.vehicleColor],["Chassis number",c.chassisNumber],["Engine number",c.engineNumber],["Invoice number",c.invoiceNumber],["Registration office",record.registerAt],...(!payment?[["Nominee",[record.nominee,record.nomineeRelation,record.nomineeAge].filter(Boolean).join(" / ")],["Aadhaar",c.aadhaarLast4?"XXXX XXXX "+c.aadhaarLast4:""]]:[])]);
     if(payment){
-      const block=section("Receipt details");fields(block,[["Receipt number",payment.receiptNumber],["Received on",new Date(payment.receivedAt||Date.now()).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})],["Mode",payment.mode],["Reference",payment.reference],["Received by",payment.receivedBy],["Quotation ID",payment.booking?record.quotationNumber:null],["Branch",payment.branch],["Payment ledger",payment.ledger]]);
+      const block=section("Receipt details");fields(block,[["Receipt number",payment.receiptNumber],["Transaction number",paymentTran(payment)],["Received on",paymentDate(payment,true)],["Mode",payment.mode],["Reference",payment.reference],["Received by",payment.receivedBy],["Quotation ID",payment.booking?record.quotationNumber:null],["Branch",payment.branch],["Payment ledger",payment.ledger||payment.receivingAccountName]]);
       add(block,"div",null,"docket-total");const total=block.lastElementChild;add(total,"span","Amount received");add(total,"strong",money(payment.amount));
       add(block,"p","Amount in words: "+amountInWords(payment.amount),"docket-amount-words");
       const sign=add(content,"div",null,"docket-signatures docket-receipt-signature");add(sign,"div","Cashier signature");add(sign,"div","Customer signature");
@@ -221,7 +231,11 @@
       if(p.mode==="Finance")settlementFields.push(["Financier disbursement pending",money(financeDue)]);
       settlementFields.push(["Actually received",money(received)],[record.customerId?"Accounts outstanding (receipts only)":"Outstanding",money(outstanding)]);
       fields(settlement,settlementFields);
-      if(record.payments?.length)printTable(section("Recorded receipts"),["Mode","Payment reference / remarks","Amount"],record.payments.map(entry=>[entry.mode||"Payment",String(entry.reference||"").trim()||"—",money(entry.amount)]),"docket-receipt-table",[2]);
+      if(record.payments?.length){
+        const paymentRows=record.payments.map(entry=>[paymentDate(entry),entry.mode||"Payment",entry.receiptNumber||"—",paymentTran(entry),String(entry.reference||"").trim()||"—",money(entry.amount)]);
+        paymentRows.push(["","TOTAL","","","",money(record.payments.reduce((sum,entry)=>sum+(entry.amount||0),0))]);
+        printTable(section("Recorded receipts"),["Payment date (IST)","Mode","Receipt no. (REC)","Transaction no. (TRAN)","Payment reference / remarks","Amount"],paymentRows,"docket-receipt-table",[5]);
+      }
       if(d.bankDetails)add(section("Dealer bank details"),"p",d.bankDetails,"docket-note");
       if(d.terms)add(section("Terms and conditions"),"p",d.terms,"docket-note");
       add(content,"p","I confirm that the above customer and vehicle particulars are correct.","docket-note");
@@ -977,7 +991,7 @@ void loadVehicles();void loadVault();void loadBranches();return;
         metrics=el("div",null,"summary-grid"),health=el("div",null,"wealth-light-section card"),insights=el("div",null,"ledger-insights"),
         form=el("div",null,"entry-form"),results=el("div",null,"table-panel");
       const displayEntryId=e=>/^REC\d+$/.test(e.receiptNumber||"")?e.receiptNumber:/^TRAN\d+$/.test(e.transactionId||"")?e.transactionId:"—";
-      const receipt=(e)=>print({dealer:business,customer:e.customer,pricing:{model:e.customer?.model,variant:e.customer?.variant},quotationNumber:e.quotationNumber||e.customer?.quotationNumber},{booking:true,receiptNumber:e.receiptNumber,amount:e.amount,receivedAt:e.date+"T00:00:00+05:30",mode:e.paymentMode,reference:e.reference,receivedBy:e.createdBy,branch:e.branchName,ledger:e.receivingAccountName});
+      const receipt=(e)=>print({dealer:business,customer:e.customer,pricing:{model:e.customer?.model,variant:e.customer?.variant},quotationNumber:e.quotationNumber||e.customer?.quotationNumber},{booking:true,receiptNumber:e.receiptNumber,transactionId:e.transactionId,amount:e.amount,receivedDate:e.date,mode:e.paymentMode,reference:e.reference,receivedBy:e.createdBy,branch:e.branchName,ledger:e.receivingAccountName});
       const dlg=(title,fields,onSave)=>{
         const dialog=el("dialog",null,"sale-payment"),footer=el("div",null,"sale-dialog-actions"),message=el("p");
         const close=button("Cancel",()=>dialog.close()),save=button("Confirm",async()=>{try{await onSave();dialog.close();await refresh(0);}catch(e){message.textContent=e.message;}});
@@ -1292,7 +1306,7 @@ void loadVehicles();void loadVault();void loadBranches();return;
                 document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();amount.focus();
               }));
             }
-            if(canPrint){a.append(button(d.status==="sold"?"Print docket":"Preview / print draft",()=>print(d)));for(const receipt of d.payments||[])a.append(button(receipt.mode==="Finance DD"?"Print DD":"Receipt "+money(receipt.amount),()=>print(d,receipt)));}
+            if(canPrint){const fresh=async(receipt)=>{const popup=openSalePrintPreview();if(!popup)throw Error("Allow popups for print preview.");try{const response=await api("/dockets/by-customer/"+encodeURIComponent(d.customerId));if(!response.docket)throw Error("Saved sale docket not found.");const payment=receipt?(response.docket.payments||[]).find(p=>p.id===receipt.id):null;if(receipt&&!payment)throw Error("Original receipt not found.");print(response.docket,payment,{popup});}catch(error){popup.close();throw error;}};a.append(button(d.status==="sold"?"Print docket":"Preview / print draft",()=>fresh(null)));for(const receipt of d.payments||[])a.append(button(receipt.mode==="Finance DD"?"Print DD":"Receipt "+money(receipt.amount),()=>fresh(receipt)));}
             if(financeQueue&&rs.accounts){
               a.append(button("Close Disbursement",async()=>{
                 const due=d.settlement?.finance||0;
