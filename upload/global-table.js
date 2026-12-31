@@ -61,7 +61,7 @@
    const url=URL.createObjectURL(blob),link=el("a");link.href=url;link.download=filename()+"."+ext;
    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  exportButton.onchange=()=>{
+  exportButton.onchange=async()=>{
    const format=exportButton.value;exportButton.value="";
    if(!format)return;
    try{
@@ -80,9 +80,22 @@
      if(!pdfCtor)throw Error("PDF export library not available.");
      const pdf=new pdfCtor({orientation:"landscape",unit:"pt",format:"a4"}),width=pdf.internal.pageSize.getWidth(),height=pdf.internal.pageSize.getHeight();
      const usable=width-48,colWidth=usable/data[0].length,lineHeight=17;
+     const dealer=await window.NdcDealerPrintHeader?.();
+     if(!t.isConnected)return;
      let y=40,page=1;
+     const pageHeader=()=>{
+      y=40;
+      if(!dealer)return;
+      pdf.setFont("helvetica","normal");pdf.setFontSize(10);
+      for(const value of [dealer.name,dealer.address,dealer.phone,dealer.gstin&&"GSTIN: "+dealer.gstin].filter(Boolean)){
+       const lines=pdf.splitTextToSize(String(value).replace(/[^\x20-\x7E]/g," "),usable);
+       pdf.text(lines,24,y);y+=lines.length*13;
+      }
+      y+=8;
+     };
+     pageHeader();
      const line=(cells,heading=false)=>{
-      if(y+lineHeight>height-35){pdf.addPage();page++;y=40;}
+      if(y+lineHeight>height-35){pdf.addPage();page++;pageHeader();}
       pdf.setFont("helvetica",heading?"bold":"normal");pdf.setFontSize(8);
       cells.forEach((value,index)=>{
        const text=String(value??"").replace(/[^\x20-\x7E]/g," ");
