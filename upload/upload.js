@@ -3363,6 +3363,14 @@
     if(apkShell && !$("appView").hidden && apkTab!=="home"){if(apkTab==="settings")apkShowAccount();else showWorkspace();return true;}
     return false;
   };
+  // Resolve the header only when exporting a PDF, with the active dealership session.
+  window.NdcDealerPrintHeader=async()=>{
+    if(!apkProfile||apkProfile.workspace?.limited)return null;
+    const session=token;
+    const {dealer}=await request("/api/upload-portal/sales/prices",{cache:"no-store"});
+    if(!session||session!==token)throw Error("Session changed. Retry the export.");
+    return dealer||null;
+  };
   apkInit();
   void validate();
 })();
