@@ -44,42 +44,29 @@
 
   // Plan-level capability catalog. Actions still require their existing employee permissions,
   // dealership configuration and server-side entitlement checks.
-  const ERP_FEATURE_GROUPS = [
-    ["Customer records & documents", [
-      "Customer record creation and editing", "Customer search and filtering",
-      "Vehicle and registration details", "Cloud customer document storage",
-      "Multiple document uploads", "Document preview and download",
-      "Customer document ZIP export", "Customer Excel export",
-      "Form 20 and inspection document preparation", "Customer invoice and delivery challan printing"
-    ]],
-    ["Sales & dealership operations", [
-      "Enquiry and quotation management", "Printable quotations", "Customer sale dockets",
-      "Cash and finance sale pricing", "On-road price calculation", "Model and variant price masters",
-      "Price history and reports", "Discount approval and revision workflow", "Advance booking receipts",
-      "Booking advance allocation", "Pending customer settlements", "Payment receipt printing",
-      "Finance disbursement tracking", "Completed sale docket reports"
-    ]],
-    ["Vehicle inventory & accessories", [
-      "Vehicle stock management", "Manual goods receipt (GRN)", "CSV and spreadsheet stock import",
-      "TVS DMS V501 stock import", "Duplicate vehicle detection",
-      "Vehicle model, variant and colour masters", "Fuel type, HSN and manufacturing details",
-      "Branch-to-branch stock transfers", "Stock transfer history and receipts",
-      "Vehicle stock and sales reports", "Inventory PDF and Excel exports", "Accessory stock and sales"
-    ]],
-    ["Accounts & financial reports", [
-      "Dealership accounting entries", "Account masters and ledger management", "Journal vouchers",
-      "General ledger reports", "Cash and bank book", "Trial balance", "Profit and loss statement",
-      "Balance sheet", "Day book", "Payment and receipt registers", "Income and expense reports",
-      "Receivables and payables reports", "Finance pending reports", "Accounting report exports"
-    ]],
-    ["Administration & access", [
-      "Dealership management dashboard", "Employee account creation and management",
-      "Role-based employee permissions", "Branch and outlet management",
-      "Employee activity and session management", "Custom dealership branding",
-      "Desktop and mobile browser access", "Android APK access",
-      "Software updates", "Technical support"
-    ]]
-  ];
+  // The common ERP catalog is supplied by the public ndcserver endpoint.
+  let publicErpCatalog = null;
+  async function refreshErpCatalog() {
+    try {
+      const response = await fetch(API_BASE + "/api/public/dealersphere/features", { cache: "no-cache" });
+      if (!response.ok) throw Error("Feature catalog unavailable");
+      const catalog = await response.json();
+      if (!Array.isArray(catalog.modules) || catalog.modules.length === 0) throw Error("Invalid ERP feature catalog");
+      publicErpCatalog = catalog;
+      if (dashboardData && activeSection === "features") {
+        const target = document.querySelector(".ndc-erp-feature-catalog");
+        if (target) {
+          const fresh = renderErpFeatureCatalog(buildErpFeatureCatalog(dashboardData));
+          const replacement = document.createElement("div");
+          replacement.innerHTML = fresh;
+          const oldSummary = target.parentElement?.querySelector(".ndc-feature-summary");
+          if (oldSummary) oldSummary.outerHTML = replacement.querySelector(".ndc-feature-summary")?.outerHTML || oldSummary.outerHTML;
+          target.outerHTML = replacement.querySelector(".ndc-erp-feature-catalog")?.outerHTML || target.outerHTML;
+        }
+      }
+    } catch (error) { console.warn("DealerSphere ERP catalog fetch failed:", error.message); }
+  }
+  refreshErpCatalog();
   // These labels match the extension's server-side DEFAULT_SUBSCRIPTION_FEATURES.
   const VAHAN_FEATURE_LABELS = {
     smartDocumentRecognition: "Smart document recognition", automaticImageCompression: "Automatic image compression",
@@ -103,25 +90,27 @@
     const active = explicit ? sub.active === true : workspace.erp === true || sub.active === true || sub.legacyWorkspaceCustomer === true;
     const blocked = account.approved === false || account.disabled === true || account.banned === true;
     const status = blocked ? "Restricted" : active ? "Included" : "Expired";
-    const groups = ERP_FEATURE_GROUPS.map(([title, labels]) => ({title, rows: labels.map(label => ({label,status}))}));
-    const group = name => groups.find(g => g.title === name);
+    const modules = publicErpCatalog?.modules || [];
+    const groups = modules.map(module => ({title: module.title, color: module.color, rows: module.features.map(label => ({label,status}))}));
+    if (!groups.length) return {groups:[],includedCount:0,awaitingPlanDetails:false,loading:true};
+    const group = name => groups.find(g => g.title === name) || groups[0];
     const add = (name,label,availability=status) => group(name).rows.push({label,status:availability});
-    if (account.erpDocumentRetention === true) add("Customer records & documents","No automatic 30-day document deletion","Included");
-    if (account.customerOCREnabled === true) add("Customer records & documents","Aadhaar and PAN Smart Scan (OCR)");
-    if (account.isGoogleDriveAllowed === true) add("Customer records & documents","Google Drive integration (when connected)");
+    if (account.erpDocumentRetention === true) add("Customer Management","No automatic 30-day document deletion","Included");
+    if (account.customerOCREnabled === true) add("Customer Management","Aadhaar and PAN Smart Scan (OCR)");
+    if (account.isGoogleDriveAllowed === true) add("Customer Management","Google Drive integration (when connected)");
     const allocations = sub.planAllocations || sub.allocations;
     if (allocations) {
-      add("Administration & access",allocations.trOperator + " TR Operator IDs");
-      add("Administration & access",allocations.otherEmployee + " other employee IDs");
-      add("Administration & access",allocations.totalEmployee + " total employee IDs");
-      add("Administration & access","One active login per employee");
+      add("Employee & Administration Management",allocations.trOperator + " TR Operator IDs");
+      add("Employee & Administration Management",allocations.otherEmployee + " other employee IDs");
+      add("Employee & Administration Management",allocations.totalEmployee + " total employee IDs");
+      add("Employee & Administration Management","One active login per employee");
     }
     if (sub.unlimitedUsage === true || (!explicit && account.cloudAddon?.unlimitedRecords === true)) {
-      add("Customer records & documents","Unlimited customer and vehicle records");
-      add("Customer records & documents","Unlimited document processing and uploads");
-      add("Accounts & financial reports","Unlimited transactions and reports");
+      add("Customer Management","Unlimited customer and vehicle records");
+      add("Customer Management","Unlimited document processing and uploads");
+      add("Integrated Accounting Management","Unlimited transactions and reports");
     } else if (Number.isSafeInteger(sub.recordLimit) && sub.recordLimit > 0) {
-      add("Customer records & documents",sub.recordLimit.toLocaleString("en-IN") + " customer records per calendar month");
+      add("Customer Management",sub.recordLimit.toLocaleString("en-IN") + " customer records per calendar month");
     }
     // An older server already reports included logins for ERP demos. Its included
     // extension uses the same defaults; paid snapshots are never inferred from today's checkout plan.
@@ -146,10 +135,10 @@
 
   function renderErpFeatureCatalog(catalog) {
     if (!catalog) return "";
-    return `<div class="ndc-feature-summary"><strong>${catalog.includedCount}</strong><span>Feature${catalog.includedCount === 1 ? "" : "s"} included</span></div>
+    return `${catalog.loading ? '<p class="ndc-erp-feature-note">Loading the centralized DealerSphere ERP feature catalog…</p>' : ""}<div class="ndc-feature-summary"><strong>${catalog.includedCount}</strong><span>Feature${catalog.includedCount === 1 ? "" : "s"} included</span></div>
       <p class="ndc-erp-feature-note">Features are included at dealership level. Employee roles, permissions and dealership settings still control individual access.</p>
       ${catalog.awaitingPlanDetails ? '<p class="ndc-erp-feature-note">Included VAHAN plan details will appear after the server is updated.</p>' : ""}
-      <div class="ndc-erp-feature-catalog">${catalog.groups.map(group=>`<section class="ndc-erp-feature-group">
+      <div class="ndc-erp-feature-catalog">${catalog.groups.map(group=>`<section class="ndc-erp-feature-group" style="border-top:2px solid ${esc(group.color || "#d4af37")}">
         <h3>${esc(group.title)} <span>${group.rows.length}</span></h3>
         <div class="ndc-feature-grid">${group.rows.map(row=>`<div class="ndc-feature">
           <span class="ndc-feature-name">${esc(row.label)}</span>
