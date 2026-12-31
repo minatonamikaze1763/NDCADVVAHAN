@@ -760,7 +760,7 @@ void loadVehicles();void loadVault();void loadBranches();return;
     }
     async function settingsView(seq){
       const nav=el("div",null,"sale-settings-nav"),host=el("div",null,"sale-settings-content");
-      const sections=[["Price masters","Models, variants and charges",priceView],["User management","Create and manage employee IDs",employees],["Price list reports","History, reconciliation and PDF",priceReport],["Dealer preferences","Bank details and quotation terms",preferences],["Wings Sync","Customer master and node mappings",wingsSettings]];
+      const sections=[["Price masters","Models, variants and charges",priceView],["User management","Create and manage employee IDs",employees],["Price list reports","History, reconciliation and PDF",priceReport],["Dealer preferences","Bank details and quotation terms",preferences]];
       let current=0,selection=0;
       async function open(i){current=i;const ticket=++selection;render();host.replaceChildren(el("p","Loading…"));const content=el("div");try{await sections[i][2](content);if(ticket===selection&&seq===sequence)host.replaceChildren(content);}catch(e){if(ticket===selection&&seq===sequence)host.replaceChildren(el("p",e.message),button("Retry",()=>open(i)));}}
       function render(){nav.replaceChildren(...sections.map(([title,description],i)=>{const b=button(title,()=>open(i));b.className="sale-settings-card";b.setAttribute("data-sale-icon",["box","users","report","settings","settings"][i]);b.setAttribute("data-no-action-icon","");b.setAttribute("aria-pressed",String(i===current));b.append(el("small",description));return b;}));}
