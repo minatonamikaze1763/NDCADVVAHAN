@@ -807,7 +807,7 @@
   function apkSetProfile(user) {
     applyEmployeeUiPermissions(user);
     document.body.classList.toggle("ndc-accountant-workspace",accountantOnly(user));
-    apkInit();apkProfile=user||null;refreshSalesTabs();
+    apkInit();apkProfile=user||null;window.NdcTable?.setDealershipGstin?.(user?.dealershipGstin);refreshSalesTabs();
     updateMainIdPolicyNotice(user);
     const addFinancier=document.getElementById("addFinancierName");if(addFinancier)addFinancier.hidden=!user||user.workspace?.limited===true||user.isSubUser===true;
     const u=apkProfile||{};

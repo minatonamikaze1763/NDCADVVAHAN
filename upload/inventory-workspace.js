@@ -809,7 +809,7 @@
               const content=add(doc.body,"main",null,"docket-content transfer-receipt");
               const header=add(content,"header",null,"docket-header"),identity=add(header,"div"),meta=add(header,"div");
               add(identity,"h1",dealer.name||"Dealership","dealer-name");
-              add(identity,"div",[dealer.address,dealer.phone].filter(Boolean).join("\n"),"dealer-meta");
+              add(identity,"div",[dealer.address,dealer.phone,dealer.gstin?"GSTIN: "+dealer.gstin:""].filter(Boolean).join("\n"),"dealer-meta");
               add(meta,"div","Stock transfer receipt","document-kind");
               add(meta,"div",e.receiptNumber||e.id||"—","document-number");
               add(meta,"div",dateTime(e.at),"document-date");
