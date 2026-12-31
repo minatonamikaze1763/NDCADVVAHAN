@@ -95,7 +95,8 @@
     const modules = publicErpCatalog?.modules || [];
     const groups = modules.map(module => ({title: module.title, color: module.color, rows: module.features.map(label => ({label,status}))}));
     if (!groups.length) return {groups:[],includedCount:0,awaitingPlanDetails:false,loading:true};
-    const group = name => groups.find(g => g.title === name) || groups[0];
+    const entitlements = [];
+    const group = name => { let g = entitlements.find(g => g.title === name); if (!g) { g = {title:name,rows:[]}; entitlements.push(g); } return g; };
     const add = (name,label,availability=status) => group(name).rows.push({label,status:availability});
     if (account.erpDocumentRetention === true) add("Customer Management","No automatic 30-day document deletion","Included");
     if (account.customerOCREnabled === true) add("Customer Management","Aadhaar and PAN Smart Scan (OCR)");
@@ -123,24 +124,24 @@
       const rows = [{label:includedLogins + " included VAHAN extension logins for TR Operators",status},
         ...Object.entries(extensionFlags).filter(([,enabled])=>enabled===true).map(([key])=>({label:VAHAN_FEATURE_LABELS[key] || key.replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase()),status}))];
       rows.push({label:"TR entry autofill from DealerSphere",status},{label:"Fetch DealerSphere cloud documents into VAHAN",status});
-      groups.push({title:"VAHAN NDC TOOL extension",rows});
+      entitlements.push({title:"VAHAN NDC TOOL extension",rows});
     } else if (account.plan?.name && Object.values(account.features || {}).some(value=>value===true)) {
       const separatelyActive = account.renewal?.extensionAccessAllowed === true && !blocked;
-      groups.push({title:"Separately purchased VAHAN access",rows:Object.entries(account.features || {}).filter(([,enabled])=>enabled===true).map(([key])=>({
+      entitlements.push({title:"Separately purchased VAHAN access",rows:Object.entries(account.features || {}).filter(([,enabled])=>enabled===true).map(([key])=>({
         label:VAHAN_FEATURE_LABELS[key] || key.replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase()),
         status:blocked ? "Restricted" : separatelyActive ? "Included" : "Expired"
       }))});
     }
-    return {groups, includedCount:groups.flatMap(g=>g.rows).filter(r=>r.status==="Included").length,
+    return {groups, entitlements, includedCount:publicErpCatalog.featureCount ?? modules.reduce((n,m)=>n+m.features.length,0),
       awaitingPlanDetails:explicit && !sub.isDemo && !sub.amcIncluded && sub.includedVahanFeatures == null};
   }
 
   function renderErpFeatureCatalog(catalog) {
     if (!catalog) return "";
-    return `${catalog.loading ? '<p class="ndc-erp-feature-note">Loading the centralized DealerSphere ERP feature catalog…</p>' : ""}<div class="ndc-feature-summary"><strong>${catalog.includedCount}</strong><span>Feature${catalog.includedCount === 1 ? "" : "s"} included</span></div>
+    return `${catalog.loading ? '<p class="ndc-erp-feature-note">Loading the centralized DealerSphere ERP feature catalog…</p>' : ""}<div class="ndc-feature-summary"><strong>${catalog.includedCount}</strong><span>ERP catalog feature${catalog.includedCount === 1 ? "" : "s"}</span></div>
       <p class="ndc-erp-feature-note">Features are included at dealership level. Employee roles, permissions and dealership settings still control individual access.</p>
       ${catalog.awaitingPlanDetails ? '<p class="ndc-erp-feature-note">Included VAHAN plan details will appear after the server is updated.</p>' : ""}
-      <div class="ndc-erp-feature-catalog">${catalog.groups.map(group=>`<section class="ndc-erp-feature-group" style="border-top:2px solid ${esc(group.color || "#d4af37")}">
+      <div class="ndc-erp-feature-catalog">${[...catalog.groups, ...(catalog.entitlements?.length ? [{title:"Account-specific entitlements (not counted above)",rows:[]}, ...catalog.entitlements] : [])].map(group=>`<section class="ndc-erp-feature-group" style="border-top:2px solid ${esc(group.color || "#d4af37")}">
         <h3>${esc(group.title)} <span>${group.rows.length}</span></h3>
         <div class="ndc-feature-grid">${group.rows.map(row=>`<div class="ndc-feature">
           <span class="ndc-feature-name">${esc(row.label)}</span>
