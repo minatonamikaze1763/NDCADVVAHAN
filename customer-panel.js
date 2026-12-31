@@ -8,6 +8,7 @@
 
   const TOKEN_KEY = "ndc_customer_panel_token";
   let dashboardData = null;
+  let accountPlans = [];
   let extraDevicesData = null;
   let activeSection = "overview";
   let redirecting = false;
@@ -235,7 +236,7 @@
   }
 
   function availablePlans(account) {
-    return NDCPlans.visible.filter(p => p.id !== "basic" || !(Number(account.minimumRenewalTier) >= 1));
+    return accountPlans.filter(p => p.id !== "basic" || !(Number(account.minimumRenewalTier) >= 1));
   }
   function normalizeCloudPlan(plan) {
     if (!plan || typeof plan.id !== "string" || typeof plan.name !== "string") return null;
@@ -266,7 +267,7 @@
     const text = remaining == null ? "No expiry date" : remaining > 0 ? `${Math.floor(remaining / 86400000)} days · ${Math.floor(remaining / 3600000) % 24} hours left` : "Paid access has ended";
     const blocked = account.disabled || account.banned || account.approved !== true;
     return `<section class="ndc-subscription-visual"><div class="ndc-subscription-top"><span class="ndc-eyebrow">YOUR MEMBERSHIP</span><span class="ndc-membership-state">${esc(blocked ? account.status || "Access restricted" : remaining === 0 ? "Renewal due" : "Active membership")}</span></div>
-      ${account.scheduledPlan ? `<p class="ndc-renewal-preview">Scheduled change: ${esc(NDCPlans.all.find(p => p.id === account.scheduledPlan.planId)?.name || account.scheduledPlan.planId)} from ${esc(date(account.scheduledPlan.startsAt))}. Your current login limit remains until then.</p>` : ""}<div class="ndc-membership-head"><div><h2>${esc(account.plan?.name || "Your subscription")}</h2><p>${esc(money(account.plan?.price))}<span> / 30-day month</span></p></div><div class="ndc-device-orbit"><strong>${Number(account.maxDevices) || 1}</strong><span>device logins</span></div></div>
+      ${account.scheduledPlan ? `<p class="ndc-renewal-preview">Scheduled change: ${esc(accountPlans.find(p => p.id === account.scheduledPlan.planId)?.name || account.scheduledPlan.planId)} from ${esc(date(account.scheduledPlan.startsAt))}. Your current login limit remains until then.</p>` : ""}<div class="ndc-membership-head"><div><h2>${esc(account.plan?.name || "Your subscription")}</h2><p>${esc(money(account.plan?.price))}<span> / 30-day month</span></p></div><div class="ndc-device-orbit"><strong>${Number(account.maxDevices) || 1}</strong><span>device logins</span></div></div>
       <p class="ndc-time-left" data-ndc-time-left>${esc(text)}</p><div class="ndc-access-track" role="progressbar" aria-label="Paid access time remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}" aria-valuetext="${esc(text)}"><span style="width:${percent.toFixed(2)}%"></span></div>
       <div class="ndc-membership-dates"><div><small>PAID ACCESS ENDS</small><strong>${Number.isFinite(expiry) ? esc(date(account.expiresAt)) : "No expiry assigned"}</strong></div><div><small>PANEL RENEWAL WINDOW ENDS</small><strong>${Number.isFinite(expiry) ? esc(date(account.panelExpiresAt || new Date(expiry + 5 * 86400000))) : "No expiry assigned"}</strong></div></div>
       <p class="ndc-membership-foot">${blocked ? "Your account restrictions still apply. Contact support for access assistance." : "Your extension uses paid access. The extra 5 days are for panel renewal only."}</p></section>`;
@@ -402,7 +403,7 @@
     const root = $("ndcRenewalPreview"), account = dashboardData?.account;
     if (!root || !account) return;
     const planId = document.querySelector('input[name="renewalPlan"]:checked')?.value;
-    const plan = NDCPlans.all.find(p => p.id === planId);
+    const plan = accountPlans.find(p => p.id === planId);
     const months = Number(document.querySelector('input[name="renewalMonths"]:checked')?.value || 1);
     if (!plan) { root.textContent = "Choose an available plan to preview your renewal."; return; }
 
@@ -553,6 +554,7 @@
     if (redirecting) return;
 
     redirecting = true;
+    accountPlans = [];
 
     try {
       await window.NDCAuth?.logout();
@@ -912,6 +914,27 @@
   // DASHBOARD DATA
   // ---------------------------------------------------------
 
+  async function loadAccountPlans() {
+    // Keep account-specific plans in memory only. Never merge into the public catalog.
+    accountPlans = [];
+    for (const id of Object.keys(RENEWAL_PRICES)) delete RENEWAL_PRICES[id];
+    const token = sessionStorage.getItem(TOKEN_KEY);
+    let plans;
+    try {
+      const eligible = await api("/api/panel/payments/plans");
+      if (!Array.isArray(eligible.plans)) throw Error("Unable to load account plans.");
+      plans = eligible.plans;
+    } catch (error) {
+      if (redirecting) throw error;
+      // Compatibility during staggered deployments: only use public plans as fallback.
+      await NDCPlans.ready;
+      plans = NDCPlans.visible.filter(p => p.visibility === undefined || p.visibility === "public");
+    }
+    if (redirecting || logoutInProgress || token !== sessionStorage.getItem(TOKEN_KEY)) throw Error("Your session has changed.");
+    accountPlans = plans.filter(p => p.status === "active");
+    for (const p of accountPlans) RENEWAL_PRICES[p.id] = p.monthlyPrice;
+  }
+
   async function loadDashboard() {
     const requestedSection = new URLSearchParams(window.location.search).get("section");
     if (["cloud-storage","cloud"].includes(requestedSection)) activeSection = requestedSection;
@@ -927,8 +950,7 @@
     }
 
     try {
-      await NDCPlans.ready;
-      for (const p of NDCPlans.all) RENEWAL_PRICES[p.id] = p.monthlyPrice;
+      await loadAccountPlans();
       const response = await api("/api/panel/dashboard");
 
       dashboardData = response.dashboard || response;
@@ -1748,8 +1770,8 @@
             <h3>Manage your subscription</h3>
             <p>Upgrades increase logins immediately after verified payment. A lower plan starts after your current paid entitlement ends. Existing paid time is preserved. Payments are processed securely through Razorpay.</p>
             <form id="ndcRenewalForm" tabindex="-1">
-              <aside class="ndc-shared-features"><h3>Included in every plan</h3><ul>${Object.entries(NDCPlans.all[0]?.features || {}).filter(([k, v]) => v === true && NDCPlans.all.every(p => p.features?.[k] === true)).map(([k]) => `<li>${esc(NDCPlans.label(k))}</li>`).join('')}</ul></aside><fieldset class="ndc-choice-group"><legend>01 · Choose your plan</legend>
-              <div class="ndc-plan-options">${availablePlans(account).map((p, i) => `<label class="ndc-choice ndc-plan-choice"><input type="radio" name="renewalPlan" value="${esc(p.id)}" ${i === 0 ? "checked" : ""} required><span><small>${p.id === 'test' ? 'AUTHORIZED TESTING' : 'MONTHLY MEMBERSHIP'}</small><strong>${esc(p.name)}</strong><b>${esc(money(p.monthlyPrice))}<small> / month</small></b><em>${esc(planDevices(account, p))} devices · ${esc(p.durationDays)} days/month</em><ul>${Object.entries(p.features || {}).filter(([, v]) => v === true).map(([key]) => `<li>${esc(NDCPlans.featureLabel(p, key))}</li>`).join('')}</ul></span></label>`).join('')}</div></fieldset>
+              <aside class="ndc-shared-features"><h3>Included in every plan</h3><ul>${Object.entries(accountPlans[0]?.features || {}).filter(([k, v]) => v === true && accountPlans.every(p => p.features?.[k] === true)).map(([k]) => `<li>${esc(NDCPlans.label(k))}</li>`).join('')}</ul></aside><fieldset class="ndc-choice-group"><legend>01 · Choose your plan</legend>
+              <div class="ndc-plan-options">${availablePlans(account).map((p, i) => `<label class="ndc-choice ndc-plan-choice"><input type="radio" name="renewalPlan" value="${esc(p.id)}" ${i === 0 ? "checked" : ""} required><span><small>${p.visibility === 'restricted' ? 'YOUR PRIVATE PLAN' : p.id === 'test' ? 'AUTHORIZED TESTING' : 'MONTHLY MEMBERSHIP'}</small><strong>${esc(p.name)}</strong><b>${esc(money(p.monthlyPrice))}<small> / month</small></b><em>${esc(planDevices(account, p))} devices · ${esc(p.durationDays)} days/month</em><ul>${Object.entries(p.features || {}).filter(([, v]) => v === true).map(([key]) => `<li>${esc(NDCPlans.featureLabel(p, key))}</li>`).join('')}</ul></span></label>`).join('')}</div></fieldset>
               <div class="ndc-renewal-purchase-details">
               <fieldset class="ndc-choice-group"><legend>02 · Add more time</legend><p>Each month adds 30 days. Choose 1–12 months.</p>
               <div class="ndc-month-options">${Array.from({ length: 12 }, (_, i) => `<label class="ndc-choice ndc-month-choice"><input type="radio" name="renewalMonths" value="${i + 1}" ${i === 0 ? 'checked' : ''}><span><strong>${i + 1}</strong><small>${i === 0 ? 'month' : 'months'}</small></span></label>`).join('')}</div></fieldset>
@@ -2837,6 +2859,8 @@
     $("ndcConfirmLogout").addEventListener("click", async () => {
       if (logoutInProgress) return;
       logoutInProgress = true;
+      accountPlans = [];
+      for (const id of Object.keys(RENEWAL_PRICES)) delete RENEWAL_PRICES[id];
       $("ndcCancelLogout").disabled = true;
       $("ndcConfirmLogout").disabled = true;
       $("ndcLogoutMessage").hidden = true;
