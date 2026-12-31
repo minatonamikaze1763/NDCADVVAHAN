@@ -53,6 +53,7 @@
       const catalog = await response.json();
       if (!Array.isArray(catalog.modules) || catalog.modules.length === 0) throw Error("Invalid ERP feature catalog");
       publicErpCatalog = catalog;
+      try { sessionStorage.setItem("ndc-erp-feature-catalog-v1", JSON.stringify(catalog)); } catch (_) {}
       if (dashboardData && activeSection === "features") {
         const target = document.querySelector(".ndc-erp-feature-catalog");
         if (target) {
@@ -66,6 +67,7 @@
       }
     } catch (error) { console.warn("DealerSphere ERP catalog fetch failed:", error.message); }
   }
+  try { const cached = sessionStorage.getItem("ndc-erp-feature-catalog-v1"); if (cached) { const parsed = JSON.parse(cached); if (Array.isArray(parsed.modules)) publicErpCatalog = parsed; } } catch (_) {}
   refreshErpCatalog();
   // These labels match the extension's server-side DEFAULT_SUBSCRIPTION_FEATURES.
   const VAHAN_FEATURE_LABELS = {
