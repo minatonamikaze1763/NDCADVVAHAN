@@ -93,7 +93,7 @@
     const blocked = account.approved === false || account.disabled === true || account.banned === true;
     const status = blocked ? "Restricted" : active ? "Included" : "Expired";
     const modules = publicErpCatalog?.modules || [];
-    const groups = modules.map(module => ({title: module.title, color: module.color, rows: module.features.map(label => ({label,status}))}));
+    const groups = modules.map(module => ({title: module.title, iconSvg: module.iconSvg, color: module.color, rows: module.features.map(label => ({label,status}))}));
     if (!groups.length) return {groups:[],includedCount:0,awaitingPlanDetails:false,loading:true};
     const entitlements = [];
     const group = name => { let g = entitlements.find(g => g.title === name); if (!g) { g = {title:name,rows:[]}; entitlements.push(g); } return g; };
@@ -136,13 +136,17 @@
       awaitingPlanDetails:explicit && !sub.isDemo && !sub.amcIncluded && sub.includedVahanFeatures == null};
   }
 
+  function erpModuleIcon(value) {
+    const match=typeof value==="string"&&value.match(/<path d="([MLHVCAZmlhvcaz0-9 .,-]+)"\/>/);
+    return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+(match?match[1]:"M3 3h18v18H3z")+'"/></svg>';
+  }
   function renderErpFeatureCatalog(catalog) {
     if (!catalog) return "";
     return `${catalog.loading ? '<p class="ndc-erp-feature-note">Loading the centralized DealerSphere ERP feature catalog…</p>' : ""}<div class="ndc-feature-summary"><strong>${catalog.includedCount}</strong><span>ERP catalog feature${catalog.includedCount === 1 ? "" : "s"}</span></div>
       <p class="ndc-erp-feature-note">Features are included at dealership level. Employee roles, permissions and dealership settings still control individual access.</p>
       ${catalog.awaitingPlanDetails ? '<p class="ndc-erp-feature-note">Included VAHAN plan details will appear after the server is updated.</p>' : ""}
-      <div class="ndc-erp-feature-catalog">${[...catalog.groups, ...(catalog.entitlements?.length ? [{title:"Account-specific entitlements (not counted above)",rows:[]}, ...catalog.entitlements] : [])].map(group=>`<section class="ndc-erp-feature-group" style="border-top:2px solid ${esc(group.color || "#d4af37")}">
-        <h3>${esc(group.title)} <span>${group.rows.length}</span></h3>
+      <div class="ndc-erp-feature-catalog">${[...catalog.groups, ...(catalog.entitlements?.length ? [{title:"Account-specific entitlements (not counted above)",rows:[]}, ...catalog.entitlements] : [])].map(group=>`<section class="ndc-erp-feature-group">
+        <h3>${erpModuleIcon(group.iconSvg)}<span>${esc(group.title)} <small>${group.rows.length} capabilities</small></span></h3>
         <div class="ndc-feature-grid">${group.rows.map(row=>`<div class="ndc-feature">
           <span class="ndc-feature-name">${esc(row.label)}</span>
           <b class="${row.status === "Included" ? "is-on" : "is-off"}">${esc(row.status)}</b>
