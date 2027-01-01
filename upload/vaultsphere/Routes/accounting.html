@@ -37,7 +37,7 @@
   <script src="../vendor/qrcode-generator.js?v=20261207-receipt2"></script>
   <script src="../vendor/receipt-fonts.js?v=20261207-receipt2"></script>
   <script src="../scripts/transaction-receipt.js?v=20261208-compact-a4"></script>
-<link rel="stylesheet" href="../styles/accounting.css?v=20270101-month-detail1"><link rel="stylesheet" href="../styles/attachments.css?v=20261208-documents"></head>
+<link rel="stylesheet" href="../styles/accounting.css?v=20270101-month-visible2"><link rel="stylesheet" href="../styles/attachments.css?v=20261208-documents"></head>
 
 <body class="accounting-page" data-vault-layout="report">
 <header class="vault-shell">
@@ -62,6 +62,9 @@
 <label>Cost centre<select id="centre"><option value="">All centres</option></select></label><label>Search<input id="query" placeholder="Search results"></label></div>
 <div class="accounting-report-controls"><button class="report-btn primary" id="generate"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Generate report</button><button class="report-btn" id="refresh" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh selected report</button></div></section>
 <div id="outstandingCards" hidden></div>
+<section class="report-table-section" id="reportSection" aria-busy="true"><div class="section-header"><div><h2 id="heading">Journal vouchers</h2></div><div class="accounting-actions"><button class="report-btn primary" id="add">New entry</button><button class="report-btn primary" id="closeFinance"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i> Add closing entry</button><button class="report-btn" id="runRecurring" hidden>Generate due requests</button><button class="report-btn" id="export"><i class="fa-solid fa-file-csv"></i> Export transactions (CSV)</button></div></div>
+<div id="summary" class="accounting-summary" role="status" aria-live="polite"></div>
+<div id="reportLoading" class="vault-report-loading" role="status"><span class="vault-report-spinner" aria-hidden="true"></span><span>Loading selected report…</span></div><div class="table-scroll"><table class="report-table" id="results"><thead></thead><tbody></tbody></table></div></section>
 <section id="profitMonthlySection" class="report-table-section vault-profit-monthly" aria-labelledby="profitMonthlyHeading" hidden>
   <div class="section-header vault-profit-monthly-head">
     <div><p class="page-eyebrow">FINANCIAL YEAR PERFORMANCE</p><h2 id="profitMonthlyHeading">Monthly income, expenses &amp; net profit</h2><p id="profitMonthlyCaption">April to March · Double-entry Profit &amp; Loss classification.</p></div>
@@ -80,9 +83,7 @@
     <h4 class="vault-profit-month-accounts-heading">Income and expense accounts</h4>
     <div class="table-scroll"><table id="profitMonthDetailAccounts" class="report-table" aria-label="Income and expense accounts for selected month"><thead></thead><tbody></tbody></table></div>
   </section>
-</section><section class="report-table-section" id="reportSection" aria-busy="true"><div class="section-header"><div><h2 id="heading">Journal vouchers</h2></div><div class="accounting-actions"><button class="report-btn primary" id="add">New entry</button><button class="report-btn primary" id="closeFinance"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i> Add closing entry</button><button class="report-btn" id="runRecurring" hidden>Generate due requests</button><button class="report-btn" id="export"><i class="fa-solid fa-file-csv"></i> Export transactions (CSV)</button></div></div>
-<div id="summary" class="accounting-summary" role="status" aria-live="polite"></div>
-<div id="reportLoading" class="vault-report-loading" role="status"><span class="vault-report-spinner" aria-hidden="true"></span><span>Loading selected report…</span></div><div class="table-scroll"><table class="report-table" id="results"><thead></thead><tbody></tbody></table></div></section>
+</section>
 <p id="legacyNote" class="page-eyebrow"></p></main>
 <dialog id="entryDialog" class="vault-confirm-dialog accounting-dialog"><form id="entryForm"><h2 id="dialogTitle">New entry</h2><div id="fields" class="accounting-grid"></div><div id="lines"></div><p id="formError" role="alert"></p><div class="accounting-actions"><button type="button" class="report-btn" id="cancel">Cancel</button><button type="submit" class="report-btn primary"><span class="btn-text">Save entry</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button></div></form></dialog>
 <dialog id="closingDialog" class="vault-confirm-dialog accounting-dialog" aria-labelledby="closingTitle">
@@ -108,4 +109,4 @@
 <p id="closingError" role="alert" class="accounting-negative"></p>
 <div class="accounting-actions"><button type="button" id="cancelClosing" class="report-btn">Cancel</button><button type="submit" class="report-btn primary"><span class="btn-text">Save closing entry</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button></div>
 </form></dialog>
-<script src="../scripts/account-masters.js?v=20261216-recovery2"></script><script src="../scripts/accounting-engine.js?v=20261207-audit"></script><script src="../scripts/attachments-compression.js?v=20261208-2"></script><script src="../scripts/profit-monthly.js?v=20270101-month-detail1"></script><script src="../scripts/accounting-workspace.js?v=20270101-month-detail1" defer></script><script>document.addEventListener("vault-ready",function(){const status=document.getElementById("vault-status"),header=document.querySelector("#workspace .page-header");if(status&&header)header.after(status);});</script></body></html>
+<script src="../scripts/account-masters.js?v=20261216-recovery2"></script><script src="../scripts/accounting-engine.js?v=20261207-audit"></script><script src="../scripts/attachments-compression.js?v=20261208-2"></script><script src="../scripts/profit-monthly.js?v=20270101-month-visible2"></script><script src="../scripts/accounting-workspace.js?v=20270101-month-visible2" defer></script><script>document.addEventListener("vault-ready",function(){const status=document.getElementById("vault-status"),header=document.querySelector("#workspace .page-header");if(status&&header)header.after(status);});</script></body></html>

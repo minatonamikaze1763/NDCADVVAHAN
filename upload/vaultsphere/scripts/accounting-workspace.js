@@ -146,6 +146,7 @@ function render(requestId){
  else if(!checkRequest(requestId))return;
  const {from,to,centre}=filters(), inRange=j=>(!from||j.date>=from)&&(!to||j.date<=to)&&(!centre||j.centre===centre);
  const module=$("module").value;updateReportControls(module);
+  $("profitMonthlySection").hidden=module!=="profit";
   monthlyChart?.setVisible(module==="profit");
   if(module!=="profit")cancelMonthDetail();
  const query=$("query").value.trim().toLowerCase();
@@ -162,7 +163,7 @@ function render(requestId){
    balanceExportSummary=cached.balanceExportSummary;
    $("outstandingCards").innerHTML=cached.outstandingHTML;
    renderSummary(cached.summary,cached.summaryMetrics,rows.length);
-   if(module==="profit"){monthlyChart?.draw(cached.monthlyProfitLoss||[],monthlyChart.year());showMonthOptions(cached.monthlyProfitLoss||[]);}
+   if(module==="profit"){showMonthOptions(cached.monthlyProfitLoss||[]);try{monthlyChart?.draw(cached.monthlyProfitLoss||[],monthlyChart.year());}catch(error){$("profitMonthlyStatus").textContent="Chart unavailable: "+error.message;}}
    draw();return;
  }
  const set=(h,r)=>{headers=h;rows=r;};
@@ -504,6 +505,7 @@ async function selectReport(force=false){
  // Start a new generation even when the next report is already cached.
  const {requestId,signal}=startRequest();
  cancelMonthDetail();
+ $("profitMonthlySection").hidden=module!=="profit";
  updateReportControls(module);
  reportLoading(true);
  $("summary").textContent="";

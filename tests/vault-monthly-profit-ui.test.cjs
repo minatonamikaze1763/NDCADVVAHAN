@@ -28,7 +28,7 @@ test("profit chart selector, bar chart and monthly table are mounted before work
 test("monthly statement is below the FY chart and reuses existing P&L cards and accounts",()=>{
  const html=file("Routes/accounting.html"),workspace=file("scripts/accounting-workspace.js");
  assert.ok(html.indexOf('id="profitChartMonth"')>html.indexOf('id="profitMonthlyTable"'));
- assert.ok(html.indexOf('id="profitMonthDetailAccounts"')<html.indexOf('id="reportSection"'));
+ assert.ok(html.indexOf('id="profitMonthDetailAccounts"')>html.indexOf('id="reportSection"'));
  assert.match(html,/id="profitMonthDetailSummary"/);
  assert.match(workspace,/profitMonthDetailSummary"\)\.innerHTML=metricCards\(report\.summaryMetrics\|\|\[\]\)/);
  assert.match(workspace,/VaultCloud\.fetchReport\("profit",\{\.\.\.dates,centre,query:""\}/);
@@ -46,3 +46,5 @@ test("main P&L cache uses the selected chart financial year on fetch and render"
  const workspace=file("scripts/accounting-workspace.js");
  assert.equal(workspace.split('const cacheKey=reportKey(module,from,to,centre,query)+(module==="profit"&&monthlyChart?"|chartFY:"+monthlyChart.year():"");').length-1,2);
 });
+
+test("monthly visibility does not depend on chart initialization and canvas fallback exists",()=>{const w=file("scripts/accounting-workspace.js"),c=file("scripts/profit-monthly.js");assert.ok(w.includes('$("profitMonthlySection").hidden=module!=="profit"'));assert.ok(c.includes("drawCanvas(canvas,rows)"));});
