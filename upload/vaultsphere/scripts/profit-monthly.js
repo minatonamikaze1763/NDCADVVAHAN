@@ -7,6 +7,11 @@
  const currentFY=today=>{const d=String(today||"");return Number(d.slice(0,4))-(Number(d.slice(5,7))<4?1:0);};
  const label=month=>{const [y,m]=String(month).split("-").map(Number);return new Date(Date.UTC(y,m-1,1)).toLocaleString("en-IN",{month:"short",year:"2-digit",timeZone:"UTC"});};
  const isValid=rows=>Array.isArray(rows)&&rows.every(row=>row&&/^\d{4}-(0[1-9]|1[0-2])$/.test(row.month)&&["income","expenses","netProfit"].every(field=>Number.isSafeInteger(row[field]))&&row.netProfit===row.income-row.expenses);
+ const monthRange=month=>{
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month)))throw Error("Invalid month");
+  const [year,number]=month.split("-").map(Number),last=new Date(Date.UTC(year,number,0)).getUTCDate();
+  return {from:month+"-01",to:month+"-"+String(last).padStart(2,"0")};
+ };
  function mount({section,yearSelect,caption,status,canvas,table,now,formatMoney,years}){
   let chart=null;
   const current=currentFY(now),available=new Set([current,...(years||[])]);
@@ -45,5 +50,5 @@
   };
   return {setVisible,draw,year:()=>Number(yearSelect.value)};
  }
- return {currentFY,label,isValid,mount};
+ return {currentFY,label,isValid,monthRange,mount};
 });

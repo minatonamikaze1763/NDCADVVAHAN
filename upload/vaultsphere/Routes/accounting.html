@@ -37,7 +37,7 @@
   <script src="../vendor/qrcode-generator.js?v=20261207-receipt2"></script>
   <script src="../vendor/receipt-fonts.js?v=20261207-receipt2"></script>
   <script src="../scripts/transaction-receipt.js?v=20261208-compact-a4"></script>
-<link rel="stylesheet" href="../styles/accounting.css?v=20270101-fy-chart1"><link rel="stylesheet" href="../styles/attachments.css?v=20261208-documents"></head>
+<link rel="stylesheet" href="../styles/accounting.css?v=20270101-month-detail1"><link rel="stylesheet" href="../styles/attachments.css?v=20261208-documents"></head>
 
 <body class="accounting-page" data-vault-layout="report">
 <header class="vault-shell">
@@ -70,6 +70,16 @@
   <p id="profitMonthlyStatus" role="status" aria-live="polite"></p>
   <div class="vault-profit-monthly-chart"><canvas id="profitMonthlyChart" role="img" aria-label="Monthly grouped bar chart of income, expenses and net profit"></canvas></div>
   <div class="table-scroll vault-profit-monthly-table"><table class="report-table" id="profitMonthlyTable"><thead><tr><th>Month</th><th>Income (₹)</th><th>Expenses (₹)</th><th>Net profit (₹)</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+  <section class="vault-profit-month-detail" id="profitMonthDetail" aria-labelledby="profitMonthDetailHeading">
+    <div class="section-header vault-profit-monthly-head">
+      <div><p class="page-eyebrow">MONTHLY FINANCIAL STATEMENT</p><h3 id="profitMonthDetailHeading">Profit &amp; loss for selected month</h3><p>Same classifications and amounts as the original Profit &amp; Loss report.</p></div>
+      <label for="profitChartMonth">Select month <select id="profitChartMonth" class="report-dropdown" aria-label="Monthly profit and loss period" disabled></select></label>
+    </div>
+    <p id="profitMonthDetailStatus" role="status" aria-live="polite">Select a month for the detailed report.</p>
+    <div class="accounting-summary" id="profitMonthDetailSummary" aria-live="polite"></div>
+    <h4 class="vault-profit-month-accounts-heading">Income and expense accounts</h4>
+    <div class="table-scroll"><table id="profitMonthDetailAccounts" class="report-table" aria-label="Income and expense accounts for selected month"><thead></thead><tbody></tbody></table></div>
+  </section>
 </section><section class="report-table-section" id="reportSection" aria-busy="true"><div class="section-header"><div><h2 id="heading">Journal vouchers</h2></div><div class="accounting-actions"><button class="report-btn primary" id="add">New entry</button><button class="report-btn primary" id="closeFinance"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i> Add closing entry</button><button class="report-btn" id="runRecurring" hidden>Generate due requests</button><button class="report-btn" id="export"><i class="fa-solid fa-file-csv"></i> Export transactions (CSV)</button></div></div>
 <div id="summary" class="accounting-summary" role="status" aria-live="polite"></div>
 <div id="reportLoading" class="vault-report-loading" role="status"><span class="vault-report-spinner" aria-hidden="true"></span><span>Loading selected report…</span></div><div class="table-scroll"><table class="report-table" id="results"><thead></thead><tbody></tbody></table></div></section>
@@ -98,4 +108,4 @@
 <p id="closingError" role="alert" class="accounting-negative"></p>
 <div class="accounting-actions"><button type="button" id="cancelClosing" class="report-btn">Cancel</button><button type="submit" class="report-btn primary"><span class="btn-text">Save closing entry</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button></div>
 </form></dialog>
-<script src="../scripts/account-masters.js?v=20261216-recovery2"></script><script src="../scripts/accounting-engine.js?v=20261207-audit"></script><script src="../scripts/attachments-compression.js?v=20261208-2"></script><script src="../scripts/profit-monthly.js?v=20270101-fy-chart1"></script><script src="../scripts/accounting-workspace.js?v=20270101-fy-chart1" defer></script><script>document.addEventListener("vault-ready",function(){const status=document.getElementById("vault-status"),header=document.querySelector("#workspace .page-header");if(status&&header)header.after(status);});</script></body></html>
+<script src="../scripts/account-masters.js?v=20261216-recovery2"></script><script src="../scripts/accounting-engine.js?v=20261207-audit"></script><script src="../scripts/attachments-compression.js?v=20261208-2"></script><script src="../scripts/profit-monthly.js?v=20270101-month-detail1"></script><script src="../scripts/accounting-workspace.js?v=20270101-month-detail1" defer></script><script>document.addEventListener("vault-ready",function(){const status=document.getElementById("vault-status"),header=document.querySelector("#workspace .page-header");if(status&&header)header.after(status);});</script></body></html>

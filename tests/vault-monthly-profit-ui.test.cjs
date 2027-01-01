@@ -24,3 +24,25 @@ test("profit chart selector, bar chart and monthly table are mounted before work
  assert.match(workspace,/chartFY:String\(monthlyChart.year\(\)\)/);
  assert.match(workspace,/monthlyProfitLoss/);
 });
+
+test("monthly statement is below the FY chart and reuses existing P&L cards and accounts",()=>{
+ const html=file("Routes/accounting.html"),workspace=file("scripts/accounting-workspace.js");
+ assert.ok(html.indexOf('id="profitChartMonth"')>html.indexOf('id="profitMonthlyTable"'));
+ assert.ok(html.indexOf('id="profitMonthDetailAccounts"')<html.indexOf('id="reportSection"'));
+ assert.match(html,/id="profitMonthDetailSummary"/);
+ assert.match(workspace,/profitMonthDetailSummary"\)\.innerHTML=metricCards\(report\.summaryMetrics\|\|\[\]\)/);
+ assert.match(workspace,/VaultCloud\.fetchReport\("profit",\{\.\.\.dates,centre,query:""\}/);
+ assert.match(workspace,/showMonthOptions\(cached\.monthlyProfitLoss\|\|\[\]\)/);
+ assert.match(workspace,/cancelMonthDetail\(\)/);
+});
+test("selected month dates include leap years and correct month end",()=>{
+ assert.deepEqual(chart.monthRange("2026-04"),{from:"2026-04-01",to:"2026-04-30"});
+ assert.deepEqual(chart.monthRange("2027-01"),{from:"2027-01-01",to:"2027-01-31"});
+ assert.deepEqual(chart.monthRange("2024-02"),{from:"2024-02-01",to:"2024-02-29"});
+ assert.deepEqual(chart.monthRange("2027-02"),{from:"2027-02-01",to:"2027-02-28"});
+ assert.throws(()=>chart.monthRange("2027-13"));
+});
+test("main P&L cache uses the selected chart financial year on fetch and render",()=>{
+ const workspace=file("scripts/accounting-workspace.js");
+ assert.equal(workspace.split('const cacheKey=reportKey(module,from,to,centre,query)+(module==="profit"&&monthlyChart?"|chartFY:"+monthlyChart.year():"");').length-1,2);
+});
