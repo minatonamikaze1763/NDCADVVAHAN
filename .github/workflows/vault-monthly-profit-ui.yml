@@ -1,0 +1,32 @@
+name: Vault monthly profit and loss UI regression
+on:
+  push:
+    paths:
+      - '.github/workflows/vault-monthly-profit-ui.yml'
+      - 'upload/vaultsphere/Routes/accounting.html'
+      - 'upload/vaultsphere/scripts/accounting-workspace.js'
+      - 'upload/vaultsphere/scripts/profit-monthly.js'
+      - 'upload/vaultsphere/styles/accounting.css'
+      - 'tests/vault-monthly-profit-ui.test.cjs'
+  pull_request:
+    paths:
+      - '.github/workflows/vault-monthly-profit-ui.yml'
+      - 'upload/vaultsphere/Routes/accounting.html'
+      - 'upload/vaultsphere/scripts/accounting-workspace.js'
+      - 'upload/vaultsphere/scripts/profit-monthly.js'
+      - 'upload/vaultsphere/styles/accounting.css'
+      - 'tests/vault-monthly-profit-ui.test.cjs'
+jobs:
+  monthly-profit-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate Vault UI syntax
+        run: |
+          node --check upload/vaultsphere/scripts/accounting-workspace.js
+          node --check upload/vaultsphere/scripts/profit-monthly.js
+      - name: Monthly Profit & Loss UI tests
+        run: node --test tests/vault-monthly-profit-ui.test.cjs tests/native-vault-integration.test.cjs
