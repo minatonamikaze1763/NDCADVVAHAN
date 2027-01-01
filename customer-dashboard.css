@@ -1455,3 +1455,42 @@ body.ndc-dashboard-v2 {
 .ndc-portal-overlay .ndc-erp-feature-group .ndc-feature b {
     flex:none; font-size:10px; white-space:nowrap;
 }
+
+/* Manual paid-subscription grace is distinct from a paid membership. */
+.ndc-dashboard-v2 .ndc-payment-grace { border-color:#d7bd5570; }
+.ndc-dashboard-v2 .ndc-payment-grace .ndc-membership-state,
+.ndc-dashboard-v2 .ndc-grace-status span {
+    color:#f3cf82;
+    background:#d7bd5514;
+    border:1px solid #d7bd5550;
+    border-radius:8px;
+    padding:6px 10px;
+}
+.ndc-dashboard-v2 .ndc-payment-grace .ndc-membership-dates > div {
+    padding:16px;
+    border:1px solid #d7bd5538;
+    border-radius:12px;
+    background:#111;
+}
+.ndc-dashboard-v2 .ndc-payment-grace .ndc-membership-dates strong {
+    display:block;
+    margin-top:6px;
+    font-size:clamp(18px,2vw,24px);
+    color:#f3cf82;
+}
+.ndc-dashboard-v2 .ndc-grace-notice {
+    margin-top:20px;
+    padding:16px;
+    border-left:3px solid #d7bd55;
+    border-radius:8px;
+    background:#d7bd5510;
+}
+.ndc-dashboard-v2 .ndc-grace-status {
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px;
+    justify-content:space-between;
+}
+.ndc-dashboard-v2 .ndc-grace-notice p { margin:12px 0 8px; line-height:1.65; }
+.ndc-dashboard-v2 .ndc-grace-notice small { color:var(--muted); line-height:1.5; }
