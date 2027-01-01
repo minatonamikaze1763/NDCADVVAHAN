@@ -257,9 +257,46 @@
   function paymentTermsNotice() {
     return '<div class="ndc-payment-terms">BY PAYING, YOU AGREE TO OUR <a href="/privacy-policy.html">TERMS AND CONDITIONS</a></div>';
   }
+  // The server exposes paid expiry separately from effective access during a manual extension.
+  function vahanBillingDates(account) {
+    const now = Date.now() + serverClockOffset;
+    const renewal = account.renewal || {};
+    const accessExpiry = Date.parse(renewal.accessExpiresAt || account.expiresAt);
+    const temporaryUntil = Date.parse(renewal.temporaryAccessUntil);
+    const originalExpiry = Date.parse(renewal.nextPaymentAt || account.plan?.nextPaymentAt);
+    const hasGrant = Number.isFinite(temporaryUntil) && Number.isFinite(originalExpiry);
+    const paidExpiry = hasGrant ? originalExpiry : accessExpiry;
+    const blocked = account.disabled || account.banned || account.approved !== true;
+    const overdue = hasGrant && paidExpiry <= now;
+    const temporaryActive = overdue && !blocked && temporaryUntil > now &&
+      accessExpiry > now && renewal.extensionAccessAllowed !== false;
+    const renewalStart = hasGrant ? paidExpiry : Number.isFinite(paidExpiry) ? Math.max(now, paidExpiry) : now;
+    return { now, accessExpiry, temporaryUntil, paidExpiry, hasGrant, blocked, overdue, temporaryActive, renewalStart };
+  }
+  function graceDate(value, long = false) {
+    return new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata", day: long ? "numeric" : "2-digit",
+      month: long ? "long" : "short", year: "numeric"
+    }).format(new Date(value));
+  }
+  function graceNotice(billing) {
+    const until = graceDate(billing.temporaryUntil, true);
+    return billing.temporaryActive
+      ? `Your paid subscription has expired. Temporary access has been provided until ${until}. Renewal will continue from your original expiry date.`
+      : billing.blocked
+        ? "Your paid subscription has expired. Account restrictions still apply. Contact support. Renewal will continue from your original expiry date."
+        : `Your paid subscription has expired. Temporary access is no longer available (deadline: ${until}). Renewal will continue from your original expiry date.`;
+  }
   function subscriptionVisual(account) {
-    if (isErpBillingAccount(dashboardData)) return "";
-    const expiry = Date.parse(account.expiresAt), now = Date.now() + serverClockOffset;
+    const billing = vahanBillingDates(account);
+    if (isErpBillingAccount(dashboardData) && !billing.overdue) return "";
+    if (billing.overdue) {
+      return `<section class="ndc-subscription-visual ndc-payment-grace"><div class="ndc-subscription-top"><span class="ndc-eyebrow">YOUR MEMBERSHIP</span><span class="ndc-membership-state">${billing.temporaryActive ? "Temporary access active" : billing.blocked ? "Access restricted" : "Renewal due"}</span></div>
+        <div class="ndc-membership-head"><div><h2>VAHAN NDC TOOL</h2><p>${esc(account.plan?.name || "Paid subscription")}</p></div><div class="ndc-device-orbit"><strong>${Number(account.maxDevices) || 1}</strong><span>device logins</span></div></div>
+        <div class="ndc-membership-dates"><div><small>SUBSCRIPTION EXPIRED ON</small><strong>${esc(graceDate(billing.paidExpiry))}</strong></div><div><small>${billing.temporaryActive ? "TEMPORARY ACCESS UNTIL" : "TEMPORARY ACCESS DEADLINE"}</small><strong>${esc(graceDate(billing.temporaryUntil))}</strong></div></div>
+        <div class="ndc-grace-notice"><div class="ndc-grace-status"><strong>Payment status</strong><span>Payment overdue</span></div><p>${esc(graceNotice(billing))}</p><small>Dates shown in IST. Temporary access does not change your paid plan or device allowance.</small></div></section>`;
+    }
+    const expiry = billing.paidExpiry, now = billing.now;
     const remaining = Number.isFinite(expiry) ? Math.max(0, expiry - now) : null;
     const start = Date.parse(account.plan?.startedAt || account.createdAt);
     const span = Number.isFinite(start) && start < expiry ? expiry - start : Math.max(30 * 86400000, remaining || 0);
@@ -269,7 +306,7 @@
     return `<section class="ndc-subscription-visual"><div class="ndc-subscription-top"><span class="ndc-eyebrow">YOUR MEMBERSHIP</span><span class="ndc-membership-state">${esc(blocked ? account.status || "Access restricted" : remaining === 0 ? "Renewal due" : "Active membership")}</span></div>
       ${account.scheduledPlan ? `<p class="ndc-renewal-preview">Scheduled change: ${esc(accountPlans.find(p => p.id === account.scheduledPlan.planId)?.name || account.scheduledPlan.planId)} from ${esc(date(account.scheduledPlan.startsAt))}. Your current login limit remains until then.</p>` : ""}<div class="ndc-membership-head"><div><h2>${esc(account.plan?.name || "Your subscription")}</h2><p>${esc(money(account.plan?.price))}<span> / 30-day month</span></p></div><div class="ndc-device-orbit"><strong>${Number(account.maxDevices) || 1}</strong><span>device logins</span></div></div>
       <p class="ndc-time-left" data-ndc-time-left>${esc(text)}</p><div class="ndc-access-track" role="progressbar" aria-label="Paid access time remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}" aria-valuetext="${esc(text)}"><span style="width:${percent.toFixed(2)}%"></span></div>
-      <div class="ndc-membership-dates"><div><small>PAID ACCESS ENDS</small><strong>${Number.isFinite(expiry) ? esc(date(account.expiresAt)) : "No expiry assigned"}</strong></div><div><small>PANEL RENEWAL WINDOW ENDS</small><strong>${Number.isFinite(expiry) ? esc(date(account.panelExpiresAt || new Date(expiry + 5 * 86400000))) : "No expiry assigned"}</strong></div></div>
+      <div class="ndc-membership-dates"><div><small>PAID ACCESS ENDS</small><strong>${Number.isFinite(expiry) ? esc(date(expiry)) : "No expiry assigned"}</strong></div><div><small>PANEL RENEWAL WINDOW ENDS</small><strong>${Number.isFinite(expiry) ? esc(date(account.panelExpiresAt || new Date(expiry + 5 * 86400000))) : "No expiry assigned"}</strong></div></div>
       <p class="ndc-membership-foot">${blocked ? "Your account restrictions still apply. Contact support for access assistance." : "Your extension uses paid access. The extra 5 days are for panel renewal only."}</p></section>`;
   }
   function cloudSummary(account) {
@@ -407,15 +444,16 @@
     const months = Number(document.querySelector('input[name="renewalMonths"]:checked')?.value || 1);
     if (!plan) { root.textContent = "Choose an available plan to preview your renewal."; return; }
 
-    const now = Date.now() + serverClockOffset;
-    const current = Date.parse(account.expiresAt);
-    const base = Number.isFinite(current) ? Math.max(now, current) : now;
+    const billing = vahanBillingDates(account);
+    const now = billing.now;
+    const current = billing.paidExpiry;
+    const base = billing.renewalStart;
     const end = new Date(base + plan.durationDays * months * 86400000);
     const renewedExtraCount = Number($("ndcExtraDeviceRenewalQuantity")?.value) || 0;
     const deviceLimit = (appliedOffer?.maxDevices || planDevices(account, plan)) + renewedExtraCount;
     const upgrade = Number(deviceLimit) > Number(account.maxDevices);
     const downgrade = Number(deviceLimit) < Number(account.maxDevices) && current > now;
-    const switchAt = account.scheduledPlan?.startsAt || account.expiresAt;
+    const switchAt = account.scheduledPlan?.startsAt || current;
 
     const extraDeviceAmount = renewedExtraCount * Number(extraDevicesData?.settings?.monthlyPrice || 0) * months;
     const workspaceChoice = document.querySelector('input[name="renewalWorkspaceAddon"]:checked')?.value;
@@ -427,7 +465,10 @@
       Number.isFinite(finalAmount) && finalAmount < listAmount
       ? '<s class="ndc-preview-price-original">' + esc(money(listAmount)) + '</s>'
       : "";
-    const timingNote = Number.isFinite(current) && current > now
+    const timingNote = billing.hasGrant
+      ? "Renewal continues from your original paid expiry, not the temporary access deadline or payment date." +
+        (end.getTime() <= now ? " The selected duration does not cover all overdue days; select more months to restore paid access." : "")
+      : Number.isFinite(current) && current > now
       ? "Your remaining paid time is preserved; new days start from your current expiry."
       : Number.isFinite(current)
         ? "Your new paid period starts when payment is confirmed."
@@ -450,10 +491,10 @@
       '<h3>' + esc(plan.name) + ' · ' + months + ' month' + (months === 1 ? '' : 's') + '</h3>' +
       '<div class="ndc-preview-comparison">' +
         '<div><small>CURRENT PAID EXPIRY</small><strong>' +
-          (Number.isFinite(current) ? esc(date(account.expiresAt)) : 'No expiry assigned') +
+          (Number.isFinite(current) ? esc(billing.hasGrant ? graceDate(current) : date(current)) : 'No expiry assigned') +
           '</strong><span>' + (Number(account.maxDevices) || 1) + ' device logins</span></div>' +
         '<b aria-hidden="true">→</b>' +
-        '<div><small>AFTER SUCCESSFUL PAYMENT</small><strong>' + esc(date(end)) +
+        '<div><small>AFTER SUCCESSFUL PAYMENT</small><strong>' + esc(billing.hasGrant ? graceDate(end) : date(end)) +
           '</strong><span>' + afterPaymentLogins + ' · +' +
           (months * plan.durationDays) + ' days</span></div>' +
       '</div>' +
@@ -1039,21 +1080,25 @@
   function renewalCard(account) {
     if (isErpBillingAccount(dashboardData)) return "";
     const planId = currentPlanId(account);
-    const expiry = Date.parse(account.expiresAt);
-    const now = Date.now() + serverClockOffset;
+    const billing = vahanBillingDates(account);
+    const expiry = billing.paidExpiry;
+    const now = billing.now;
     const remaining = expiry - now;
     const hasExpiry = Number.isFinite(expiry);
     const expired = hasExpiry && remaining <= 0;
     const days = hasExpiry ? Math.max(0, Math.ceil(remaining / 86400000)) : null;
     const urgent = hasExpiry && remaining <= 7 * 86400000;
-    const panelEnd = Date.parse(account.renewal?.panelExpiresAt || account.panelExpiresAt) || (expiry + 5 * 86400000);
+    const panelEnd = Date.parse(account.renewal?.panelExpiresAt || account.panelExpiresAt) || (billing.accessExpiry + 5 * 86400000);
     const canRenew = account.approved === true && !account.disabled && !account.banned &&
       account.renewal?.canRenew !== false && (!hasExpiry || now < panelEnd);
-    const start = hasExpiry && expiry > now ? expiry : now;
+    const start = billing.renewalStart;
     const newExpiry = new Date(start + 30 * 86400000);
-    const heading = expired ? "Your extension access has expired" : urgent
+    const heading = billing.temporaryActive ? "Payment overdue — temporary access active" : expired ? "Your subscription has expired" : urgent
       ? `Your plan expires in ${days} day${days === 1 ? "" : "s"}` : "Want more time on your current plan?";
-    const description = expired
+    const description = billing.hasGrant
+      ? "Renewal continues from your original paid expiry. Temporary access does not add paid days." +
+        (newExpiry.getTime() <= now ? " Choose more months to cover the overdue period and restore paid access." : "")
+      : expired
       ? "Renew to restore extension access. Your new 30 days begin when payment is verified."
       : hasExpiry ? "Pay now to add 30 days after your current paid expiry. Your remaining paid days are preserved."
         : "Choose a paid plan below. Contact support before replacing access with no expiry.";
@@ -1063,7 +1108,7 @@
               <span class="ndc-eyebrow">${expired ? "RENEWAL REQUIRED" : urgent ? "RENEWAL REMINDER" : "EXTEND YOUR SUBSCRIPTION"}</span>
               <h2 id="ndcRenewalHeading">${esc(heading)}</h2>
               <p>${esc(description)}</p>
-              ${planId && hasExpiry ? `<p class="ndc-renewal-preview">${esc(account.plan.name)} · ${esc(money(RENEWAL_PRICES[planId]))} for 30 days<br>New paid expiry: ${esc(date(newExpiry))}${expired ? " (estimated)" : ""}</p>` : ""}
+              ${planId && hasExpiry ? `<p class="ndc-renewal-preview">${esc(account.plan.name)} · ${esc(money(RENEWAL_PRICES[planId]))} for 30 days<br>New paid expiry: ${esc(billing.hasGrant ? graceDate(newExpiry) : date(newExpiry))}${expired ? " (estimated)" : ""}</p>` : ""}
               ${expired && Number.isFinite(panelEnd) ? `<p>Panel access for renewal ends ${esc(date(panelEnd))}.</p>` : ""}
               ${!planId ? `<p>Choose your plan using the month selector below.</p>` : ""}
             </div>
@@ -1438,7 +1483,9 @@
     const planName =
       account.plan?.name || (erpTrial ? "DealerSphere ERP Demo" : data.dealerSphere?.expiresAt ? "DealerSphere ERP" : "No plan assigned");
 
+    const billing = vahanBillingDates(account);
     const overviewExpiry = standaloneErpTrial ? erpTrial.expiresAt : account.expiresAt;
+    const showVahanGrace = billing.overdue && !standaloneErpTrial;
     const overviewDevices = standaloneErpTrial ? 0 : Number(account.maxDevices) || 1;
     const planPrice =
       standaloneErpTrial ? "Free trial" : account.plan?.price == null
@@ -1502,14 +1549,14 @@
           </article>
 
           <article class="ndc-stat">
-            <span>${account.plan?.name ? "VAHAN expiry" : data.dealerSphere?.expiresAt ? "DealerSphere expiry" : "Account expiry"}</span>
+            <span>${showVahanGrace ? (billing.temporaryActive ? "Temporary access until" : "Temporary access deadline") : account.plan?.name ? "VAHAN expiry" : data.dealerSphere?.expiresAt ? "DealerSphere expiry" : "Account expiry"}</span>
             <strong>
-              ${standaloneErpTrial ? esc(date(erpTrial.expiresAt)) : account.plan?.name || !data.dealerSphere?.expiresAt ? (account.expiresAt
+              ${showVahanGrace ? esc(graceDate(billing.temporaryUntil)) : standaloneErpTrial ? esc(date(erpTrial.expiresAt)) : account.plan?.name || !data.dealerSphere?.expiresAt ? (account.expiresAt
           ? esc(date(account.expiresAt))
           : "No expiry") : esc(date(data.dealerSphere.expiresAt))
         }
             </strong>
-            <small>Access validity</small>
+            <small>${showVahanGrace ? "Paid expiry: " + esc(graceDate(billing.paidExpiry)) : "Access validity"}</small>
           </article>
 
           <article class="ndc-stat">
@@ -1554,8 +1601,8 @@
             </div>
 
             <div class="ndc-detail-line">
-              <span>${standaloneErpTrial ? "Trial expires" : "Next payment"}</span>
-              <b>${esc(date(standaloneErpTrial ? erpTrial.expiresAt : account.plan?.nextPaymentAt))}</b>
+              <span>${showVahanGrace ? "Payment overdue since" : standaloneErpTrial ? "Trial expires" : "Next payment"}</span>
+              <b>${esc(showVahanGrace ? graceDate(billing.paidExpiry) : date(standaloneErpTrial ? erpTrial.expiresAt : account.plan?.nextPaymentAt))}</b>
             </div>
 
             <div class="ndc-detail-line">
@@ -2103,9 +2150,10 @@
           </div>
 
           <div class="ndc-detail-line">
-            <span>Expires</span>
-            <b>${esc(date(overviewExpiry))}</b>
+            <span>${showVahanGrace ? "Paid subscription expired on" : "Expires"}</span>
+            <b>${esc(showVahanGrace ? graceDate(billing.paidExpiry) : date(overviewExpiry))}</b>
           </div>
+          ${showVahanGrace ? `<div class="ndc-detail-line"><span>${billing.temporaryActive ? "Temporary access until" : "Temporary access deadline"}</span><b>${esc(graceDate(billing.temporaryUntil))}</b></div>` : ""}
 
           <div class="ndc-detail-line">
             <span>${standaloneErpTrial ? "Included TR Operator extension logins" : "Maximum devices"}</span>
