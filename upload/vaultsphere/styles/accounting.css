@@ -52,3 +52,17 @@
 .finance-allocation input,.finance-allocation select,.finance-allocation>.finance-remove{height:44px;min-height:44px;margin:0;box-sizing:border-box}
 .finance-allocation>.finance-remove{align-self:end;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:0 14px}
 @media(max-width:680px){.finance-allocation>.finance-remove{grid-column:1/-1;justify-self:end;width:auto}}
+
+/* Financial-year Profit & Loss monthly bars and accessible table. */
+.vault-profit-monthly{margin:14px 0 20px;padding:20px;border:1px solid var(--line-strong,#4c4130);border-radius:14px;background:var(--panel,#151515)}
+.vault-profit-monthly[hidden]{display:none}
+.vault-profit-monthly-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.vault-profit-monthly-head h2{margin:5px 0 4px}.vault-profit-monthly-head p{color:var(--muted,#aaa69c);margin:5px 0}
+.vault-profit-monthly-head label{display:flex;flex-direction:column;gap:6px;min-width:150px;color:var(--text,#fff)}
+.vault-profit-monthly-head select{min-height:44px}
+.vault-profit-monthly-chart{height:320px;min-width:0;position:relative;margin:18px 0 12px}
+.vault-profit-monthly-table{max-height:325px;overflow:auto}
+.vault-profit-monthly-table th,.vault-profit-monthly-table td{font-variant-numeric:tabular-nums}
+.vault-profit-monthly-table th:not(:first-child),.vault-profit-monthly-table td:not(:first-child){text-align:right}
+.vault-profit-monthly-table tfoot td{font-weight:700;border-top:1px solid var(--line-strong,#514735)}
+@media(max-width:680px){.vault-profit-monthly{padding:12px}.vault-profit-monthly-chart{height:260px}.vault-profit-monthly-head label{width:100%}.vault-profit-monthly-table{font-size:.82rem}}

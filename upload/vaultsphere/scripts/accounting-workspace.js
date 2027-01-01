@@ -4,6 +4,7 @@ const E=VaultAccounting,$=id=>document.getElementById(id),esc=VaultCloud.escape,
 let balanceExportSummary=[];
 let workflow={requests:[],schedules:[]},audit=[],book,legacy,data,masters,rows=[],headers=[],page=0,kind,selected=null,busy=false;
 const reportCache=new Map();let workflowLoaded=false,auditLoaded=false;
+let monthlyChart=null;
 const invalidateReports=()=>reportCache.clear();
 // Request lifecycle management for FIX 7
 let currentRequestId = 0;
@@ -86,6 +87,7 @@ function render(requestId){
  else if(!checkRequest(requestId))return;
  const {from,to,centre}=filters(), inRange=j=>(!from||j.date>=from)&&(!to||j.date<=to)&&(!centre||j.centre===centre);
  const module=$("module").value;updateReportControls(module);
+  monthlyChart?.setVisible(module==="profit");
  const query=$("query").value.trim().toLowerCase();
  const cacheKey=JSON.stringify([module,from,to,centre,query]);
  const filterRows=entries=>query?entries.filter(r=>r.cells.some(c=>String(c).toLowerCase().includes(query))):entries.slice();
@@ -100,6 +102,7 @@ function render(requestId){
    balanceExportSummary=cached.balanceExportSummary;
    $("outstandingCards").innerHTML=cached.outstandingHTML;
    renderSummary(cached.summary,cached.summaryMetrics,rows.length);
+   if(module==="profit")monthlyChart?.draw(cached.monthlyProfitLoss||[],monthlyChart.year());
    draw();return;
  }
  const set=(h,r)=>{headers=h;rows=r;};
@@ -437,7 +440,7 @@ function reportKey(module, from, to, centre, query){
 async function selectReport(force=false){
  if(busy)return;
  const module=$("module").value,{from,to,centre}=filters(),query=$("query").value;
- const cacheKey=reportKey(module,from,to,centre,query);
+ const cacheKey=reportKey(module,from,to,centre,query)+(module==="profit"&&monthlyChart?"|chartFY:"+monthlyChart.year():"");
  // Start a new generation even when the next report is already cached.
  const {requestId,signal}=startRequest();
  updateReportControls(module);
@@ -457,15 +460,16 @@ async function selectReport(force=false){
      render(requestId);
      return;
    }
-   const result=await VaultCloud.fetchReport(module,{from,to,centre,query:query.trim()},{signal});
+   const result=await VaultCloud.fetchReport(module,{from,to,centre,query:query.trim(),...(module==="profit"&&monthlyChart?{chartFY:String(monthlyChart.year())}:{})},{signal});
    if(!checkRequest(requestId))return;
-   const {headers,rows,summary,summaryMetrics,balanceExportSummary,outstandingHTML}=result;
-   reportCache.set(cacheKey,{headers,rows,summary,summaryMetrics,balanceExportSummary,outstandingHTML:outstandingHTML||""});
+   const {headers,rows,summary,summaryMetrics,balanceExportSummary,outstandingHTML,monthlyProfitLoss}=result;
+   reportCache.set(cacheKey,{headers,rows,summary,summaryMetrics,balanceExportSummary,outstandingHTML:outstandingHTML||"",monthlyProfitLoss:monthlyProfitLoss||[]});
    render(requestId);
  }catch(e){
    if(e.name==="AbortError"||!checkRequest(requestId))return;
    // Do not display the previous module's balances or allow exporting them as the new report.
    headers=[];rows=[];balanceExportSummary=[];draw();
+   if(module==="profit")monthlyChart?.draw(null,monthlyChart.year());
    $("summary").textContent="Report unavailable: "+e.message;
    reportLoading(false);
    await VaultDialog.notice({title:"Report unavailable",message:e.message});
@@ -495,7 +499,9 @@ async function init(){
   $("cancelClosing").onclick=()=>$("closingDialog").close();
   $("closingForm").onsubmit=saveClosing;$("runRecurring").onclick=()=>review("run");
   refreshSelectors();
-  if(specialReport($("module").value)){void selectReport();}else render();
+  monthlyChart=VaultProfitMonthly.mount({section:$("profitMonthlySection"),yearSelect:$("profitChartFY"),caption:$("profitMonthlyCaption"),status:$("profitMonthlyStatus"),canvas:$("profitMonthlyChart"),table:$("profitMonthlyTable"),now:today(),formatMoney:fmt,years:book.years});
+  $("profitChartFY").addEventListener("change",()=>{if($("module").value==="profit")void selectReport();});
+  if(specialReport($("module").value)||$("module").value==="profit"){void selectReport();}else render();
   // Defer VAHAN sync until after initial render (FIX 3)
   VaultMasters.refreshVahan(false).catch(()=>{});
  }finally{if(!currentAbortController)reportLoading(false);}
