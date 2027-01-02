@@ -1,10 +1,14 @@
 (() => {
   "use strict";
+  // Temporary global ERP UI kill switch. Keep DMS implementation and API data intact.
+  // Set true only when the DMS workspace is ready to be re-enabled.
+  const DMS_WORKSPACE_ENABLED=false;
   const BASE="/api/upload-portal/dms";
   const leadership=p=>["gm","general manager","md","managing director"].includes(String(p?.profession||"").trim().toLowerCase().replace(/\s+/g," "));
-  const visible=p=>!!p?.isSubUser&&!p.workspace?.limited&&(leadership(p)||["sales executive","accountant","accounts manager","cashier"].includes(String(p.profession||"").trim().toLowerCase().replace(/\s+/g," ")))&&(String(p.profession||"").trim().toLowerCase()!=="sales executive"||p.permissions?.createCustomers!==false);
+  const visible=p=>DMS_WORKSPACE_ENABLED&&!!p?.isSubUser&&!p.workspace?.limited&&(leadership(p)||["sales executive","accountant","accounts manager","cashier"].includes(String(p.profession||"").trim().toLowerCase().replace(/\s+/g," ")))&&(String(p.profession||"").trim().toLowerCase()!=="sales executive"||p.permissions?.createCustomers!==false);
   const date=value=>value?new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):"—";
   async function render({root,request,el,button,field,input,select,table,isActive}){
+    if(!DMS_WORKSPACE_ENABLED)throw Error("DMS workspace is temporarily unavailable.");
     const api=(path,method="GET",body)=>request(BASE+path,{method,cache:"no-store",...(body===undefined?{}:{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})});
     const data=await api("/overview");
     if(!isActive())return;
